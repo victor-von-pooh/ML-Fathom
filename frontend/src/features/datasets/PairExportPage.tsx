@@ -15,8 +15,7 @@ import type {
 } from '../../api/types'
 import { FolderField } from '../../components/FolderField'
 import { tabPanelProps } from '../../components/common-utils'
-import { NextStep } from '../../components/ui'
-import { useStage } from '../../lib/stage'
+import { nextStepText, STAGE_NAMES, useStage } from '../../lib/stage'
 import {
   Button,
   Card,
@@ -557,6 +556,8 @@ function ExportCard({
   }
   linked?: Linked
 }) {
+  const stage = useStage()
+  const { onStageChange, nextStage } = stage
   const result = mutation.data
   const written = result && 'changes' in result ? result : null
   const project = linked?.pairs.project
@@ -720,7 +721,18 @@ function ExportCard({
           <Link to="/datasets" className="text-xs text-accent-text underline">
             データセットの一覧へ
           </Link>
-          {written && <NextStep />}
+          {written && (
+            <>
+              <p className="mt-2 text-xs text-ink-3">{nextStepText(stage)}</p>
+              {onStageChange && nextStage && (
+                <div className="mt-2">
+                  <Button variant="primary" onClick={() => onStageChange(nextStage)}>
+                    {STAGE_NAMES[nextStage]}の段階へ
+                  </Button>
+                </div>
+              )}
+            </>
+          )}
         </div>
       )}
     </Card>

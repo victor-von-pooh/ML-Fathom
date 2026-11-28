@@ -302,6 +302,7 @@ test('書き出した後に次の段階へのボタンを出し, 押すと nextS
   renderView(summaryOf(), 'export', PLACE, { onStageChange, nextStage: 'model', onProgressChange })
   fireEvent.click(await screen.findByRole('button', { name: '学習のプロジェクトへ書き出す' }))
   expect(await screen.findByRole('status')).toBeInTheDocument()
+  expect(screen.getByText('次にすること: モデルの作成・選定の段階へ進みます.')).toBeInTheDocument()
   expect(onProgressChange).toHaveBeenCalledTimes(1)
   fireEvent.click(screen.getByRole('button', { name: 'モデルの作成・選定の段階へ' }))
   expect(onStageChange).toHaveBeenCalledWith('model')
@@ -326,6 +327,8 @@ test('書き出す前と nextStage が null のときは次の段階へのボタ
   renderView(summaryOf(), 'export', PLACE, { onStageChange: () => {}, nextStage: null })
   fireEvent.click(await screen.findByRole('button', { name: '学習のプロジェクトへ書き出す' }))
   expect(await screen.findByRole('status')).toBeInTheDocument()
+  // 文は残し, ボタンだけを出さない
+  expect(screen.getByText('次にすること: 後ろに要る段階はありません.')).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: /の段階へ/ })).not.toBeInTheDocument()
 })
 

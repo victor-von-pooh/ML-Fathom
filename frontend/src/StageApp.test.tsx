@@ -278,6 +278,25 @@ describe('StageApp', () => {
     expect(window.location.pathname).toBe('/data')
   })
 
+  it('殻が project を替えて一覧へ移すときは, 履歴を増やさず置き換える', async () => {
+    stubApi()
+    window.history.replaceState(null, '', '/data/datasets')
+    const { rerender } = renderStage({ project: 'aaaaaaaaaaaa' })
+    const length = window.history.length
+    rerender(
+      <StageApp
+        basename="/data"
+        apiBase="/api/data"
+        project="bbbbbbbbbbbb"
+        onProjectChange={() => {}}
+        onProjectsChange={() => {}}
+        embedded
+      />,
+    )
+    await waitFor(() => expect(window.location.pathname).toBe('/data'))
+    expect(window.history.length).toBe(length)
+  })
+
   it('画面の頭の見出しは段階の名前で, 知らない経路と開けないデータにも見出しを出す', async () => {
     stubApi()
     const { container } = renderStage()

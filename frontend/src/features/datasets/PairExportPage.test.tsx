@@ -344,7 +344,7 @@ test('問題から始めた書き出しの後に, 次の段階へのボタンを
   expect(onStageChange).toHaveBeenCalledWith('model')
 })
 
-test('手で始めた書き出しの後には, 次の段階へのボタンを出さない', async () => {
+test('手で始めた書き出しは学習のプロジェクトへの書き出しではないので, 次の段階へのボタンを出さない', async () => {
   vi.spyOn(api, 'info').mockResolvedValue(INFO)
   vi.spyOn(api, 'exportImageMasks').mockResolvedValue(SKIPPED)
   renderPage('/datasets/pairs', { onStageChange: () => {}, nextStage: 'model' })

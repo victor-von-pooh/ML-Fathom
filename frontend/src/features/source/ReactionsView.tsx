@@ -5,8 +5,7 @@ import { Link, useSearchParams } from 'react-router'
 import { ApiError, useApi } from '../../api/client'
 import type { ReactionCounts, ReactionsResult, ReactionsSummary, Source } from '../../api/types'
 import { tabPanelProps } from '../../components/common-utils'
-import { NextStep } from '../../components/ui'
-import { useStage } from '../../lib/stage'
+import { nextStepText, STAGE_NAMES, useStage } from '../../lib/stage'
 import {
   Button,
   Card,
@@ -219,7 +218,8 @@ function BiasPanel({ summary }: { summary: ReactionsSummary }) {
  */
 function ExportPanel({ sourceId }: { sourceId: string }) {
   const api = useApi()
-  const { onProgressChange } = useStage()
+  const stage = useStage()
+  const { onStageChange, nextStage, onProgressChange } = stage
   const queryClient = useQueryClient()
   const place = useQuery({
     queryKey: ['project', sourceId],
@@ -290,7 +290,18 @@ function ExportPanel({ sourceId }: { sourceId: string }) {
           {formatNumber(done.dropped)})
         </p>
       )}
-      {done && <NextStep />}
+      {done && (
+        <>
+          <p className="mt-2 text-xs text-ink-3">{nextStepText(stage)}</p>
+          {onStageChange && nextStage && (
+            <div className="mt-2">
+              <Button variant="primary" onClick={() => onStageChange(nextStage)}>
+                {STAGE_NAMES[nextStage]}の段階へ
+              </Button>
+            </div>
+          )}
+        </>
+      )}
     </Card>
   )
 }

@@ -13,8 +13,7 @@ import type {
   Source,
 } from '../../api/types'
 import { Button, Card, ErrorBox, Spinner, StatTile } from '../../components/common'
-import { NextStep } from '../../components/ui'
-import { useStage } from '../../lib/stage'
+import { nextStepText, STAGE_NAMES, useStage } from '../../lib/stage'
 import { defaultDatasetName, formatNumber, formatPercent, TYPE_LABELS } from '../../lib/format'
 import {
   answerColumns,
@@ -324,7 +323,8 @@ function ProjectExportCard({
 }) {
   const api = useApi()
   const queryClient = useQueryClient()
-  const { onProgressChange } = useStage()
+  const stage = useStage()
+  const { onStageChange, nextStage, onProgressChange } = stage
   const exporter = useMutation({
     mutationFn: (overwrite: boolean) => api.exportGroupProject(sourceId, overwrite),
     onSuccess: () => onProgressChange(),
@@ -392,7 +392,18 @@ function ProjectExportCard({
             done.id ? `, 行を見分ける列 ${done.id}` : ''
           })`}
       </p>
-      {done && <NextStep />}
+      {done && (
+        <>
+          <p className="mt-2 text-xs text-ink-3">{nextStepText(stage)}</p>
+          {onStageChange && nextStage && (
+            <div className="mt-2">
+              <Button variant="primary" onClick={() => onStageChange(nextStage)}>
+                {STAGE_NAMES[nextStage]}の段階へ
+              </Button>
+            </div>
+          )}
+        </>
+      )}
     </Card>
   )
 }

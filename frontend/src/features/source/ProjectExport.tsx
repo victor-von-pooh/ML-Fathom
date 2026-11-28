@@ -4,9 +4,8 @@ import { FolderOutput } from 'lucide-react'
 import { ApiError, useApi } from '../../api/client'
 import type { Recipe } from '../../api/types'
 import { Button, ErrorBox, Spinner } from '../../components/common'
-import { NextStep } from '../../components/ui'
 import { anomalyOf, demandOf, priceOf, upliftOf } from '../../lib/recipe'
-import { useStage } from '../../lib/stage'
+import { nextStepText, STAGE_NAMES, useStage } from '../../lib/stage'
 import { AnomalyRows } from './AnomalyRows'
 import { DemandRows } from './DemandRows'
 import { ModelHintsView } from './ModelHintsView'
@@ -33,7 +32,8 @@ export function ProjectExport({
 }) {
   const api = useApi()
   const queryClient = useQueryClient()
-  const { onProgressChange } = useStage()
+  const stage = useStage()
+  const { onStageChange, nextStage, onProgressChange } = stage
   const place = useQuery({
     queryKey: ['project', sourceId],
     queryFn: () => api.project(sourceId),
@@ -144,7 +144,14 @@ export function ProjectExport({
               demand={doneDemand !== null}
             />
           )}
-          <NextStep />
+          <p className="mt-2 text-xs text-ink-3">{nextStepText(stage)}</p>
+          {onStageChange && nextStage && (
+            <div className="mt-2">
+              <Button variant="primary" onClick={() => onStageChange(nextStage)}>
+                {STAGE_NAMES[nextStage]}の段階へ
+              </Button>
+            </div>
+          )}
         </div>
       )}
     </section>
