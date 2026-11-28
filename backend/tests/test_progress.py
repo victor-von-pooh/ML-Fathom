@@ -480,9 +480,7 @@ def test_not_found_kinds(client: TestClient, tmp_path: Path) -> None:
         assert status == 422, name
 
 
-def test_unreadable_problem_place(
-    client: TestClient, tmp_path: Path
-) -> None:
+def test_unreadable_problem_place(client: TestClient, tmp_path: Path) -> None:
     """
     置き場の識別子が循環したリンクか, 調べる途中の OSError と
     RuntimeError は 404 にせず固定の文の 422 になることを確かめる関数
@@ -500,6 +498,8 @@ def test_unreadable_problem_place(
     """
     save(tmp_path)
     root = tmp_path / "pathfinder" / "problems"
+    absent = client.get("/api/progress", params={"problem": "8" * 12})
+    assert absent.status_code == 404
     loop = root / "999999999999"
     loop.symlink_to(loop)
     response = client.get("/api/progress", params={"problem": "9" * 12})

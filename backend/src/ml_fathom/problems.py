@@ -2203,8 +2203,7 @@ def progress_problem(
     try:
         place = root / problem_id
         path = place / "problem.yaml"
-        # 厳密に解くので, 循環したリンクは OSError (3.12 以前は
-        # RuntimeError) になる
+        # 厳密な解決での循環したリンクの OSError (3.12 以前は RuntimeError)
         resolved = place.resolve(strict=True)
         if resolved.parent != root.resolve() or path.is_symlink() or (
             not path.is_file()
@@ -2213,7 +2212,7 @@ def progress_problem(
     except (FileNotFoundError, NotADirectoryError, ValueError) as error:
         raise missing from error
     except (OSError, RuntimeError) as error:
-        # 例外の文はログだけ (画面には出さない)
+        # 画面に出さない例外の文のログ
         LOGGER.warning("問題の場所を調べられません", exc_info=error)
         raise HTTPException(
             422, "問題の場所を調べられません (権限と, 循環したリンクが無い"
