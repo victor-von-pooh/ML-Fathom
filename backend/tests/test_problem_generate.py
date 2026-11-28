@@ -270,7 +270,9 @@ def test_generate_table(client: TestClient, tmp_path: Path) -> None:
     store = SourceStore(tmp_path / "home")
     file = path / "problem.yaml"
     first = ml_quest.answer_version(ml_quest.load_problem(file))
-    assert store.get_answer(str(place)) == {
+    assert store.get_answer(
+        str(place.parent.resolve() / place.name)
+    ) == {
         "problem": str(file), "answer_version": first,
     }
     changed = {**recipe, "steps": recipe["steps"][:1]}
@@ -280,7 +282,9 @@ def test_generate_table(client: TestClient, tmp_path: Path) -> None:
     }).status_code == 200
     second = ml_quest.answer_version(ml_quest.load_problem(file))
     assert second == first
-    assert store.get_answer(str(place))["answer_version"] == first
+    assert store.get_answer(
+        str(place.parent.resolve() / place.name)
+    )["answer_version"] == first
 
 
 def test_generate_image(client: TestClient, tmp_path: Path) -> None:

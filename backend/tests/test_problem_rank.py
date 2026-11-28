@@ -325,7 +325,9 @@ def test_rank_start_and_export(client: TestClient, tmp_path: Path) -> None:
 
     # 書き出し先に問題の場所と答えの版が残る
     store = SourceStore(tmp_path / "home")
-    assert store.get_answer(str(target)) == {
+    assert store.get_answer(
+        str(target.parent.resolve() / target.name)
+    ) == {
         "problem": str(path / "problem.yaml"),
         "answer_version": ml_quest.answer_version(
             ml_quest.load_problem(path / "problem.yaml")

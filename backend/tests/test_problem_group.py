@@ -899,7 +899,9 @@ def test_group_answer_version(client: TestClient, tmp_path: Path) -> None:
     target = project / skeleton_config(project).data.dataset
     store = SourceStore(tmp_path / "home")
     ledger = tmp_path / "home" / "answer_versions.json"
-    assert store.get_answer(str(target)) is None
+    assert store.get_answer(
+        str(target.parent.resolve() / target.name)
+    ) is None
     chosen = {"columns": ["spend", "visits"], "id": None, "k": 4}
     checked = client.post(f"{url}/group_problem/check", json={"group": chosen})
     version = checked.json()["version"]
@@ -915,7 +917,9 @@ def test_group_answer_version(client: TestClient, tmp_path: Path) -> None:
     )
     assert exported.status_code == 200
     first = ml_quest.answer_version(ml_quest.load_problem(file))
-    assert store.get_answer(str(target)) == {
+    assert store.get_answer(
+        str(target.parent.resolve() / target.name)
+    ) == {
         "problem": str(file), "answer_version": first,
     }
 
@@ -929,18 +933,24 @@ def test_group_answer_version(client: TestClient, tmp_path: Path) -> None:
     assert written.status_code == 200
     second = ml_quest.answer_version(ml_quest.load_problem(file))
     assert second != first
-    assert store.get_answer(str(target))["answer_version"] == second
+    assert store.get_answer(
+        str(target.parent.resolve() / target.name)
+    )["answer_version"] == second
 
     # 古い置き場 (ファイルが無い) と壊れたファイルでも落ちずに書き出せる
-    for content in (None, "{壊れた", '{"x": 1, "y": {"problem": 1}}'):
+    for content in (None, "{壊れた", '{"x": 1, "y": {"problem": 1}}', "[1]"):
         ledger.unlink(missing_ok=True)
         if content is not None:
             ledger.write_text(content, "utf-8")
-        assert store.get_answer(str(target)) is None
+        assert store.get_answer(
+        str(target.parent.resolve() / target.name)
+    ) is None
         assert client.post(
             f"{url}/export_group_project", json={"overwrite": True}
         ).status_code == 200
-        assert store.get_answer(str(target))["answer_version"] == second
+        assert store.get_answer(
+        str(target.parent.resolve() / target.name)
+    )["answer_version"] == second
 
 
 def test_group_write_back_refusals(

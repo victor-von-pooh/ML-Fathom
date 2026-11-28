@@ -1556,6 +1556,9 @@ def export_problem_pairs(
     except Exception as error:  # noqa: BLE001 (壊れたファイルも理由を返す)
         raise HTTPException(422, export_message(error)) from error
 
+    # 書き出した答えの版は, 書き戻せなくても残す (データセットは書き出し済み)
+    remember_answers(get_store(request), updated, path)
+
     # 保存の直前にも変わっていないこと (変わっていれば書き戻さない)
     if version_of(path) != body.version:
         raise HTTPException(
@@ -1568,8 +1571,6 @@ def export_problem_pairs(
         raise HTTPException(
             422, f"問題に書き戻せません: {error}"
         ) from error
-    # 書き戻した後の答えの版を書き出し先に残す
-    remember_answers(get_store(request), updated, path)
     result = {
         **pair_result(target, info, model), "changes": trial["changes"],
         "conflicts": trial["conflicts"], "version": version_of(path),
@@ -1687,8 +1688,8 @@ def write_problem(
             422, f"問題に書き戻せません: {error}"
         ) from error
     store = get_store(request)
-    store.write_recipe(source_id, recipe)
     remember_answers(store, updated, path, only_existing=True)
+    store.write_recipe(source_id, recipe)
     result = {"changes": changes, "recipe": recipe, "path": str(path)}
 
     return result
@@ -1721,6 +1722,32 @@ def project_record(problem: dict[str, Any]) -> Optional[dict[str, str]]:
     return record
 
 
+def answer_key(record: Optional[dict[str, str]]) -> str:
+    """
+    問題の答えの版を残す鍵 (書き出し先の解決済みの場所) を返す関数
+
+    Parameters
+    ----------
+    record: Optional[dict[str, str]]
+        問題の設定のプロジェクトの記録
+
+    Returns
+    ----------
+    key: str
+        export_place が確かめた書き出し先の, 親を解決した場所
+
+    Raises
+    ----------
+    HTTPException
+        export_place の誤り
+    """
+    # 書き出し先そのものがリンクでも, 名前は解決しない (書き出しと同じ場所)
+    target = export_place(record)
+    key = str(target.parent.resolve() / target.name)
+
+    return key
+
+
 def remember_answers(
     store: SourceStore, problem: dict[str, Any], path: Path,
     only_existing: bool = False
@@ -1746,21 +1773,19 @@ def remember_answers(
     ----------
     None
     """
-    # 鍵は記録のままの書き出し先 (記録が無い問題は残す先が無い)
-    record = project_record(problem)
-    dataset = (record or {}).get("dataset")
-    if not dataset:
+    # 鍵は export_place が確かめた書き出し先 (記録が無い問題は残す先が無い)
+    try:
+        dataset = answer_key(project_record(problem))
+    except HTTPException:
         return
     try:
         version: Optional[str] = ml_quest.answer_version(problem)
     except (ValueError, KeyError, TypeError, AttributeError):
         version = None
     try:
-        store.write_answer(
-            str(Path(dataset)), str(path), version, only_existing
-        )
+        store.write_answer(dataset, str(path), version, only_existing)
     except OSError:
-        # 書き出しは済んでいる. 残せなければ印が無い扱い
+        # 書き出しは済んでいる. 残せなければ印が無い扱い (他の記録は消さない)
         return
 
 

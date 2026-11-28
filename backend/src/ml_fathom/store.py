@@ -310,6 +310,25 @@ class SourceStore:
 
         return path
 
+    @staticmethod
+    def back_up(path: Path) -> None:
+        """
+        壊れたファイルを .bak に退避する関数
+
+        Parameters
+        ----------
+        path: Path
+            壊れたファイル
+
+        Returns
+        ----------
+        None
+        """
+        try:
+            path.replace(path.with_suffix(".bak"))
+        except OSError:
+            pass
+
     def read_answers(self) -> dict[str, dict[str, str]]:
         """
         書き出し先ごとの問題の場所と答えの版を読む関数
@@ -323,24 +342,36 @@ class SourceStore:
         answers: dict[str, dict[str, str]]
             書き出し先のパスから, problem (問題の場所) と answer_version
             (答えの版) の記録へ (無い, 壊れている, 形の違う項目は含めない)
+
+        Raises
+        ----------
+        OSError
+            ファイルがあるのに読めない場合 (他の記録を消さないため)
         """
-        # 古い置き場にはファイルが無い. 壊れていても書き出しを止めず空
+        # 古い置き場にはファイルが無いので空. 壊れたファイルは, 次の書き込み
+        # で他の書き出し先の記録を失わないように .bak に退避して空として
+        # 扱う. 読めないだけの場合 (権限など) は上書きしないよう例外にする
         try:
             loaded = json.loads(self.answers_path.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
+        except FileNotFoundError:
+            return {}
+        except ValueError:
+            self.back_up(self.answers_path)
+            return {}
+        if not isinstance(loaded, dict):
+            self.back_up(self.answers_path)
             return {}
         answers: dict[str, dict[str, str]] = {}
-        if isinstance(loaded, dict):
-            for key, item in loaded.items():
-                if (
-                    isinstance(item, dict)
-                    and isinstance(item.get("problem"), str)
-                    and isinstance(item.get("answer_version"), str)
-                ):
-                    answers[key] = {
-                        "problem": item["problem"],
-                        "answer_version": item["answer_version"],
-                    }
+        for key, item in loaded.items():
+            if (
+                isinstance(item, dict)
+                and isinstance(item.get("problem"), str)
+                and isinstance(item.get("answer_version"), str)
+            ):
+                answers[key] = {
+                    "problem": item["problem"],
+                    "answer_version": item["answer_version"],
+                }
 
         return answers
 
@@ -390,12 +421,16 @@ class SourceStore:
         with self.lock:
             answers = self.read_answers()
             found = answers.get(dataset)
-            if only_existing and (found is None or found["problem"] != problem):
+            if only_existing and (
+                found is None or found["problem"] != problem
+            ):
                 return False
             if version is None:
                 answers.pop(dataset, None)
             else:
-                answers[dataset] = {"problem": problem, "answer_version": version}
+                answers[dataset] = {
+                    "problem": problem, "answer_version": version
+                }
             self.home.mkdir(parents=True, exist_ok=True)
             temporary = self.answers_path.with_suffix(".tmp")
             temporary.write_text(

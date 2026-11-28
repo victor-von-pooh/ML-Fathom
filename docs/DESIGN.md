@@ -247,7 +247,7 @@ API と, 確かめと画面の配信を, 2 つの FastAPI のアプリに分け�
 | --- | --- |
 | `sources.json` | 登録したデータ (ID, 名前, 場所, 読み込み, 読み込みの設定, 種類, 目的の列, 始めた問題の場所と始めたときの知らせ, 学習のプロジェクトへ書き出した場所) |
 | `recipes/<ID>.yaml` | データごとの前処理のレシピ |
-| `answer_versions.json` | 書き出し先のパス (`project.dataset` の記録のまま) を鍵に, 書き出しに使った問題の場所 (`problem`) と答えの版 (`answer_version`. ML-Quest の公開の `answer_version(problem)` で求める. 設計は ML-Quest の docs/DESIGN.md の「5. 問題の設定の形 (版 2)」の「版と, 版 1 から移す」) を持つ. 書き出し (`export_project`, `export_reactions`, `export_group_project`, `problems/pairs/export`) の後に残し, 答えを変える書き戻し (`problem/write`, `group_problem/write`) では記録のある書き出し先だけ残し直す. 名前, 場所の記録, この段階のレシピの書き戻しでは版が替わらない. 無いか壊れたファイル (古い置き場) は印の無い扱いで, 書き出しは止まらない |
+| `answer_versions.json` | 書き出し先のパス (`project.dataset` の親を解決した場所に名前を付けたもの. 書き出しが確かめる場所と同じ) を鍵に, 書き出しに使った問題の場所 (`problem`) と答えの版 (`answer_version`. ML-Quest の公開の `answer_version(problem)` で求める. 設計は ML-Quest の docs/DESIGN.md の「5. 問題の設定の形 (版 2)」の「版と, 版 1 から移す」) を持つ. 書き出し (`export_project`, `export_reactions`, `export_group_project`, `problems/pairs/export`) の後に残し, 答えを変える書き戻し (`problem/write`, `group_problem/write`) では記録のある書き出し先だけ残し直す. 名前, 場所の記録, この段階のレシピの書き戻しでは版が替わらない. 書き出しの後は問題へ書き戻せなくても残す. 無いファイル (古い置き場) は印の無い扱いで, 壊れたファイルは `.bak` に退避して空として扱い, 読めないだけのファイルは上書きしない (他の書き出し先の記録を消さないため). どれも書き出しは止まらない |
 | `datasets/<名前>/` | 書き出した学習用のデータセット (ML-EDA の `export_dataset` (版 1) と, `export_image_masks`, `export_capture_clouds` (版 2, 版 3), `export_group_rows` (版 2)) |
 
 読み込んだデータと分析の結果は, ファイルの更新時刻と設定ごとにメモリに覚える (ファイルが変われば読み直す).
