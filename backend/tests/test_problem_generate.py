@@ -12,6 +12,7 @@ from ml_quest import example_problem
 from PIL import Image
 
 from ml_fathom.app import create_app
+from ml_fathom.store import SourceStore
 
 # テストで使うトークン
 TOKEN = "test-token"
@@ -263,6 +264,23 @@ def test_generate_table(client: TestClient, tmp_path: Path) -> None:
     assert set(dataset.features) == {"age", "visits", "city"}
     for frame in dataset.frames.values():
         assert not frame[list(dataset.features)].isna().any().any()
+
+    # 書き出し先に問題の場所と答えの版が残り, この段階のレシピの書き戻しでは
+    # 版は替わらない
+    store = SourceStore(tmp_path / "home")
+    file = path / "problem.yaml"
+    first = ml_quest.answer_version(ml_quest.load_problem(file))
+    assert store.get_answer(str(place)) == {
+        "problem": str(file), "answer_version": first,
+    }
+    changed = {**recipe, "steps": recipe["steps"][:1]}
+    checked = client.post(f"{url}/problem/check", json={"recipe": changed})
+    assert client.post(f"{url}/problem/write", json={
+        "recipe": changed, "version": checked.json()["version"]
+    }).status_code == 200
+    second = ml_quest.answer_version(ml_quest.load_problem(file))
+    assert second == first
+    assert store.get_answer(str(place))["answer_version"] == first
 
 
 def test_generate_image(client: TestClient, tmp_path: Path) -> None:

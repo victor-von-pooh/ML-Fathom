@@ -13,6 +13,7 @@ from ml_eda.synthetic import write_image_masks, write_shape_captures
 from ml_quest import example_problem
 
 from ml_fathom.app import create_app
+from ml_fathom.store import SourceStore
 
 # テストで使うトークン
 TOKEN = "test-token"
@@ -236,6 +237,13 @@ def test_start_and_export(
     saved = ml_quest.load_problem(path)
     assert saved["data"]["export"]["split"]["valid"] == 0.25
     assert ml_quest.handoff(saved)["data"]["split"] == "random"
+
+    # 書き出し先に, 書き戻した後の答えの版が残る
+    store = SourceStore(tmp_path / "home")
+    assert store.get_answer(str(target)) == {
+        "problem": str(path / "problem.yaml"),
+        "answer_version": ml_quest.answer_version(saved),
+    }
 
     # 書き戻した問題の設定から ML-Quest が書き出す骨組みは, このデータ
     # セットを読む

@@ -19,6 +19,7 @@ from ml_fathom import problems
 from ml_fathom.api import STAMPS
 from ml_fathom.app import create_app
 from ml_fathom.groups import check_group_columns, group_answers
+from ml_fathom.store import SourceStore
 
 # テストで使うトークン
 TOKEN = "test-token"
@@ -870,6 +871,76 @@ def test_group_write_back(client: TestClient, tmp_path: Path) -> None:
     group = skeleton_config(project).group
     assert list(group.columns) == ["spend", "visits"]
     assert group.id == "customer" and group.k == 4
+
+
+def test_group_answer_version(client: TestClient, tmp_path: Path) -> None:
+    """
+    群分けの表を書き出すと書き出し先に問題の場所と答えの版が残り, 答えを変える
+    書き戻しの後に残し直すことと, 古い置き場でも書き出せることを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # 書き出す前は残っておらず, 書き戻しだけでは版を付けない
+    path, project = saved_problem(tmp_path, group_problem())
+    file = path / "problem.yaml"
+    source = client.post(
+        "/api/problems/start", json={"path": str(path)}
+    ).json()["source"]
+    url = f"/api/sources/{source['id']}"
+    target = project / skeleton_config(project).data.dataset
+    store = SourceStore(tmp_path / "home")
+    ledger = tmp_path / "home" / "answer_versions.json"
+    assert store.get_answer(str(target)) is None
+    chosen = {"columns": ["spend", "visits"], "id": None, "k": 4}
+    checked = client.post(f"{url}/group_problem/check", json={"group": chosen})
+    version = checked.json()["version"]
+    done = client.post(f"{url}/group_problem/write", json={
+        "group": {"k": 2}, "version": version,
+    })
+    assert done.status_code == 200
+    assert not ledger.exists()
+
+    # 書き出すと, 書き出し先を鍵に問題の場所と答えの版が残る
+    exported = client.post(
+        f"{url}/export_group_project", json={"overwrite": True}
+    )
+    assert exported.status_code == 200
+    first = ml_quest.answer_version(ml_quest.load_problem(file))
+    assert store.get_answer(str(target)) == {
+        "problem": str(file), "answer_version": first,
+    }
+
+    # 名前を変えても版は替わらず, 答えを変える書き戻しの後は残し直す
+    renamed = ml_quest.load_problem(file)
+    renamed["name"] = "別の名前"
+    assert ml_quest.answer_version(renamed) == first
+    written = client.post(f"{url}/group_problem/write", json={
+        "group": {"k": 5}, "version": done.json()["version"],
+    })
+    assert written.status_code == 200
+    second = ml_quest.answer_version(ml_quest.load_problem(file))
+    assert second != first
+    assert store.get_answer(str(target))["answer_version"] == second
+
+    # 古い置き場 (ファイルが無い) と壊れたファイルでも落ちずに書き出せる
+    for content in (None, "{壊れた", '{"x": 1, "y": {"problem": 1}}'):
+        ledger.unlink(missing_ok=True)
+        if content is not None:
+            ledger.write_text(content, "utf-8")
+        assert store.get_answer(str(target)) is None
+        assert client.post(
+            f"{url}/export_group_project", json={"overwrite": True}
+        ).status_code == 200
+        assert store.get_answer(str(target))["answer_version"] == second
 
 
 def test_group_write_back_refusals(

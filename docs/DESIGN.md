@@ -32,7 +32,7 @@ ML-Fathom の今の設計と決まりをまとめる. まだやっていない�
 | 学習に渡せる形に書き出せる | 版 1 (表), 版 2 と版 3 (ファイルの組), 書き出したデータセットの一覧. 問題の学習のプロジェクトの記録があれば `project.dataset` へ書き出す | 無し |
 | 問題から始め, 書き戻せる | 問題の一覧 (ML-Pathfinder の置き場から), 始める, 食い違いを見る, 選ぶ問いに答えて書き戻す (中身の印で他での書き換えを確かめる). 殻で選んだ問題から始め, そこから始めたデータに一覧を絞る (「3. 画面」の「殻で選んだ問題」) | 無し |
 | 1 つのアプリの中の段階として動ける | 単独で起動でき, 置き場 (`ML_FATHOM_HOME`), トークン, 受け付けるホスト名を `create_app` に渡せる. 確かめを持たない API だけのアプリ (`create_api`) を殻の頭の下に mount できる (「4. API」). 画面の根の部品 (`StageApp`) に経路の頭, API の頭, 殻で選んだ問題を渡して載せられる (「3. 画面」の「根の部品」) | 無し |
-| 問題ごとの進みと古さを返せる (ML-Studio の設計の R13, R15) | 登録したデータの単位で, 始めた問題の書き出し先 (`project.dataset`) の様子を `GET /sources/{id}/project` の `state` (`missing`, `dataset`, ファイル 1 つでは `file`, `occupied`, 記録が無ければ None) で返す. 始めた問題が別の問題に替わったかを, 始めたときの `created_at` で確かめる | 問題の単位の `GET /progress` (ML-Quest の段階ごとの要否でデータの分析が要らない問題では `skip` を返す) と, 書き出すときに問題の答えの版を残して今の版と比べること (TODO.md の高) |
+| 問題ごとの進みと古さを返せる (ML-Studio の設計の R13, R15) | 登録したデータの単位で, 始めた問題の書き出し先 (`project.dataset`) の様子を `GET /sources/{id}/project` の `state` (`missing`, `dataset`, ファイル 1 つでは `file`, `occupied`, 記録が無ければ None) で返す. 始めた問題が別の問題に替わったかを, 始めたときの `created_at` で確かめる. 4 つの書き出しの後に, 書き出し先のパスを鍵に問題の場所と答えの版 (ML-Quest の公開の `answer_version(problem)`. 「6. 置き場」の `answer_versions.json`) を残し, 答えを変える書き戻し (群分け, 選ぶ問い, ファイルの組の書き出しの設定) の後に残し直す | 問題の単位の `GET /progress` (ML-Quest の公開の `stage_needs(problem)` でデータの分析が要らない問題では `skip` を返す) と, 残した版を今の版と比べて古さを返すこと (TODO.md の高) |
 | 書き出した後に次の段階へ案内できる (ML-Studio の設計の R14) | 学習のプロジェクトへ書き出した後に, 書き出した場所とモデルを組むときの数を出す | 殻が渡す次の段階 (`nextStage`) へのボタンと, 根の部品の `onStageChange`, `nextStage`, `onProgressChange` (TODO.md の高) |
 | 前提が足りないときに戻り先を出せる (ML-Studio の設計の R16) | 段階の頭 (データの一覧の上の選んだ問題の欄) に, 問題にデータが入っていない文を出す. 学習のプロジェクトの記録が無い文は, データの画面の書き出しの欄に出す | 段階の頭の画面で記録が無い文を出すことと, 問題の設定の段階へ戻るボタン (TODO.md の中) |
 | 開いているデータと選んだ問題を合わせる (ML-Studio の設計の R18) | 殻で選んだ問題が後から替わると, データの一覧へ移る. 再読み込みと直接の URL では, URL のデータ (`/sources/{id}`) を選んだ問題に関わらず開く | 開いたデータが選んだ問題から始めたものでないときの文と, 一覧へのボタン (TODO.md の低) |
@@ -247,6 +247,7 @@ API と, 確かめと画面の配信を, 2 つの FastAPI のアプリに分け�
 | --- | --- |
 | `sources.json` | 登録したデータ (ID, 名前, 場所, 読み込み, 読み込みの設定, 種類, 目的の列, 始めた問題の場所と始めたときの知らせ, 学習のプロジェクトへ書き出した場所) |
 | `recipes/<ID>.yaml` | データごとの前処理のレシピ |
+| `answer_versions.json` | 書き出し先のパス (`project.dataset` の記録のまま) を鍵に, 書き出しに使った問題の場所 (`problem`) と答えの版 (`answer_version`. ML-Quest の公開の `answer_version(problem)` で求める. 設計は ML-Quest の docs/DESIGN.md の「5. 問題の設定の形 (版 2)」の「版と, 版 1 から移す」) を持つ. 書き出し (`export_project`, `export_reactions`, `export_group_project`, `problems/pairs/export`) の後に残し, 答えを変える書き戻し (`problem/write`, `group_problem/write`) では記録のある書き出し先だけ残し直す. 名前, 場所の記録, この段階のレシピの書き戻しでは版が替わらない. 無いか壊れたファイル (古い置き場) は印の無い扱いで, 書き出しは止まらない |
 | `datasets/<名前>/` | 書き出した学習用のデータセット (ML-EDA の `export_dataset` (版 1) と, `export_image_masks`, `export_capture_clouds` (版 2, 版 3), `export_group_rows` (版 2)) |
 
 読み込んだデータと分析の結果は, ファイルの更新時刻と設定ごとにメモリに覚える (ファイルが変われば読み直す).
