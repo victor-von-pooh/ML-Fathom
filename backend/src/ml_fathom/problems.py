@@ -1,5 +1,7 @@
 import datetime as dt
 import hashlib
+import logging
+import re
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
@@ -62,6 +64,11 @@ router = APIRouter()
 # データの種類 (ML-EDA の describe_price と値段を変える判断が読むもの. 日時
 # の列を見つけた表も中身は表なので timeseries も)
 PRICE_KINDS = ("table", "timeseries")
+
+LOGGER = logging.getLogger(__name__)
+
+# ML-Pathfinder の問題の識別子 (12 桁の 16 進)
+ID_PATTERN = re.compile(r"[0-9a-f]{12}")
 
 # 問題の設定のファイルを読めないときの例外
 READ_ERRORS = (OSError, ValueError, yaml.YAMLError)
@@ -2163,47 +2170,47 @@ def project_place(
     return result
 
 
-def progress_problem(request: Request, problem_id: str) -> dict[str, Any]:
+def progress_problem(
+    request: Request, problem_id: str
+) -> tuple[dict[str, Any], Path]:
     """
-    問題の置き場の直下の識別子から, 問題の設定を読む関数
+    問題の置き場の直下の識別子から, 問題の設定とその場所を読む関数
 
     Parameters
     ----------
     request: Request
         リクエスト
     problem_id: str
-        置き場の直下のディレクトリの名前
+        識別子 (ML-Pathfinder と同じ 12 桁の 16 進)
 
     Returns
     ----------
-    problem: dict[str, Any]
-        問題の設定
+    found: tuple[dict[str, Any], Path]
+        問題の設定と, problem.yaml の場所
 
     Raises
     ----------
     HTTPException
-        無いか形の違う識別子は 404, 壊れたファイルは 422
+        無いか形の違う識別子, リンクの problem.yaml は 404, 壊れた
+        ファイルは 422
     """
-    # 名前だけを受け付ける (区切り, . と .., 置き場の外を指すリンクは無い物)
+    # 形の違う識別子と, ファイルでないか置き場の外を指すものは無い物と同じ
     missing = HTTPException(404, f"問題 {problem_id} が見つかりません")
-    if (
-        not problem_id or problem_id in (".", "..")
-        or "/" in problem_id or "\\" in problem_id or "\0" in problem_id
-    ):
+    if not ID_PATTERN.fullmatch(problem_id):
         raise missing
     root: Path = request.app.state.problems_dir
     try:
         place = root / problem_id
-        if place.resolve().parent != root.resolve():
-            raise missing
         path = place / "problem.yaml"
-        if not path.is_file():
+        if place.resolve().parent != root.resolve() or path.is_symlink() or (
+            not path.is_file()
+        ):
             raise missing
     except (OSError, ValueError, RuntimeError) as error:
         raise missing from error
     problem = read_problem(path)
 
-    return problem
+    return problem, path
 
 
 def has_no_data(problem: dict[str, Any]) -> bool:
@@ -2223,7 +2230,7 @@ def has_no_data(problem: dict[str, Any]) -> bool:
     empty: bool
         データが入っていなければ True (確かめられなければ False)
     """
-    # 受け持ちの型ごとの入れ方. 型が使えないなどの別の理由は数えない
+    # 受け持ちの型ごとの入れ方 (型が使えないなどの別の理由は数えない)
     if is_items_part(problem):
         return False
     if is_rank(problem) or is_group(problem):
@@ -2238,7 +2245,7 @@ def has_no_data(problem: dict[str, Any]) -> bool:
 
 
 def progress_of(
-    request: Request, problem: dict[str, Any]
+    request: Request, problem: dict[str, Any], path: Path
 ) -> dict[str, Any]:
     """
     問題の設定と書き出し先の様子から, データの分析の段階の進みを決める
@@ -2250,13 +2257,15 @@ def progress_of(
         リクエスト
     problem: dict[str, Any]
         問題の設定
+    path: Path
+        problem.yaml の場所 (残した版の問題と比べる)
 
     Returns
     ----------
     progress: dict[str, Any]
         state, summary, back
     """
-    # 要らない問題が先 (前提が足りなくても進める物が無いため)
+    # 要らない問題を先に採る (前提が足りなくても進める物が無いため)
     if ml_quest.stage_needs(problem)["data"]["needed"] is False:
         return {
             "state": "skip", "back": None,
@@ -2284,21 +2293,23 @@ def progress_of(
                 "summary": f"書き出し先 {place['dataset']} が{thing}でない"
                 "ので, 空けてから書き出してください"}
 
-    # 残した版と今の版 (印が無いか読めなければ新しさは分からない)
+    # 残した版と今の版 (印が無い, 読めない, 別の問題の印は新しさ不明)
     unknown = {
         "state": "done", "back": None,
         "summary": f"{thing}を書き出しています (いつの問題の答えで書き出した"
         "かは分かりません)",
     }
+    version = ml_quest.answer_version(problem)
     try:
-        version: Optional[str] = ml_quest.answer_version(problem)
-    except SHAPE_ERRORS:
+        answer = get_store(request).get_answer(
+            answer_key(record), repair=False
+        )
+        same = answer is not None and (
+            Path(answer["problem"]).resolve() == path.resolve()
+        )
+    except OSError:
         return unknown
-    try:
-        answer = get_store(request).get_answer(answer_key(record))
-    except (OSError, HTTPException):
-        return unknown
-    if version is None or answer is None:
+    if version is None or answer is None or not same:
         return unknown
     if answer["answer_version"] != version:
         return {"state": "stale", "back": "problem",
@@ -2336,15 +2347,16 @@ def get_progress(request: Request, problem: str) -> dict[str, Any]:
     HTTPException
         問題が無いか識別子の形が違えば 404, 壊れた問題のファイルは 422
     """
-    # 読めない場所や形の崩れた問題は 500 にしない
-    found = progress_problem(request, problem)
+    # 読めない場所は 422 (例外の文は出さない). 形の誤りは握らず 500
+    found, path = progress_problem(request, problem)
     try:
-        progress = progress_of(request, found)
-    except (OSError, RuntimeError, *SHAPE_ERRORS) as error:
-        progress = {
-            "state": "none", "back": None,
-            "summary": f"書き出し先の様子を調べられません: {error}",
-        }
+        progress = progress_of(request, found, path)
+    except (OSError, RuntimeError) as error:
+        LOGGER.warning("書き出し先を調べられません", exc_info=error)
+        raise HTTPException(
+            422, "書き出し先を調べられません (権限と, 循環したリンクが無い"
+            "ことを確かめてください)"
+        ) from error
 
     return progress
 

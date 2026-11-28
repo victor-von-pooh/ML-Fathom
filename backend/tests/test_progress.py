@@ -9,6 +9,7 @@ import pytest
 from fastapi.testclient import TestClient
 from ml_quest import example_problem
 
+from ml_fathom import problems
 from ml_fathom.app import create_app
 from ml_fathom.store import SourceStore
 
@@ -17,6 +18,9 @@ TOKEN = "test-token"
 
 # 受け持ちの場所
 PART = ml_quest.PART
+
+# 問題の識別子 (12 桁の 16 進)
+NAME = "0123456789ab"
 
 
 @pytest.fixture
@@ -42,7 +46,7 @@ def client(tmp_path: Path) -> TestClient:
     return client
 
 
-def place(tmp_path: Path, name: str = "p") -> Path:
+def place(tmp_path: Path, name: str = NAME) -> Path:
     """
     ML-Pathfinder の置き場の, 問題のディレクトリを返す関数
 
@@ -50,7 +54,7 @@ def place(tmp_path: Path, name: str = "p") -> Path:
     ----------
     tmp_path: Path
         一時ディレクトリ
-    name: str = "p"
+    name: str = NAME
         識別子
 
     Returns
@@ -65,7 +69,7 @@ def place(tmp_path: Path, name: str = "p") -> Path:
 
 def save(
     tmp_path: Path, project: Optional[Path] = None,
-    dataset: Optional[Path] = None, data: bool = True, name: str = "p"
+    dataset: Optional[Path] = None, data: bool = True, name: str = NAME
 ) -> Path:
     """
     総菜の見本の問題の設定を置き場に保存する関数
@@ -80,7 +84,7 @@ def save(
         記録する書き出し先
     data: bool = True
         データを入れるか
-    name: str = "p"
+    name: str = NAME
         識別子
 
     Returns
@@ -146,7 +150,7 @@ def written(dataset: Path) -> None:
     (dataset / "dataset.yaml").write_text("version: 1\n", encoding="utf-8")
 
 
-def progress(client: TestClient, name: str = "p") -> dict[str, Any]:
+def progress(client: TestClient, name: str = NAME) -> dict[str, Any]:
     """
     GET /progress を呼び, 200 の本文を返す関数
 
@@ -154,7 +158,7 @@ def progress(client: TestClient, name: str = "p") -> dict[str, Any]:
     ----------
     client: TestClient
         クライアント
-    name: str = "p"
+    name: str = NAME
         識別子
 
     Returns
@@ -390,10 +394,11 @@ def test_single_file(client: TestClient, tmp_path: Path) -> None:
 
 @pytest.mark.parametrize("name", [
     "none", "..", ".", "a/b", "../p", "a\\b", "%00", "x" * 300,
+    "0123456789AB", "0123456789a", "0123456789abc",
 ])
 def test_not_found(client: TestClient, tmp_path: Path, name: str) -> None:
     """
-    問題が無いか形の違う識別子は 404 になることを確かめる関数
+    問題が無いか 12 桁の 16 進でない識別子は 404 になることを確かめる関数
 
     Parameters
     ----------
@@ -409,6 +414,7 @@ def test_not_found(client: TestClient, tmp_path: Path, name: str) -> None:
     None
     """
     save(tmp_path)
+    save(tmp_path, name="0123456789A")
     response = client.get("/api/progress", params={"problem": name})
     assert response.status_code == 404
     assert "見つかりません" in response.json()["detail"]
@@ -416,8 +422,9 @@ def test_not_found(client: TestClient, tmp_path: Path, name: str) -> None:
 
 def test_not_found_kinds(client: TestClient, tmp_path: Path) -> None:
     """
-    置き場が無い, 空の識別子, 設定が無いか読めない形のディレクトリは 404,
-    壊れたファイルは 422 になり, 500 にならないことを確かめる関数
+    置き場が無い, 空の識別子, 設定が無いか読めない形のディレクトリ, 外を指す
+    リンクは 404, 壊れたファイルは 422 になり, 500 にならないことを確かめる
+    関数
 
     Parameters
     ----------
@@ -431,38 +438,52 @@ def test_not_found_kinds(client: TestClient, tmp_path: Path) -> None:
     None
     """
     get = client.get
-    assert get("/api/progress", params={"problem": "p"}).status_code == 404
+    assert get("/api/progress", params={"problem": NAME}).status_code == 404
     assert get("/api/progress", params={"problem": ""}).status_code == 404
     assert get("/api/progress").status_code == 422
 
-    # 置き場の外を指すリンクの問題と, ファイルでないもの
+    # 置き場の外の問題を指すディレクトリのリンクと problem.yaml のリンク
     outside = tmp_path / "outside"
-    save(tmp_path, name="real")
-    (tmp_path / "pathfinder" / "problems" / "real").rename(outside)
+    save(tmp_path, name="aaaaaaaaaaaa")
     root = tmp_path / "pathfinder" / "problems"
-    (root / "link").symlink_to(outside, target_is_directory=True)
-    (root / "empty").mkdir()
-    (root / "dir" / "problem.yaml").mkdir(parents=True)
-    (root / "loop").mkdir()
-    (root / "loop" / "problem.yaml").symlink_to(root / "loop" / "problem.yaml")
-    for name in ("link", "empty", "dir", "loop"):
-        status = get("/api/progress", params={"problem": name}).status_code
+    (root / "aaaaaaaaaaaa").rename(outside)
+    (root / "bbbbbbbbbbbb").symlink_to(outside, target_is_directory=True)
+    (root / "cccccccccccc").mkdir()
+    (root / "cccccccccccc" / "problem.yaml").symlink_to(
+        outside / "problem.yaml"
+    )
+    (root / "dddddddddddd").mkdir()
+    (root / "eeeeeeeeeeee" / "problem.yaml").mkdir(parents=True)
+    (root / "ffffffffffff").mkdir()
+    (root / "ffffffffffff" / "problem.yaml").symlink_to(
+        root / "ffffffffffff" / "problem.yaml"
+    )
+    for name in ("b", "c", "d", "e", "f"):
+        status = get(
+            "/api/progress", params={"problem": name * 12}
+        ).status_code
         assert status == 404, name
 
     # 壊れた YAML と問題でないファイル
-    (root / "broken").mkdir()
-    (root / "broken" / "problem.yaml").write_text("a: [", encoding="utf-8")
-    (root / "other").mkdir()
-    (root / "other" / "problem.yaml").write_text("a: 1\n", encoding="utf-8")
-    for name in ("broken", "other"):
-        status = get("/api/progress", params={"problem": name}).status_code
+    (root / "111111111111").mkdir()
+    (root / "111111111111" / "problem.yaml").write_text(
+        "a: [", encoding="utf-8"
+    )
+    (root / "222222222222").mkdir()
+    (root / "222222222222" / "problem.yaml").write_text(
+        "a: 1\n", encoding="utf-8"
+    )
+    for name in ("1", "2"):
+        status = get(
+            "/api/progress", params={"problem": name * 12}
+        ).status_code
         assert status == 422, name
 
 
 def test_unreadable_places(client: TestClient, tmp_path: Path) -> None:
     """
-    FIFO, 権限の無い場所, 循環したリンク, 相対と空のパスでも 500 に
-    ならないことを確かめる関数
+    FIFO, 循環したリンク, 相対と空のパスで 500 にならず, 読めない場所は
+    422 になることを確かめる関数
 
     Parameters
     ----------
@@ -478,19 +499,30 @@ def test_unreadable_places(client: TestClient, tmp_path: Path) -> None:
     project = tmp_path / "proj"
     project.mkdir()
 
-    # 書き出し先が FIFO か循環したリンク
+    # 書き出し先が FIFO か, 先の無いリンク
     fifo = project / "fifo"
     os.mkfifo(fifo)
     save(tmp_path, project, fifo)
     assert progress(client)["state"] == "none"
-    loop = project / "loop"
-    loop.symlink_to(loop)
-    save(tmp_path, project, loop)
-    assert progress(client)["state"] in ("none", "blocked")
     link = project / "link"
     link.symlink_to(project / "elsewhere")
     save(tmp_path, project, link)
     assert progress(client)["state"] == "none"
+
+    # 循環したリンクは占有扱い. 解決が RuntimeError なら 422 (文に場所を出さない)
+    loop = project / "loop"
+    loop.symlink_to(loop)
+    save(tmp_path, project, loop)
+    assert progress(client)["state"] == "none"
+
+    def circular(*_: Any, **__: Any) -> Any:
+        raise RuntimeError(f"Symlink loop from {loop}")
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(problems, "project_place", circular)
+        response = client.get("/api/progress", params={"problem": NAME})
+    assert response.status_code == 422
+    assert str(loop) not in response.json()["detail"]
 
     # 相対と空の記録
     save(tmp_path, project, Path("relative/data"))
@@ -502,24 +534,119 @@ def test_unreadable_places(client: TestClient, tmp_path: Path) -> None:
     ml_quest.save_problem(problem, place(tmp_path))
     assert progress(client)["state"] == "blocked"
 
-    # 権限の無いディレクトリの下
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root は権限で止まらない")
+def test_permission(client: TestClient, tmp_path: Path) -> None:
+    """
+    権限の無い場所の下の書き出し先と, 読めない problem.yaml が 422 に
+    なることを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    project = tmp_path / "proj"
+    project.mkdir()
     closed = project / "closed"
     closed.mkdir()
-    save(tmp_path, project, closed / "data")
+    path = save(tmp_path, project, closed / "data") / "problem.yaml"
+    get = client.get
     closed.chmod(0)
     try:
-        assert progress(client)["state"] in ("none", "blocked")
+        status = get("/api/progress", params={"problem": NAME}).status_code
     finally:
         closed.chmod(0o700)
-
-    # problem.yaml が読めない
-    path = place(tmp_path) / "problem.yaml"
+    assert status == 422
     path.chmod(0)
     try:
-        if not os.access(path, os.R_OK):
-            status = client.get(
-                "/api/progress", params={"problem": "p"}
-            ).status_code
-            assert status == 422
+        status = get("/api/progress", params={"problem": NAME}).status_code
     finally:
         path.chmod(0o600)
+    assert status == 422
+
+
+def test_answer_of_other_problem(client: TestClient, tmp_path: Path) -> None:
+    """
+    別の問題の印は新しさ不明の done になり, 壊れた印のファイルを読むだけで
+    は退避しないことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    project = tmp_path / "proj"
+    project.mkdir()
+    dataset = project / "data"
+    save(tmp_path, project, dataset)
+    written(dataset)
+    store = SourceStore(tmp_path / "home")
+
+    # 版が違っても, 別の問題の印とは比べない
+    store.write_answer(key_of(dataset), str(tmp_path / "other"), "0" * 64)
+    body = progress(client)
+    assert body["state"] == "done" and "分かりません" in body["summary"]
+
+    # 壊れたファイルは空として扱い, 退避しない
+    store.answers_path.write_text("[", encoding="utf-8")
+    body = progress(client)
+    assert body["state"] == "done" and "分かりません" in body["summary"]
+    assert store.answers_path.read_text(encoding="utf-8") == "["
+    assert not store.answers_path.with_suffix(".bak").exists()
+
+
+def test_shape_errors_are_not_swallowed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    形の誤り (KeyError など) と版の計算の失敗を握らず 500 にすることを
+    確かめる関数
+
+    Parameters
+    ----------
+    tmp_path: Path
+        一時ディレクトリ
+    monkeypatch: pytest.MonkeyPatch
+        差し替え
+
+    Returns
+    ----------
+    None
+    """
+    app = create_app(
+        data_dir=tmp_path / "home", token=TOKEN, allowed_hosts=["testserver"]
+    )
+    client = TestClient(
+        app, headers={"x-fathom-token": TOKEN}, raise_server_exceptions=False
+    )
+    project = tmp_path / "proj"
+    project.mkdir()
+    dataset = project / "data"
+    save(tmp_path, project, dataset)
+    written(dataset)
+
+    def broken(_: dict[str, Any]) -> Any:
+        raise KeyError("x")
+
+    monkeypatch.setattr(problems.ml_quest, "stage_needs", broken)
+    assert client.get(
+        "/api/progress", params={"problem": NAME}
+    ).status_code == 500
+    monkeypatch.undo()
+    monkeypatch.setattr(problems.ml_quest, "answer_version", broken)
+    assert client.get(
+        "/api/progress", params={"problem": NAME}
+    ).status_code == 500

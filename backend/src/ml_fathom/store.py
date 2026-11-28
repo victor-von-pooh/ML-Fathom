@@ -329,13 +329,17 @@ class SourceStore:
         except OSError:
             pass
 
-    def read_answers(self) -> dict[str, dict[str, str]]:
+    def read_answers(
+        self, repair: bool = True
+    ) -> dict[str, dict[str, str]]:
         """
         書き出し先ごとの問題の場所と答えの版を読む関数
 
         Parameters
         ----------
-        None
+        repair: bool = True
+            壊れたファイルを .bak に退避するか (読むだけの経路は False で,
+            空として扱う)
 
         Returns
         ----------
@@ -356,10 +360,12 @@ class SourceStore:
         except FileNotFoundError:
             return {}
         except ValueError:
-            self.back_up(self.answers_path)
+            if repair:
+                self.back_up(self.answers_path)
             return {}
         if not isinstance(loaded, dict):
-            self.back_up(self.answers_path)
+            if repair:
+                self.back_up(self.answers_path)
             return {}
         answers: dict[str, dict[str, str]] = {}
         for key, item in loaded.items():
@@ -375,7 +381,9 @@ class SourceStore:
 
         return answers
 
-    def get_answer(self, dataset: str) -> Optional[dict[str, str]]:
+    def get_answer(
+        self, dataset: str, repair: bool = True
+    ) -> Optional[dict[str, str]]:
         """
         書き出し先の問題の場所と答えの版を返す関数
 
@@ -383,13 +391,15 @@ class SourceStore:
         ----------
         dataset: str
             書き出し先のパス (project.dataset の記録のまま)
+        repair: bool = True
+            壊れたファイルを .bak に退避するか (read_answers と同じ)
 
         Returns
         ----------
         answer: Optional[dict[str, str]]
             problem と answer_version (残していなければ None)
         """
-        answer = self.read_answers().get(dataset)
+        answer = self.read_answers(repair).get(dataset)
 
         return answer
 
