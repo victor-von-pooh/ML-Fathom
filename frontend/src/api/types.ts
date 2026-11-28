@@ -47,6 +47,15 @@ export interface ProblemList {
   error: string | null
 }
 
+/** 問題の単位のデータの分析の段階の進み (`GET /progress`) */
+export interface StageProgress {
+  state: 'skip' | 'blocked' | 'stale' | 'done' | 'none'
+  /** 短い文 (blocked は足りない物) */
+  summary: string
+  /** 戻る段階の鍵 (blocked と stale では problem. 他は null) */
+  back: string | null
+}
+
 /** 始めた問題の設定のプロジェクトの書き出し先と, その場所の様子 */
 export interface ProjectPlace {
   project: string | null

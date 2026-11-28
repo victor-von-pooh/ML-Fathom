@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { Listing, ProblemList, Source, StoredProblem } from './api/types'
+import type { Listing, ProblemList, Source, StageProgress, StoredProblem } from './api/types'
 import { ThemeProvider } from './lib/theme'
 import { useTheme } from './lib/themeContext'
 import { StageApp, type StageAppProps } from './StageApp'
@@ -58,7 +58,7 @@ const LISTING: Listing = { path: '/home/user', parent: null, home: '/home/user',
 
 /** API の頭 `/api/data` の下だけに答える fetch (他の場所を呼べば 404) */
 /** 始めた場所を差し替えると, 置き場の外の写しから始めた形になる */
-function stubApi(startedAt?: string) {
+function stubApi(startedAt?: string, progress?: StageProgress) {
   const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input)
     const method = init?.method ?? 'GET'
@@ -66,6 +66,7 @@ function stubApi(startedAt?: string) {
     const path = url.slice('/api/data'.length)
     if (path === '/sources' && method === 'GET') return Response.json(SOURCES)
     if (path === '/problems' && method === 'GET') return Response.json(PROBLEMS)
+    if (path.startsWith('/progress') && progress) return Response.json(progress)
     if (path.startsWith('/browse')) return Response.json(LISTING)
     if (path === '/problems/start' && method === 'POST') {
       const { path: problem } = JSON.parse(String(init?.body)) as { path: string }
@@ -209,6 +210,45 @@ describe('StageApp', () => {
     expect(JSON.parse(String(start?.[1]?.body))).toEqual({ path: PROBLEMS.problems[0]!.path })
     expect(onProjectChange).not.toHaveBeenCalled()
     expect(onProjectsChange).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    [
+      'データが入っていない',
+      'データが入っていません (問題の設定の段階の「手元のデータは」で入れてください)',
+    ],
+    [
+      '学習のプロジェクトの記録が無い',
+      'project の記録が無いので, 問題の設定の段階で学習のプロジェクトを作ってください',
+    ],
+  ])('前提が足りない (%s) とき, 文と問題の設定の段階へのボタンを出す', async (_name, summary) => {
+    const fetchMock = stubApi(undefined, { state: 'blocked', summary, back: 'problem' })
+    const onStageChange = vi.fn()
+    renderStage({ project: 'aaaaaaaaaaaa', onStageChange })
+    const card = await screen.findByRole('region', { name: '選んだ問題' })
+    expect(await within(card).findByText(summary)).toBeInTheDocument()
+    expect(
+      fetchMock.mock.calls.some(
+        ([input]) => String(input) === '/api/data/progress?problem=aaaaaaaaaaaa',
+      ),
+    ).toBe(true)
+    fireEvent.click(within(card).getByRole('button', { name: '問題の設定の段階へ' }))
+    expect(onStageChange).toHaveBeenCalledTimes(1)
+    expect(onStageChange).toHaveBeenCalledWith('problem')
+  })
+
+  it('単独 (onStageChange 無し) では文だけでボタンを出さず, 足りていれば何も出さない', async () => {
+    stubApi(undefined, { state: 'blocked', summary: '足りない物', back: 'problem' })
+    renderStage({ project: 'aaaaaaaaaaaa' })
+    const card = await screen.findByRole('region', { name: '選んだ問題' })
+    expect(await within(card).findByText('足りない物')).toBeInTheDocument()
+    expect(within(card).queryByRole('button', { name: '問題の設定の段階へ' })).toBeNull()
+    cleanup()
+    stubApi(undefined, { state: 'none', summary: 'まだ書き出していません', back: null })
+    renderStage({ project: 'aaaaaaaaaaaa', onStageChange: vi.fn() })
+    const again = await screen.findByRole('region', { name: '選んだ問題' })
+    await within(again).findByRole('button', { name: 'この問題から始める' })
+    expect(within(again).queryByRole('button', { name: '問題の設定の段階へ' })).toBeNull()
   })
 
   it('対話で別の問題から始めると, その識別子を知らせる', async () => {
