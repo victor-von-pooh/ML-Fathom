@@ -5,6 +5,7 @@ import { Link, useSearchParams } from 'react-router'
 import { ApiError, useApi } from '../../api/client'
 import type { ReactionCounts, ReactionsResult, ReactionsSummary, Source } from '../../api/types'
 import { tabPanelProps } from '../../components/common-utils'
+import { nextStepText, STAGE_NAMES, useStage } from '../../lib/stage'
 import {
   Button,
   Card,
@@ -217,6 +218,8 @@ function BiasPanel({ summary }: { summary: ReactionsSummary }) {
  */
 function ExportPanel({ sourceId }: { sourceId: string }) {
   const api = useApi()
+  const stage = useStage()
+  const { onStageChange, nextStage, onProgressChange } = stage
   const queryClient = useQueryClient()
   const place = useQuery({
     queryKey: ['project', sourceId],
@@ -225,6 +228,7 @@ function ExportPanel({ sourceId }: { sourceId: string }) {
   })
   const exporter = useMutation({
     mutationFn: (overwrite: boolean) => api.exportReactions(sourceId, overwrite),
+    onSuccess: () => onProgressChange(),
     onSettled: (_, error) => {
       // 書き出した後と, 他で書き出し先が変わった (409) ときは様子を読み直す
       if (!error || (error instanceof ApiError && error.status === 409)) {
@@ -285,6 +289,18 @@ function ExportPanel({ sourceId }: { sourceId: string }) {
           (骨組みが反応とみなす行 {formatNumber(done.reactions)}, 除く行{' '}
           {formatNumber(done.dropped)})
         </p>
+      )}
+      {done && (
+        <>
+          <p className="mt-2 text-xs text-ink-3">{nextStepText(stage)}</p>
+          {onStageChange && nextStage && (
+            <div className="mt-2">
+              <Button variant="primary" onClick={() => onStageChange(nextStage)}>
+                {STAGE_NAMES[nextStage]}の段階へ
+              </Button>
+            </div>
+          )}
+        </>
       )}
     </Card>
   )

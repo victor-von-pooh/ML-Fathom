@@ -5,6 +5,7 @@ import { ApiError, useApi } from '../../api/client'
 import type { Recipe } from '../../api/types'
 import { Button, ErrorBox, Spinner } from '../../components/common'
 import { anomalyOf, demandOf, priceOf, upliftOf } from '../../lib/recipe'
+import { nextStepText, STAGE_NAMES, useStage } from '../../lib/stage'
 import { AnomalyRows } from './AnomalyRows'
 import { DemandRows } from './DemandRows'
 import { ModelHintsView } from './ModelHintsView'
@@ -31,6 +32,8 @@ export function ProjectExport({
 }) {
   const api = useApi()
   const queryClient = useQueryClient()
+  const stage = useStage()
+  const { onStageChange, nextStage, onProgressChange } = stage
   const place = useQuery({
     queryKey: ['project', sourceId],
     queryFn: () => api.project(sourceId),
@@ -46,6 +49,8 @@ export function ProjectExport({
       void queryClient.invalidateQueries({ queryKey: ['recipe', sourceId] })
       void queryClient.invalidateQueries({ queryKey: ['project', sourceId] })
       onExported()
+      // 書き出した場所は後ろの段階の前提の物なので, 殻に進みを読み直してもらう
+      onProgressChange()
     },
     // 他で書き出し先が変わった (409) ら様子を読み直す
     onError: (error) => {
@@ -138,6 +143,14 @@ export function ProjectExport({
               price={donePrice !== null}
               demand={doneDemand !== null}
             />
+          )}
+          <p className="mt-2 text-xs text-ink-3">{nextStepText(stage)}</p>
+          {onStageChange && nextStage && (
+            <div className="mt-2">
+              <Button variant="primary" onClick={() => onStageChange(nextStage)}>
+                {STAGE_NAMES[nextStage]}の段階へ
+              </Button>
+            </div>
           )}
         </div>
       )}

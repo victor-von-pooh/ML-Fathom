@@ -1,5 +1,31 @@
 import { createContext, useContext } from 'react'
 
+/** 段階の鍵 (殻の段階の並びと同じ) */
+export type StageKey = 'problem' | 'data' | 'model' | 'train' | 'infer'
+
+/** 段階の名前 (殻の言葉の表の名前) */
+export const STAGE_NAMES: Record<StageKey, string> = {
+  problem: '問題の設定',
+  data: 'データの分析',
+  model: 'モデルの作成・選定',
+  train: '学習・評価',
+  infer: '推論',
+}
+
+/**
+ * 書き出した後の, 次にすることの文
+ *
+ * 殻の下で nextStage があれば次の段階の名前で, null なら後ろに要る段階が無いと書く.
+ * 単独では, 次の段階を名前で書く
+ */
+export function nextStepText(stage: Pick<StageValue, 'onStageChange' | 'nextStage'>): string {
+  if (stage.onStageChange === undefined) {
+    return '次にすること: モデルの作成・選定の段階でモデルを組み (要らない問題ではこの段階を飛ばし), 学習・評価の段階で学習します.'
+  }
+  if (!stage.nextStage) return '次にすること: 後ろに要る段階はありません.'
+  return `次にすること: ${STAGE_NAMES[stage.nextStage]}の段階へ進みます.`
+}
+
 /** 根の部品が受け取った, 殻とのやり取り (単独では選びを持たず, 知らせはどこにも届かない) */
 export interface StageValue {
   /** 殻で選んだ問題の設定の識別子 (null は選んでいない) */
@@ -8,12 +34,19 @@ export interface StageValue {
   onProjectChange: (project: string | null) => void
   /** 殻の下に載せたか (アプリの名前と明暗の切り替えを出さない) */
   embedded: boolean
+  /** 段階をまたいで移ってほしいときに呼ぶ (単独では無い) */
+  onStageChange?: (stage: StageKey) => void
+  /** 次の段階の行き先 (null は後ろに要る段階が無い. 単独では無い) */
+  nextStage?: StageKey | null
+  /** 段階の物が変わったときに呼ぶ (単独では何もしない) */
+  onProgressChange: () => void
 }
 
 export const StageContext = createContext<StageValue>({
   project: null,
   onProjectChange: () => {},
   embedded: false,
+  onProgressChange: () => {},
 })
 
 /** 根の部品が受け取った, 殻とのやり取りを使う */

@@ -4,6 +4,8 @@ import { afterEach, expect, test, vi } from 'vitest'
 
 import { api, ApiError } from '../../api/client'
 import type { GroupProblem, GroupSummary, Profile, Source } from '../../api/types'
+import type { StageValue } from '../../lib/stage'
+import { Shell } from '../../test/stage'
 import { GroupsTab } from './GroupsTab'
 
 afterEach(() => {
@@ -267,11 +269,13 @@ const CHECKED = {
   changes: ['群を作る列を spend, region に書き戻した'],
 }
 
-function renderLinked() {
+function renderLinked(shell: Partial<StageValue> = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
     <QueryClientProvider client={client}>
-      <GroupsTab source={LINKED} profile={PROFILE} />
+      <Shell {...shell}>
+        <GroupsTab source={LINKED} profile={PROFILE} />
+      </Shell>
     </QueryClientProvider>,
   )
 }
@@ -561,4 +565,51 @@ test('書き戻せない選び方は理由を出して押せず, 他で変わっ
   await waitFor(() => expect(write).toHaveBeenCalled())
   expect(await screen.findByText('問題が他で変わりました')).toBeInTheDocument()
   await waitFor(() => expect(check.mock.calls.length).toBeGreaterThan(calls))
+})
+
+test('書き出した後に次の段階へのボタンを出して進みを知らせ, 失敗では出さず知らせない', async () => {
+  vi.spyOn(api, 'groupProblem').mockResolvedValue(GROUP_PROBLEM)
+  vi.spyOn(window, 'confirm').mockReturnValue(true)
+  const exporter = vi
+    .spyOn(api, 'exportGroupProject')
+    .mockRejectedValueOnce(new ApiError(500, '書けません'))
+    .mockResolvedValue({
+      path: '/projects/group/data/customers.csv',
+      copied: true,
+      rows: 120,
+      columns: ['region', 'spend'],
+      id: 'member',
+    })
+  const onStageChange = vi.fn()
+  const onProgressChange = vi.fn()
+  renderLinked({ onStageChange, nextStage: 'model', onProgressChange })
+  const button = await screen.findByRole('button', { name: '学習のプロジェクトへ書き出す' })
+  expect(screen.queryByRole('button', { name: /の段階へ/ })).not.toBeInTheDocument()
+
+  fireEvent.click(button)
+  await waitFor(() => expect(exporter).toHaveBeenCalledTimes(1))
+  await screen.findByText(/書けません/)
+  expect(onProgressChange).not.toHaveBeenCalled()
+  expect(screen.queryByRole('button', { name: /の段階へ/ })).not.toBeInTheDocument()
+
+  fireEvent.click(button)
+  fireEvent.click(await screen.findByRole('button', { name: 'モデルの作成・選定の段階へ' }))
+  expect(onProgressChange).toHaveBeenCalledTimes(1)
+  expect(onStageChange).toHaveBeenCalledWith('model')
+})
+
+test('書き出した後は, nextStage が null ならボタンを出さない', async () => {
+  vi.spyOn(api, 'groupProblem').mockResolvedValue(GROUP_PROBLEM)
+  vi.spyOn(window, 'confirm').mockReturnValue(true)
+  vi.spyOn(api, 'exportGroupProject').mockResolvedValue({
+    path: '/projects/group/data/customers.csv',
+    copied: true,
+    rows: 120,
+    columns: ['region'],
+    id: null,
+  })
+  renderLinked({ onStageChange: () => {}, nextStage: null })
+  fireEvent.click(await screen.findByRole('button', { name: '学習のプロジェクトへ書き出す' }))
+  await screen.findByText(/学習のプロジェクトへ書き出しました/)
+  expect(screen.queryByRole('button', { name: /の段階へ/ })).not.toBeInTheDocument()
 })

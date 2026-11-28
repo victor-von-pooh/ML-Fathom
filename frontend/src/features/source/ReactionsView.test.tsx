@@ -3,8 +3,10 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { MemoryRouter } from 'react-router'
 import { afterEach, expect, test, vi } from 'vitest'
 
-import { api } from '../../api/client'
+import { api, ApiError } from '../../api/client'
 import type { ProjectPlace, ReactionsResult, ReactionsSummary, Source } from '../../api/types'
+import type { StageValue } from '../../lib/stage'
+import { Shell } from '../../test/stage'
 import { ReactionsView } from './ReactionsView'
 
 // グラフは描かず, 名前だけを出す (jsdom では canvas を描けないため)
@@ -88,7 +90,12 @@ const PLACE: ProjectPlace = {
   reason: null,
 }
 
-function renderView(summary: ReactionsSummary, tab = 'overview', place: ProjectPlace = PLACE) {
+function renderView(
+  summary: ReactionsSummary,
+  tab = 'overview',
+  place: ProjectPlace = PLACE,
+  shell: Partial<StageValue> = {},
+) {
   const result: ReactionsResult = {
     name: '総菜の推薦',
     path: '/problems/rank/problem.yaml',
@@ -111,7 +118,9 @@ function renderView(summary: ReactionsSummary, tab = 'overview', place: ProjectP
   return render(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[`/sources/s1?tab=${tab}`]}>
-        <ReactionsView source={source} />
+        <Shell {...shell}>
+          <ReactionsView source={source} />
+        </Shell>
       </MemoryRouter>
     </QueryClientProvider>,
   )
@@ -278,4 +287,76 @@ test('書き出し先がファイルでなければ, 理由を出して押せる
   expect(
     screen.queryByRole('button', { name: '学習のプロジェクトへ書き出す' }),
   ).not.toBeInTheDocument()
+})
+
+test('書き出した後に次の段階へのボタンを出し, 押すと nextStage で呼び, 進みを知らせる', async () => {
+  vi.spyOn(api, 'exportReactions').mockResolvedValue({
+    path: PLACE.dataset!,
+    copied: true,
+    reactions: 6,
+    dropped: 4,
+  })
+  vi.spyOn(window, 'confirm').mockReturnValue(true)
+  const onStageChange = vi.fn()
+  const onProgressChange = vi.fn()
+  renderView(summaryOf(), 'export', PLACE, { onStageChange, nextStage: 'model', onProgressChange })
+  fireEvent.click(await screen.findByRole('button', { name: '学習のプロジェクトへ書き出す' }))
+  expect(await screen.findByRole('status')).toBeInTheDocument()
+  expect(screen.getByText('次にすること: モデルの作成・選定の段階へ進みます.')).toBeInTheDocument()
+  expect(onProgressChange).toHaveBeenCalledTimes(1)
+  fireEvent.click(screen.getByRole('button', { name: 'モデルの作成・選定の段階へ' }))
+  expect(onStageChange).toHaveBeenCalledWith('model')
+})
+
+test('書き出す前と nextStage が null のときは次の段階へのボタンを出さず, 単独では文だけを出す', async () => {
+  vi.spyOn(api, 'exportReactions').mockResolvedValue({
+    path: PLACE.dataset!,
+    copied: true,
+    reactions: 6,
+    dropped: 4,
+  })
+  vi.spyOn(window, 'confirm').mockReturnValue(true)
+  const view = renderView(summaryOf(), 'export', PLACE, {
+    onStageChange: () => {},
+    nextStage: 'model',
+  })
+  await screen.findByRole('button', { name: '学習のプロジェクトへ書き出す' })
+  expect(screen.queryByRole('button', { name: /の段階へ/ })).not.toBeInTheDocument()
+  view.unmount()
+
+  renderView(summaryOf(), 'export', PLACE, { onStageChange: () => {}, nextStage: null })
+  fireEvent.click(await screen.findByRole('button', { name: '学習のプロジェクトへ書き出す' }))
+  expect(await screen.findByRole('status')).toBeInTheDocument()
+  // 文は残し, ボタンだけを出さない
+  expect(screen.getByText('次にすること: 後ろに要る段階はありません.')).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: /の段階へ/ })).not.toBeInTheDocument()
+})
+
+test('単独では書き出した後に, ボタンを出さずに次の段階を名前で書いた文だけを出す', async () => {
+  vi.spyOn(api, 'exportReactions').mockResolvedValue({
+    path: PLACE.dataset!,
+    copied: true,
+    reactions: 6,
+    dropped: 4,
+  })
+  vi.spyOn(window, 'confirm').mockReturnValue(true)
+  renderView(summaryOf(), 'export', PLACE, { embedded: false })
+  fireEvent.click(await screen.findByRole('button', { name: '学習のプロジェクトへ書き出す' }))
+  expect(await screen.findByText(/次にすること: モデルの作成・選定の段階/)).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: /の段階へ/ })).not.toBeInTheDocument()
+})
+
+test('書き出しに失敗したら, 進みを知らせず次の段階へのボタンも出さない', async () => {
+  vi.spyOn(api, 'exportReactions').mockRejectedValue(new ApiError(500, '書けません'))
+  vi.spyOn(window, 'confirm').mockReturnValue(true)
+  const onProgressChange = vi.fn()
+  renderView(summaryOf(), 'export', PLACE, {
+    onStageChange: () => {},
+    nextStage: 'model',
+    onProgressChange,
+  })
+  fireEvent.click(await screen.findByRole('button', { name: '学習のプロジェクトへ書き出す' }))
+  expect(await screen.findByRole('alert')).toBeInTheDocument()
+  expect(onProgressChange).not.toHaveBeenCalled()
+  expect(screen.queryByRole('button', { name: /の段階へ/ })).not.toBeInTheDocument()
 })

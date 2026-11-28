@@ -15,6 +15,7 @@ import type {
 } from '../../api/types'
 import { FolderField } from '../../components/FolderField'
 import { tabPanelProps } from '../../components/common-utils'
+import { nextStepText, STAGE_NAMES, useStage } from '../../lib/stage'
 import {
   Button,
   Card,
@@ -555,6 +556,8 @@ function ExportCard({
   }
   linked?: Linked
 }) {
+  const stage = useStage()
+  const { onStageChange, nextStage } = stage
   const result = mutation.data
   const written = result && 'changes' in result ? result : null
   const project = linked?.pairs.project
@@ -718,6 +721,18 @@ function ExportCard({
           <Link to="/datasets" className="text-xs text-accent-text underline">
             データセットの一覧へ
           </Link>
+          {written && (
+            <>
+              <p className="mt-2 text-xs text-ink-3">{nextStepText(stage)}</p>
+              {onStageChange && nextStage && (
+                <div className="mt-2">
+                  <Button variant="primary" onClick={() => onStageChange(nextStage)}>
+                    {STAGE_NAMES[nextStage]}の段階へ
+                  </Button>
+                </div>
+              )}
+            </>
+          )}
         </div>
       )}
     </Card>
@@ -1006,6 +1021,7 @@ function CaptureCloudsForm({ linked }: { linked?: Linked }) {
 function ProblemPairsView({ path }: { path: string }) {
   const api = useApi()
   const client = useQueryClient()
+  const { onProgressChange } = useStage()
   const pairs = useQuery({
     queryKey: ['problem-pairs', path],
     queryFn: () => api.problemPairs(path),
@@ -1022,6 +1038,8 @@ function ProblemPairsView({ path }: { path: string }) {
     onWritten: (result) => {
       setVersion(result.version)
       void client.invalidateQueries({ queryKey: ['problem-pairs', path] })
+      // 書き出した場所と答えは後ろの段階の前提の物なので, 殻に進みを読み直してもらう
+      onProgressChange()
     },
   }
   return (
