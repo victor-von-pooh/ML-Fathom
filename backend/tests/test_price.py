@@ -455,6 +455,58 @@ def test_start_handoff(
     assert saved["split"]["method"] == "stratified"
 
 
+def test_describe_excludes_unused(
+    client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    値段を変える判断の問題から始めたデータの値段を変えた記録の要約は,
+    予測に使う列に選ばなかった列 (売れた後に決まる列) を値段と関わる列に
+    出さず, excluded に挙げることを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+    monkeypatch: pytest.MonkeyPatch
+        差し替え
+
+    Returns
+    ----------
+    None
+    """
+    # 問題から始める前は, 売れた後に決まる leftover も関わりの列に出る
+    file = write_sales(tmp_path / "raw")
+    request = {"price": "price", "units": "units", "cost": "unit_cost",
+               "product": "product_id", "id": "record_id"}
+    sid = client.post("/api/sources", json={"path": str(file)}).json()["id"]
+    before = client.post(f"/api/sources/{sid}/price", json=request).json()
+    assert "leftover" in [item["column"] for item in before["confounding"]]
+    assert before["excluded"] == []
+
+    # 予測に使う列に leftover を選ばない値段を変える判断の問題から始める
+    started = start_with(client, tmp_path, monkeypatch, file, price_recipe())
+    assert started.status_code == 201
+    started_id = started.json()["source"]["id"]
+    path = tmp_path / "problem" / "problem.yaml"
+    problem = yaml.safe_load(path.read_text("utf-8"))
+    problem["information"]["columns"] = COLUMNS
+    problem["ml"]["parts"][0]["price"] = {
+        "price": "price", "units": "units", "cost": "unit_cost",
+        "product": "product_id", "id": "record_id",
+        "columns": ["category", "weekday"],
+    }
+    path.write_text(yaml.safe_dump(problem, allow_unicode=True), "utf-8")
+    after = client.post(f"/api/sources/{started_id}/price", json=request)
+    assert after.status_code == 200, after.text
+    summary = after.json()
+    columns = [item["column"] for item in summary["confounding"]]
+    assert "leftover" not in columns
+    assert {"category", "weekday"} <= set(columns)
+    assert summary["excluded"] == ["leftover"]
+
+
 @pytest.mark.parametrize("key", ["target", "price", "cost", "product", "id"])
 def test_start_missing_column(
     client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,

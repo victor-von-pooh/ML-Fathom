@@ -344,7 +344,12 @@ function GuardPanel({ guard }: { guard: NonNullable<TrajectorySummary['guard']> 
             <tbody>
               {guard.reasons.map((item) => (
                 <tr key={item.reason} className="border-t border-line">
-                  <td className="py-1 break-words">{item.reason}</td>
+                  <td className="py-1 break-words">
+                    {item.reason}
+                    {item.example !== item.reason && (
+                      <span className="block text-xs text-ink-3">例: {item.example}</span>
+                    )}
+                  </td>
                   <td className="tabular-nums pl-3 text-right font-mono">
                     {formatNumber(item.count)}
                   </td>

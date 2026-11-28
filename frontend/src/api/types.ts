@@ -535,6 +535,8 @@ export interface PriceSummary {
   } | null
   /** 値段と他の列の関わり (強さの大きい順) */
   confounding: { column: string; type: string; strength: number | null }[]
+  /** 関わりの列から除いた列 (値段を変える判断の問題で予測に使う列に選ばなかった列) */
+  excluded: string[]
   findings: Finding[]
 }
 
@@ -1052,7 +1054,11 @@ export interface TrajectorySummary {
   actions: TrajectoryElement[]
   guard: {
     results: Record<string, number>
-    reasons: { reason: string; count: number }[]
+    /**
+     * 守りが働いた理由の型ごとの行の数 (多い順). reason は観測や行動の値と例外の文を除いた型
+     * (例: 観測の要素 0 が範囲の外) で, example はその型の最初の理由の文 (値を含む)
+     */
+    reasons: { reason: string; count: number; example: string }[]
   } | null
   /** 確率の列の空の数, 範囲 (0 より大きく 1 以下) の外の数と, 範囲の中の値の要約 */
   action_prob: (TrajectoryStats & { missing: number; out_of_range: number }) | null

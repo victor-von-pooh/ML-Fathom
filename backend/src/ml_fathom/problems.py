@@ -42,7 +42,6 @@ from ml_fathom.places import (
     pinned_parent,
     same_parent,
 )
-from ml_fathom.price import PRICE_KINDS
 from ml_fathom.reactions import (
     REACTIONS_KIND,
     copy_file,
@@ -57,6 +56,11 @@ from ml_fathom.uplift import UPLIFT_KINDS
 
 # 頭なしの router (頭は mount する側が決める)
 router = APIRouter()
+
+# 値段を変えた記録の要約を求め, 値段を変える判断の問題の設定から始められる
+# データの種類 (ML-EDA の describe_price と値段を変える判断が読むもの. 日時
+# の列を見つけた表も中身は表なので timeseries も)
+PRICE_KINDS = ("table", "timeseries")
 
 # 問題の設定のファイルを読めないときの例外
 READ_ERRORS = (OSError, ValueError, yaml.YAMLError)

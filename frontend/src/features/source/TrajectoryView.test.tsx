@@ -81,7 +81,9 @@ function summaryOf(overrides: Partial<TrajectorySummary> = {}): TrajectorySummar
     ],
     guard: {
       results: { ok: 6, stop: 2 },
-      reasons: [{ reason: '観測の要素 0 が範囲の外 (3)', count: 2 }],
+      reasons: [
+        { reason: '観測の要素 0 が範囲の外', count: 2, example: '観測の要素 0 が範囲の外 (3)' },
+      ],
     },
     action_prob: null,
     per_episode: [
@@ -151,9 +153,10 @@ test('観測と行動に要素ごとの欠けと nan を分けて出し, 整数�
   expect(within(observations).getByRole('row', { name: /obs_0/ })).toHaveTextContent('number01')
 })
 
-test('守りの理由ごとの数を並べる', async () => {
+test('守りの理由の型ごとの数を並べ, 値を含む例も出す', async () => {
   renderView(summaryOf(), 'guard')
-  expect(await screen.findByText('観測の要素 0 が範囲の外 (3)')).toBeInTheDocument()
+  expect(await screen.findByText('観測の要素 0 が範囲の外')).toBeInTheDocument()
+  expect(screen.getByText('例: 観測の要素 0 が範囲の外 (3)')).toBeInTheDocument()
   expect(screen.getByRole('img', { name: '守りの結果ごとの行の数' })).toBeInTheDocument()
 })
 
