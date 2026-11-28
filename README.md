@@ -103,6 +103,8 @@ make check          # lint, 型検査, テスト
 cd frontend && pnpm e2e   # 画面の通しのテスト
 ```
 
+`make dev-frontend` の画面のサーバーは `/api` を Host を変えずに転送する (`frontend/vite.config.ts` の `changeOrigin: false`). バックエンドは Origin と Host が違う書き込みを断るので, Host を転送先に変えると画面からの書き込みが全て 403 になる.
+
 README の画面の例は, 画面の通しのテストの見本で起動したアプリを撮って作る (`cd frontend && pnpm build && bash e2e/serve.sh` の後, 別の端末で `cd frontend && node e2e/shots.mts`. 1600x900 の PNG を `docs/images/` に書く).
 
 | ディレクトリ | 内容 |
