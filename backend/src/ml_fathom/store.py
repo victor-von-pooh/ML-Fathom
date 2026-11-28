@@ -11,6 +11,9 @@ import yaml
 # 登録したデータの一覧のファイル
 SOURCES_FILE = "sources.json"
 
+# 書き出し先ごとの問題の答えの版のファイル
+ANSWERS_FILE = "answer_versions.json"
+
 # 書き出すデータセットの名前に使える文字
 NAME_PATTERN = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}$")
 
@@ -288,6 +291,155 @@ class SourceStore:
                 encoding="utf-8"
             )
             temporary.replace(path)
+
+    @property
+    def answers_path(self) -> Path:
+        """
+        書き出し先ごとの問題の答えの版のファイルの場所を返す関数
+
+        Parameters
+        ----------
+        None
+
+        Returns
+        ----------
+        path: Path
+            answer_versions.json の場所
+        """
+        path = self.home / ANSWERS_FILE
+
+        return path
+
+    @staticmethod
+    def back_up(path: Path) -> None:
+        """
+        壊れたファイルを .bak に退避する関数
+
+        Parameters
+        ----------
+        path: Path
+            壊れたファイル
+
+        Returns
+        ----------
+        None
+        """
+        try:
+            path.replace(path.with_suffix(".bak"))
+        except OSError:
+            pass
+
+    def read_answers(self) -> dict[str, dict[str, str]]:
+        """
+        書き出し先ごとの問題の場所と答えの版を読む関数
+
+        Parameters
+        ----------
+        None
+
+        Returns
+        ----------
+        answers: dict[str, dict[str, str]]
+            書き出し先のパスから, problem (問題の場所) と answer_version
+            (答えの版) の記録へ (無い, 壊れている, 形の違う項目は含めない)
+
+        Raises
+        ----------
+        OSError
+            ファイルがあるのに読めない場合 (他の記録を消さないため)
+        """
+        # 古い置き場にはファイルが無いので空. 壊れたファイルは, 次の書き込み
+        # で他の書き出し先の記録を失わないように .bak に退避して空として
+        # 扱う. 読めないだけの場合 (権限など) は上書きしないよう例外にする
+        try:
+            loaded = json.loads(self.answers_path.read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            return {}
+        except ValueError:
+            self.back_up(self.answers_path)
+            return {}
+        if not isinstance(loaded, dict):
+            self.back_up(self.answers_path)
+            return {}
+        answers: dict[str, dict[str, str]] = {}
+        for key, item in loaded.items():
+            if (
+                isinstance(item, dict)
+                and isinstance(item.get("problem"), str)
+                and isinstance(item.get("answer_version"), str)
+            ):
+                answers[key] = {
+                    "problem": item["problem"],
+                    "answer_version": item["answer_version"],
+                }
+
+        return answers
+
+    def get_answer(self, dataset: str) -> Optional[dict[str, str]]:
+        """
+        書き出し先の問題の場所と答えの版を返す関数
+
+        Parameters
+        ----------
+        dataset: str
+            書き出し先のパス (project.dataset の記録のまま)
+
+        Returns
+        ----------
+        answer: Optional[dict[str, str]]
+            problem と answer_version (残していなければ None)
+        """
+        answer = self.read_answers().get(dataset)
+
+        return answer
+
+    def write_answer(
+        self, dataset: str, problem: str, version: Optional[str],
+        only_existing: bool = False
+    ) -> bool:
+        """
+        書き出し先の問題の場所と答えの版を残す関数
+
+        Parameters
+        ----------
+        dataset: str
+            書き出し先のパス (project.dataset の記録のまま)
+        problem: str
+            問題の設定 (problem.yaml) の場所
+        version: Optional[str]
+            答えの版 (求められなければ None. 残していた記録を消す)
+        only_existing: bool = False
+            True なら, 同じ問題の記録が既にあるときだけ残し直す (書き戻し
+            で, 書き出していないデータセットに版を付けないため)
+
+        Returns
+        ----------
+        written: bool
+            残したか
+        """
+        # 書きかけを読まないように一時ファイルから置き換え
+        with self.lock:
+            answers = self.read_answers()
+            found = answers.get(dataset)
+            if only_existing and (
+                found is None or found["problem"] != problem
+            ):
+                return False
+            if version is None:
+                answers.pop(dataset, None)
+            else:
+                answers[dataset] = {
+                    "problem": problem, "answer_version": version
+                }
+            self.home.mkdir(parents=True, exist_ok=True)
+            temporary = self.answers_path.with_suffix(".tmp")
+            temporary.write_text(
+                json.dumps(answers, ensure_ascii=False, indent=2),
+                encoding="utf-8"
+            )
+            temporary.replace(self.answers_path)
+
+        return version is not None
 
     def dataset_dir(self, name: str) -> Path:
         """

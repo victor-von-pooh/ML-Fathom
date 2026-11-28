@@ -52,6 +52,7 @@ from ml_fathom.reactions import (
     rank_answers,
     read_reactions,
 )
+from ml_fathom.store import SourceStore
 from ml_fathom.uplift import UPLIFT_KINDS
 
 # 頭なしの router (頭は mount する側が決める)
@@ -1475,13 +1476,17 @@ def pair_call(
 
 
 @router.post("/problems/pairs/export")
-def export_problem_pairs(body: PairsExport) -> dict[str, Any]:
+def export_problem_pairs(
+    request: Request, body: PairsExport
+) -> dict[str, Any]:
     """
     ファイルの組を問題の設定のプロジェクトの書き出し先に書き出し, 書き出し
     の設定を問題の設定に書き戻す関数
 
     Parameters
     ----------
+    request: Request
+        リクエスト
     body: PairsExport
         問題の設定の場所, 確かめたときの中身の印, 書き出しの設定 (中身の
         手順も含む), 置き換えるか, 外を指すリンクの先も写すか
@@ -1550,6 +1555,9 @@ def export_problem_pairs(body: PairsExport) -> dict[str, Any]:
         raise HTTPException(409, str(error)) from error
     except Exception as error:  # noqa: BLE001 (壊れたファイルも理由を返す)
         raise HTTPException(422, export_message(error)) from error
+
+    # 書き出した答えの版は, 書き戻せなくても残す (データセットは書き出し済み)
+    remember_answers(get_store(request), updated, path)
 
     # 保存の直前にも変わっていないこと (変わっていれば書き戻さない)
     if version_of(path) != body.version:
@@ -1679,7 +1687,9 @@ def write_problem(
         raise HTTPException(
             422, f"問題に書き戻せません: {error}"
         ) from error
-    get_store(request).write_recipe(source_id, recipe)
+    store = get_store(request)
+    remember_answers(store, updated, path, only_existing=True)
+    store.write_recipe(source_id, recipe)
     result = {"changes": changes, "recipe": recipe, "path": str(path)}
 
     return result
@@ -1710,6 +1720,73 @@ def project_record(problem: dict[str, Any]) -> Optional[dict[str, str]]:
         } or None
 
     return record
+
+
+def answer_key(record: Optional[dict[str, str]]) -> str:
+    """
+    問題の答えの版を残す鍵 (書き出し先の解決済みの場所) を返す関数
+
+    Parameters
+    ----------
+    record: Optional[dict[str, str]]
+        問題の設定のプロジェクトの記録
+
+    Returns
+    ----------
+    key: str
+        export_place が確かめた書き出し先の, 親を解決した場所
+
+    Raises
+    ----------
+    HTTPException
+        export_place の誤り
+    """
+    # 書き出し先そのものがリンクでも, 名前は解決しない (書き出しと同じ場所)
+    target = export_place(record)
+    key = str(target.parent.resolve() / target.name)
+
+    return key
+
+
+def remember_answers(
+    store: SourceStore, problem: dict[str, Any], path: Path,
+    only_existing: bool = False
+) -> None:
+    """
+    書き出し先に, 問題の場所と今の答えの版を残す関数
+
+    版は ML-Quest の answer_version で求める. 求められない問題は残していた
+    記録も消す (古い版を今の版のように見せないため)
+
+    Parameters
+    ----------
+    store: SourceStore
+        アプリの置き場
+    problem: dict[str, Any]
+        書き出しに使った (書き戻した後の) 問題の設定
+    path: Path
+        問題の設定 (problem.yaml) の場所
+    only_existing: bool = False
+        書き戻しの後の残し直し (記録がある書き出し先だけ)
+
+    Returns
+    ----------
+    None
+    """
+    # 鍵は export_place が確かめた書き出し先 (記録が無い問題は残す先が無い)
+    try:
+        dataset = answer_key(project_record(problem))
+    except HTTPException:
+        return
+    try:
+        version: Optional[str] = ml_quest.answer_version(problem)
+    except (ValueError, KeyError, TypeError, AttributeError):
+        version = None
+    try:
+        store.write_answer(dataset, str(path), version, only_existing)
+    except OSError:
+        # 書き出しは済んでいる. 残せなければ印が無い扱い (他の記録は消さない)
+        return
 
 
 def modified_at(path: Path) -> Optional[str]:
@@ -2119,7 +2196,7 @@ def export_project(
     # 手順の引数の上限と, 書き出し先と, 置き換えてよいか (確かめと書き出し
     # の間に変わらないように, 書き出しと同じ鍵の中で確かめる)
     check_recipe_limits(body.recipe)
-    source, _, problem = linked_problem(request, source_id)
+    source, path, problem = linked_problem(request, source_id)
     require_recipe(problem)
     record = project_record(problem)
     data = load_source(source)
@@ -2157,6 +2234,7 @@ def export_project(
     store = get_store(request)
     store.write_recipe(source_id, ml_eda.load_recipe(body.recipe))
     store.update(source_id, {"project_dataset": str(target)})
+    remember_answers(store, problem, path)
     result = {
         "path": str(target), "info": to_json(info), "hints": hints,
     }
@@ -2333,7 +2411,7 @@ def export_reactions(
         指定せずにファイルがある場合は 409
     """
     # 骨組みが読めること (列, 時刻) を写す前に確かめる
-    source, _, problem = linked_rank(request, source_id)
+    source, path, problem = linked_rank(request, source_id)
     record = project_record(problem)
     data_path = Path(source["path"])
     summary = describe(
@@ -2343,6 +2421,7 @@ def export_reactions(
     target, copied = copy_to_project(
         record, data_path, body.overwrite, "反応の表"
     )
+    remember_answers(get_store(request), problem, path)
     result = {
         "path": str(target), "copied": copied,
         "reactions": summary["reactions"],
@@ -2578,6 +2657,7 @@ def write_group_problem(
         raise HTTPException(
             422, f"問題に書き戻せません: {error}"
         ) from error
+    remember_answers(get_store(request), updated, path, only_existing=True)
     result = {
         "changes": trial["changes"], "group": group_answers(updated),
         "path": str(path), "version": version_of(path),
@@ -2622,7 +2702,7 @@ def export_group_project(
         指定せずにファイルがある場合は 409
     """
     # 骨組みが読めること (今の問題の設定の答えの列) を写す前に確かめる
-    source, _, problem = linked_group(request, source_id)
+    source, path, problem = linked_group(request, source_id)
     data = load_source(source)
     answers = group_answers(problem)
     check_group_columns(data, answers)
@@ -2634,6 +2714,7 @@ def export_group_project(
         project_record(problem), Path(source["path"]), body.overwrite,
         "群分けの表"
     )
+    remember_answers(get_store(request), problem, path)
     result = {
         "path": str(target), "copied": copied, "rows": len(data.frame),
         "columns": answers["columns"], "id": answers["id"],

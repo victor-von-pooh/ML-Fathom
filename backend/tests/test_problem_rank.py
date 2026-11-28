@@ -14,6 +14,7 @@ from fastapi.testclient import TestClient
 from ml_quest import example_problem
 
 from ml_fathom.app import create_app
+from ml_fathom.store import SourceStore
 
 # テストで使うトークン
 TOKEN = "test-token"
@@ -321,6 +322,17 @@ def test_rank_start_and_export(client: TestClient, tmp_path: Path) -> None:
     frame, notes = read(target, skeleton_config(project))
     assert len(frame) == summary["reactions"] and len(notes) == 2
     assert list(frame.columns) == ["user", "item", "time"]
+
+    # 書き出し先に問題の場所と答えの版が残る
+    store = SourceStore(tmp_path / "home")
+    assert store.get_answer(
+        str(target.parent.resolve() / target.name)
+    ) == {
+        "problem": str(path / "problem.yaml"),
+        "answer_version": ml_quest.answer_version(
+            ml_quest.load_problem(path / "problem.yaml")
+        ),
+    }
 
     # 書き出し先が無ければ, 確かめずに置く
     target.unlink()

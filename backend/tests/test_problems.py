@@ -12,6 +12,7 @@ from ml_quest import example_problem
 
 from ml_fathom import problems
 from ml_fathom.app import create_app
+from ml_fathom.store import SourceStore
 
 # テストで使うトークン
 TOKEN = "test-token"
@@ -947,3 +948,129 @@ def test_write_keeps_project(client: TestClient, tmp_path: Path) -> None:
     assert written.status_code == 200
     saved = yaml.safe_load((path / "problem.yaml").read_text("utf-8"))
     assert saved["project"]["dataset"] == str(tmp_path / "proj" / "data")
+
+
+def test_answer_version_follows_choices(
+    client: TestClient, tmp_path: Path
+) -> None:
+    """
+    選ぶ問いの答え (分かる列に移す) で答えが変わる書き戻しの後に, 書き出し先
+    の答えの版を残し直すことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # 落とすと選んで書き戻し, 書き出して版を残す
+    path = write_problem(tmp_path)
+    project = tmp_path / "proj"
+    project.mkdir()
+    dataset = project / "data" / "dataset"
+    with_project(path, project, dataset)
+    source = client.post(
+        "/api/problems/start", json={"path": str(path)}
+    ).json()["source"]
+    url = f"/api/sources/{source['id']}"
+    recipe = without_drop(client.get(f"{url}/recipe").json())
+    for step in recipe["steps"]:
+        if step["op"] == "lag":
+            step["lags"] = [1]
+    assert client.post(f"{url}/problem/write", json={
+        "recipe": recipe, "choices": {"customers": "drop"},
+        "version": current(path),
+    }).status_code == 200
+    assert client.post(
+        f"{url}/export_project", json={"recipe": recipe}
+    ).status_code == 200
+    store = SourceStore(tmp_path / "home")
+    key = str(dataset.parent.resolve() / dataset.name)
+    file = path / "problem.yaml"
+    first = ml_quest.answer_version(ml_quest.load_problem(file))
+    assert store.get_answer(key) == {
+        "problem": str(file), "answer_version": first,
+    }
+
+    # 分かる列に移すと答えが変わり, 残した版も替わる
+    assert client.post(f"{url}/problem/write", json={
+        "recipe": recipe, "choices": {"customers": "known"},
+        "version": current(path),
+    }).status_code == 200
+    second = ml_quest.answer_version(ml_quest.load_problem(file))
+    assert second != first
+    stored = store.get_answer(key)
+    assert stored is not None and stored["answer_version"] == second
+
+
+def test_answer_records(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    答えの版の記録が, 別の問題の記録を消さず, 版が求められなければ消し,
+    読めないファイルでは他の記録を消さずに書き出しを止めないことを確かめる
+    関数
+
+    Parameters
+    ----------
+    tmp_path: Path
+        一時ディレクトリ
+    monkeypatch: pytest.MonkeyPatch
+        版の計算と保存の差し替え
+
+    Returns
+    ----------
+    None
+    """
+    store = SourceStore(tmp_path / "home")
+    project = tmp_path / "proj"
+    project.mkdir()
+    dataset = project / "out"
+    problem = {"project": {"path": str(project), "dataset": str(dataset)}}
+    key = str(dataset.parent.resolve() / dataset.name)
+    other = tmp_path / "other" / "problem.yaml"
+    mine = tmp_path / "mine" / "problem.yaml"
+
+    # 別の問題の記録のある書き出し先は, 書き戻しでは残し直さない
+    store.write_answer(key, str(other), "a" * 64)
+    problems.remember_answers(store, problem, mine, only_existing=True)
+    assert store.get_answer(key) == {
+        "problem": str(other), "answer_version": "a" * 64,
+    }
+
+    # 版が求められない問題は, 残っていた記録を消す
+    def broken(_: dict[str, Any]) -> str:
+        raise ValueError("版 3")
+
+    monkeypatch.setattr(problems.ml_quest, "answer_version", broken)
+    problems.remember_answers(store, problem, other)
+    assert store.get_answer(key) is None
+    monkeypatch.undo()
+
+    # 読めないファイル (ここではディレクトリ) は上書きせず, 例外も出さない
+    ledger = store.answers_path
+    ledger.unlink(missing_ok=True)
+    ledger.mkdir()
+    problems.remember_answers(store, problem, mine)
+    assert ledger.is_dir()
+    ledger.rmdir()
+
+    # 書き込めなくても例外を出さない
+    def refuse(*_: Any, **__: Any) -> bool:
+        raise OSError("書けない")
+
+    monkeypatch.setattr(store, "write_answer", refuse)
+    problems.remember_answers(store, problem, mine)
+    monkeypatch.undo()
+
+    # 壊れたファイルと, 形の違うファイルは .bak に退避して空
+    for text in ("{壊れた", "[1]"):
+        ledger.write_text(text, "utf-8")
+        assert store.read_answers() == {}
+        assert ledger.with_suffix(".bak").read_text("utf-8") == text
+        assert not ledger.exists()

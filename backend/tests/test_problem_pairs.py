@@ -12,7 +12,9 @@ from fastapi.testclient import TestClient
 from ml_eda.synthetic import write_image_masks, write_shape_captures
 from ml_quest import example_problem
 
+from ml_fathom import problems
 from ml_fathom.app import create_app
+from ml_fathom.store import SourceStore
 
 # テストで使うトークン
 TOKEN = "test-token"
@@ -236,6 +238,15 @@ def test_start_and_export(
     saved = ml_quest.load_problem(path)
     assert saved["data"]["export"]["split"]["valid"] == 0.25
     assert ml_quest.handoff(saved)["data"]["split"] == "random"
+
+    # 書き出し先に, 書き戻した後の答えの版が残る
+    store = SourceStore(tmp_path / "home")
+    assert store.get_answer(
+        str(target.parent.resolve() / target.name)
+    ) == {
+        "problem": str(path / "problem.yaml"),
+        "answer_version": ml_quest.answer_version(saved),
+    }
 
     # 書き戻した問題の設定から ML-Quest が書き出す骨組みは, このデータ
     # セットを読む
@@ -589,3 +600,60 @@ def test_without_project_and_column(
                           params={"path": str(column)})
     assert response.status_code == 422
     assert "列の予測" in response.json()["detail"]
+
+
+@pytest.mark.parametrize("failure", ["changed", "unsaved"])
+def test_export_remembers_answers_when_not_saved(
+    client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+    failure: str
+) -> None:
+    """
+    書き出した後に問題へ書き戻せなくても (他で変わった 409, 保存できない
+    422), 書き出し先に答えの版を残すことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+    monkeypatch: pytest.MonkeyPatch
+        書き戻しの失敗の差し替え
+    failure: str
+        失敗の形 (保存の直前に変わった, 保存できない)
+
+    Returns
+    ----------
+    None
+    """
+    path = write_kind_problem(tmp_path, "mask")
+    draft = client.get(
+        "/api/problems/pairs", params={"path": str(path)}
+    ).json()
+    if failure == "changed":
+        call = problems.pair_call
+
+        def changed(*args: Any, **kwargs: Any) -> Any:
+            # 書き出した後に, 問題が他で変わったことにする
+            info = call(*args, **kwargs)
+            monkeypatch.setattr(problems, "version_of", lambda _: "other")
+            return info
+
+        monkeypatch.setattr(problems, "pair_call", changed)
+    else:
+        def refuse(*_: Any, **__: Any) -> None:
+            raise OSError("読み取り専用")
+
+        monkeypatch.setattr(problems.ml_quest, "save_problem", refuse)
+    response = client.post(
+        "/api/problems/pairs/export", json=export_body(path, draft)
+    )
+    assert response.status_code == (409 if failure == "changed" else 422)
+    target = tmp_path / "project" / "outputs" / "dataset"
+    assert (target / "dataset.yaml").is_file()
+    stored = SourceStore(tmp_path / "home").get_answer(
+        str(target.parent.resolve() / target.name)
+    )
+    assert stored is not None and stored["problem"] == str(
+        path / "problem.yaml"
+    )
