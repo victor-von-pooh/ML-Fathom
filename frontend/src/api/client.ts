@@ -32,6 +32,7 @@ import type {
   ProblemPairsResult,
   ProblemStarted,
   ProblemWritten,
+  StageProgress,
   PairSettings,
   ProjectPlace,
   PriceRequest,
@@ -177,6 +178,8 @@ export function createApi(base: string) {
     exportCaptureClouds: (body: CaptureCloudExport) =>
       request<PairExportResult>(`${base}/datasets/capture_clouds`, json('POST', body)),
     problems: () => request<ProblemList>(`${base}/problems`),
+    progress: (problem: string) =>
+      request<StageProgress>(`${base}/progress?problem=${encodeURIComponent(problem)}`),
     project: (id: string) => request<ProjectPlace>(`${base}/sources/${id}/project`),
     exportProject: (id: string, recipe: Recipe, overwrite: boolean) =>
       request<ExportResult>(

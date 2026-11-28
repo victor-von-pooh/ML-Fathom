@@ -8,7 +8,7 @@ import type { ProblemStarted, Source } from '../../api/types'
 import { clearDraft } from '../../lib/drafts'
 import { Button, Card, EmptyState, ErrorBox, PageHeader, Spinner } from '../../components/common'
 import { KIND_LABELS } from '../../lib/format'
-import { problemIdOf, useStage } from '../../lib/stage'
+import { problemIdOf, isStageKey, STAGE_NAMES, useStage } from '../../lib/stage'
 import { AddSourceDialog } from './AddSourceDialog'
 import { useStartFromProblem } from './useStartFromProblem'
 
@@ -26,6 +26,16 @@ function ProjectProblem({
   const api = useApi()
   const problems = useQuery({ queryKey: ['problems'], queryFn: api.problems })
   const start = useStartFromProblem({ onAdded })
+  const { onStageChange } = useStage()
+  // 前提が足りないかは進みの API の blocked と同じ (読めなければ出さない)
+  const progress = useQuery({
+    queryKey: ['progress', project],
+    queryFn: () => api.progress(project),
+    retry: false,
+  })
+  const blocked = progress.data?.state === 'blocked' ? progress.data : null
+  // 戻り先は API の back (段階の鍵でなければボタンを出さない)
+  const back = blocked && isStageKey(blocked.back) ? blocked.back : null
   const item = problems.data?.problems.find((entry) => problemIdOf(entry.path) === project)
   return (
     <Card title="選んだ問題" className="mb-4">
@@ -46,7 +56,7 @@ function ProjectProblem({
             <div className="truncate font-mono text-xs text-ink-3" title={item.path}>
               {item.path}
             </div>
-            {item.reason && <p className="text-sm text-warning-text">{item.reason}</p>}
+            {item.reason && !blocked && <p className="text-sm text-warning-text">{item.reason}</p>}
           </div>
           {item.startable && (
             <Button
@@ -56,6 +66,18 @@ function ProjectProblem({
             >
               {start.isPending ? '読み込み中…' : 'この問題から始める'}
             </Button>
+          )}
+        </div>
+      )}
+      {blocked && (
+        <div className="mt-3">
+          <p className="text-sm text-warning-text">{blocked.summary}</p>
+          {onStageChange && back && (
+            <div className="mt-2">
+              <Button variant="primary" onClick={() => onStageChange(back)}>
+                {STAGE_NAMES[back]}の段階へ
+              </Button>
+            </div>
           )}
         </div>
       )}

@@ -3,6 +3,11 @@ import { createContext, useContext } from 'react'
 /** 段階の鍵 (殻の段階の並びと同じ) */
 export type StageKey = 'problem' | 'data' | 'model' | 'train' | 'infer'
 
+/** 文字列が段階の鍵か */
+export function isStageKey(value: string | null): value is StageKey {
+  return value !== null && Object.hasOwn(STAGE_NAMES, value)
+}
+
 /** 段階の名前 (殻の言葉の表の名前) */
 export const STAGE_NAMES: Record<StageKey, string> = {
   problem: '問題の設定',

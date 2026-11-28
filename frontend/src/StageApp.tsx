@@ -4,6 +4,7 @@ import { BrowserRouter, useLocation, useNavigate } from 'react-router'
 
 import { App } from './App'
 import { ApiContext, ApiError, createApi } from './api/client'
+import { useProgressChange } from './lib/progress'
 import { StageContext, type StageKey, type StageValue } from './lib/stage'
 import { ThemeProvider } from './lib/theme'
 
@@ -108,6 +109,7 @@ export function StageApp({
     reported.current = undefined
     return own
   }, [])
+  const progressChange = useProgressChange(queryClient, onProgressChange)
   const stage = useMemo<StageValue>(
     () => ({
       project,
@@ -115,9 +117,9 @@ export function StageApp({
       embedded,
       onStageChange,
       nextStage,
-      onProgressChange: onProgressChange ?? (() => {}),
+      onProgressChange: progressChange,
     }),
-    [project, report, embedded, onStageChange, nextStage, onProgressChange],
+    [project, report, embedded, onStageChange, nextStage, progressChange],
   )
   return (
     <ThemeProvider readOnly={embedded}>
