@@ -1,0 +1,652 @@
+import os
+from pathlib import Path
+from typing import Any, Optional
+
+import ml_quest
+import numpy as np
+import pandas as pd
+import pytest
+from fastapi.testclient import TestClient
+from ml_quest import example_problem
+
+from ml_fathom import problems
+from ml_fathom.app import create_app
+from ml_fathom.store import SourceStore
+
+# テストで使うトークン
+TOKEN = "test-token"
+
+# 受け持ちの場所
+PART = ml_quest.PART
+
+# 問題の識別子 (12 桁の 16 進)
+NAME = "0123456789ab"
+
+
+@pytest.fixture
+def client(tmp_path: Path) -> TestClient:
+    """
+    一時ディレクトリを置き場にしたアプリのクライアントを作る関数
+
+    Parameters
+    ----------
+    tmp_path: Path
+        pytest が用意する一時ディレクトリ
+
+    Returns
+    ----------
+    client: TestClient
+        トークンを送るクライアント
+    """
+    app = create_app(
+        data_dir=tmp_path / "home", token=TOKEN, allowed_hosts=["testserver"]
+    )
+    client = TestClient(app, headers={"x-fathom-token": TOKEN})
+
+    return client
+
+
+def place(tmp_path: Path, name: str = NAME) -> Path:
+    """
+    ML-Pathfinder の置き場の, 問題のディレクトリを返す関数
+
+    Parameters
+    ----------
+    tmp_path: Path
+        一時ディレクトリ
+    name: str = NAME
+        識別子
+
+    Returns
+    ----------
+    path: Path
+        problems/<識別子>
+    """
+    path = tmp_path / "pathfinder" / "problems" / name
+
+    return path
+
+
+def save(
+    tmp_path: Path, project: Optional[Path] = None,
+    dataset: Optional[Path] = None, data: bool = True, name: str = NAME
+) -> Path:
+    """
+    総菜の見本の問題の設定を置き場に保存する関数
+
+    Parameters
+    ----------
+    tmp_path: Path
+        一時ディレクトリ
+    project: Optional[Path] = None
+        学習のプロジェクト (記録しなければ None)
+    dataset: Optional[Path] = None
+        記録する書き出し先
+    data: bool = True
+        データを入れるか
+    name: str = NAME
+        識別子
+
+    Returns
+    ----------
+    path: Path
+        problem.yaml を持つディレクトリ
+    """
+    problem = example_problem("総菜の作る量")
+    if data:
+        frame = pd.DataFrame({
+            "date": pd.date_range("2025-01-01", periods=40).strftime(
+                "%Y-%m-%d"
+            ),
+            "store": "east", "item": "a", "sales": 10,
+            "temperature_forecast": 15.0, "promo": 0, "customers": 30,
+        })
+        raw = tmp_path / "sozai.csv"
+        frame.to_csv(raw, index=False)
+        problem = ml_quest.attach_data(problem, raw)
+    if project is not None:
+        problem["project"] = {"path": str(project)}
+        if dataset is not None:
+            problem["project"]["dataset"] = str(dataset)
+    path = place(tmp_path, name)
+    ml_quest.save_problem(problem, path)
+
+    return path
+
+
+def key_of(dataset: Path) -> str:
+    """
+    書き出し先の答えの版の鍵を返す関数
+
+    Parameters
+    ----------
+    dataset: Path
+        書き出し先
+
+    Returns
+    ----------
+    key: str
+        親を解決した場所に名前を付けたもの
+    """
+    key = str(dataset.parent.resolve() / dataset.name)
+
+    return key
+
+
+def written(dataset: Path) -> None:
+    """
+    書き出したデータセットを置く関数
+
+    Parameters
+    ----------
+    dataset: Path
+        書き出し先
+
+    Returns
+    ----------
+    None
+    """
+    dataset.mkdir(parents=True)
+    (dataset / "dataset.yaml").write_text("version: 1\n", encoding="utf-8")
+
+
+def progress(client: TestClient, name: str = NAME) -> dict[str, Any]:
+    """
+    GET /progress を呼び, 200 の本文を返す関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    name: str = NAME
+        識別子
+
+    Returns
+    ----------
+    body: dict[str, Any]
+        state, summary, back
+    """
+    response = client.get("/api/progress", params={"problem": name})
+    assert response.status_code == 200, response.text
+    body: dict[str, Any] = response.json()
+    assert set(body) == {"state", "summary", "back"}
+
+    return body
+
+
+def test_skip(client: TestClient, tmp_path: Path) -> None:
+    """
+    データの分析が要らない問題が, 他の条件より先に skip になることを
+    確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # 機械学習を使わない問題 (データも記録も無い)
+    problem = ml_quest.answer(example_problem("総菜の作る量"), "ml.use", False)
+    ml_quest.save_problem(problem, place(tmp_path))
+    body = progress(client)
+    assert body["state"] == "skip" and body["back"] is None
+    assert "要りません" in body["summary"]
+
+
+def test_blocked(client: TestClient, tmp_path: Path) -> None:
+    """
+    前提が足りない条件で blocked と戻る段階 problem を返すことを確かめる
+    関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    project = tmp_path / "proj"
+    project.mkdir()
+
+    # データが入っていない (記録があっても先に採る)
+    save(tmp_path, project, project / "data", data=False)
+    body = progress(client)
+    assert body["state"] == "blocked" and body["back"] == "problem"
+    assert "データが入っていません" in body["summary"]
+
+    # 記録が無い, 場所だけで書き出し先が無い
+    save(tmp_path)
+    body = progress(client)
+    assert body["state"] == "blocked" and body["back"] == "problem"
+    assert "project.dataset" in body["summary"]
+    save(tmp_path, project)
+    assert progress(client)["state"] == "blocked"
+
+    # 学習のプロジェクトが無い
+    save(tmp_path, tmp_path / "gone", tmp_path / "gone" / "data")
+    body = progress(client)
+    assert body["state"] == "blocked" and "見つかりません" in body["summary"]
+
+    # 書き出し先が外を指す
+    save(tmp_path, project, tmp_path / "outside")
+    body = progress(client)
+    assert body["state"] == "blocked" and "ありません" in body["summary"]
+    save(tmp_path, project, project / ".." / "outside")
+    assert progress(client)["state"] == "blocked"
+
+
+def test_none_done_stale(client: TestClient, tmp_path: Path) -> None:
+    """
+    書き出し先の様子と残した答えの版から, none, done, stale を返すことを
+    確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    project = tmp_path / "proj"
+    project.mkdir()
+    dataset = project / "data" / "dataset"
+    path = save(tmp_path, project, dataset)
+    file = path / "problem.yaml"
+    store = SourceStore(tmp_path / "home")
+
+    # まだ無い
+    body = progress(client)
+    assert body["state"] == "none" and body["back"] is None
+    assert "まだ書き出していません" in body["summary"]
+
+    # データセットでない物があれば空ける文
+    dataset.parent.mkdir()
+    dataset.write_text("x", encoding="utf-8")
+    body = progress(client)
+    assert body["state"] == "none" and "空けて" in body["summary"]
+    dataset.unlink()
+
+    # 印が無い (古い置き場) は done で新しさが分からない
+    written(dataset)
+    body = progress(client)
+    assert body["state"] == "done" and body["back"] is None
+    assert "分かりません" in body["summary"]
+
+    # 今の版と同じ
+    version = ml_quest.answer_version(ml_quest.load_problem(file))
+    store.write_answer(key_of(dataset), str(file), version)
+    body = progress(client)
+    assert body["state"] == "done" and "分かりません" not in body["summary"]
+
+    # 答えを変えると古い (戻る先は問題の設定)
+    problem = ml_quest.load_problem(file)
+    problem = ml_quest.answer(problem, f"{PART}.baseline", "前の週と同じ")
+    assert ml_quest.answer_version(problem) != version
+    ml_quest.save_problem(problem, path)
+    body = progress(client)
+    assert body["state"] == "stale" and body["back"] == "problem"
+    assert "書き出し直して" in body["summary"]
+
+    # 名前だけを変えても古くならない
+    problem = ml_quest.load_problem(file)
+    problem["name"] = "別の名前"
+    ml_quest.save_problem(problem, path)
+    store.write_answer(
+        key_of(dataset), str(file),
+        ml_quest.answer_version(ml_quest.load_problem(file))
+    )
+    assert progress(client)["state"] == "done"
+
+    # 記録が読めないファイルでも 500 にならず done
+    store.answers_path.unlink()
+    store.answers_path.mkdir()
+    body = progress(client)
+    assert body["state"] == "done" and "分かりません" in body["summary"]
+
+
+def test_single_file(client: TestClient, tmp_path: Path) -> None:
+    """
+    並べるの問題 (書き出し先がファイル 1 つ) が file を done にし,
+    ディレクトリは occupied で none になることを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    rng = np.random.default_rng(0)
+    frame = pd.DataFrame({
+        "member": [f"m{v}" for v in rng.integers(0, 40, 200)],
+        "item_id": [f"i{v}" for v in rng.integers(0, 30, 200)],
+        "ts": np.arange(200), "qty": rng.integers(0, 3, 200),
+    })
+    raw = tmp_path / "reactions.csv"
+    frame.to_csv(raw, index=False)
+    problem = example_problem("総菜の作る量")
+    problem["ml"]["parts"] = [{}]
+    for key in ("decision", "basis", "current"):
+        problem["action"].pop(key, None)
+    problem = ml_quest.answer(
+        problem, "information.columns", ["member", "item_id", "ts", "qty"]
+    )
+    for key, value in [("role", "rank"), ("unit", "query"),
+                       ("output", "ranking"),
+                       ("target.source", "feedback"), ("method", "scratch"),
+                       ("what", "会員ごとに勧める品"),
+                       ("item", "会員ごとの品の並び"),
+                       ("baseline", "人気順"),
+                       ("evaluation.metric", "ndcg"),
+                       ("evaluation.link", "上位に買う品が来るほど売上が"
+                        "増える"),
+                       ("rank.user", "member"), ("rank.item", "item_id"),
+                       ("rank.time", "ts"), ("rank.reaction", "qty"),
+                       ("rank.k", 5)]:
+        problem = ml_quest.answer(problem, f"{PART}.{key}", value)
+
+    # データが入っていない
+    path = place(tmp_path)
+    ml_quest.save_problem(problem, path)
+    assert progress(client)["state"] == "blocked"
+
+    # 入れて, 書き出し先をファイルにする
+    problem = ml_quest.attach_data(problem, str(raw))
+    project = tmp_path / "proj"
+    project.mkdir()
+    target = project / "data" / "reactions.csv"
+    problem["project"] = {"path": str(project), "dataset": str(target)}
+    ml_quest.save_problem(problem, path)
+    body = progress(client)
+    assert body["state"] == "none" and "ファイル" in body["summary"]
+    target.parent.mkdir()
+    target.mkdir()
+    assert progress(client)["state"] == "none"
+    target.rmdir()
+    target.write_text("a", encoding="utf-8")
+    body = progress(client)
+    assert body["state"] == "done" and "ファイル" in body["summary"]
+
+    # 版が違えば古い
+    SourceStore(tmp_path / "home").write_answer(
+        key_of(target), str(path / "problem.yaml"), "0" * 64
+    )
+    body = progress(client)
+    assert body["state"] == "stale" and body["back"] == "problem"
+
+
+@pytest.mark.parametrize("name", [
+    "none", "..", ".", "a/b", "../p", "a\\b", "%00", "x" * 300,
+    "0123456789AB", "0123456789a", "0123456789abc",
+])
+def test_not_found(client: TestClient, tmp_path: Path, name: str) -> None:
+    """
+    問題が無いか 12 桁の 16 進でない識別子は 404 になることを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+    name: str
+        識別子
+
+    Returns
+    ----------
+    None
+    """
+    save(tmp_path)
+    save(tmp_path, name="0123456789A")
+    response = client.get("/api/progress", params={"problem": name})
+    assert response.status_code == 404
+    assert "見つかりません" in response.json()["detail"]
+
+
+def test_not_found_kinds(client: TestClient, tmp_path: Path) -> None:
+    """
+    置き場が無い, 空の識別子, 設定が無いか読めない形のディレクトリ, 外を指す
+    リンクは 404, 壊れたファイルは 422 になり, 500 にならないことを確かめる
+    関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    get = client.get
+    assert get("/api/progress", params={"problem": NAME}).status_code == 404
+    assert get("/api/progress", params={"problem": ""}).status_code == 404
+    assert get("/api/progress").status_code == 422
+
+    # 置き場の外の問題を指すディレクトリのリンクと problem.yaml のリンク
+    outside = tmp_path / "outside"
+    save(tmp_path, name="aaaaaaaaaaaa")
+    root = tmp_path / "pathfinder" / "problems"
+    (root / "aaaaaaaaaaaa").rename(outside)
+    (root / "bbbbbbbbbbbb").symlink_to(outside, target_is_directory=True)
+    (root / "cccccccccccc").mkdir()
+    (root / "cccccccccccc" / "problem.yaml").symlink_to(
+        outside / "problem.yaml"
+    )
+    (root / "dddddddddddd").mkdir()
+    (root / "eeeeeeeeeeee" / "problem.yaml").mkdir(parents=True)
+    (root / "ffffffffffff").mkdir()
+    (root / "ffffffffffff" / "problem.yaml").symlink_to(
+        root / "ffffffffffff" / "problem.yaml"
+    )
+    for name in ("b", "c", "d", "e", "f"):
+        status = get(
+            "/api/progress", params={"problem": name * 12}
+        ).status_code
+        assert status == 404, name
+
+    # 壊れた YAML と問題でないファイル
+    (root / "111111111111").mkdir()
+    (root / "111111111111" / "problem.yaml").write_text(
+        "a: [", encoding="utf-8"
+    )
+    (root / "222222222222").mkdir()
+    (root / "222222222222" / "problem.yaml").write_text(
+        "a: 1\n", encoding="utf-8"
+    )
+    for name in ("1", "2"):
+        status = get(
+            "/api/progress", params={"problem": name * 12}
+        ).status_code
+        assert status == 422, name
+
+
+def test_unreadable_places(client: TestClient, tmp_path: Path) -> None:
+    """
+    FIFO, 循環したリンク, 相対と空のパスで 500 にならず, 読めない場所は
+    422 になることを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    project = tmp_path / "proj"
+    project.mkdir()
+
+    # 書き出し先が FIFO か, 先の無いリンク
+    fifo = project / "fifo"
+    os.mkfifo(fifo)
+    save(tmp_path, project, fifo)
+    assert progress(client)["state"] == "none"
+    link = project / "link"
+    link.symlink_to(project / "elsewhere")
+    save(tmp_path, project, link)
+    assert progress(client)["state"] == "none"
+
+    # 循環したリンクは占有扱い. 解決が RuntimeError なら 422 (文に場所を出さない)
+    loop = project / "loop"
+    loop.symlink_to(loop)
+    save(tmp_path, project, loop)
+    assert progress(client)["state"] == "none"
+
+    def circular(*_: Any, **__: Any) -> Any:
+        raise RuntimeError(f"Symlink loop from {loop}")
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(problems, "project_place", circular)
+        response = client.get("/api/progress", params={"problem": NAME})
+    assert response.status_code == 422
+    assert str(loop) not in response.json()["detail"]
+
+    # 相対と空の記録
+    save(tmp_path, project, Path("relative/data"))
+    assert progress(client)["state"] == "blocked"
+    save(tmp_path, Path("relative"), Path("/abs/data"))
+    assert progress(client)["state"] == "blocked"
+    problem = ml_quest.load_problem(place(tmp_path) / "problem.yaml")
+    problem["project"] = {"path": "", "dataset": ""}
+    ml_quest.save_problem(problem, place(tmp_path))
+    assert progress(client)["state"] == "blocked"
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root は権限で止まらない")
+def test_permission(client: TestClient, tmp_path: Path) -> None:
+    """
+    権限の無い場所の下の書き出し先と, 読めない problem.yaml が 422 に
+    なることを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    project = tmp_path / "proj"
+    project.mkdir()
+    closed = project / "closed"
+    closed.mkdir()
+    path = save(tmp_path, project, closed / "data") / "problem.yaml"
+    get = client.get
+    closed.chmod(0)
+    try:
+        status = get("/api/progress", params={"problem": NAME}).status_code
+    finally:
+        closed.chmod(0o700)
+    assert status == 422
+    path.chmod(0)
+    try:
+        status = get("/api/progress", params={"problem": NAME}).status_code
+    finally:
+        path.chmod(0o600)
+    assert status == 422
+
+
+def test_answer_of_other_problem(client: TestClient, tmp_path: Path) -> None:
+    """
+    別の問題の印は新しさ不明の done になり, 壊れた印のファイルを読むだけで
+    は退避しないことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    project = tmp_path / "proj"
+    project.mkdir()
+    dataset = project / "data"
+    save(tmp_path, project, dataset)
+    written(dataset)
+    store = SourceStore(tmp_path / "home")
+
+    # 版が違っても, 別の問題の印とは比べない
+    store.write_answer(key_of(dataset), str(tmp_path / "other"), "0" * 64)
+    body = progress(client)
+    assert body["state"] == "done" and "分かりません" in body["summary"]
+
+    # 壊れたファイルは空として扱い, 退避しない
+    store.answers_path.write_text("[", encoding="utf-8")
+    body = progress(client)
+    assert body["state"] == "done" and "分かりません" in body["summary"]
+    assert store.answers_path.read_text(encoding="utf-8") == "["
+    assert not store.answers_path.with_suffix(".bak").exists()
+
+
+def test_shape_errors_are_not_swallowed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    形の誤り (KeyError など) と版の計算の失敗を握らず 500 にすることを
+    確かめる関数
+
+    Parameters
+    ----------
+    tmp_path: Path
+        一時ディレクトリ
+    monkeypatch: pytest.MonkeyPatch
+        差し替え
+
+    Returns
+    ----------
+    None
+    """
+    app = create_app(
+        data_dir=tmp_path / "home", token=TOKEN, allowed_hosts=["testserver"]
+    )
+    client = TestClient(
+        app, headers={"x-fathom-token": TOKEN}, raise_server_exceptions=False
+    )
+    project = tmp_path / "proj"
+    project.mkdir()
+    dataset = project / "data"
+    save(tmp_path, project, dataset)
+    written(dataset)
+
+    def broken(_: dict[str, Any]) -> Any:
+        raise KeyError("x")
+
+    monkeypatch.setattr(problems.ml_quest, "stage_needs", broken)
+    assert client.get(
+        "/api/progress", params={"problem": NAME}
+    ).status_code == 500
+    monkeypatch.undo()
+    monkeypatch.setattr(problems.ml_quest, "answer_version", broken)
+    assert client.get(
+        "/api/progress", params={"problem": NAME}
+    ).status_code == 500
