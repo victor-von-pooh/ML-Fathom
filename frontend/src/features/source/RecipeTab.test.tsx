@@ -1,10 +1,12 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 import { api, ApiError } from '../../api/client'
 import type { ColumnInfo, GroupProblem, Profile, ProjectPlace, Recipe } from '../../api/types'
+import type { StageValue } from '../../lib/stage'
+import { Shell } from '../../test/stage'
 import { RecipeTab } from './RecipeTab'
 
 beforeEach(() => {
@@ -53,7 +55,7 @@ function linked(group: GroupProblem['group']): GroupProblem {
 }
 
 /** 他の API は答えずに待たせ, 前処理のタブを描く */
-function renderTab() {
+function renderTab(shell: Partial<StageValue> = {}) {
   vi.spyOn(api, 'recipe').mockResolvedValue(RECIPE)
   vi.spyOn(api, 'preview').mockReturnValue(new Promise(() => undefined))
   vi.spyOn(api, 'project').mockResolvedValue(PLACE)
@@ -69,19 +71,21 @@ function renderTab() {
   render(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={['/sources/s1?tab=recipe']}>
-        <RecipeTab
-          sourceId="s1"
-          sourceName="表"
-          sourcePath="/work/table.csv"
-          profile={PROFILE}
-          target={null}
-          steps={[]}
-          kind="table"
-          itemSteps={[]}
-          loader="csv"
-          options={{}}
-          problem="/work/problem/problem.yaml"
-        />
+        <Shell {...shell}>
+          <RecipeTab
+            sourceId="s1"
+            sourceName="表"
+            sourcePath="/work/table.csv"
+            profile={PROFILE}
+            target={null}
+            steps={[]}
+            kind="table"
+            itemSteps={[]}
+            loader="csv"
+            options={{}}
+            problem="/work/problem/problem.yaml"
+          />
+        </Shell>
       </MemoryRouter>
     </QueryClientProvider>,
   )
@@ -134,4 +138,45 @@ test('受け持ちを読めなければ, 今までどおり確かめのカード
   expect(screen.getByRole('alert').textContent).toContain('問題を読めません')
   expect(check).toHaveBeenCalled()
   expect(screen.queryByRole('link', { name: '群分けのタブへ移る' })).toBeNull()
+})
+
+test('学習のプロジェクトへ書き出した後に, 次の段階へのボタンを出し, 進みを知らせ, 失敗では知らせない', async () => {
+  vi.spyOn(api, 'groupProblem').mockResolvedValue(linked(null))
+  const exporter = vi
+    .spyOn(api, 'exportProject')
+    .mockRejectedValueOnce(new ApiError(500, '書けません'))
+    .mockResolvedValue({
+      path: PLACE.dataset!,
+      info: { format_version: 2, splits: {}, entries: {} },
+      hints: null,
+    } as unknown as Awaited<ReturnType<typeof api.exportProject>>)
+  const onStageChange = vi.fn()
+  const onProgressChange = vi.fn()
+  renderTab({ onStageChange, nextStage: 'model', onProgressChange })
+  const button = await screen.findByRole('button', { name: '学習のプロジェクトへ書き出す' })
+  expect(screen.queryByRole('button', { name: /の段階へ/ })).toBeNull()
+
+  fireEvent.click(button)
+  await screen.findAllByRole('alert')
+  expect(exporter).toHaveBeenCalledTimes(1)
+  expect(onProgressChange).not.toHaveBeenCalled()
+  expect(screen.queryByRole('button', { name: /の段階へ/ })).toBeNull()
+
+  fireEvent.click(button)
+  fireEvent.click(await screen.findByRole('button', { name: 'モデルの作成・選定の段階へ' }))
+  expect(onProgressChange).toHaveBeenCalledTimes(1)
+  expect(onStageChange).toHaveBeenCalledWith('model')
+})
+
+test('書き出した後は, nextStage が null ならボタンを出さない', async () => {
+  vi.spyOn(api, 'groupProblem').mockResolvedValue(linked(null))
+  vi.spyOn(api, 'exportProject').mockResolvedValue({
+    path: PLACE.dataset!,
+    info: { format_version: 2, splits: {}, entries: {} },
+    hints: null,
+  } as unknown as Awaited<ReturnType<typeof api.exportProject>>)
+  renderTab({ onStageChange: () => {}, nextStage: null })
+  fireEvent.click(await screen.findByRole('button', { name: '学習のプロジェクトへ書き出す' }))
+  await screen.findByText(/学習のプロジェクトへ書き出しました/)
+  expect(screen.queryByRole('button', { name: /の段階へ/ })).toBeNull()
 })

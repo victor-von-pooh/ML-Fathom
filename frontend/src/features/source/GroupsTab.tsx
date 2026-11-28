@@ -13,6 +13,8 @@ import type {
   Source,
 } from '../../api/types'
 import { Button, Card, ErrorBox, Spinner, StatTile } from '../../components/common'
+import { NextStep } from '../../components/ui'
+import { useStage } from '../../lib/stage'
 import { defaultDatasetName, formatNumber, formatPercent, TYPE_LABELS } from '../../lib/format'
 import {
   answerColumns,
@@ -220,6 +222,7 @@ function GroupWriteBack({
 }) {
   const api = useApi()
   const queryClient = useQueryClient()
+  const { onProgressChange } = useStage()
   // 群の数を打つたびに確かめないよう, 少し待った選び方で確かめる
   const pending = useDebounced(choice)
   const latest = JSON.stringify(choice)
@@ -235,6 +238,8 @@ function GroupWriteBack({
       api.writeGroupProblem(sourceId, sent, version),
     onSuccess: (result) => {
       onWritten(result)
+      // 答えで後ろの段階が要らないかも替わるので, 殻に進みを読み直してもらう
+      onProgressChange()
       // 答えを読み直す (欄と同じになるので知らせと書き戻しが消える)
       void queryClient.invalidateQueries({ queryKey: ['group_problem', sourceId] })
       void queryClient.invalidateQueries({ queryKey: ['group-check', sourceId] })
@@ -319,8 +324,10 @@ function ProjectExportCard({
 }) {
   const api = useApi()
   const queryClient = useQueryClient()
+  const { onProgressChange } = useStage()
   const exporter = useMutation({
     mutationFn: (overwrite: boolean) => api.exportGroupProject(sourceId, overwrite),
+    onSuccess: () => onProgressChange(),
     onSettled: (_, error) => {
       // 書き出した後と, 他で書き出し先が変わった (409) ときは様子を読み直す
       if (!error || (error instanceof ApiError && error.status === 409)) {
@@ -385,6 +392,7 @@ function ProjectExportCard({
             done.id ? `, 行を見分ける列 ${done.id}` : ''
           })`}
       </p>
+      {done && <NextStep />}
     </Card>
   )
 }

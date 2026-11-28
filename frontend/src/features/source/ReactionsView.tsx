@@ -5,6 +5,8 @@ import { Link, useSearchParams } from 'react-router'
 import { ApiError, useApi } from '../../api/client'
 import type { ReactionCounts, ReactionsResult, ReactionsSummary, Source } from '../../api/types'
 import { tabPanelProps } from '../../components/common-utils'
+import { NextStep } from '../../components/ui'
+import { useStage } from '../../lib/stage'
 import {
   Button,
   Card,
@@ -217,6 +219,7 @@ function BiasPanel({ summary }: { summary: ReactionsSummary }) {
  */
 function ExportPanel({ sourceId }: { sourceId: string }) {
   const api = useApi()
+  const { onProgressChange } = useStage()
   const queryClient = useQueryClient()
   const place = useQuery({
     queryKey: ['project', sourceId],
@@ -225,6 +228,7 @@ function ExportPanel({ sourceId }: { sourceId: string }) {
   })
   const exporter = useMutation({
     mutationFn: (overwrite: boolean) => api.exportReactions(sourceId, overwrite),
+    onSuccess: () => onProgressChange(),
     onSettled: (_, error) => {
       // 書き出した後と, 他で書き出し先が変わった (409) ときは様子を読み直す
       if (!error || (error instanceof ApiError && error.status === 409)) {
@@ -286,6 +290,7 @@ function ExportPanel({ sourceId }: { sourceId: string }) {
           {formatNumber(done.dropped)})
         </p>
       )}
+      {done && <NextStep />}
     </Card>
   )
 }

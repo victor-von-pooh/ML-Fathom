@@ -4,7 +4,7 @@ import { BrowserRouter, useLocation, useNavigate } from 'react-router'
 
 import { App } from './App'
 import { ApiContext, ApiError, createApi } from './api/client'
-import { StageContext, type StageValue } from './lib/stage'
+import { StageContext, type StageKey, type StageValue } from './lib/stage'
 import { ThemeProvider } from './lib/theme'
 
 /** データの分析の段階の画面の根の部品の props (殻と単独で同じ形) */
@@ -21,6 +21,12 @@ export interface StageAppProps {
   onProjectsChange: () => void
   /** 殻の下に載せたか (アプリの名前と明暗の切り替えを出さず, 明暗は読むだけにする) */
   embedded: boolean
+  /** 書き出した後の「<次の段階の名前>の段階へ」のボタンで呼ぶ. 単独では渡さない (ボタンを出さずに文だけを出す) */
+  onStageChange?: (stage: StageKey) => void
+  /** 次の段階の行き先. null は後ろに要る段階が無い (ボタンを出さない). 単独では渡さない */
+  nextStage?: StageKey | null
+  /** 書き出す, 答えを書き戻すときに呼ぶ. 単独では渡さない */
+  onProgressChange?: () => void
 }
 
 /** 部品ごとの TanStack Query の client */
@@ -40,7 +46,7 @@ function makeQueryClient(): QueryClient {
  * 殻が project を替えたら, データの一覧に移す
  *
  * 最初に受け取った値と, 部品が知らせた値が返ってきたときは移さない (開いた URL と,
- * 始めた後のデータの画面に留まるため). 既に一覧にいれば移さない (履歴を増やさないため)
+ * 始めた後のデータの画面に留まるため). 既に一覧にいれば移さない. 移すときは履歴を置き換える (殻が URL の検索の引数に問題を持つので, 戻る・進むで余分な履歴を作らないため)
  */
 function FollowProject({
   project,
@@ -65,7 +71,7 @@ function FollowProject({
     followed.current = project
     const own = reportedBack(project)
     if (first || own || path.current === '/') return
-    void navigate('/')
+    void navigate('/', { replace: true })
   }, [project, reportedBack, navigate])
   return null
 }
@@ -76,7 +82,16 @@ function FollowProject({
  * 自分のルーター (basename の下) と TanStack Query の client を持つ. 単独では main.tsx が
  * 既定の値 (basename `""`, apiBase `/api`, project null, embedded false) で描く
  */
-export function StageApp({ basename, apiBase, project, onProjectChange, embedded }: StageAppProps) {
+export function StageApp({
+  basename,
+  apiBase,
+  project,
+  onProjectChange,
+  embedded,
+  onStageChange,
+  nextStage,
+  onProgressChange,
+}: StageAppProps) {
   const [queryClient] = useState(makeQueryClient)
   const api = useMemo(() => createApi(apiBase), [apiBase])
   // 部品が殻に知らせた値 (返ってきたときに一覧へ移さないため)
@@ -94,8 +109,15 @@ export function StageApp({ basename, apiBase, project, onProjectChange, embedded
     return own
   }, [])
   const stage = useMemo<StageValue>(
-    () => ({ project, onProjectChange: report, embedded }),
-    [project, report, embedded],
+    () => ({
+      project,
+      onProjectChange: report,
+      embedded,
+      onStageChange,
+      nextStage,
+      onProgressChange: onProgressChange ?? (() => {}),
+    }),
+    [project, report, embedded, onStageChange, nextStage, onProgressChange],
   )
   return (
     <ThemeProvider readOnly={embedded}>

@@ -7,6 +7,7 @@ import { Link } from 'react-router'
 import { ApiError, useApi } from '../../api/client'
 import type { GroupProblem, ProblemFinding, Recipe } from '../../api/types'
 import { Button, Card, ErrorBox, Spinner } from '../../components/common'
+import { useStage } from '../../lib/stage'
 
 /** 食い違いの重さの名前と色 */
 const LEVELS: Record<ProblemFinding['level'], { label: string; className: string }> = {
@@ -46,6 +47,7 @@ export function ProblemCard({
 }) {
   const api = useApi()
   const queryClient = useQueryClient()
+  const { onProgressChange } = useStage()
   const idBase = useId()
   const [picked, setPicked] = useState<Record<string, 'known' | 'drop'>>({})
   // 編集のたびにカードが消えないように, 確かめ直す間は前の結果を出す
@@ -77,6 +79,8 @@ export function ProblemCard({
       queryClient.setQueryData(['recipe', sourceId], result.recipe)
       void queryClient.invalidateQueries({ queryKey: ['problem-check', sourceId] })
       onWritten(result.recipe)
+      // 答えで後ろの段階が要らないかも替わるので, 殻に進みを読み直してもらう
+      onProgressChange()
     },
     // 他で変わった (409) ら確かめ直す (古い印のまま押し続けないように)
     onError: (error) => {
