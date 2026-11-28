@@ -1,9 +1,19 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { QueryClient } from '@tanstack/react-query'
+import {
+  cleanup,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { Listing, ProblemList, Source, StageProgress, StoredProblem } from './api/types'
 import { ThemeProvider } from './lib/theme'
 import { useTheme } from './lib/themeContext'
+import { useProgressChange } from './lib/progress'
 import { StageApp, type StageAppProps } from './StageApp'
 
 /** 問題の設定の置き場 */
@@ -237,7 +247,7 @@ describe('StageApp', () => {
     expect(onStageChange).toHaveBeenCalledWith('problem')
   })
 
-  it('単独 (onStageChange 無し) では文だけでボタンを出さず, 足りていれば何も出さない', async () => {
+  it('単独 (onStageChange 無し) では文だけでボタンを出さず, state が blocked でなければ何も出さない', async () => {
     stubApi(undefined, { state: 'blocked', summary: '足りない物', back: 'problem' })
     renderStage({ project: 'aaaaaaaaaaaa' })
     const card = await screen.findByRole('region', { name: '選んだ問題' })
@@ -249,6 +259,42 @@ describe('StageApp', () => {
     const again = await screen.findByRole('region', { name: '選んだ問題' })
     await within(again).findByRole('button', { name: 'この問題から始める' })
     expect(within(again).queryByRole('button', { name: '問題の設定の段階へ' })).toBeNull()
+  })
+
+  it('進みを読めない (404) ときと問題を選んでいないときは, 文もボタンも出さない', async () => {
+    stubApi()
+    renderStage({ project: 'aaaaaaaaaaaa', onStageChange: vi.fn() })
+    const card = await screen.findByRole('region', { name: '選んだ問題' })
+    await within(card).findByRole('button', { name: 'この問題から始める' })
+    expect(within(card).queryByText(/足りない|データが入っていません/)).toBeNull()
+    expect(within(card).queryByRole('button', { name: /の段階へ/ })).toBeNull()
+    cleanup()
+    stubApi(undefined, { state: 'blocked', summary: '足りない物', back: 'problem' })
+    renderStage({ project: null, onStageChange: vi.fn() })
+    await screen.findByRole('link', { name: '総菜の売上' })
+    expect(screen.queryByText('足りない物')).toBeNull()
+    expect(screen.queryByRole('button', { name: /の段階へ/ })).toBeNull()
+  })
+
+  it('back が段階の鍵でなければボタンを出さず, 文だけを出す', async () => {
+    stubApi(undefined, { state: 'blocked', summary: '足りない物', back: 'unknown' })
+    renderStage({ project: 'aaaaaaaaaaaa', onStageChange: vi.fn() })
+    const card = await screen.findByRole('region', { name: '選んだ問題' })
+    expect(await within(card).findByText('足りない物')).toBeInTheDocument()
+    expect(within(card).queryByRole('button', { name: /の段階へ/ })).toBeNull()
+  })
+
+  it('進みが変わると進みの読みを古くして殻に知らせる', async () => {
+    const queryClient = new QueryClient()
+    queryClient.setQueryData(['progress', 'aaaaaaaaaaaa'], { state: 'blocked' })
+    const onProgressChange = vi.fn()
+    const { result } = renderHook(() => useProgressChange(queryClient, onProgressChange))
+    result.current()
+    expect(queryClient.getQueryState(['progress', 'aaaaaaaaaaaa'])?.isInvalidated).toBe(true)
+    expect(onProgressChange).toHaveBeenCalledTimes(1)
+    // 単独でも読みは古くする
+    const alone = renderHook(() => useProgressChange(queryClient, undefined))
+    expect(() => alone.result.current()).not.toThrow()
   })
 
   it('対話で別の問題から始めると, その識別子を知らせる', async () => {
