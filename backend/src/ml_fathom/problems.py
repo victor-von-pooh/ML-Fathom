@@ -2163,6 +2163,192 @@ def project_place(
     return result
 
 
+def progress_problem(request: Request, problem_id: str) -> dict[str, Any]:
+    """
+    問題の置き場の直下の識別子から, 問題の設定を読む関数
+
+    Parameters
+    ----------
+    request: Request
+        リクエスト
+    problem_id: str
+        置き場の直下のディレクトリの名前
+
+    Returns
+    ----------
+    problem: dict[str, Any]
+        問題の設定
+
+    Raises
+    ----------
+    HTTPException
+        無いか形の違う識別子は 404, 壊れたファイルは 422
+    """
+    # 名前だけを受け付ける (区切り, . と .., 置き場の外を指すリンクは無い物)
+    missing = HTTPException(404, f"問題 {problem_id} が見つかりません")
+    if (
+        not problem_id or problem_id in (".", "..")
+        or "/" in problem_id or "\\" in problem_id or "\0" in problem_id
+    ):
+        raise missing
+    root: Path = request.app.state.problems_dir
+    try:
+        place = root / problem_id
+        if place.resolve().parent != root.resolve():
+            raise missing
+        path = place / "problem.yaml"
+        if not path.is_file():
+            raise missing
+    except (OSError, ValueError, RuntimeError) as error:
+        raise missing from error
+    problem = read_problem(path)
+
+    return problem
+
+
+def has_no_data(problem: dict[str, Any]) -> bool:
+    """
+    問題にデータが入っていないかを返す関数
+
+    一覧の始められない理由と同じ確かめ (ファイルの組はディレクトリを画面で
+    選ぶので入っていなくてよい)
+
+    Parameters
+    ----------
+    problem: dict[str, Any]
+        問題の設定
+
+    Returns
+    ----------
+    empty: bool
+        データが入っていなければ True (確かめられなければ False)
+    """
+    # 受け持ちの型ごとの入れ方. 型が使えないなどの別の理由は数えない
+    if is_items_part(problem):
+        return False
+    if is_rank(problem) or is_group(problem):
+        return data_place(problem) is None
+    try:
+        require_recipe(problem)
+        empty = ml_quest.recipe_from(problem)["load"] is None
+    except (HTTPException, *SHAPE_ERRORS):
+        empty = False
+
+    return empty
+
+
+def progress_of(
+    request: Request, problem: dict[str, Any]
+) -> dict[str, Any]:
+    """
+    問題の設定と書き出し先の様子から, データの分析の段階の進みを決める
+    関数
+
+    Parameters
+    ----------
+    request: Request
+        リクエスト
+    problem: dict[str, Any]
+        問題の設定
+
+    Returns
+    ----------
+    progress: dict[str, Any]
+        state, summary, back
+    """
+    # 要らない問題が先 (前提が足りなくても進める物が無いため)
+    if ml_quest.stage_needs(problem)["data"]["needed"] is False:
+        return {
+            "state": "skip", "back": None,
+            "summary": "この問題ではデータの分析の段階は要りません",
+        }
+    if has_no_data(problem):
+        return {
+            "state": "blocked", "back": "problem",
+            "summary": "データが入っていません (問題の設定の段階の"
+            "「手元のデータは」で入れてください)",
+        }
+    single = is_rank(problem) or is_group(problem)
+    record = project_record(problem)
+    place = project_place(record, single=single)
+    state = place["state"]
+    if state is None:
+        return {"state": "blocked", "back": "problem",
+                "summary": place["reason"]}
+    thing = "ファイル" if single else "データセット"
+    if state == "missing":
+        return {"state": "none", "back": None,
+                "summary": f"{thing}をまだ書き出していません"}
+    if state == "occupied":
+        return {"state": "none", "back": None,
+                "summary": f"書き出し先 {place['dataset']} が{thing}でない"
+                "ので, 空けてから書き出してください"}
+
+    # 残した版と今の版 (印が無いか読めなければ新しさは分からない)
+    unknown = {
+        "state": "done", "back": None,
+        "summary": f"{thing}を書き出しています (いつの問題の答えで書き出した"
+        "かは分かりません)",
+    }
+    try:
+        version: Optional[str] = ml_quest.answer_version(problem)
+    except SHAPE_ERRORS:
+        return unknown
+    try:
+        answer = get_store(request).get_answer(answer_key(record))
+    except (OSError, HTTPException):
+        return unknown
+    if version is None or answer is None:
+        return unknown
+    if answer["answer_version"] != version:
+        return {"state": "stale", "back": "problem",
+                "summary": f"{thing}を書き出した後に問題の答えが変わりました"
+                " (上書きして書き出し直してください)"}
+    progress = {"state": "done", "back": None,
+                "summary": f"{thing}を書き出しています"}
+
+    return progress
+
+
+@router.get("/progress")
+def get_progress(request: Request, problem: str) -> dict[str, Any]:
+    """
+    殻の段階の並びに出す, データの分析の段階の進みを問題の単位で返す関数
+
+    登録したデータを介さず, 問題の記録の書き出し先から引く. 動いている
+    処理は無いので running は返さない
+
+    Parameters
+    ----------
+    request: Request
+        リクエスト
+    problem: str
+        問題の識別子 (置き場の直下のディレクトリの名前)
+
+    Returns
+    ----------
+    progress: dict[str, Any]
+        state (skip, blocked, stale, done, none), summary (短い文), back
+        (blocked と stale では問題の設定の段階の鍵 problem. 他は None)
+
+    Raises
+    ----------
+    HTTPException
+        問題が無いか識別子の形が違えば 404, 壊れた問題のファイルは 422
+    """
+    # 読めない場所や形の崩れた問題は 500 にしない
+    found = progress_problem(request, problem)
+    try:
+        progress = progress_of(request, found)
+    except (OSError, RuntimeError, *SHAPE_ERRORS) as error:
+        progress = {
+            "state": "none", "back": None,
+            "summary": f"書き出し先の様子を調べられません: {error}",
+        }
+
+    return progress
+
+
 @router.post("/sources/{source_id}/export_project")
 def export_project(
     request: Request, source_id: str, body: ProjectExport
