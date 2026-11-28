@@ -2191,8 +2191,9 @@ def progress_problem(
     Raises
     ----------
     HTTPException
-        無いか形の違う識別子, リンクの problem.yaml は 404, 壊れた
-        ファイルは 422
+        無いか形の違う識別子, 置き場の外を指すリンク, リンクか普通の
+        ファイルでない problem.yaml は 404, 壊れたファイルと読めない場所は
+        422
     """
     # 形の違う識別子と, ファイルでないか置き場の外を指すものは無い物と同じ
     missing = HTTPException(404, f"問題 {problem_id} が見つかりません")
@@ -2202,12 +2203,22 @@ def progress_problem(
     try:
         place = root / problem_id
         path = place / "problem.yaml"
-        if place.resolve().parent != root.resolve() or path.is_symlink() or (
+        # 厳密に解くので, 循環したリンクは OSError (3.12 以前は
+        # RuntimeError) になる
+        resolved = place.resolve(strict=True)
+        if resolved.parent != root.resolve() or path.is_symlink() or (
             not path.is_file()
         ):
             raise missing
-    except (OSError, ValueError, RuntimeError) as error:
+    except (FileNotFoundError, NotADirectoryError, ValueError) as error:
         raise missing from error
+    except (OSError, RuntimeError) as error:
+        # 例外の文はログだけ (画面には出さない)
+        LOGGER.warning("問題の場所を調べられません", exc_info=error)
+        raise HTTPException(
+            422, "問題の場所を調べられません (権限と, 循環したリンクが無い"
+            "ことを確かめてください)"
+        ) from error
     problem = read_problem(path)
 
     return problem, path

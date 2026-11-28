@@ -480,6 +480,45 @@ def test_not_found_kinds(client: TestClient, tmp_path: Path) -> None:
         assert status == 422, name
 
 
+def test_unreadable_problem_place(
+    client: TestClient, tmp_path: Path
+) -> None:
+    """
+    置き場の識別子が循環したリンクか, 調べる途中の OSError と
+    RuntimeError は 404 にせず固定の文の 422 になることを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    save(tmp_path)
+    root = tmp_path / "pathfinder" / "problems"
+    loop = root / "999999999999"
+    loop.symlink_to(loop)
+    response = client.get("/api/progress", params={"problem": "9" * 12})
+    assert response.status_code == 422
+    assert "調べられません" in response.json()["detail"]
+    assert str(loop) not in response.text
+
+    # 権限の無い場所は is_file の OSError, 循環の古い版は RuntimeError
+    for error in (PermissionError("secret"), RuntimeError("secret")):
+        def fail(*_: Any, error: Exception = error, **__: Any) -> Any:
+            raise error
+
+        with pytest.MonkeyPatch.context() as patch:
+            patch.setattr(Path, "is_file", fail)
+            response = client.get("/api/progress", params={"problem": NAME})
+        assert response.status_code == 422
+        assert "secret" not in response.text
+
+
 def test_unreadable_places(client: TestClient, tmp_path: Path) -> None:
     """
     FIFO, 循環したリンク, 相対と空のパスで 500 にならず, 読めない場所は
