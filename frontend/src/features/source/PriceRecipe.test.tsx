@@ -151,6 +151,7 @@ const SUMMARY: PriceSummary = {
     { column: 'weekday', type: 'numeric', strength: 0.45 },
     { column: 'category', type: 'categorical', strength: 0.02 },
   ],
+  excluded: [],
   findings: [
     {
       severity: 'warning',

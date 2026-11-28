@@ -242,6 +242,11 @@ export function PriceSummaryCard({ sourceId, recipe }: { sourceId: string; recip
               </table>
             </div>
           )}
+          {data.excluded.length > 0 && (
+            <p className="text-xs text-ink-3">
+              {`問題の設定で予測に使う列に選ばなかった列 (売れた後に決まる列など) は, 関わりの列から除きました: ${data.excluded.join(', ')}`}
+            </p>
+          )}
         </div>
       )}
     </Card>
