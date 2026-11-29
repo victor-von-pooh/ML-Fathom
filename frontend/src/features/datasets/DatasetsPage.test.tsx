@@ -184,6 +184,26 @@ function renderPage() {
   )
 }
 
+test('知っている版でも読めないデータセットは「読み取り不可」として理由を出す', async () => {
+  vi.spyOn(api, 'datasets').mockResolvedValue([
+    {
+      form: 'unreadable',
+      name: 'broken',
+      path: '/home/datasets/broken',
+      format_version: 1,
+      created_at: null,
+      unknown_version: false,
+      error: 'dataset.yaml を読めません',
+    },
+  ])
+  renderPage()
+
+  const broken = within((await screen.findByText('broken')).closest('section')!)
+  expect(broken.getByText('読み取り不可')).toBeInTheDocument()
+  expect(broken.queryByText('未対応の版')).not.toBeInTheDocument()
+  expect(broken.getByText(/dataset.yaml を読めません/)).toBeInTheDocument()
+})
+
 test('版 3 は項目と中身の手順と出どころ, 版 1 は表, 知らない版は「未対応の版」として並べる', async () => {
   vi.spyOn(api, 'datasets').mockResolvedValue(DATASETS)
   renderPage()
