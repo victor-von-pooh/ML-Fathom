@@ -1,12 +1,13 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link, useParams, useSearchParams } from 'react-router'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 
 import { useApi } from '../../api/client'
 import { tabPanelProps } from '../../components/common-utils'
-import { ErrorBox, PageHeader, Spinner, Tabs, type TabItem } from '../../components/common'
+import { Button, ErrorBox, PageHeader, Spinner, Tabs, type TabItem } from '../../components/common'
 import { readDraft, useRecipeDraft, writeDraft } from '../../lib/drafts'
 import { KIND_LABELS } from '../../lib/format'
 import { ANOMALY_KINDS, untargetedDraft } from '../../lib/recipe'
+import { belongsToProject, useStage } from '../../lib/stage'
 import { ColumnsTab } from './ColumnsTab'
 import { DataTab } from './DataTab'
 import { GroupsTab } from './GroupsTab'
@@ -35,6 +36,21 @@ export function SourcePage() {
   const sources = useQuery({ queryKey: ['sources'], queryFn: api.listSources })
   const info = useQuery({ queryKey: ['info'], queryFn: api.info, staleTime: Infinity })
   const source = sources.data?.find((item) => item.id === id)
+  // 開いたデータが選んだ問題から始めたものでなければ食い違いを出す. 一覧を読めなかったとき
+  // (失敗でも前の値が残るので isError を見る) と, 選んでいないときは出さない
+  const { project } = useStage()
+  const navigate = useNavigate()
+  const mismatch =
+    project !== null &&
+    !sources.isError &&
+    source !== undefined &&
+    !belongsToProject(source, project)
+  const banner = mismatch && (
+    <div role="status" className="mb-4 flex flex-wrap items-center gap-3 text-sm text-ink-2">
+      <p>開いているデータは選んだ問題の物ではありません</p>
+      <Button onClick={() => void navigate('/')}>データの一覧へ</Button>
+    </div>
+  )
   // 前処理のタスク (編集中のレシピ, 無ければ保存したレシピ) が異常の検知なら,
   // 分析で異常の正解の数も数える
   const [draft] = useRecipeDraft(id)
@@ -101,8 +117,22 @@ export function SourcePage() {
       </>
     )
   }
-  if (source.kind === 'trajectory') return <TrajectoryView key={source.id} source={source} />
-  if (source.kind === 'reactions') return <ReactionsView key={source.id} source={source} />
+  if (source.kind === 'trajectory') {
+    return (
+      <>
+        {banner}
+        <TrajectoryView key={source.id} source={source} />
+      </>
+    )
+  }
+  if (source.kind === 'reactions') {
+    return (
+      <>
+        {banner}
+        <ReactionsView key={source.id} source={source} />
+      </>
+    )
+  }
   const data = profile.data
   const items: TabItem<TabId>[] = [
     { id: 'overview', label: '概要と気付き', count: data?.findings.length },
@@ -118,6 +148,7 @@ export function SourcePage() {
   const tab = data && !items.some((item) => item.id === requested) ? 'overview' : requested
   return (
     <>
+      {banner}
       <PageHeader
         breadcrumb={<Link to="/">データの分析</Link>}
         title={source.name}

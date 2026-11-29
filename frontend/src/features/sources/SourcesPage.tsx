@@ -8,7 +8,7 @@ import type { ProblemStarted, Source } from '../../api/types'
 import { clearDraft } from '../../lib/drafts'
 import { Button, Card, EmptyState, ErrorBox, PageHeader, Spinner } from '../../components/common'
 import { KIND_LABELS } from '../../lib/format'
-import { problemIdOf, isStageKey, STAGE_NAMES, useStage } from '../../lib/stage'
+import { belongsToProject, problemIdOf, isStageKey, STAGE_NAMES, useStage } from '../../lib/stage'
 import { AddSourceDialog } from './AddSourceDialog'
 import { useStartFromProblem } from './useStartFromProblem'
 
@@ -104,9 +104,7 @@ export function SourcesPage() {
   const showAll = project !== null && allFor === project
   const filtered = project !== null && !showAll
   const shown = filtered
-    ? sources.data?.filter(
-        (source) => source.problem != null && problemIdOf(source.problem) === project,
-      )
+    ? sources.data?.filter((source) => belongsToProject(source, project))
     : sources.data
   // 登録したら一覧を読み直して, そのデータの画面 (開くタブがあればそのタブ) へ
   const added = (source: Source, tab?: ProblemStarted['tab']) => {
