@@ -225,7 +225,7 @@ def dataset_summary(path: Path) -> Optional[dict[str, Any]]:
         summary.update(
             form="unreadable", unknown_version=False,
             error=(
-                "dataset.yaml はデータセットのディレクトリの外を指すリンク"
+                "dataset.yaml はデータセットのフォルダの外を指すリンク"
                 "なので読みません"
             )
         )

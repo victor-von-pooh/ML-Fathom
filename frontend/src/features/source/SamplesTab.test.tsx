@@ -11,7 +11,7 @@ afterEach(() => {
 })
 
 const REASON =
-  'link.png は読み込んだディレクトリの外を指すリンクなので読みません (読むには読み込みの設定 follow_links を trueにしてください)'
+  'link.png は読み込んだフォルダの外を指すリンクなので読みません (読むには読み込みの設定 follow_links を trueにしてください)'
 
 function renderTab(kind: string, rows: Rows) {
   vi.spyOn(api, 'rows').mockResolvedValue(rows)

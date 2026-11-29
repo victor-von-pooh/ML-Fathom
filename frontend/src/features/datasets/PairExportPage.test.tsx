@@ -27,7 +27,7 @@ const SKIPPED: PairExportResult = {
   path: '/home/datasets/shapes',
   info: { format_version: 2, splits: { train: { items: 5 } }, entries: {} },
   notes: [
-    '画像のディレクトリの外を指すリンクが 1 件あり, 除きました (例: a.png. 読むには 引数 follow_links=True にしてください)',
+    '画像のフォルダの外を指すリンクが 1 件あり, 除きました (例: a.png. 読むには 引数 follow_links=True にしてください)',
   ],
   notices: [
     {
@@ -35,7 +35,7 @@ const SKIPPED: PairExportResult = {
       count: 1,
       label: '画像',
       message:
-        '画像のディレクトリの外を指すリンクが 1 件あり, 除きました (例: a.png. 読むには 引数 follow_links=True にしてください)',
+        '画像のフォルダの外を指すリンクが 1 件あり, 除きました (例: a.png. 読むには 引数 follow_links=True にしてください)',
     },
   ],
   model: {
@@ -72,8 +72,8 @@ test('外を指すリンクの先は既定で写さず, 印を付けた場合だ
   const exporter = vi.spyOn(api, 'exportImageMasks').mockResolvedValue(SKIPPED)
   renderPage()
   const panel = imagePanel()
-  fireEvent.change(panel.getByLabelText('画像のディレクトリ'), { target: { value: '/d/images' } })
-  fireEvent.change(panel.getByLabelText('領域のディレクトリ'), { target: { value: '/d/masks' } })
+  fireEvent.change(panel.getByLabelText('画像のフォルダ'), { target: { value: '/d/images' } })
+  fireEvent.change(panel.getByLabelText('領域のフォルダ'), { target: { value: '/d/masks' } })
   fireEvent.change(panel.getByLabelText('データセットの名前'), { target: { value: 'shapes' } })
 
   // 既定は印なしで, 写さないと案内し, 要求に follow_links を入れない
@@ -156,8 +156,8 @@ test('外を指すリンクの案内は, 注意の文の言い回しでなく注
   })
   renderPage()
   const panel = imagePanel()
-  fireEvent.change(panel.getByLabelText('画像のディレクトリ'), { target: { value: '/d/images' } })
-  fireEvent.change(panel.getByLabelText('領域のディレクトリ'), { target: { value: '/d/masks' } })
+  fireEvent.change(panel.getByLabelText('画像のフォルダ'), { target: { value: '/d/images' } })
+  fireEvent.change(panel.getByLabelText('領域のフォルダ'), { target: { value: '/d/masks' } })
   fireEvent.change(panel.getByLabelText('データセットの名前'), { target: { value: 'shapes' } })
   fireEvent.click(panel.getByRole('button', { name: 'ファイルの組を書き出す' }))
   expect(await panel.findByText(/に印を付けて書き出し直してください/)).toBeInTheDocument()
@@ -174,8 +174,8 @@ test('手で始めた書き出しの欄を埋めて画面を離れ, 戻ると欄
   vi.spyOn(api, 'info').mockResolvedValue(INFO)
   const first = renderPage()
   let panel = imagePanel()
-  fireEvent.change(panel.getByLabelText('画像のディレクトリ'), { target: { value: '/d/images' } })
-  fireEvent.change(panel.getByLabelText('領域のディレクトリ'), { target: { value: '/d/masks' } })
+  fireEvent.change(panel.getByLabelText('画像のフォルダ'), { target: { value: '/d/images' } })
+  fireEvent.change(panel.getByLabelText('領域のフォルダ'), { target: { value: '/d/masks' } })
   fireEvent.change(panel.getByLabelText('値の名前 (任意)'), {
     target: { value: '0: background\n1: circle' },
   })
@@ -187,8 +187,8 @@ test('手で始めた書き出しの欄を埋めて画面を離れ, 戻ると欄
 
   renderPage()
   panel = imagePanel()
-  expect(panel.getByLabelText('画像のディレクトリ')).toHaveValue('/d/images')
-  expect(panel.getByLabelText('領域のディレクトリ')).toHaveValue('/d/masks')
+  expect(panel.getByLabelText('画像のフォルダ')).toHaveValue('/d/images')
+  expect(panel.getByLabelText('領域のフォルダ')).toHaveValue('/d/masks')
   expect(panel.getByLabelText('値の名前 (任意)')).toHaveValue('0: background\n1: circle')
   expect(panel.getByLabelText('検証用の割合')).toHaveValue('0.3')
   // 名前と外を指すリンクの印は残さない
@@ -203,8 +203,8 @@ test('手で始めた書き出しを終えると下書きを捨て, 開き直す
   vi.spyOn(api, 'exportImageMasks').mockResolvedValue({ ...SKIPPED, notes: [], notices: [] })
   const first = renderPage()
   const panel = imagePanel()
-  fireEvent.change(panel.getByLabelText('画像のディレクトリ'), { target: { value: '/d/images' } })
-  fireEvent.change(panel.getByLabelText('領域のディレクトリ'), { target: { value: '/d/masks' } })
+  fireEvent.change(panel.getByLabelText('画像のフォルダ'), { target: { value: '/d/images' } })
+  fireEvent.change(panel.getByLabelText('領域のフォルダ'), { target: { value: '/d/masks' } })
   fireEvent.change(panel.getByLabelText('データセットの名前'), { target: { value: 'shapes' } })
   expect(window.localStorage.getItem('ml-fathom:pairs:image_masks')).not.toBeNull()
   fireEvent.click(panel.getByRole('button', { name: 'ファイルの組を書き出す' }))
@@ -213,7 +213,7 @@ test('手で始めた書き出しを終えると下書きを捨て, 開き直す
   first.unmount()
 
   renderPage()
-  expect(imagePanel().getByLabelText('画像のディレクトリ')).toHaveValue('')
+  expect(imagePanel().getByLabelText('画像のフォルダ')).toHaveValue('')
 })
 
 test('問題から始めた書き出しは下書きを残さず, 手で始めた下書きでも埋めない', async () => {
@@ -249,7 +249,7 @@ test('問題から始めた書き出しは下書きを残さず, 手で始めた
   vi.spyOn(api, 'info').mockResolvedValue(INFO)
   vi.spyOn(api, 'problemPairs').mockResolvedValue(pairs)
   renderPage('/datasets/pairs?problem=/p/problem.yaml')
-  const images = await screen.findByLabelText('画像のディレクトリ')
+  const images = await screen.findByLabelText('画像のフォルダ')
   expect(images).toHaveValue('/d/images')
   fireEvent.change(images, { target: { value: '/other/images' } })
   expect(JSON.parse(window.localStorage.getItem('ml-fathom:pairs:image_masks')!)).toMatchObject({
@@ -267,13 +267,13 @@ test('書き出しの途中で欄を変えると, 書き出し終えても変え
   )
   renderPage()
   const panel = imagePanel()
-  fireEvent.change(panel.getByLabelText('画像のディレクトリ'), { target: { value: '/d/images' } })
-  fireEvent.change(panel.getByLabelText('領域のディレクトリ'), { target: { value: '/d/masks' } })
+  fireEvent.change(panel.getByLabelText('画像のフォルダ'), { target: { value: '/d/images' } })
+  fireEvent.change(panel.getByLabelText('領域のフォルダ'), { target: { value: '/d/masks' } })
   fireEvent.change(panel.getByLabelText('データセットの名前'), { target: { value: 'shapes' } })
   fireEvent.click(panel.getByRole('button', { name: 'ファイルの組を書き出す' }))
   await panel.findByRole('button', { name: '書き出し中…' })
   // 書き出しの途中で欄を変える
-  fireEvent.change(panel.getByLabelText('画像のディレクトリ'), { target: { value: '/e/images' } })
+  fireEvent.change(panel.getByLabelText('画像のフォルダ'), { target: { value: '/e/images' } })
   finish({ ...SKIPPED, notes: [], notices: [] })
   await waitFor(() => expect(api.exportImageMasks).toHaveBeenCalled())
   await waitFor(() =>
@@ -292,7 +292,7 @@ test('知らない正解の出どころの種類は下書きから戻さない',
   vi.spyOn(api, 'info').mockResolvedValue(INFO)
   renderPage()
   const panel = imagePanel()
-  expect(panel.getByLabelText('画像のディレクトリ')).toHaveValue('/d/images')
+  expect(panel.getByLabelText('画像のフォルダ')).toHaveValue('/d/images')
   expect(panel.getByLabelText('種類')).toHaveValue('unknown')
 })
 
@@ -355,8 +355,8 @@ test('手で始めた書き出しは学習のプロジェクトへの書き出�
   vi.spyOn(api, 'exportImageMasks').mockResolvedValue(SKIPPED)
   renderPage('/datasets/pairs', { onStageChange: () => {}, nextStage: 'model' })
   const panel = imagePanel()
-  fireEvent.change(panel.getByLabelText('画像のディレクトリ'), { target: { value: '/d/images' } })
-  fireEvent.change(panel.getByLabelText('領域のディレクトリ'), { target: { value: '/d/masks' } })
+  fireEvent.change(panel.getByLabelText('画像のフォルダ'), { target: { value: '/d/images' } })
+  fireEvent.change(panel.getByLabelText('領域のフォルダ'), { target: { value: '/d/masks' } })
   fireEvent.change(panel.getByLabelText('データセットの名前'), { target: { value: 'shapes' } })
   fireEvent.click(panel.getByRole('button', { name: 'ファイルの組を書き出す' }))
   expect(await panel.findByText(/外を指すリンクが 1 件あり/)).toBeInTheDocument()
