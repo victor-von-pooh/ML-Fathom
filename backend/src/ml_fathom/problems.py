@@ -630,7 +630,7 @@ def require_recipe(problem: dict[str, Any]) -> None:
     raise HTTPException(
         422,
         f"この問題の受け持ち {choice_text(ml_quest.ROLES, role)} "
-        f"(正解の種類 {choice_text(ml_quest.TARGET_KINDS, kind)}) は, "
+        f"(正解の種類 {choice_text(ml_quest.TARGET_KINDS, kind)}) は"
         f"問題から始めることと書き戻しに使えません ({why}). 使える"
         "のは, 予測するで正解の種類が表の列, 画像の領域, 点群, 異常, 先の"
         "期間の需要の場合と, "

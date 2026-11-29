@@ -236,7 +236,7 @@ export function GroupProblemNote({ problem }: { problem: GroupProblem }) {
     >
       <div className="space-y-3 text-sm">
         <p className="text-ink-2">
-          まとめる (群分け) の問題から始めたデータは, レシピを持ちません.
+          まとめる (群分け) の問題から始めたデータはレシピを持ちません.
           学習のプロジェクトは表をファイル 1 つのまま読み, 分割も学習のプロジェクトが行うため,
           ここでの前処理は問題に書き戻さず, 学習のプロジェクトへも書き出しません.
         </p>

@@ -90,7 +90,7 @@ export function ProjectExport({
     const replace = data.state === 'dataset'
     if (
       replace &&
-      !window.confirm(`${data.dataset} には前に書き出したデータセットがあります. 上書きしますか?`)
+      !window.confirm(`${data.dataset} には前に書き出したデータセットがあります. 上書きしますか`)
     ) {
       return
     }

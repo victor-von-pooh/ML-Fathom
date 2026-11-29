@@ -166,7 +166,7 @@ test('エピソードを切った場合は一覧で知らせる', async () => {
     'エピソードが 1,500 件あるので, 先頭の 2 件だけを並べています.',
   )
   const table = screen.getByRole('table', { name: /エピソードごと/ })
-  expect(within(table).getAllByText('守りで止めた')).toHaveLength(2)
+  expect(within(table).getAllByText('守りで停止')).toHaveLength(2)
 })
 
 test('分析を書き出すと要約の JSON を保存させる', async () => {

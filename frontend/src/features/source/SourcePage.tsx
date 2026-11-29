@@ -178,7 +178,7 @@ export function SourcePage() {
                       onChange={(event) => setTarget.mutate(event.target.value || null)}
                       className="h-8 rounded-lg border border-line bg-surface px-2 font-mono"
                     >
-                      <option value="">なし</option>
+                      <option value="">指定しない</option>
                       {Object.keys(data.columns).map((name) => (
                         <option key={name}>{name}</option>
                       ))}
@@ -220,7 +220,7 @@ export function SourcePage() {
         {tab === 'data' && <DataTab sourceId={id} />}
         {data && tab === 'recipe' && source.kind === 'capture' && (
           <p className="rounded-xl border border-line bg-surface p-4 text-sm text-ink-2">
-            多視点の撮影は, ここでは前処理と書き出しをしません.
+            多視点の撮影はここでは前処理と書き出しをしません.
             撮影ごとの正解の点群と組にして書き出す場合は,{' '}
             <Link to="/datasets/export?form=capture_clouds" className="text-accent-text underline">
               ファイルの組を書き出す

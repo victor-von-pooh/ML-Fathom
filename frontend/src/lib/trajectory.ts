@@ -9,8 +9,8 @@ export interface Binned extends Histogram {
 export const END_LABELS: Record<TrajectoryEnd, string> = {
   terminated: '終了',
   truncated: '打ち切り',
-  stop: '守りで止めた',
-  handover: '守りで引き継いだ',
+  stop: '守りで停止',
+  handover: '守りで引き継ぎ',
   open: '終わりの印なし',
 }
 
@@ -22,8 +22,8 @@ export const GUARD_LABELS: Record<string, string> = {
   ok: 'そのまま通した',
   clipped: '範囲に収めた',
   fallback: '代わりの行動にした',
-  stop: '止めた',
-  handover: '引き継いだ',
+  stop: '停止',
+  handover: '引き継ぎ',
   missing: '空',
 }
 

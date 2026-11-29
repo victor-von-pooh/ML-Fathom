@@ -35,7 +35,7 @@ function PointCloudItem({ sourceId, index }: { sourceId: string; index: number }
       <p className="mb-2 text-xs text-ink-3">
         点 {formatCount(item.data.count)} 個
         {item.data.points.length / 3 < item.data.count &&
-          ` (表示は ${formatCount(item.data.points.length / 3)} 個. 間引きと, 座標が数でない点を除く)`}
+          ` (表示は ${formatCount(item.data.points.length / 3)} 個. 間引きと, 座標が数でない点を除きます)`}
       </p>
       <PointCloudView item={item.data} label={`${index} 番目の点群`} />
     </div>

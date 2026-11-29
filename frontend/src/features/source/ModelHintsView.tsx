@@ -51,7 +51,7 @@ export function ModelHintsView({
           : price
             ? '最後の nn.Linear の out_features (売れた数の予測を 1 つ. 値段の列は入力の最後)'
             : demand
-              ? '分位点の水準 1 つあたりの値の数. 最後の nn.Linear の out_features は, これに学ぶ水準の数 (問題の設定の段階で決める) をかけた数'
+              ? '分位点の水準 1 つあたりの値の数. 最後の nn.Linear の out_features はこれに学ぶ水準の数 (問題の設定の段階で決める) をかけた数'
               : hints.outputs === 1
                 ? '最後の nn.Linear の out_features (値を 1 つ)'
                 : '最後の nn.Linear の out_features (クラスの数)',

@@ -189,7 +189,7 @@ def check_group_columns(
         )
     if answers["id"] in ml_quest.GROUP_ASSIGNED:
         raise HTTPException(
-            422, f"行を見分ける列 {answers['id']} は, 群の割り当ての表の列 ("
+            422, f"行を見分ける列 {answers['id']} は群の割り当ての表の列 ("
             f"{', '.join(ml_quest.GROUP_ASSIGNED)}) と同じ名前なので行を"
             "見分けるのに使えません. 名前を変えた列を持つ表を入れ直すか, "
             "問題の設定の段階で行を見分ける列に別の列を答え直してください"

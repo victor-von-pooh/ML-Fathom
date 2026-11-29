@@ -852,7 +852,7 @@ test('記録した軌跡を登録し, 分布と行動の偏りと守りとエピ
   await expect(page.getByLabel('目的の列', { exact: true })).toHaveCount(0)
   await expect(page.getByRole('tab', { name: '前処理と書き出し' })).toHaveCount(0)
 
-  // 観測と行動: 守りで止めた行は行動の欠けに数え, Discrete の行動は値ごとの数を描く
+  // 観測と行動: 守りで停止の行は行動の欠けに数え, Discrete の行動は値ごとの数を描く
   await page.getByRole('tab', { name: '観測と行動' }).click()
   const actions = page.getByRole('table', { name: '行動の要素ごとの統計' })
   await expect(
@@ -872,7 +872,7 @@ test('記録した軌跡を登録し, 分布と行動の偏りと守りとエピ
   await page.getByRole('tab', { name: /エピソード/ }).click()
   const episodes = page.getByRole('table', { name: /エピソードごと/ })
   await expect(episodes.getByRole('row')).toHaveCount(3)
-  await expect(episodes.getByText('守りで止めた')).toHaveCount(2)
+  await expect(episodes.getByText('守りで停止')).toHaveCount(2)
 
   // 分析を書き出すと, 要約の JSON を保存する
   const [download] = await Promise.all([
@@ -918,7 +918,7 @@ test('行動を選んだ確率のある軌跡で, 確率の列の欠けと範囲
   await page.getByRole('button', { name: '登録', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'prob.csv' })).toBeVisible()
 
-  // 確率の列: 守りで止めた 2 行は欠け, 範囲の外は無い
+  // 確率の列: 守りで停止の 2 行は欠け, 範囲の外は無い
   await page.getByRole('tab', { name: '観測と行動' }).click()
   const card = page.getByRole('region', { name: '行動を選んだ確率', exact: true })
   await expect(card.getByText('欠け', { exact: true }).locator('..')).toContainText('2')

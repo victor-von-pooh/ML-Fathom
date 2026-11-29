@@ -153,7 +153,7 @@ function AudioPair({ items }: { items: ItemPreviewItem[] }) {
   return (
     <div className="space-y-2">
       <ItemSelect items={items} at={at} onChange={setAt} />
-      <p className="text-xs text-ink-3">前と後とも, 再生と波形は先頭の 5 秒まで.</p>
+      <p className="text-xs text-ink-3">前も後も, 再生と波形は先頭の 5 秒までです.</p>
       <div className="grid gap-3 md:grid-cols-2">
         {(['before', 'after'] as const).map((side) => (
           <div key={side}>
@@ -213,7 +213,7 @@ export function ItemPreviewCard({
       {!data && !run.isPending && !run.error && (
         <p className="text-sm text-ink-3">
           「数件で試す」で, 学習用から選んだ数件に中身の手順をかけた前と後を見られます. 値を学ぶ手順
-          (正規化, 語彙) は, 学習用の少ない見本で当てはめます.
+          (正規化, 語彙) は学習用の少ない見本で当てはめます.
         </p>
       )}
       {run.isPending && <Spinner label="中身を読んで試しています" />}
