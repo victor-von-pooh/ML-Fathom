@@ -92,7 +92,7 @@ def save(
     path: Path
         problem.yaml を持つディレクトリ
     """
-    problem = example_problem("総菜の作る量")
+    problem = example_problem("総菜を作る量")
     if data:
         frame = pd.DataFrame({
             "date": pd.date_range("2025-01-01", periods=40).strftime(
@@ -191,7 +191,7 @@ def test_skip(client: TestClient, tmp_path: Path) -> None:
     None
     """
     # 機械学習を使わない問題 (データも記録も無い)
-    problem = ml_quest.answer(example_problem("総菜の作る量"), "ml.use", False)
+    problem = ml_quest.answer(example_problem("総菜を作る量"), "ml.use", False)
     ml_quest.save_problem(problem, place(tmp_path))
     body = progress(client)
     assert body["state"] == "skip" and body["back"] is None
@@ -341,7 +341,7 @@ def test_single_file(client: TestClient, tmp_path: Path) -> None:
     })
     raw = tmp_path / "reactions.csv"
     frame.to_csv(raw, index=False)
-    problem = example_problem("総菜の作る量")
+    problem = example_problem("総菜を作る量")
     problem["ml"]["parts"] = [{}]
     for key in ("decision", "basis", "current"):
         problem["action"].pop(key, None)

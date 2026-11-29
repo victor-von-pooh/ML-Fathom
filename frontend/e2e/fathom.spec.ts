@@ -278,9 +278,9 @@ test('問題から始め, 分からない列を使うと選んで書き戻す', 
   await page.getByRole('button', { name: '移動' }).click()
   await page.getByRole('button', { name: 'このディレクトリを選ぶ' }).click()
   await page.getByRole('button', { name: 'この問題から始める' }).click()
-  await expect(page.getByRole('heading', { name: '総菜の作る量' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '総菜を作る量' })).toBeVisible()
   await page.getByRole('tab', { name: '前処理と書き出し' }).click()
-  const card = page.getByText(/^問題: 総菜の作る量/)
+  const card = page.getByText(/^問題: 総菜を作る量/)
   await expect(card).toBeVisible({ timeout: 20_000 })
   await expect(page.getByText('問題との食い違いはありません.')).toBeVisible()
 

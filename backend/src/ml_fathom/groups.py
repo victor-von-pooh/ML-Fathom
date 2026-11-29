@@ -164,7 +164,7 @@ def check_group_columns(
     if not names:
         raise HTTPException(
             422, "問題に群を作る列の答えがありません (問題の設定の段階の"
-            "「群を作るのに使う列は」で答えてください)"
+            "「群を作るのに使う列はどれですか」で答えてください)"
         )
     wanted = names + ([answers["id"]] if answers["id"] else [])
     present = {str(name) for name in data.frame.columns}

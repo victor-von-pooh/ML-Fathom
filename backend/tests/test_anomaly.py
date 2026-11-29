@@ -558,7 +558,7 @@ def test_start_refused(
     monkeypatch.setenv("ML_PATHFINDER_HOME", str(tmp_path / "pathfinder"))
     if old:
         monkeypatch.setattr(ml_quest, "recipe_from", old_handoff)
-    reason = OLD_REASON if old else "「異常の正解の列は」に答えてください"
+    reason = OLD_REASON if old else "「異常の正解の列はどれですか」に答えてください"
 
     # 始めると 422 で ML-Quest の理由があり, データは登録しない
     started = client.post("/api/problems/start", json={"path": str(path)})

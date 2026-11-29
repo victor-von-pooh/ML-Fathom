@@ -58,7 +58,7 @@ const SOURCES: Source[] = [
 const PROBLEMS: ProblemList = {
   root: ROOT,
   problems: [
-    storedOf('aaaaaaaaaaaa', '総菜の作る量'),
+    storedOf('aaaaaaaaaaaa', '総菜を作る量'),
     storedOf('bbbbbbbbbbbb', '解約の予測'),
     storedOf('cccccccccccc', '入れていない課題', 'データが入っていません'),
   ],
@@ -179,7 +179,7 @@ describe('StageApp', () => {
   it('project を渡すと, その問題から始めたデータに絞り, 始める欄を出す', async () => {
     stubApi()
     renderStage({ project: 'aaaaaaaaaaaa' })
-    expect(await screen.findByText('総菜の作る量')).toBeInTheDocument()
+    expect(await screen.findByText('総菜を作る量')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'この問題から始める' })).toBeInTheDocument()
     expect(await screen.findByRole('link', { name: '総菜の売上' })).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: '解約の記録' })).not.toBeInTheDocument()
@@ -226,7 +226,7 @@ describe('StageApp', () => {
   it.each([
     [
       'データが入っていない',
-      'データが入っていません (問題の設定の段階の「手元のデータは」で入れてください)',
+      'データが入っていません (問題の設定の段階の「手元のデータはどこにありますか」で入れてください)',
     ],
     [
       '学習のプロジェクトの記録が無い',
