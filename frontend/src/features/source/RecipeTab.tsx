@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import clsx from 'clsx'
 import { ArrowDown, ArrowUp, Plus, Save, Sparkles, Trash2, Upload, Wand2 } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { type ReactNode, useEffect, useMemo, useState } from 'react'
 
 import { useRecipeDraft } from '../../lib/drafts'
 import { useDebounced } from '../../lib/useDebounced'
@@ -258,6 +258,25 @@ function StepEditor({
   )
 }
 
+/**
+ * 名前を付けた置き場への書き出し. 学習のプロジェクトの記録がある
+ * データでは, 主の書き出しが学習のプロジェクトへなので折りたたんで従にする
+ */
+function NamedExportFold({ fold, children }: { fold: boolean; children: ReactNode }) {
+  if (!fold) return <>{children}</>
+  return (
+    <details className="mt-4 border-t border-line pt-3">
+      <summary className="cursor-pointer text-xs font-semibold text-ink-2">
+        別の場所に名前を付けて書き出す
+      </summary>
+      <p className="mt-1 text-xs text-ink-3">
+        問題に記録した学習のプロジェクトではなく, 名前を付けた置き場に書き出します.
+      </p>
+      {children}
+    </details>
+  )
+}
+
 /** 表の先頭の行 */
 function FramePreview({ view, highlight }: { view: FrameView; highlight: string[] }) {
   return (
@@ -355,6 +374,14 @@ export function RecipeTab({
   // 選んだ答えを消さないよう, 外さずに隠す
   const waiting = Boolean(problem) && linked.isFetching
   const checking = Boolean(problem) && !linked.isPending && !grouping
+  // 学習のプロジェクトの記録の有無 (ProjectExport と同じ鍵. 取得中と失敗の間は折りたたまない)
+  const place = useQuery({
+    queryKey: ['project', sourceId],
+    queryFn: () => api.project(sourceId),
+    retry: false,
+    enabled: checking,
+  })
+  const recorded = checking && place.data?.dataset != null
   // 編集中のレシピ (編集するまでは保存したもの. タブを移っても残す).
   // 目的の列は上の指定に合わせる
   const [draft, setDraft] = useRecipeDraft(sourceId)
@@ -577,8 +604,8 @@ export function RecipeTab({
     (note) => !findings.some((item) => item.message === note),
   )
   return (
-    <div className="grid gap-4 xl:grid-cols-[minmax(0,30rem)_1fr]">
-      <div className="space-y-4">
+    <div className="grid gap-4 xl:grid-cols-[minmax(0,34rem)_minmax(0,1fr)]">
+      <div className="min-w-0 space-y-4">
         {waiting && !grouping && <Spinner label="問題を読んでいます" />}
         {grouping && <GroupProblemNote problem={grouping} />}
         {checking && (
@@ -1332,112 +1359,6 @@ export function RecipeTab({
             </div>
           </Card>
         )}
-        <Card title="保存と書き出し">
-          <div className="flex flex-wrap items-center gap-2">
-            <Button icon={Save} disabled={save.isPending} onClick={() => save.mutate()}>
-              レシピを保存
-            </Button>
-            {save.isSuccess && <span className="text-xs text-good-text">保存しました</span>}
-            {dirty && (
-              <span className="text-xs text-warning-text">
-                保存していない変更があります (タブを移っても, 読み込み直しても残ります)
-              </span>
-            )}
-          </div>
-          {save.error && <ErrorBox error={save.error} />}
-          <div className="mt-4 grid grid-cols-[7rem_1fr] items-center gap-2 text-sm">
-            <label htmlFor="dataset-name" className="text-ink-3">
-              データセットの名前
-            </label>
-            <input
-              id="dataset-name"
-              value={name}
-              onChange={(event) => setName(event.target.value)}
-              className="h-8 rounded border border-line bg-surface px-2 font-mono"
-            />
-            <span />
-            <label className="flex items-center gap-1 text-xs">
-              <input
-                type="checkbox"
-                checked={overwrite}
-                onChange={(event) => setOverwrite(event.target.checked)}
-              />
-              同じ名前があれば上書きする
-            </label>
-          </div>
-          {decisions.length > 0 && (
-            <p className="mt-3 text-xs text-warning-text">
-              決めていないことが {decisions.length} 件あります (上の「決めてほしいこと」).
-              このままでも書き出せます.
-            </p>
-          )}
-          <Button
-            variant="primary"
-            icon={Upload}
-            className="mt-3"
-            disabled={exporter.isPending || !name || reasons !== undefined}
-            aria-describedby={reasons}
-            onClick={() => exporter.mutate()}
-          >
-            {exporter.isPending ? '書き出し中…' : '学習用に書き出す'}
-          </Button>
-          {exporter.error && (
-            <ErrorBox error={exporter.error}>
-              {String(exporter.error).includes('既にあります') && (
-                <p className="mt-1 text-xs">
-                  上書きする場合は「同じ名前があれば上書きする」に印を付けてください.
-                </p>
-              )}
-            </ErrorBox>
-          )}
-          {exporter.data && (
-            <div className="mt-3 space-y-2 text-sm">
-              <p className="text-good-text">書き出しました: {exporter.data.path}</p>
-              {exportedAnomaly && <AnomalyRows summary={exportedAnomaly} />}
-              {exportedUplift && <UpliftRows summary={exportedUplift} />}
-              {exportedPrice && <PriceRows summary={exportedPrice} />}
-              {exportedDemand && <DemandRows summary={exportedDemand} />}
-              {exporter.data.hints && (
-                <ModelHintsView
-                  hints={exporter.data.hints}
-                  anomaly={exportedAnomaly !== null}
-                  uplift={exportedUplift !== null}
-                  price={exportedPrice !== null}
-                  demand={exportedDemand !== null}
-                />
-              )}
-              <p className="text-xs text-ink-3">学習のプロジェクトの学習スクリプトでの使い方:</p>
-              <pre className="overflow-auto rounded bg-surface-2 p-2 text-xs">
-                {usageSnippet(
-                  exporter.data.path,
-                  (exporter.data.info.splits as Record<string, unknown> | undefined) ?? {},
-                  media,
-                  exportedAnomaly !== null,
-                  exportedUplift !== null,
-                  exportedPrice !== null,
-                  exportedDemand !== null,
-                )}
-              </pre>
-            </div>
-          )}
-          {checking && (
-            <div hidden={waiting}>
-              <ProjectExport
-                sourceId={sourceId}
-                recipe={recipe}
-                reasons={reasons}
-                onExported={() => {
-                  // 書き出しはレシピも保存するので, 編集中の印を外す
-                  setDraft(null)
-                  save.reset()
-                }}
-              />
-            </div>
-          )}
-        </Card>
-        <Card title="レシピ (YAML)" padded>
-          <pre className="max-h-72 overflow-auto text-xs">{YAML.stringify(recipe)}</pre>
-        </Card>
       </div>
       <div className="min-w-0 space-y-4">
         <Card
@@ -1542,6 +1463,114 @@ export function RecipeTab({
         {media && (
           <ItemPreviewCard sourceId={sourceId} kind={kind} recipe={recipe} reasons={reasons} />
         )}
+        <Card title="保存と書き出し">
+          <div className="flex flex-wrap items-center gap-2">
+            <Button icon={Save} disabled={save.isPending} onClick={() => save.mutate()}>
+              レシピを保存
+            </Button>
+            {save.isSuccess && <span className="text-xs text-good-text">保存しました</span>}
+            {dirty && (
+              <span className="text-xs text-warning-text">
+                保存していない変更があります (タブを移っても, 読み込み直しても残ります)
+              </span>
+            )}
+          </div>
+          {save.error && <ErrorBox error={save.error} />}
+          {checking && (
+            <div hidden={waiting}>
+              <ProjectExport
+                sourceId={sourceId}
+                recipe={recipe}
+                reasons={reasons}
+                onExported={() => {
+                  // 書き出しはレシピも保存するので, 編集中の印を外す
+                  setDraft(null)
+                  save.reset()
+                }}
+              />
+            </div>
+          )}
+          <NamedExportFold fold={recorded}>
+            <div className="mt-4 grid grid-cols-[7rem_1fr] items-center gap-2 text-sm">
+              <label htmlFor="dataset-name" className="text-ink-3">
+                データセットの名前
+              </label>
+              <input
+                id="dataset-name"
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+                className="h-8 rounded border border-line bg-surface px-2 font-mono"
+              />
+              <span />
+              <label className="flex items-center gap-1 text-xs">
+                <input
+                  type="checkbox"
+                  checked={overwrite}
+                  onChange={(event) => setOverwrite(event.target.checked)}
+                />
+                同じ名前があれば上書きする
+              </label>
+            </div>
+            {decisions.length > 0 && (
+              <p className="mt-3 text-xs text-warning-text">
+                決めていないことが {decisions.length} 件あります (上の「決めてほしいこと」).
+                このままでも書き出せます.
+              </p>
+            )}
+            <Button
+              variant="primary"
+              icon={Upload}
+              className="mt-3"
+              disabled={exporter.isPending || !name || reasons !== undefined}
+              aria-describedby={reasons}
+              onClick={() => exporter.mutate()}
+            >
+              {exporter.isPending ? '書き出し中…' : '学習用に書き出す'}
+            </Button>
+            {exporter.error && (
+              <ErrorBox error={exporter.error}>
+                {String(exporter.error).includes('既にあります') && (
+                  <p className="mt-1 text-xs">
+                    上書きする場合は「同じ名前があれば上書きする」に印を付けてください.
+                  </p>
+                )}
+              </ErrorBox>
+            )}
+            {exporter.data && (
+              <div className="mt-3 space-y-2 text-sm">
+                <p className="text-good-text">書き出しました: {exporter.data.path}</p>
+                {exportedAnomaly && <AnomalyRows summary={exportedAnomaly} />}
+                {exportedUplift && <UpliftRows summary={exportedUplift} />}
+                {exportedPrice && <PriceRows summary={exportedPrice} />}
+                {exportedDemand && <DemandRows summary={exportedDemand} />}
+                {exporter.data.hints && (
+                  <ModelHintsView
+                    hints={exporter.data.hints}
+                    anomaly={exportedAnomaly !== null}
+                    uplift={exportedUplift !== null}
+                    price={exportedPrice !== null}
+                    demand={exportedDemand !== null}
+                  />
+                )}
+                <p className="text-xs text-ink-3">学習のプロジェクトの学習スクリプトでの使い方:</p>
+                <pre className="overflow-auto rounded bg-surface-2 p-2 text-xs">
+                  {usageSnippet(
+                    exporter.data.path,
+                    (exporter.data.info.splits as Record<string, unknown> | undefined) ?? {},
+                    media,
+                    exportedAnomaly !== null,
+                    exportedUplift !== null,
+                    exportedPrice !== null,
+                    exportedDemand !== null,
+                  )}
+                </pre>
+              </div>
+            )}
+          </NamedExportFold>
+        </Card>
+        <Card title="レシピ (YAML)" padded>
+          <pre className="max-h-72 overflow-auto text-xs">{YAML.stringify(recipe)}</pre>
+        </Card>
       </div>
     </div>
   )
