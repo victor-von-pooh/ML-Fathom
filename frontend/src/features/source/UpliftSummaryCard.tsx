@@ -1,12 +1,11 @@
-import { useQuery } from '@tanstack/react-query'
 import { Plus } from 'lucide-react'
 
-import { useApi } from '../../api/client'
-import type { Recipe, UpliftRequest } from '../../api/types'
+import type { Recipe } from '../../api/types'
 import { Button, Card, ErrorBox, Spinner } from '../../components/common'
 import { formatNumber, formatPercent } from '../../lib/format'
 import { OUTCOME_TEXT, postTreatmentColumns } from '../../lib/recipe'
 import { Findings } from './Findings'
+import { useUpliftSummary } from './useUpliftSummary'
 
 /** 釣り合いが崩れたとみなす標準化した平均の差の絶対値 (ML-EDA の treatment_imbalance と同じ) */
 const IMBALANCE = 0.25
@@ -29,29 +28,13 @@ export function UpliftSummaryCard({
   /** 列を落とす手順を足す */
   onDrop: (columns: string[]) => void
 }) {
-  const api = useApi()
-  // 結果の列と処置の列を選ぶまでは求めない
-  const body: UpliftRequest | null =
-    recipe.target && recipe.treatment
-      ? {
-          treatment: recipe.treatment,
-          outcome: recipe.target,
-          ...(recipe.outcome ? { outcome_kind: recipe.outcome } : {}),
-          ...(recipe.id ? { id: recipe.id } : {}),
-        }
-      : null
-  const summary = useQuery({
-    queryKey: ['uplift', sourceId, JSON.stringify(body)],
-    queryFn: () => api.uplift(sourceId, body!),
-    enabled: body !== null,
-    retry: false,
-  })
+  const summary = useUpliftSummary(sourceId, recipe, true)
   const data = summary.data
   const posts = data ? postTreatmentColumns(data.findings, recipe.steps) : []
   const balance = data?.balance.slice(0, BALANCE_ROWS) ?? []
   return (
     <Card title="介入の記録の要約">
-      {body === null && (
+      {!(recipe.target && recipe.treatment) && (
         <p className="text-sm text-ink-3">
           {recipe.target
             ? '処置の列を選ぶと, 処置の群 (配った行) と対照の群 (配らなかった行) の数, 結果の差と釣り合いを出します.'

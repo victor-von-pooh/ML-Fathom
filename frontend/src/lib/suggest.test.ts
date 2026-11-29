@@ -53,6 +53,25 @@ test('列の型から, 全て数値で欠損の無い形にする手順を作る
   expect(used).not.toContain('label')
 })
 
+test('処置の後に決まる列の気付きの列を落とし, 他の気付きだけなら手順を変えない', () => {
+  const uplift = {
+    used: { type: 'numeric', dtype: 'int64', count: 10, missing: 0, unique: 2 },
+    age: { type: 'numeric', dtype: 'float64', count: 10, missing: 0, unique: 9 },
+  } as unknown as Record<string, ColumnInfo>
+  const post = [{ severity: 'warning', code: 'post_treatment', message: '', columns: ['used'] }]
+  const steps = autoRecipe(uplift, 'y', post as Finding[], {})
+  expect(steps[0]).toEqual({ op: 'drop_columns', columns: ['used'] })
+  // 否定: 他の気付き (skewed) だけなら used を落とさず, 他の型の結果は変わらない
+  const skewed = [{ severity: 'info', code: 'skewed', message: '', columns: ['age'] }]
+  const others = autoRecipe(uplift, 'y', skewed as Finding[], {})
+  expect(others.map((step) => step.op)).not.toContain('drop_columns')
+  expect(autoRecipe(uplift, 'y', [], {}).map((step) => step.op)).not.toContain('drop_columns')
+  expect(autoRecipe(columns, 'label', findings, {})[0]).toEqual({
+    op: 'drop_columns',
+    columns: ['id', 'name'],
+  })
+})
+
 describe('autoItemSteps', () => {
   /** 中身の分析の結果だけを持つ分析の結果を作る */
   const profile = (extra: Partial<Profile>) => ({ columns: {}, ...extra }) as Profile

@@ -69,8 +69,8 @@ export function suggestSteps(
 /**
  * 列の型から, 学習できる形 (全て数値, 欠損なし) にする手順の並びを作る
  *
- * 文, ID, 定数の列は落とし, 日時は分解し, カテゴリはワンホット (値が多い
- * 場合は番号付け), 欠損は埋め, 偏った数値は対数を取り, 最後に標準化する.
+ * 文, ID, 定数, 目的の列の漏れと処置の後に決まる列は落とし, 日時は分解し,
+ * カテゴリはワンホット (値が多い場合は番号付け), 欠損は埋め, 偏った数値は対数を取り, 最後に標準化する.
  * 目的の列の欠けた行は落とす (タスクが異常の検知なら正常と見なして残すので落とさない)
  */
 export function autoRecipe(
@@ -93,7 +93,9 @@ export function autoRecipe(
     findings.filter((item) => item.code === 'skewed').flatMap((item) => item.columns),
   )
   const leaks = new Set(
-    findings.filter((item) => item.code === 'target_leak').flatMap((item) => item.columns),
+    findings
+      .filter((item) => item.code === 'target_leak' || item.code === 'post_treatment')
+      .flatMap((item) => item.columns),
   )
   // ずらす数値の列 (目的の列も. 欠損の印や日時の部分の列は含めない)
   const numeric: string[] = []
