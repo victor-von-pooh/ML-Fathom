@@ -1,5 +1,6 @@
 import { QueryClient } from '@tanstack/react-query'
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -442,5 +443,82 @@ describe('StageApp', () => {
     expect(screen.queryByText('選んだ問題')).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: '暗い表示にする' }))
     expect(document.documentElement.classList.contains('dark')).toBe(true)
+  })
+
+  describe('開いているデータと選んだ問題の食い違い', () => {
+    const MISMATCH = '開いているデータは選んだ問題の物ではありません'
+    // jsdom はタブの選びを見えるところへ送れない
+    beforeEach(() => {
+      Element.prototype.scrollIntoView ??= () => {}
+    })
+    const listCalls = (fetchMock: ReturnType<typeof stubApi>) =>
+      fetchMock.mock.calls.filter(
+        ([i, init]) => String(i) === '/api/data/sources' && (init?.method ?? 'GET') === 'GET',
+      ).length
+
+    it('違う問題から始めたデータの URL で文とボタンを出し, 押すと一覧へ移る', async () => {
+      stubApi()
+      window.history.replaceState(null, '', '/data/sources/s1')
+      renderStage({ project: 'bbbbbbbbbbbb' })
+      expect(await screen.findByText(MISMATCH)).toBeVisible()
+      fireEvent.click(screen.getByRole('button', { name: 'データの一覧へ' }))
+      expect(window.location.pathname).toBe('/data')
+      expect(await screen.findByText('解約の記録')).toBeVisible()
+      expect(screen.queryByText(MISMATCH)).toBeNull()
+    })
+
+    it('問題から始めていないデータでも, 問題を選んでいれば出す', async () => {
+      stubApi()
+      window.history.replaceState(null, '', '/data/sources/s3')
+      renderStage({ project: 'aaaaaaaaaaaa' })
+      expect(await screen.findByText(MISMATCH)).toBeVisible()
+    })
+
+    it('同じ問題から始めたデータでは出さない', async () => {
+      stubApi()
+      window.history.replaceState(null, '', '/data/sources/s1')
+      renderStage({ project: 'aaaaaaaaaaaa' })
+      // 一覧が画面に反映されたことを, データの名前の見出しで確かめてから否定を見る
+      expect(await screen.findByRole('heading', { level: 1, name: '総菜の売上' })).toBeVisible()
+      expect(screen.queryByText(MISMATCH)).toBeNull()
+    })
+
+    it('project が無いときは出さない', async () => {
+      stubApi()
+      window.history.replaceState(null, '', '/data/sources/s1')
+      renderStage({ project: null })
+      expect(await screen.findByRole('heading', { level: 1, name: '総菜の売上' })).toBeVisible()
+      expect(screen.queryByText(MISMATCH)).toBeNull()
+    })
+
+    it('一覧を読み直せなかったときは, 出していた文を消す', async () => {
+      const base = stubApi()
+      let fail = false
+      const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) =>
+        fail && String(input) === '/api/data/sources' && (init?.method ?? 'GET') === 'GET'
+          ? new Response(null, { status: 500 })
+          : base(input, init),
+      )
+      vi.stubGlobal('fetch', fetchMock)
+      window.history.replaceState(null, '', '/data/sources/s1')
+      renderStage({ project: 'bbbbbbbbbbbb' })
+      expect(await screen.findByText(MISMATCH)).toBeVisible()
+      const before = listCalls(fetchMock as never)
+      // 一覧へ移って読み直しを失敗させ (retry は 1 回なので 2 回読んで isError), 戻る
+      fail = true
+      fireEvent.click(screen.getByRole('button', { name: 'データの一覧へ' }))
+      await waitFor(() => expect(listCalls(fetchMock as never)).toBe(before + 2), {
+        timeout: 4000,
+      })
+      await act(async () => {
+        window.history.back()
+        await new Promise((resolve) => window.setTimeout(resolve, 0))
+      })
+      expect(window.location.pathname).toBe('/data/sources/s1')
+      await waitFor(() => expect(listCalls(fetchMock as never)).toBe(before + 4), {
+        timeout: 4000,
+      })
+      await waitFor(() => expect(screen.queryByText(MISMATCH)).toBeNull())
+    })
   })
 })

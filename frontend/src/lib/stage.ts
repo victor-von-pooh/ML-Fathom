@@ -1,3 +1,4 @@
+import type { Source } from '../api/types'
 import { createContext, useContext } from 'react'
 
 /** 段階の鍵 (殻の段階の並びと同じ) */
@@ -67,4 +68,14 @@ export function useStage(): StageValue {
 export function problemIdOf(path: string): string | null {
   const parts = path.split(/[\\/]/).filter((part) => part !== '')
   return parts.length >= 2 ? (parts[parts.length - 2] ?? null) : null
+}
+
+/**
+ * データが殻で選んだ問題から始めたものか (一覧の絞りと, データの画面の食い違いの表示が同じ規則を使う)
+ *
+ * @param source - 登録したデータ
+ * @param project - 殻で選んだ問題の識別子
+ */
+export function belongsToProject(source: Source, project: string): boolean {
+  return source.problem != null && problemIdOf(source.problem) === project
 }
