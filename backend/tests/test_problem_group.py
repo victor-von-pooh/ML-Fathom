@@ -1227,3 +1227,51 @@ def test_group_answers_k(value: Any, expected: Optional[int]) -> None:
     assert group_answers(problem)["k"] == expected
     problem["ml"]["parts"][0]["group"]["stability"] = "other"
     assert group_answers(problem)["stability"] is None
+
+
+def test_group_stale_after_answer_change(
+    client: TestClient, tmp_path: Path
+) -> None:
+    """
+    書き出した後に問題の答えを替えると, 群分けのタブの書き出し先に古さが出て,
+    書き出し直すと消えることを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    path, _ = saved_problem(tmp_path, group_problem())
+    file = path / "problem.yaml"
+    source = client.post(
+        "/api/problems/start", json={"path": str(path)}
+    ).json()["source"]
+    url = f"/api/sources/{source['id']}"
+    assert client.post(
+        f"{url}/export_group_project", json={"overwrite": True}
+    ).status_code == 200
+    placed = client.get(f"{url}/group_problem").json()["project"]
+    assert placed["stale"] is False
+
+    # 答えを替える (別の画面や別のアプリで替える場合)
+    problem = ml_quest.answer(
+        ml_quest.load_problem(file), f"{ml_quest.PART}.group.k", GROUPS + 1
+    )
+    ml_quest.save_problem(problem, path)
+    placed = client.get(f"{url}/group_problem").json()["project"]
+    assert placed["stale"] is True
+    assert "上書きして書き出し直して" in placed["stale_summary"]
+    assert client.get(f"{url}/project").json()["stale"] is True
+
+    # 書き出し直すと消える
+    assert client.post(
+        f"{url}/export_group_project", json={"overwrite": True}
+    ).status_code == 200
+    placed = client.get(f"{url}/group_problem").json()["project"]
+    assert placed["stale"] is False and placed["stale_summary"] is None

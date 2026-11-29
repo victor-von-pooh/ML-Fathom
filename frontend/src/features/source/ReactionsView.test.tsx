@@ -88,6 +88,8 @@ const PLACE: ProjectPlace = {
   state: 'file',
   ready: true,
   reason: null,
+  stale: false,
+  stale_summary: null,
 }
 
 function renderView(
@@ -359,4 +361,51 @@ test('書き出しに失敗したら, 進みを知らせず次の段階へのボ
   expect(await screen.findByRole('alert')).toBeInTheDocument()
   expect(onProgressChange).not.toHaveBeenCalled()
   expect(screen.queryByRole('button', { name: /の段階へ/ })).not.toBeInTheDocument()
+})
+
+test('書き出した後に答えが変わっていれば古い旨を出し, 書き出し直すと消える', async () => {
+  const stale =
+    'ファイルを書き出した後に問題の答えが変わりました (上書きして書き出し直してください)'
+  vi.spyOn(api, 'exportReactions').mockResolvedValue({
+    path: PLACE.dataset!,
+    copied: true,
+    reactions: 6,
+    dropped: 4,
+  })
+  vi.spyOn(window, 'confirm').mockReturnValue(true)
+  const onProgressChange = vi.fn()
+  renderView(
+    summaryOf(),
+    'export',
+    { ...PLACE, stale: true, stale_summary: stale },
+    {
+      onProgressChange,
+    },
+  )
+  expect(await screen.findByText(stale)).toBeInTheDocument()
+
+  // 書き出し直すと読み直した様子から消える
+  vi.spyOn(api, 'project').mockResolvedValue(PLACE)
+  fireEvent.click(screen.getByRole('button', { name: '学習のプロジェクトへ書き出す' }))
+  await waitFor(() => expect(screen.queryByText(stale)).not.toBeInTheDocument())
+  expect(onProgressChange).toHaveBeenCalledTimes(1)
+})
+
+test('書き出し先の様子を読めない間は, 前に読んだ古い旨を出さない', async () => {
+  const stale =
+    'ファイルを書き出した後に問題の答えが変わりました (上書きして書き出し直してください)'
+  vi.spyOn(api, 'exportReactions').mockResolvedValue({
+    path: PLACE.dataset!,
+    copied: true,
+    reactions: 6,
+    dropped: 4,
+  })
+  vi.spyOn(window, 'confirm').mockReturnValue(true)
+  renderView(summaryOf(), 'export', { ...PLACE, stale: true, stale_summary: stale })
+  expect(await screen.findByText(stale)).toBeInTheDocument()
+
+  vi.spyOn(api, 'project').mockRejectedValue(new ApiError(500, '読めません'))
+  fireEvent.click(screen.getByRole('button', { name: '学習のプロジェクトへ書き出す' }))
+  await waitFor(() => expect(screen.queryByText(stale)).not.toBeInTheDocument())
+  expect(await screen.findAllByRole('alert')).not.toHaveLength(0)
 })

@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
@@ -47,6 +47,8 @@ const PLACE: ProjectPlace = {
   state: 'missing',
   ready: true,
   reason: null,
+  stale: false,
+  stale_summary: null,
 }
 
 /** 群分けのタブが読む答え (group が null ならまとめるでない) */
@@ -58,7 +60,8 @@ function linked(group: GroupProblem['group']): GroupProblem {
 function renderTab(shell: Partial<StageValue> = {}) {
   vi.spyOn(api, 'recipe').mockResolvedValue(RECIPE)
   vi.spyOn(api, 'preview').mockReturnValue(new Promise(() => undefined))
-  vi.spyOn(api, 'project').mockResolvedValue(PLACE)
+  // 書き出し先の様子を決めたテストはそのまま使う
+  if (!vi.isMockFunction(api.project)) vi.spyOn(api, 'project').mockResolvedValue(PLACE)
   const check = vi.spyOn(api, 'checkProblem').mockResolvedValue({
     name: '問題',
     path: '/work/problem/problem.yaml',
@@ -179,4 +182,49 @@ test('書き出した後は, nextStage が null ならボタンを出さない',
   fireEvent.click(await screen.findByRole('button', { name: '学習のプロジェクトへ書き出す' }))
   await screen.findByText(/学習のプロジェクトへ書き出しました/)
   expect(screen.queryByRole('button', { name: /の段階へ/ })).toBeNull()
+})
+
+test('書き出した後に答えが変わっていれば古い旨を出し, 書き出し直すと消え, 読み直しの失敗では出さない', async () => {
+  vi.spyOn(api, 'groupProblem').mockResolvedValue(linked(null))
+  const stale = '書き出した後に問題の答えが変わりました (上書きして書き出し直してください)'
+  const read = vi
+    .spyOn(api, 'project')
+    .mockResolvedValue({ ...PLACE, state: 'dataset', stale: true, stale_summary: stale })
+  vi.spyOn(window, 'confirm').mockReturnValue(true)
+  vi.spyOn(api, 'exportProject').mockResolvedValue({
+    path: PLACE.dataset!,
+    info: { format_version: 2, splits: {}, entries: {} },
+    hints: null,
+  } as unknown as Awaited<ReturnType<typeof api.exportProject>>)
+  const onProgressChange = vi.fn()
+  renderTab({ onProgressChange })
+  expect(await screen.findByText(stale)).toBeInTheDocument()
+
+  // 書き出し直すと読み直した様子から消える
+  read.mockResolvedValue({ ...PLACE, state: 'dataset' })
+  fireEvent.click(screen.getByRole('button', { name: '学習のプロジェクトへ書き出す' }))
+  await waitFor(() => expect(screen.queryByText(stale)).not.toBeInTheDocument())
+  expect(onProgressChange).toHaveBeenCalledTimes(1)
+})
+
+test('書き出し先の様子を読めない間は, 前に読んだ古い旨を出さない', async () => {
+  vi.spyOn(api, 'groupProblem').mockResolvedValue(linked(null))
+  const stale = '書き出した後に問題の答えが変わりました (上書きして書き出し直してください)'
+  const read = vi
+    .spyOn(api, 'project')
+    .mockResolvedValue({ ...PLACE, state: 'dataset', stale: true, stale_summary: stale })
+  vi.spyOn(window, 'confirm').mockReturnValue(true)
+  vi.spyOn(api, 'exportProject').mockResolvedValue({
+    path: PLACE.dataset!,
+    info: { format_version: 2, splits: {}, entries: {} },
+    hints: null,
+  } as unknown as Awaited<ReturnType<typeof api.exportProject>>)
+  renderTab()
+  expect(await screen.findByText(stale)).toBeInTheDocument()
+
+  // 書き出した後の読み直しが失敗すると, 前の data が残っても文は出さない
+  read.mockRejectedValue(new ApiError(500, '読めません'))
+  fireEvent.click(screen.getByRole('button', { name: '学習のプロジェクトへ書き出す' }))
+  await waitFor(() => expect(screen.queryByText(stale)).not.toBeInTheDocument())
+  expect(await screen.findAllByRole('alert')).not.toHaveLength(0)
 })

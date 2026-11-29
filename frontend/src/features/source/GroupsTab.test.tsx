@@ -258,6 +258,8 @@ const GROUP_PROBLEM: GroupProblem = {
     state: 'file',
     ready: true,
     reason: null,
+    stale: false,
+    stale_summary: null,
   },
 }
 
@@ -612,4 +614,43 @@ test('書き出した後は, nextStage が null ならボタンを出さない',
   fireEvent.click(await screen.findByRole('button', { name: '学習のプロジェクトへ書き出す' }))
   await screen.findByText(/学習のプロジェクトへ書き出しました/)
   expect(screen.queryByRole('button', { name: /の段階へ/ })).not.toBeInTheDocument()
+})
+
+test('書き出した後に答えが変わっていれば古い旨を出し, 書き出し直すと消え, 読み直しの失敗では出さない', async () => {
+  const stale =
+    'ファイルを書き出した後に問題の答えが変わりました (上書きして書き出し直してください)'
+  const read = vi.spyOn(api, 'groupProblem').mockResolvedValue({
+    ...GROUP_PROBLEM,
+    project: { ...GROUP_PROBLEM.project!, stale: true, stale_summary: stale },
+  })
+  vi.spyOn(window, 'confirm').mockReturnValue(true)
+  const exporter = vi.spyOn(api, 'exportGroupProject').mockResolvedValue({
+    path: '/projects/group/data/customers.csv',
+    copied: true,
+    rows: 120,
+    columns: ['region', 'spend'],
+    id: 'member',
+  })
+  const onProgressChange = vi.fn()
+  renderLinked({ onProgressChange })
+  expect(await screen.findByText(stale)).toBeInTheDocument()
+
+  // 書き出し直すと読み直した様子から消える
+  read.mockResolvedValue(GROUP_PROBLEM)
+  fireEvent.click(screen.getByRole('button', { name: '学習のプロジェクトへ書き出す' }))
+  await waitFor(() => expect(screen.queryByText(stale)).not.toBeInTheDocument())
+  expect(exporter).toHaveBeenCalledTimes(1)
+  expect(onProgressChange).toHaveBeenCalledTimes(1)
+
+  // 読み直しの失敗では出さない (肯定の後に確かめる)
+  read.mockResolvedValue({
+    ...GROUP_PROBLEM,
+    project: { ...GROUP_PROBLEM.project!, stale: true, stale_summary: stale },
+  })
+  fireEvent.click(screen.getByRole('button', { name: '学習のプロジェクトへ書き出す' }))
+  expect(await screen.findByText(stale)).toBeInTheDocument()
+  read.mockRejectedValue(new ApiError(500, '読めません'))
+  fireEvent.click(screen.getByRole('button', { name: '学習のプロジェクトへ書き出す' }))
+  await waitFor(() => expect(screen.queryByText(stale)).not.toBeInTheDocument())
+  expect(await screen.findByRole('alert')).toHaveTextContent('読めません')
 })

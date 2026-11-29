@@ -268,6 +268,10 @@ function ExportPanel({ sourceId }: { sourceId: string }) {
         </p>
       )}
       {data.reason && <p className="mt-1 text-xs text-warning-text">{data.reason}</p>}
+      {/* 読み直す間は古い読みなので出さない */}
+      {data.stale_summary && !place.isFetching && (
+        <p className="mt-1 text-xs text-warning-text">{data.stale_summary}</p>
+      )}
       {data.ready && (
         <Button
           variant="primary"

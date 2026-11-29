@@ -610,12 +610,29 @@ def test_export_project(client: TestClient, tmp_path: Path) -> None:
     assert shown == {
         "project": str(project), "dataset": str(dataset),
         "state": "missing", "ready": True, "reason": None,
+        "stale": False, "stale_summary": None,
     }
     exported = client.post(f"{url}/export_project", json={"recipe": recipe})
     assert exported.status_code == 200
     assert (dataset / "dataset.yaml").is_file()
     assert exported.json()["hints"]["outputs"] == 1
-    assert client.get(f"{url}/project").json()["state"] == "dataset"
+    shown = client.get(f"{url}/project").json()
+    assert shown["state"] == "dataset" and shown["stale"] is False
+
+    # 書き出した後に問題の答えを替えると古い旨が出て, 書き出し直すと消える
+    changed = ml_quest.answer(
+        ml_quest.load_problem(path / "problem.yaml"),
+        f"{ml_quest.PART}.baseline", "前の週と同じ"
+    )
+    ml_quest.save_problem(changed, path)
+    shown = client.get(f"{url}/project").json()
+    assert shown["stale"] is True
+    assert "上書きして書き出し直して" in shown["stale_summary"]
+    assert client.post(f"{url}/export_project", json={
+        "recipe": recipe, "overwrite": True
+    }).status_code == 200
+    shown = client.get(f"{url}/project").json()
+    assert shown["stale"] is False and shown["stale_summary"] is None
 
     # 上限を超えた中身の手順の引数は書き出す前に 422
     wrong = {**recipe, "item_steps": [{"op": "resample", "rate": 192_001}]}

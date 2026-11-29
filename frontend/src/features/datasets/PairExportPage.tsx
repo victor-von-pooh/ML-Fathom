@@ -105,6 +105,8 @@ interface Linked {
   pairs: ProblemPairs
   /** 書き出すときに送り返す中身の印 (書き戻すたびに変わる) */
   version: string
+  /** 書き出し先の様子を読み直している間 (古い読みの古さの文を出さない) */
+  fetching: boolean
   onWritten: (result: ProblemPairsResult) => void
 }
 
@@ -591,6 +593,13 @@ function ExportCard({
                 <span className="text-xs text-ink-2">前に書き出したデータセットがあります.</span>
               </>
             )}
+            {/* 読み直す間は古い読みなので出さない */}
+            {project?.stale_summary && !linked.fetching && (
+              <>
+                <span />
+                <span className="text-xs text-warning-text">{project.stale_summary}</span>
+              </>
+            )}
           </>
         ) : (
           <Row id={`${prefix}-name`} label="データセットの名前">
@@ -1035,6 +1044,7 @@ function ProblemPairsView({ path }: { path: string }) {
   const linked: Linked = {
     pairs: data,
     version: version ?? data.version,
+    fetching: pairs.isFetching,
     onWritten: (result) => {
       setVersion(result.version)
       void client.invalidateQueries({ queryKey: ['problem-pairs', path] })

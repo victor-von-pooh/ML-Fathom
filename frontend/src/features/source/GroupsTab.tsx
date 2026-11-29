@@ -368,6 +368,10 @@ function ProjectExportCard({
         </p>
       )}
       {place.reason && <p className="mt-1 text-xs text-warning-text">{place.reason}</p>}
+      {/* 読み直す間は古い読みなので出さない */}
+      {place.stale_summary && !fetching && (
+        <p className="mt-1 text-xs text-warning-text">{place.stale_summary}</p>
+      )}
       {place.ready && (
         <Button
           variant="primary"
