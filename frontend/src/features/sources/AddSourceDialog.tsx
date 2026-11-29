@@ -142,7 +142,7 @@ export function AddSourceDialog({
     >
       {fromProblem ? (
         <p className="mb-3 text-xs text-ink-2">
-          問題の設定の段階で保存した問題を一覧から選ぶか, problem.yaml (か, それを持つディレクトリ)
+          問題の設定の段階で保存した問題を一覧から選ぶか, problem.yaml (か, それを持つフォルダ)
           をファイルから選びます. 入れたデータを登録し, 目的の列, タスク, 分割,
           使わない列を決めた状態で始めます. ここで変えた選び方は前処理のタブから問題に書き戻せます.
           正解が画像の領域か点群の問題は, ファイルの組の書き出しを問題の値で埋めて開きます.
@@ -152,8 +152,8 @@ export function AddSourceDialog({
       ) : (
         <p className="mb-3 text-xs text-ink-2">
           分析するファイル (csv, json, parquet, xlsx, 画像, 文, 点群など) か,
-          画像や文のファイルを集めたディレクトリや, 多視点の撮影 (transforms.json を持つ)
-          のディレクトリを選びます. 元のファイルは変えません.
+          画像や文のファイルを集めたフォルダや, 多視点の撮影 (transforms.json を持つ)
+          のフォルダを選びます. 元のファイルは変えません.
         </p>
       )}
       {fromProblem && <StoredProblems picked={picked} onPick={pick} />}
@@ -172,7 +172,7 @@ export function AddSourceDialog({
         }}
       >
         <label className="sr-only" htmlFor="browse-path">
-          ディレクトリのパス
+          フォルダのパス
         </label>
         <input
           id="browse-path"
@@ -199,14 +199,14 @@ export function AddSourceDialog({
         <span className="truncate font-mono">{listing.data?.path}</span>
         {listing.data && (
           <Button variant="ghost" className="ml-auto" onClick={() => pick(listing.data.path)}>
-            このディレクトリを選ぶ
+            このフォルダを選ぶ
           </Button>
         )}
       </div>
       {listing.isPending && <Spinner />}
       {listing.error && <ErrorBox error={listing.error} />}
       <ul
-        aria-label="ディレクトリの中身"
+        aria-label="フォルダの中身"
         className="mb-4 max-h-64 overflow-auto rounded-lg border border-line"
       >
         {listing.data?.entries.map((entry) => (
@@ -248,7 +248,7 @@ export function AddSourceDialog({
           </li>
         )}
         {listing.data?.entries.length === 0 && (
-          <li className="px-3 py-2 text-sm text-ink-3">空のディレクトリです.</li>
+          <li className="px-3 py-2 text-sm text-ink-3">空のフォルダです.</li>
         )}
       </ul>
       {picked && (

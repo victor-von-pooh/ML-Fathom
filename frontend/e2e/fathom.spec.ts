@@ -19,7 +19,7 @@ test('画面の頭の見出しは段階の名前で, 対話の枠は Esc と外�
   const dialog = page.getByRole('dialog', { name: 'データを登録' })
   await expect(dialog).toBeVisible()
   // 開いたときはパスの欄に focus がある
-  await expect(dialog.getByLabel('ディレクトリのパス')).toBeFocused()
+  await expect(dialog.getByLabel('フォルダのパス')).toBeFocused()
   await page.keyboard.press('Escape')
   await expect(dialog).toHaveCount(0)
   await expect(add).toBeFocused()
@@ -39,10 +39,10 @@ test('画面の頭の見出しは段階の名前で, 対話の枠は Esc と外�
   await expect(page.getByText('データ nope が見つかりません')).toBeVisible()
 })
 
-test('ディレクトリをたどって表を登録し, 気付きと列を見る', async ({ page }) => {
+test('フォルダをたどって表を登録し, 気付きと列を見る', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('button', { name: 'データを登録' }).first().click()
-  await page.getByLabel('ディレクトリのパス').fill(path.dirname(TABLE))
+  await page.getByLabel('フォルダのパス').fill(path.dirname(TABLE))
   await page.getByRole('button', { name: '移動' }).click()
   await page.getByRole('button', { name: /people\.csv/ }).click()
   await expect(page.getByLabel('読み込み', { exact: true })).toHaveValue('csv')
@@ -110,7 +110,7 @@ test('単独の起動では, 前処理と書き出しのタブでもページ全
 test('無作為の分割でもグループの列を選ぶと, 分割をまたぐ重なりを注意する', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('button', { name: 'データを登録' }).first().click()
-  await page.getByLabel('ディレクトリのパス').fill(path.dirname(TABLE))
+  await page.getByLabel('フォルダのパス').fill(path.dirname(TABLE))
   await page.getByRole('button', { name: '移動' }).click()
   await page.getByRole('button', { name: /visits\.csv/ }).click()
   await page.getByRole('button', { name: '登録', exact: true }).click()
@@ -155,7 +155,7 @@ test('グループと時刻の組とグループの層化で分け, 使えない
 }) => {
   await page.goto('/')
   await page.getByRole('button', { name: 'データを登録' }).first().click()
-  await page.getByLabel('ディレクトリのパス').fill(path.dirname(TABLE))
+  await page.getByLabel('フォルダのパス').fill(path.dirname(TABLE))
   await page.getByRole('button', { name: '移動' }).click()
   await page.getByRole('button', { name: /orders\.csv/ }).click()
   await page.getByRole('button', { name: '登録', exact: true }).click()
@@ -217,7 +217,7 @@ test('グループと時刻の組とグループの層化で分け, 使えない
 test('正解の欠けた行を unlabeled の分割に残し, 保存して読み直す', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('button', { name: 'データを登録' }).first().click()
-  await page.getByLabel('ディレクトリのパス').fill(path.dirname(TABLE))
+  await page.getByLabel('フォルダのパス').fill(path.dirname(TABLE))
   await page.getByRole('button', { name: '移動' }).click()
   await page.getByRole('button', { name: /sensors\.csv/ }).click()
   await page.getByRole('button', { name: '登録', exact: true }).click()
@@ -300,10 +300,10 @@ test('問題から始め, 分からない列を使うと選んで書き戻す', 
   await page.goto('/')
   await page.getByRole('button', { name: '問題から始める' }).click()
   await page
-    .getByLabel('ディレクトリのパス')
+    .getByLabel('フォルダのパス')
     .fill(path.resolve(import.meta.dirname, '.work', 'problem'))
   await page.getByRole('button', { name: '移動' }).click()
-  await page.getByRole('button', { name: 'このディレクトリを選ぶ' }).click()
+  await page.getByRole('button', { name: 'このフォルダを選ぶ' }).click()
   await page.getByRole('button', { name: 'この問題から始める' }).click()
   await expect(page.getByRole('heading', { name: '総菜を作る量' })).toBeVisible()
   await page.getByRole('tab', { name: '前処理と書き出し' }).click()
@@ -386,10 +386,10 @@ test('多視点の撮影を登録し, カメラの配置と各枚の深度を見
   await page.goto('/')
   await page.getByRole('button', { name: 'データを登録' }).first().click()
   await page
-    .getByLabel('ディレクトリのパス')
+    .getByLabel('フォルダのパス')
     .fill(path.resolve(import.meta.dirname, '.work', 'captures'))
   await page.getByRole('button', { name: '移動' }).click()
-  await page.getByRole('button', { name: 'このディレクトリを選ぶ' }).click()
+  await page.getByRole('button', { name: 'このフォルダを選ぶ' }).click()
   await expect(page.getByLabel('読み込み', { exact: true })).toHaveValue('capture')
   await page.getByRole('button', { name: '登録', exact: true }).click()
   await expect(page.getByText('多視点の撮影 · capture')).toBeVisible({ timeout: 20_000 })
@@ -414,11 +414,9 @@ test('多視点の撮影を登録し, カメラの配置と各枚の深度を見
 test('音声を登録し, 種類の名前と, 1 件ずつの再生と波形を見る', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('button', { name: 'データを登録' }).first().click()
-  await page
-    .getByLabel('ディレクトリのパス')
-    .fill(path.resolve(import.meta.dirname, '.work', 'sounds'))
+  await page.getByLabel('フォルダのパス').fill(path.resolve(import.meta.dirname, '.work', 'sounds'))
   await page.getByRole('button', { name: '移動' }).click()
-  await page.getByRole('button', { name: 'このディレクトリを選ぶ' }).click()
+  await page.getByRole('button', { name: 'このフォルダを選ぶ' }).click()
   await expect(page.getByLabel('読み込み', { exact: true })).toHaveValue('audio_folder')
   await page.getByRole('button', { name: '登録', exact: true }).click()
   await expect(page.getByText('音声 · audio_folder')).toBeVisible({ timeout: 20_000 })
@@ -440,11 +438,9 @@ test('音声を登録し, 種類の名前と, 1 件ずつの再生と波形を�
 test('音声で中身の手順を分析から作り, 数件で試して前と後の再生と波形を見る', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('button', { name: 'データを登録' }).first().click()
-  await page
-    .getByLabel('ディレクトリのパス')
-    .fill(path.resolve(import.meta.dirname, '.work', 'sounds'))
+  await page.getByLabel('フォルダのパス').fill(path.resolve(import.meta.dirname, '.work', 'sounds'))
   await page.getByRole('button', { name: '移動' }).click()
-  await page.getByRole('button', { name: 'このディレクトリを選ぶ' }).click()
+  await page.getByRole('button', { name: 'このフォルダを選ぶ' }).click()
   await page.getByRole('button', { name: '登録', exact: true }).click()
   await expect(page.getByText('音声 · audio_folder')).toBeVisible({ timeout: 20_000 })
 
@@ -484,11 +480,9 @@ test('外を指すリンクの件は理由を出して読まず, 読み込みの
 }) => {
   await page.goto('/')
   await page.getByRole('button', { name: 'データを登録' }).first().click()
-  await page
-    .getByLabel('ディレクトリのパス')
-    .fill(path.resolve(import.meta.dirname, '.work', 'linked'))
+  await page.getByLabel('フォルダのパス').fill(path.resolve(import.meta.dirname, '.work', 'linked'))
   await page.getByRole('button', { name: '移動' }).click()
-  await page.getByRole('button', { name: 'このディレクトリを選ぶ' }).click()
+  await page.getByRole('button', { name: 'このフォルダを選ぶ' }).click()
   await page.getByRole('button', { name: '登録', exact: true }).click()
   await expect(page.getByText('音声 · audio_folder')).toBeVisible({ timeout: 20_000 })
 
@@ -513,11 +507,9 @@ test('外を指すリンクの件は理由を出して読まず, 読み込みの
 test('中身の手順の引数が上限を超えると, 理由を出して試すと書き出すを止める', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('button', { name: 'データを登録' }).first().click()
-  await page
-    .getByLabel('ディレクトリのパス')
-    .fill(path.resolve(import.meta.dirname, '.work', 'sounds'))
+  await page.getByLabel('フォルダのパス').fill(path.resolve(import.meta.dirname, '.work', 'sounds'))
   await page.getByRole('button', { name: '移動' }).click()
-  await page.getByRole('button', { name: 'このディレクトリを選ぶ' }).click()
+  await page.getByRole('button', { name: 'このフォルダを選ぶ' }).click()
   await page.getByRole('button', { name: '登録', exact: true }).click()
   await expect(page.getByText('音声 · audio_folder')).toBeVisible({ timeout: 20_000 })
 
@@ -553,8 +545,8 @@ test('正解の無い件は既定で除き, unlabeled の分割に書くこと�
   await page.getByRole('link', { name: 'ファイルの組を書き出す' }).click()
   const form = page.locator('#pairs-panel > div:not([hidden])')
   const partial = path.join(path.dirname(TABLE), 'partial')
-  await form.getByLabel('画像のディレクトリ', { exact: true }).fill(path.join(partial, 'images'))
-  await form.getByLabel('領域のディレクトリ', { exact: true }).fill(path.join(partial, 'masks'))
+  await form.getByLabel('画像のフォルダ', { exact: true }).fill(path.join(partial, 'images'))
+  await form.getByLabel('領域のフォルダ', { exact: true }).fill(path.join(partial, 'masks'))
   await form.getByLabel('同じ名前があれば上書きする').check()
   const button = page.getByRole('button', { name: 'ファイルの組を書き出す' })
 
@@ -589,19 +581,19 @@ test('画像と領域の組を版 2 で書き出し, 注意と使い方を見て
   const form = page.locator('#pairs-panel > div:not([hidden])')
 
   // 画像のディレクトリは「選ぶ」でたどり, 領域のディレクトリは書く
-  await page.getByRole('button', { name: '画像のディレクトリを選ぶ' }).click()
-  const dialog = page.getByRole('dialog', { name: '画像のディレクトリ' })
-  await expect(dialog.getByRole('button', { name: 'このディレクトリを選ぶ' })).toBeVisible()
+  await page.getByRole('button', { name: '画像のフォルダを選ぶ' }).click()
+  const dialog = page.getByRole('dialog', { name: '画像のフォルダ' })
+  await expect(dialog.getByRole('button', { name: 'このフォルダを選ぶ' })).toBeVisible()
   await dialog.getByRole('button', { name: 'ホーム' }).click()
   await dialog.getByRole('button', { name: '閉じる' }).click()
-  await form.getByLabel('画像のディレクトリ', { exact: true }).fill(PAIRS)
-  await page.getByRole('button', { name: '画像のディレクトリを選ぶ' }).click()
+  await form.getByLabel('画像のフォルダ', { exact: true }).fill(PAIRS)
+  await page.getByRole('button', { name: '画像のフォルダを選ぶ' }).click()
   await dialog.getByRole('button', { name: 'images', exact: true }).click()
-  await dialog.getByRole('button', { name: 'このディレクトリを選ぶ' }).click()
-  await expect(form.getByLabel('画像のディレクトリ', { exact: true })).toHaveValue(
+  await dialog.getByRole('button', { name: 'このフォルダを選ぶ' }).click()
+  await expect(form.getByLabel('画像のフォルダ', { exact: true })).toHaveValue(
     path.join(PAIRS, 'images'),
   )
-  await form.getByLabel('領域のディレクトリ', { exact: true }).fill(path.join(PAIRS, 'masks'))
+  await form.getByLabel('領域のフォルダ', { exact: true }).fill(path.join(PAIRS, 'masks'))
   await form.getByLabel('値の名前 (任意)').fill('0: background\n1: circle\n2: square')
 
   // 出どころを今ある処理にすると, その処理を超えられないと添える
@@ -651,8 +643,8 @@ test('大きさの混ざった画像を中身の手順でそろえて版 3 で�
 }) => {
   await page.goto('/datasets/export')
   const form = page.locator('#pairs-panel > div:not([hidden])')
-  await form.getByLabel('画像のディレクトリ', { exact: true }).fill(path.join(MIXED, 'images'))
-  await form.getByLabel('領域のディレクトリ', { exact: true }).fill(path.join(MIXED, 'masks'))
+  await form.getByLabel('画像のフォルダ', { exact: true }).fill(path.join(MIXED, 'images'))
+  await form.getByLabel('領域のフォルダ', { exact: true }).fill(path.join(MIXED, 'masks'))
   await form.getByLabel('データセットの名前').fill('resized')
   await form.getByLabel('同じ名前があれば上書きする').check()
 
@@ -699,8 +691,8 @@ test('撮影と点群の組を中身の手順でそろえ, グループで分け
 }) => {
   await page.goto('/datasets/export?form=capture_clouds')
   const form = page.locator('#pairs-panel > div:not([hidden])')
-  await form.getByLabel('撮影のディレクトリ', { exact: true }).fill(path.join(SHAPES, 'captures'))
-  await form.getByLabel('点群のディレクトリ', { exact: true }).fill(path.join(SHAPES, 'clouds'))
+  await form.getByLabel('撮影のフォルダ', { exact: true }).fill(path.join(SHAPES, 'captures'))
+  await form.getByLabel('点群のフォルダ', { exact: true }).fill(path.join(SHAPES, 'clouds'))
   await page.getByRole('combobox', { name: '点群の単位' }).selectOption('meter')
   await form
     .getByLabel('グループ (任意)')
@@ -768,10 +760,10 @@ test('領域の問題から始め, 下書きのまま学習のプロジェクト
   await expect(page.getByRole('tab', { name: '撮影と点群' })).toHaveCount(0)
 
   // 欄は問題の設定の下書き (入れたディレクトリ, 分割, 正解の出どころ) で埋まる
-  await expect(page.getByLabel('画像のディレクトリ', { exact: true })).toHaveValue(
+  await expect(page.getByLabel('画像のフォルダ', { exact: true })).toHaveValue(
     path.join(PAIRS, 'images'),
   )
-  await expect(page.getByLabel('領域のディレクトリ', { exact: true })).toHaveValue(
+  await expect(page.getByLabel('領域のフォルダ', { exact: true })).toHaveValue(
     path.join(PAIRS, 'masks'),
   )
   await expect(page.getByLabel('検証用の割合')).toHaveValue('0.15')
@@ -830,7 +822,7 @@ test('表として読んだデータで時刻の分割を選ぶと, 日時の列
 }) => {
   await page.goto('/')
   await page.getByRole('button', { name: 'データを登録' }).first().click()
-  await page.getByLabel('ディレクトリのパス').fill(path.dirname(TABLE))
+  await page.getByLabel('フォルダのパス').fill(path.dirname(TABLE))
   await page.getByRole('button', { name: '移動' }).click()
   await page.getByRole('button', { name: /sozai\.csv/ }).click()
   await page.getByRole('button', { name: '登録', exact: true }).click()
@@ -858,7 +850,7 @@ test('記録した軌跡を登録し, 分布と行動の偏りと守りとエピ
   await page.goto('/')
   await page.getByRole('button', { name: 'データを登録' }).first().click()
   await page
-    .getByLabel('ディレクトリのパス')
+    .getByLabel('フォルダのパス')
     .fill(path.resolve(import.meta.dirname, '.work', 'trajectories'))
   await page.getByRole('button', { name: '移動' }).click()
   await page.getByRole('button', { name: /guarded\.csv/ }).click()
@@ -918,7 +910,7 @@ test('Box の行動の軌跡では要素ごとの統計を出し, 守りのタ�
   await page.goto('/')
   await page.getByRole('button', { name: 'データを登録' }).first().click()
   await page
-    .getByLabel('ディレクトリのパス')
+    .getByLabel('フォルダのパス')
     .fill(path.resolve(import.meta.dirname, '.work', 'trajectories'))
   await page.getByRole('button', { name: '移動' }).click()
   // 説明の JSON を選んでも, その表を軌跡として読む
@@ -937,7 +929,7 @@ test('行動を選んだ確率のある軌跡で, 確率の列の欠けと範囲
   await page.goto('/')
   await page.getByRole('button', { name: 'データを登録' }).first().click()
   await page
-    .getByLabel('ディレクトリのパス')
+    .getByLabel('フォルダのパス')
     .fill(path.resolve(import.meta.dirname, '.work', 'trajectories'))
   await page.getByRole('button', { name: '移動' }).click()
   await page.getByRole('button', { name: /prob\.csv/ }).click()
@@ -1025,7 +1017,7 @@ test('正解の無い表で群を作る列と群の数を選び, 群の要約を
 }) => {
   await page.goto('/')
   await page.getByRole('button', { name: 'データを登録' }).first().click()
-  await page.getByLabel('ディレクトリのパス').fill(path.dirname(TABLE))
+  await page.getByLabel('フォルダのパス').fill(path.dirname(TABLE))
   await page.getByRole('button', { name: '移動' }).click()
   await page.getByRole('button', { name: /segments\.csv/ }).click()
   await page.getByRole('button', { name: '登録', exact: true }).click()
@@ -1136,7 +1128,7 @@ test('値段を変えた売れ行きの記録で値段と原価と商品を選�
 }) => {
   await page.goto('/')
   await page.getByRole('button', { name: 'データを登録' }).first().click()
-  await page.getByLabel('ディレクトリのパス').fill(path.dirname(TABLE))
+  await page.getByLabel('フォルダのパス').fill(path.dirname(TABLE))
   await page.getByRole('button', { name: '移動' }).click()
   await page.getByRole('button', { name: /sales\.csv/ }).click()
   await page.getByRole('button', { name: '登録', exact: true }).click()
@@ -1188,7 +1180,7 @@ test('日ごとの売れた数の記録で商品と日付と在庫の数を選�
 }) => {
   await page.goto('/')
   await page.getByRole('button', { name: 'データを登録' }).first().click()
-  await page.getByLabel('ディレクトリのパス').fill(path.dirname(TABLE))
+  await page.getByLabel('フォルダのパス').fill(path.dirname(TABLE))
   await page.getByRole('button', { name: '移動' }).click()
   await page.getByRole('button', { name: /daily\.csv/ }).click()
   await page.getByRole('button', { name: '登録', exact: true }).click()

@@ -45,16 +45,13 @@ function FolderDialog({
         {/* 開けなかった場合は前の一覧が残るので, 選べないようにする */}
         {listing.data && !listing.isError && (
           <Button variant="primary" className="ml-auto" onClick={() => onPick(listing.data.path)}>
-            このディレクトリを選ぶ
+            このフォルダを選ぶ
           </Button>
         )}
       </div>
       {listing.isPending && <Spinner />}
       {listing.error && <ErrorBox error={listing.error} />}
-      <ul
-        aria-label="ディレクトリ"
-        className="max-h-72 overflow-auto rounded-lg border border-line"
-      >
+      <ul aria-label="フォルダ" className="max-h-72 overflow-auto rounded-lg border border-line">
         {folders.map((entry) => (
           <li key={entry.path}>
             <button
@@ -68,7 +65,7 @@ function FolderDialog({
           </li>
         ))}
         {listing.data && folders.length === 0 && (
-          <li className="px-3 py-2 text-sm text-ink-3">中にディレクトリはありません.</li>
+          <li className="px-3 py-2 text-sm text-ink-3">中にフォルダはありません.</li>
         )}
       </ul>
     </Dialog>

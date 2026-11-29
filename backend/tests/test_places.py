@@ -105,7 +105,7 @@ def test_pinned_parent_refuses_swap(
         with pinned_parent(project, target):
             raise AssertionError("開けないはず")
     assert caught.value.status_code == 422
-    word = "シンボリックリンク" if kind == "link" else "ディレクトリでない"
+    word = "シンボリックリンク" if kind == "link" else "フォルダでない"
     assert word in str(caught.value.detail)
     assert list(outside.iterdir()) == []
     # 替えたもの (b) の入った a は空でないので消さず, b にも手を付けない
