@@ -258,9 +258,8 @@ function StepEditor({
   )
 }
 
-/** 表の先頭の行 */
 /**
- * 名前を付けた置き場への書き出し. 問題から始めた (学習のプロジェクトの記録がある)
+ * 名前を付けた置き場への書き出し. 学習のプロジェクトの記録がある
  * データでは, 主の書き出しが学習のプロジェクトへなので折りたたんで従にする
  */
 function NamedExportFold({ fold, children }: { fold: boolean; children: ReactNode }) {
@@ -278,6 +277,7 @@ function NamedExportFold({ fold, children }: { fold: boolean; children: ReactNod
   )
 }
 
+/** 表の先頭の行 */
 function FramePreview({ view, highlight }: { view: FrameView; highlight: string[] }) {
   return (
     <div className="overflow-auto rounded-lg border border-line">
@@ -374,6 +374,14 @@ export function RecipeTab({
   // 選んだ答えを消さないよう, 外さずに隠す
   const waiting = Boolean(problem) && linked.isFetching
   const checking = Boolean(problem) && !linked.isPending && !grouping
+  // 学習のプロジェクトの記録の有無 (ProjectExport と同じ鍵. 取得中と失敗の間は折りたたまない)
+  const place = useQuery({
+    queryKey: ['project', sourceId],
+    queryFn: () => api.project(sourceId),
+    retry: false,
+    enabled: checking,
+  })
+  const recorded = checking && place.data?.dataset != null
   // 編集中のレシピ (編集するまでは保存したもの. タブを移っても残す).
   // 目的の列は上の指定に合わせる
   const [draft, setDraft] = useRecipeDraft(sourceId)
@@ -1482,7 +1490,7 @@ export function RecipeTab({
               />
             </div>
           )}
-          <NamedExportFold fold={checking}>
+          <NamedExportFold fold={recorded}>
             <div className="mt-4 grid grid-cols-[7rem_1fr] items-center gap-2 text-sm">
               <label htmlFor="dataset-name" className="text-ink-3">
                 データセットの名前

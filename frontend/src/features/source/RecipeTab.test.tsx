@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
@@ -267,6 +267,29 @@ test('学習のプロジェクトへ書き出した直後は, 前の物の文で
   expect(await screen.findByText(/前に書き出したものがあります/)).toBeInTheDocument()
   read.mockResolvedValue({ ...PLACE, state: 'dataset' })
   fireEvent.click(screen.getByRole('button', { name: '学習のプロジェクトへ書き出す' }))
-  expect(await screen.findByText(/今書き出した物があります/)).toBeInTheDocument()
+  expect(await screen.findByText(/今書き出したものがあります/)).toBeInTheDocument()
   expect(screen.queryByText(/前に書き出したものがあります/)).not.toBeInTheDocument()
+})
+
+test('問題はあるが学習のプロジェクトの記録が無いデータでは, 名前を付けた書き出しを折りたたまない', async () => {
+  vi.spyOn(api, 'groupProblem').mockResolvedValue(linked(null))
+  renderTab({}, { ...PLACE, dataset: null, ready: false, reason: '記録がありません' })
+  await screen.findByText('記録がありません')
+  const button = screen.getByRole('button', { name: '学習用に書き出す' })
+  expect(button.closest('details')).toBeNull()
+})
+
+test('書き出し先を読む間と読めなかった間は, 名前を付けた書き出しを折りたたまない', async () => {
+  vi.spyOn(api, 'groupProblem').mockResolvedValue(linked(null))
+  // mockResolvedValue に渡した promise の結果を待つので, 終わらない promise で読む間を作れる
+  renderTab({}, new Promise(() => undefined) as unknown as ProjectPlace)
+  expect(
+    (await screen.findByRole('button', { name: '学習用に書き出す' })).closest('details'),
+  ).toBeNull()
+  cleanup()
+  renderTab()
+  vi.mocked(api.project).mockRejectedValue(new ApiError(500, '読めません'))
+  await screen.findByText('読めません')
+  expect(screen.getByRole('button', { name: '学習用に書き出す' }).closest('details')).toBeNull()
+  expect(screen.getByRole('button', { name: '学習用に書き出す' }).closest('details')).toBeNull()
 })

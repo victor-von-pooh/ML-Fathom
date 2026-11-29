@@ -108,7 +108,7 @@ export function ProjectExport({
           {data.state === 'dataset' && (
             <p className="text-xs text-ink-3">
               {done
-                ? '今書き出した物があります. もう一度書き出すと上書きします'
+                ? '今書き出したものがあります (もう一度書き出すと, 確かめてから上書きします)'
                 : '前に書き出したものがあります (書き出すと, 確かめてから上書きします)'}
             </p>
           )}
