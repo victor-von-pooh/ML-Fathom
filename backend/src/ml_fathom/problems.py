@@ -896,7 +896,7 @@ def start_from_problem(
     if load is None:
         raise HTTPException(
             422, "問題にデータが入っていません (問題の設定の段階の "
-            "「手元のデータは」で入れてください)"
+            "「手元のデータはどこにありますか」で入れてください)"
         )
 
     # 読めること, 目的の列があること (画像か表の生成は目的の列が無く,
@@ -989,7 +989,7 @@ def check_anomaly_start(
     if data.kind not in ANOMALY_KINDS:
         raise HTTPException(
             422, f"{data_path.name} は表ではありません (種類 {data.kind}). "
-            "異常の検知の問題には, 問題の設定の段階の「手元のデータは」"
+            "異常の検知の問題には, 問題の設定の段階の「手元のデータはどこにありますか」"
             "で度合いに使う列を持つ表を入れてください"
         )
     columns = [str(name) for name in data.frame.columns]
@@ -1178,7 +1178,7 @@ def skeleton_reason(problem: dict[str, Any]) -> Optional[str]:
     reason_text = project_reason(problem)
     if reason_text is None and data_place(problem) is None:
         reason_text = (
-            "データが入っていません (問題の設定の段階の「手元のデータは」で"
+            "データが入っていません (問題の設定の段階の「手元のデータはどこにありますか」で"
             "入れてください)"
         )
 
@@ -1878,7 +1878,7 @@ def problem_entry(path: Path) -> dict[str, Any]:
         entry["startable"] = True
     elif load is None:
         entry["reason"] = (
-            "データが入っていません (問題の設定の段階の「手元のデータは」で"
+            "データが入っていません (問題の設定の段階の「手元のデータはどこにありますか」で"
             "入れてください)"
         )
     else:
@@ -2294,7 +2294,7 @@ def progress_of(
         return {
             "state": "blocked", "back": "problem",
             "summary": "データが入っていません (問題の設定の段階の"
-            "「手元のデータは」で入れてください)",
+            "「手元のデータはどこにありますか」で入れてください)",
         }
     single = is_rank(problem) or is_group(problem)
     record = project_record(problem)

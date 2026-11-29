@@ -86,7 +86,7 @@ frame.loc[60:, "status"] = np.nan
 frame.to_csv(sys.argv[1], index=False)
 PY
 
-# 問題の設定の見本 (総菜の作る量) に, 日々の売れた数の表を入れて保存する
+# 問題の設定の見本 (総菜を作る量) に, 日々の売れた数の表を入れて保存する
 uv run python - "$WORK" <<'PY'
 import sys
 from pathlib import Path
@@ -104,7 +104,7 @@ rows = [
     for store in ("east", "west") for item in ("a", "b")
 ]
 pd.DataFrame(rows).to_csv(work / "sozai.csv", index=False)
-problem = ml_quest.attach_data(example_problem("総菜の作る量"),
+problem = ml_quest.attach_data(example_problem("総菜を作る量"),
                                work / "sozai.csv")
 ml_quest.save_problem(problem, work / "problem")
 PY
@@ -121,7 +121,7 @@ from ml_quest import example_problem
 work = Path(sys.argv[1])
 project = work / "project"
 project.mkdir()
-problem = ml_quest.attach_data(example_problem("総菜の作る量"),
+problem = ml_quest.attach_data(example_problem("総菜を作る量"),
                                work / "sozai.csv")
 problem["name"] = "総菜の問題"
 problem["project"] = {
@@ -237,7 +237,7 @@ import ml_quest
 from ml_quest import example_problem
 
 work = Path(sys.argv[1])
-problem = example_problem("総菜の作る量")
+problem = example_problem("総菜を作る量")
 problem["ml"]["parts"] = [{}]
 for key in ("decision", "basis", "current"):
     problem["action"].pop(key, None)
@@ -278,7 +278,7 @@ pd.DataFrame({
     "visits": rng.integers(0, 10, rows),
     "city": rng.choice(["a", "b", "c"], rows),
 }).to_csv(work / "customers.csv", index=False)
-problem = example_problem("総菜の作る量")
+problem = example_problem("総菜を作る量")
 problem["ml"]["parts"] = [{}]
 for key in ("decision", "basis", "current"):
     problem["action"].pop(key, None)
@@ -324,7 +324,7 @@ frame = pd.DataFrame({
 })
 frame.loc[:1, "member"] = None
 frame.to_csv(work / "reactions.csv", index=False)
-problem = example_problem("総菜の作る量")
+problem = example_problem("総菜を作る量")
 problem["ml"]["parts"] = [{}]
 for key in ("decision", "basis", "current"):
     problem["action"].pop(key, None)

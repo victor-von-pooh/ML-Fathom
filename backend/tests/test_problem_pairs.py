@@ -102,7 +102,7 @@ def write_kind_problem(
                              points=64)
 
     # 見本の課題の受け持ちを作り直し, 見本のディレクトリを入れる
-    problem = example_problem("総菜の作る量")
+    problem = example_problem("総菜を作る量")
     problem["ml"]["parts"] = [{}]
     for key in ("decision", "basis", "current"):
         problem["action"].pop(key, None)
@@ -639,7 +639,7 @@ def test_without_project_and_column(
 
     # 列の予測はデータの画面から始める
     column = tmp_path / "column"
-    ml_quest.save_problem(example_problem("総菜の作る量"), column)
+    ml_quest.save_problem(example_problem("総菜を作る量"), column)
     response = client.get("/api/problems/pairs",
                           params={"path": str(column)})
     assert response.status_code == 422
