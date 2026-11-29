@@ -39,7 +39,7 @@ type TabId = 'overview' | 'elements' | 'guard' | 'episodes'
 
 /** 説明の値を短い文にする */
 function describeValue(value: unknown): string {
-  if (value === null || value === undefined) return '–'
+  if (value === null || value === undefined) return '-'
   if (typeof value === 'boolean') return value ? 'はい' : 'いいえ'
   if (typeof value === 'number') return formatNumber(value)
   if (typeof value === 'string') return value

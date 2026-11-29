@@ -200,7 +200,7 @@ export function SourcesPage() {
             </div>
             <div className="mt-3 flex items-center gap-3 text-xs text-ink-3">
               <span>読み込み {source.loader}</span>
-              <span>目的の列 {source.target ?? 'なし'}</span>
+              <span>目的の列 {source.target ?? '-'}</span>
               {source.problem && <span>問題から</span>}
               {!source.exists && (
                 <span className="flex items-center gap-1 text-critical-text">

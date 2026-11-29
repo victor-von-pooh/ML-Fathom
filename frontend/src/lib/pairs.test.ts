@@ -62,7 +62,7 @@ test('座標の決まりを 1 行にし, 空の値を除く', () => {
   expect(conventionText({ origin: 'top_left', axes: ['row', 'column'], up: null })).toBe(
     'origin=top_left, axes=["row","column"]',
   )
-  expect(conventionText(null)).toBe('—')
+  expect(conventionText(null)).toBe('-')
   // 深度の測り方と画素の中心は別の行に出す
   expect(conventionText({ pose: 'camera_to_world', depth: 'z', pixel_center: 0.5 })).toBe(
     'pose=camera_to_world',

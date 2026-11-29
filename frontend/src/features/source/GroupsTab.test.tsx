@@ -151,7 +151,7 @@ test('群を作る列と行を見分ける列で, 群分けの表を分析用に
   const options = within(id)
     .getAllByRole('option')
     .map((option) => option.textContent)
-  expect(options).toEqual(['指定しない (行の位置)', 'member', 'memo'])
+  expect(options).toEqual(['-', 'member', 'memo'])
   fireEvent.change(id, { target: { value: 'member' } })
   fireEvent.change(screen.getByLabelText('検証用の割合'), { target: { value: '0.25' } })
   fireEvent.click(screen.getByRole('button', { name: '群分けの表を分析用に書き出す' }))
@@ -191,7 +191,7 @@ test('同じ名前があれば置き換えの案内を添える', async () => {
   )
 })
 
-test('行を見分ける列を群を作る列にも入れると, 見せる値と送る値を「なし」にそろえる', async () => {
+test('行を見分ける列を群を作る列にも入れると, 見せる値と送る値を「-」にそろえる', async () => {
   const exporter = vi.spyOn(api, 'exportGroups').mockResolvedValue({
     path: '/home/datasets/customers_groups',
     info: {},
@@ -202,7 +202,7 @@ test('行を見分ける列を群を作る列にも入れると, 見せる値と
   fireEvent.change(id, { target: { value: 'member' } })
   expect(id).toHaveValue('member')
 
-  // member を群を作る列に入れると, 行を見分ける列の候補から外れて「なし」に戻る
+  // member を群を作る列に入れると, 行を見分ける列の候補から外れて「-」に戻る
   const fields = within(screen.getByRole('group', { name: '群を作る列' }))
   fireEvent.click(fields.getByRole('checkbox', { name: /member/ }))
   expect(id).toHaveValue('')

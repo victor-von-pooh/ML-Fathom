@@ -114,7 +114,7 @@ export const DEPTH_LABELS: Record<string, string> = {
 
 /** 座標の決まりを 1 行の文にする (`鍵=値` の並び. 深度の測り方と画素の中心は除く) */
 export function conventionText(convention: Record<string, unknown> | null | undefined): string {
-  if (!convention) return '—'
+  if (!convention) return '-'
   return Object.entries(convention)
     .filter(([key, value]) => value !== null && value !== undefined && !DEPTH_KEYS.includes(key))
     .map(([key, value]) => `${key}=${typeof value === 'string' ? value : JSON.stringify(value)}`)

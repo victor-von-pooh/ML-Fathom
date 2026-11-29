@@ -140,11 +140,8 @@ function UsedColumns({ summary }: { summary: GroupSummary }) {
   const { numeric, categorical } = summary.columns
   return (
     <Card title="群を作った列">
-      <Stat label="数の列 (平均 0, 散らばり 1 にそろえる)" value={numeric.join(', ') || 'なし'} />
-      <Stat
-        label="種類の列 (値ごとに 0 と 1 の列にする)"
-        value={categorical.join(', ') || 'なし'}
-      />
+      <Stat label="数の列 (平均 0, 散らばり 1 にそろえる)" value={numeric.join(', ') || '-'} />
+      <Stat label="種類の列 (値ごとに 0 と 1 の列にする)" value={categorical.join(', ') || '-'} />
       <Stat label="そろえた後の列の数" value={formatNumber(summary.width)} />
       <Stat label="乱数の種" value={formatNumber(summary.seed)} />
     </Card>
@@ -176,7 +173,16 @@ function ProblemAnswersCard({
             label="群を作る列"
             value={answers.columns.length > 0 ? answers.columns.join(', ') : '未回答'}
           />
-          <Stat label="行を見分ける列" value={answers.id ?? 'なし (行の番号)'} />
+          <Stat
+            label="行を見分ける列"
+            value={answers.id ?? '-'}
+            describedBy={answers.id ? undefined : 'answer-id-help'}
+          />
+          {!answers.id && (
+            <p id="answer-id-help" className="text-xs text-ink-3">
+              行を見分ける列が「-」なら, 行の番号で見分けます.
+            </p>
+          )}
           <Stat label="群の数" value={answers.k === null ? '未回答' : String(answers.k)} />
           <Stat label="安定性の数え方" value={answers.stability_label ?? '未回答'} />
           {answers.stability === 'sample' && (
@@ -477,6 +483,7 @@ function ExportCard({
         </label>
         <select
           id="group-id"
+          aria-describedby="group-id-help"
           value={chosenId}
           onChange={(event) => {
             onIdChange(event.target.value)
@@ -484,11 +491,14 @@ function ExportCard({
           }}
           className="h-8 rounded border border-line bg-surface px-2 font-mono"
         >
-          <option value="">指定しない (行の位置)</option>
+          <option value="">-</option>
           {ids.map((column) => (
             <option key={column}>{column}</option>
           ))}
         </select>
+        <p id="group-id-help" className="col-span-2 text-xs text-ink-3">
+          「-」なら行の位置で見分けます.
+        </p>
         <label htmlFor="group-split" className="text-ink-3">
           分割
         </label>

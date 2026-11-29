@@ -53,8 +53,8 @@ export function TimeSeriesTab({ series }: { series: TimeSeriesInfo }) {
         <StatTile label="同じ時刻" value={series.duplicates} />
         <StatTile
           label="期間"
-          value={series.start?.slice(0, 10) ?? '–'}
-          hint={`〜 ${series.end?.slice(0, 10) ?? '–'} まで`}
+          value={series.start?.slice(0, 10) ?? '-'}
+          hint={`〜 ${series.end?.slice(0, 10) ?? '-'} まで`}
         />
       </div>
       <Card

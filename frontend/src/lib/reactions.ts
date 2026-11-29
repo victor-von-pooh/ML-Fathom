@@ -15,7 +15,7 @@ export function binCounts(counts: ReactionCounts): { value: string; count: numbe
 
 /** 時刻の値を短い文にする (日時は ISO 8601 の T を空白に) */
 export function timeText(value: ReactionsSummary['time']['min']): string {
-  if (value === null) return '–'
+  if (value === null) return '-'
   if (typeof value === 'number') return formatNumber(value)
   return value.replace('T', ' ')
 }

@@ -9,11 +9,22 @@ import { formatNumber, formatPercent, TYPE_LABELS } from '../../lib/format'
 import { Findings } from './Findings'
 
 /** 統計の 1 行 */
-export function Stat({ label, value }: { label: string; value: string }) {
+/** 1 行の名前と値 */
+export function Stat({
+  label,
+  value,
+  describedBy,
+}: {
+  label: string
+  value: string
+  describedBy?: string
+}) {
   return (
     <div className="flex justify-between gap-3 border-b border-line py-1 text-sm last:border-0">
       <span className="text-ink-3">{label}</span>
-      <span className="tabular-nums font-mono">{value}</span>
+      <span className="tabular-nums font-mono" aria-describedby={describedBy}>
+        {value}
+      </span>
     </div>
   )
 }

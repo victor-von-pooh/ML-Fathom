@@ -27,8 +27,8 @@ test('区切りごとの数を見出しと数の組にする', () => {
   ])
 })
 
-test('時刻は数をそのまま, 日時を読みやすく, 無ければ –', () => {
+test('時刻は数をそのまま, 日時を読みやすく, 無ければ -', () => {
   expect(timeText(1200)).toBe('1,200')
   expect(timeText('2025-01-02T03:04:05')).toBe('2025-01-02 03:04:05')
-  expect(timeText(null)).toBe('–')
+  expect(timeText(null)).toBe('-')
 })

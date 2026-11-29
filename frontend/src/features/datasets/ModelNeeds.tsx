@@ -3,15 +3,15 @@ import type { ModelInputs } from '../../api/types'
 /** 出す値の数の説明 (分類はクラスの数, 領域は背景を含むクラスの数, 点群は点の数, 他は値の数) */
 function outputsText(model: ModelInputs): string {
   if (model.target_kind === 'mask') {
-    if (model.outputs === null) return 'なし (領域のクラスが決まりません)'
+    if (model.outputs === null) return '-'
     const names = (model.classes ?? []).map(String).join(', ')
     return `${model.outputs} (背景を含む領域のクラスの数${names ? `: ${names}` : ''})`
   }
   if (model.target_kind === 'point_cloud') {
-    if (model.outputs === null) return 'なし (出す点の数が決まりません)'
+    if (model.outputs === null) return '-'
     return `${model.outputs} (出す点の数. 1 点に x, y, z の 3 つの値)`
   }
-  if (model.outputs === null) return 'なし (タスクを決めていません)'
+  if (model.outputs === null) return '-'
   if (model.task === 'classification') return `${model.outputs} (クラスの数)`
   if (model.task === 'anomaly')
     return `${model.outputs} (モデルが入力を作り直す値の数. 学習に使う列の数と同じ)`
@@ -21,6 +21,13 @@ function outputsText(model: ModelInputs): string {
   if (model.task === 'demand')
     return `${model.outputs} (先の期間の需要の, 分位点の水準 1 つあたりの値. 学ぶ水準の数をかけた数)`
   return `${model.outputs} (値)`
+}
+
+/** 出す値が「-」のときの理由 */
+function outputsReason(model: ModelInputs): string {
+  if (model.target_kind === 'mask') return '領域のクラスが決まりません'
+  if (model.target_kind === 'point_cloud') return '出す点の数が決まりません'
+  return 'タスクを決めていません'
 }
 
 /** 形の 1 つの次元 (先頭の null はバッチ, 他の null は決まらない大きさ) */
@@ -35,7 +42,7 @@ function sizeText(size: number | null, index: number): string {
  */
 export function ModelNeeds({ model, error }: { model: ModelInputs | null; error?: string | null }) {
   if (model === null) {
-    return <p className="text-xs text-ink-2">なし ({error ?? '求められません'})</p>
+    return <p className="text-xs text-ink-2">- ({error ?? '求められません'})</p>
   }
   return (
     <ul className="space-y-0.5 text-xs">
@@ -48,7 +55,7 @@ export function ModelNeeds({ model, error }: { model: ModelInputs | null; error?
           {input.vocabulary !== undefined && <>, 語彙の大きさ {input.vocabulary}</>}
         </li>
       ))}
-      <li>出す値: {outputsText(model)}</li>
+      <li>出す値: {model.outputs === null ? `- (${outputsReason(model)})` : outputsText(model)}</li>
     </ul>
   )
 }

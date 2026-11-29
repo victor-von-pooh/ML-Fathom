@@ -26,7 +26,7 @@ export function DemandRows({ summary }: { summary: DemandSplits }) {
         <span className="font-mono">{summary.product}</span>. 日付の列:{' '}
         <span className="font-mono">{summary.date}</span>. 日ごとの売れた数の列:{' '}
         <span className="font-mono">{summary.units}</span>. 在庫の数の列:{' '}
-        <span className="font-mono">{summary.stock ?? 'なし'}</span>. 行の id の列:{' '}
+        <span className="font-mono">{summary.stock ?? '-'}</span>. 行の id の列:{' '}
         <span className="font-mono">{summary.id}</span>. 先の期間の合計の分からない行:{' '}
         {UNLABELED_TEXT[summary.unlabeled] ?? summary.unlabeled}. 落とした行: 前の期間が揃わない{' '}
         {formatNumber(summary.skipped.previous)} 行, 先の期間が分割の境目をまたぐ{' '}
@@ -71,7 +71,7 @@ export function DemandRows({ summary }: { summary: DemandSplits }) {
                 ))}
                 {[rows.date_min, rows.date_max].map((value, index) => (
                   <td key={index} className="tabular-nums pr-3 text-right font-mono">
-                    {value ?? '—'}
+                    {value ?? '-'}
                   </td>
                 ))}
                 {[rows.demand_mean, rows.previous_mean, rows.stockout].map((value, index) => (

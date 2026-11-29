@@ -17,11 +17,13 @@ export function PriceRows({ summary }: { summary: PriceSplits }) {
     <div className="space-y-1 text-sm">
       <p className="text-xs text-ink-3">
         値段の列: <span className="font-mono">{summary.price}</span> (学習に使う列の最後.
-        値段の手順: {summary.steps.length > 0 ? summary.steps.join(', ') : 'なし'}). 元の値段の列:{' '}
+        値段の手順: {summary.steps.length > 0 ? summary.steps.join(', ') : '-'}). 元の値段の列:{' '}
         <span className="font-mono">{summary.raw}</span>. 原価の列:{' '}
-        <span className="font-mono">{summary.cost ?? '指定しない (利益は売上で数えます)'}</span>.
-        商品の id の列: <span className="font-mono">{summary.product ?? '指定しない'}</span>. 行の
-        id の列: <span className="font-mono">{summary.id}</span>. 売れた数の欠けた行:{' '}
+        <span className="font-mono">{summary.cost ?? '-'}</span>
+        {!summary.cost && ' (利益は売上で数えます)'}. 商品の id の列:{' '}
+        <span className="font-mono">{summary.product ?? '-'}</span>
+        {!summary.product && ' (行ごとに値段を選びます)'}. 行の id の列:{' '}
+        <span className="font-mono">{summary.id}</span>. 売れた数の欠けた行:{' '}
         {UNLABELED_TEXT[summary.unlabeled] ?? summary.unlabeled}. 値段は手順をかける前の元の値段です
         (unlabeled の分割は売れた数の平均を出しません).
       </p>

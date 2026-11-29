@@ -1049,7 +1049,7 @@ test('正解の無い表で群を作る列と群の数を選び, 群の要約を
   await expect(card.getByText('版 2 · 群分けの表')).toBeVisible()
   await expect(card.getByText('まとめる · 正解なし')).toBeVisible()
   // 学習に使わないので, モデルの入力は無く理由を出す
-  await expect(card.getByText(/なし \(群分けの表は学習に使わないので/)).toBeVisible()
+  await expect(card.getByText(/^- \(群分けの表は学習に使わないので/)).toBeVisible()
 })
 
 test('まとめるの問題から始め, 答えの列で群を作って学習のプロジェクトへ写す', async ({ page }) => {
