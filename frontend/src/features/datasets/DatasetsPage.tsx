@@ -38,7 +38,7 @@ function Footer({ item }: { item: DatasetSummary }) {
         {item.path}
       </dd>
       <dt className="text-ink-3">作った時刻</dt>
-      <dd>{item.created_at?.slice(0, 19).replace('T', ' ') ?? '—'}</dd>
+      <dd>{item.created_at?.slice(0, 19).replace('T', ' ') ?? '-'}</dd>
     </>
   )
 }
@@ -78,7 +78,7 @@ function TableCard({ item }: { item: TableDataset }) {
           {KIND_LABELS[item.kind] ?? item.kind} · {TASK_LABELS[item.task] ?? item.task}
         </dd>
         <dt className="text-ink-3">目的の列</dt>
-        <dd className="font-mono">{item.target ?? 'なし'}</dd>
+        <dd className="font-mono">{item.target ?? '-'}</dd>
         <dt className="text-ink-3">学習に使う列</dt>
         <dd>{item.features}</dd>
         <dt className="text-ink-3">分割</dt>
@@ -148,12 +148,12 @@ function ItemsCard({ item }: { item: ItemsDataset }) {
       <dl className="grid grid-cols-[7rem_1fr] gap-1 text-sm">
         <dt className="text-ink-3">受け持ちと正解</dt>
         <dd>
-          {item.role ? (ROLE_LABELS[item.role] ?? item.role) : '—'} ·{' '}
+          {item.role ? (ROLE_LABELS[item.role] ?? item.role) : '-'} ·{' '}
           {grouped
             ? '正解なし'
             : item.target.kind
               ? `${ENTRY_KIND_LABELS[item.target.kind] ?? item.target.kind} (${item.target.kind})`
-              : '—'}
+              : '-'}
         </dd>
         <dt className="text-ink-3">項目</dt>
         <dd>
@@ -177,7 +177,7 @@ function ItemsCard({ item }: { item: ItemsDataset }) {
                     </span>
                   </td>
                   <td className="pr-2">{ENTRY_KIND_LABELS[entry.kind] ?? 'その他の値'}</td>
-                  <td className="pr-2">{entry.units ?? '—'}</td>
+                  <td className="pr-2">{entry.units ?? '-'}</td>
                   <td className={stepped ? 'break-all pr-2' : 'break-all'}>
                     <span className="font-mono">{conventionText(entry.convention)}</span>
                     {depthConventionText(entry.kind, entry.convention) && (
@@ -190,7 +190,7 @@ function ItemsCard({ item }: { item: ItemsDataset }) {
                     <td className="font-mono break-all">
                       {entry.steps && entry.steps.length > 0
                         ? entry.steps.map(stepText).join(' → ')
-                        : '—'}
+                        : '-'}
                     </td>
                   )}
                 </tr>
@@ -261,7 +261,7 @@ function UnreadableCard({ item }: { item: UnreadableDataset }) {
     >
       <dl className="grid grid-cols-[7rem_1fr] gap-1 text-sm">
         <dt className="text-ink-3">版</dt>
-        <dd className="font-mono">{String(item.format_version ?? '—')}</dd>
+        <dd className="font-mono">{String(item.format_version ?? '-')}</dd>
         <dt className="text-ink-3">理由</dt>
         <dd className="break-words">{item.error}</dd>
         <Footer item={item} />

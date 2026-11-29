@@ -151,7 +151,7 @@ test('群を作る列と行を見分ける列で, 群分けの表を分析用に
   const options = within(id)
     .getAllByRole('option')
     .map((option) => option.textContent)
-  expect(options).toEqual(['指定しない (行の位置)', 'member', 'memo'])
+  expect(options).toEqual(['-', 'member', 'memo'])
   fireEvent.change(id, { target: { value: 'member' } })
   fireEvent.change(screen.getByLabelText('検証用の割合'), { target: { value: '0.25' } })
   fireEvent.click(screen.getByRole('button', { name: '群分けの表を分析用に書き出す' }))

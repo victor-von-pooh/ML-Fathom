@@ -47,7 +47,7 @@ test('群の名前と値の文', () => {
   expect(groupLabel('全体')).toBe('全体')
   expect(cellText(1.23456)).toBe('1.2346')
   expect(cellText('east (100 %)')).toBe('east (100 %)')
-  expect(cellText(null)).toBe('–')
+  expect(cellText(null)).toBe('-')
 })
 
 test('書き出した表の読み方の例に場所と群の数を入れる', () => {

@@ -91,9 +91,9 @@ export function groupLabel(group: GroupRow['group']): string {
   return typeof group === 'number' ? `群 ${group}` : group
 }
 
-/** 群の要約の 1 つの値 (数は丸め, 文はそのまま, 無ければ –) */
+/** 群の要約の 1 つの値 (数は丸め, 文はそのまま, 無ければ -) */
 export function cellText(value: GroupRow[string]): string {
-  if (value === null || value === undefined) return '–'
+  if (value === null || value === undefined) return '-'
   if (typeof value === 'number') return formatNumber(value)
   return value
 }

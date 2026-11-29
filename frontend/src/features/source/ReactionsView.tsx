@@ -54,9 +54,9 @@ function OverviewPanel({ result }: { result: ReactionsResult }) {
           <Stat label="利用者" value={columns.user} />
           <Stat label="品物" value={columns.item} />
           <Stat label="時刻" value={columns.time} />
-          <Stat label="反応の強さ" value={columns.reaction ?? 'なし'} />
-          <Stat label="見せただけの印" value={columns.shown ?? 'なし'} />
-          {columns.shown && <Stat label="提示" value={columns.presentation ?? 'なし'} />}
+          <Stat label="反応の強さ" value={columns.reaction ?? '-'} />
+          <Stat label="見せただけの印" value={columns.shown ?? '-'} />
+          {columns.shown && <Stat label="提示" value={columns.presentation ?? '-'} />}
           <p className="mt-2 text-xs text-ink-3">
             {columns.reaction
               ? '反応の強さが 0 より大きい行だけを反応とみなします.'

@@ -96,7 +96,7 @@ export function DemandSummaryCard({ sourceId, recipe }: { sourceId: string; reci
           <div className="flex flex-wrap gap-x-4">
             <span>使う行 {formatNumber(data.rows)}</span>
             <span>
-              日付 {data.dates.min ?? '—'} 〜 {data.dates.max ?? '—'} (
+              日付 {data.dates.min ?? '-'} 〜 {data.dates.max ?? '-'} (
               {formatNumber(data.dates.days)} 日)
             </span>
             <span>商品 {formatNumber(data.products.count)}</span>

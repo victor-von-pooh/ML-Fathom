@@ -589,7 +589,7 @@ function ExportCard({
         {linked ? (
           <>
             <span className="text-ink-3">書き出し先</span>
-            <span className="break-all font-mono text-xs">{project?.dataset ?? '—'}</span>
+            <span className="break-all font-mono text-xs">{project?.dataset ?? '-'}</span>
             {project?.state === 'dataset' && (
               <>
                 <span />
@@ -676,7 +676,7 @@ function ExportCard({
                 )}
               </>
             )}
-            <p>版: {info?.format_version ?? '—'}</p>
+            <p>版: {info?.format_version ?? '-'}</p>
             {applied.length > 0 && (
               <ul className="list-disc pl-5 text-xs">
                 {applied.map((line) => (

@@ -302,7 +302,7 @@ function FramePreview({ view, highlight }: { view: FrameView; highlight: string[
             <tr key={index} className="border-t border-line">
               {row.map((value, column) => (
                 <td key={column} className="max-w-[10rem] truncate px-2 py-0.5 font-mono">
-                  {value === null ? <span className="text-ink-3">–</span> : formatNumber(value)}
+                  {value === null ? <span className="text-ink-3">-</span> : formatNumber(value)}
                 </td>
               ))}
             </tr>
@@ -649,7 +649,10 @@ export function RecipeTab({
           {/* 長い選択肢の文で欄がカードの外へ広がらないように, 右の列は幅を超えない */}
           <div className="grid grid-cols-[7rem_minmax(0,1fr)] items-center gap-2 text-sm">
             <span className="text-ink-3">目的の列</span>
-            <span className="font-mono">{target ?? 'なし (上で選ぶ)'}</span>
+            <span>
+              <span className="font-mono">{target ?? '-'}</span>
+              {!target && <span className="text-xs text-ink-3"> (上の欄で選びます)</span>}
+            </span>
             <label htmlFor="task" className="text-ink-3">
               タスク
             </label>
@@ -858,7 +861,7 @@ export function RecipeTab({
                   }}
                   className="h-8 rounded border border-line bg-surface px-2 font-mono min-w-0 max-w-full"
                 >
-                  <option value="">{grouped ? '選ぶ…' : '指定しない'}</option>
+                  <option value="">{grouped ? '選ぶ…' : '-'}</option>
                   {columns.map((column) => (
                     <option key={column}>{column}</option>
                   ))}
@@ -996,7 +999,7 @@ export function RecipeTab({
                   onChange={(event) => update(withPriceRole(recipe, 'cost', event.target.value))}
                   className="h-8 rounded border border-line bg-surface px-2 font-mono min-w-0 max-w-full"
                 >
-                  <option value="">指定しない (利益は売上で数えます)</option>
+                  <option value="">-</option>
                   {numberColumns.map((column) => (
                     <option key={column}>{column}</option>
                   ))}
@@ -1007,7 +1010,7 @@ export function RecipeTab({
                 </select>
                 <p id="cost-help" className="col-span-2 text-xs text-ink-3">
                   {
-                    '原価は商品 1 つを仕入れるか作るのにかかる値段 (0 以上の数) です. 利益は (値段 − 原価) × 売れた数で, 原価の列が無ければ売上で数えます. 学習に使う列から除き, 全ての分割に元の値で残します.'
+                    '原価は商品 1 つを仕入れるか作るのにかかる値段 (0 以上の数) です. 利益は (値段 − 原価) × 売れた数で, 原価の列が「-」なら売上で数えます. 学習に使う列から除き, 全ての分割に元の値で残します.'
                   }
                 </p>
                 <label htmlFor="price-product" className="text-ink-3">
@@ -1020,7 +1023,7 @@ export function RecipeTab({
                   onChange={(event) => update(withPriceRole(recipe, 'product', event.target.value))}
                   className="h-8 rounded border border-line bg-surface px-2 font-mono min-w-0 max-w-full"
                 >
-                  <option value="">指定しない (行ごとに値段を選びます)</option>
+                  <option value="">-</option>
                   {productColumns.map((column) => (
                     <option key={column}>{column}</option>
                   ))}
@@ -1032,6 +1035,7 @@ export function RecipeTab({
                 <p id="product-help" className="col-span-2 text-xs text-ink-3">
                   値段を選ぶ単位の商品を指す列です (同じ商品の行は何行あってもよい).
                   学習に使う列から除き, 全ての分割にそのまま残します. 商品の特徴は別の列に書きます.
+                  「-」なら行ごとに値段を選びます.
                 </p>
               </>
             )}
@@ -1064,7 +1068,7 @@ export function RecipeTab({
                   onChange={(event) => update(withRowId(recipe, event.target.value))}
                   className="h-8 rounded border border-line bg-surface px-2 font-mono min-w-0 max-w-full"
                 >
-                  <option value="">指定しない (行の順番の番号 row_id を付けます)</option>
+                  <option value="">-</option>
                   {idColumns.map((column) => (
                     <option key={column}>{column}</option>
                   ))}
@@ -1083,7 +1087,7 @@ export function RecipeTab({
                       : demanded
                         ? '発注の数を元の表の行 (商品と発注を決める日) と突き合わせられます. '
                         : '異常らしいと出た行を元の表の行と突き合わせられます. '}
-                  候補は欠けも同じ値も無い列だけです.{' '}
+                  候補は欠けも同じ値も無い列だけです. 「-」なら行の順番の番号 row_id を付けます.{' '}
                   {uplift || priced || demanded
                     ? ''
                     : target

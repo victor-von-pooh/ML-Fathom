@@ -305,7 +305,7 @@ test('群分けの表は正解なしと列の項目を出し, 正解の出どこ
   expect(card.queryByText('正解の出どころ')).not.toBeInTheDocument()
   expect(card.getByText(/欠けた値のある行が 5 行/)).toBeInTheDocument()
   // モデルの入力は無く, 理由を出す
-  expect(card.getByText(/なし \(群分けの表は学習に使わないので/)).toBeInTheDocument()
+  expect(card.getByText(/^- \(群分けの表は学習に使わないので/)).toBeInTheDocument()
 })
 
 test('異常の検知のデータセットは, 正解の数と異常の割合と分割ごとの行の数を出す', async () => {
@@ -508,5 +508,5 @@ test('時間をまたぐ量の判断のデータセットは, 分割ごとの発
   const table = card.getByRole('table', { name: /分割ごとの行と商品の数, 発注を決める日/ })
   expect(table.textContent).toContain('2025-02-17')
   expect(table.textContent).toContain('78.95')
-  expect(card.getByText(/在庫の数の列:/).textContent).toContain('なし')
+  expect(card.getByText(/在庫の数の列:/).textContent).toMatch(/在庫の数の列: -\. 行の id の列/)
 })

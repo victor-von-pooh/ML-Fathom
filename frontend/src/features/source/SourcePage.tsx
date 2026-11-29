@@ -178,7 +178,7 @@ export function SourcePage() {
                       onChange={(event) => setTarget.mutate(event.target.value || null)}
                       className="h-8 rounded-lg border border-line bg-surface px-2 font-mono"
                     >
-                      <option value="">指定しない</option>
+                      <option value="">-</option>
                       {Object.keys(data.columns).map((name) => (
                         <option key={name}>{name}</option>
                       ))}

@@ -166,7 +166,7 @@ test('反応の強さの列が無ければ, 全ての行を反応とみなすと
     }),
   )
   const columns = (await screen.findByText('読んだ列 (問題の答え)')).closest('section')!
-  expect(within(columns).getByText('反応の強さ').nextSibling).toHaveTextContent('なし')
+  expect(within(columns).getByText('反応の強さ').nextSibling).toHaveTextContent(/^-$/)
   expect(within(columns).getByText(/全ての行を反応とみなします/)).toBeInTheDocument()
   expect(screen.queryByText('反応の強さ (残した反応)')).not.toBeInTheDocument()
 })
