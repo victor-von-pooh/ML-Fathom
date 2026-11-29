@@ -53,7 +53,7 @@ import {
   withUnlabeled,
   type UnlabeledMode,
 } from '../../lib/recipe'
-import { autoRecipe, ITEM_KIND_NAMES, ITEM_KINDS, suggestSteps } from '../../lib/suggest'
+import { autoItemSteps, autoRecipe, ITEM_KINDS, suggestSteps } from '../../lib/suggest'
 import { useDecided } from '../../lib/useDecided'
 import { DecisionsCard } from './DecisionsCard'
 import { Findings } from './Findings'
@@ -508,8 +508,11 @@ export function RecipeTab({
   const reasons = limitErrors.length > 0 ? 'item-step-reasons' : undefined
   // 中身の列を持つデータで中身の手順が無いと, 表の情報 (幅, 高さなど) だけが書き出されるので止める
   const emptyItems = media && items.length === 0
+  // 分析から手順を作れない (音声で周波数などが分析に無い) ときは, 手で足す逃げ道を添える
   const emptyItemsReason = emptyItems
-    ? `中身 (${ITEM_KIND_NAMES[kind] ?? kind}) を学習用の配列にする手順がありません. 「学習用の配列にする手順を作る」を押してから書き出してください`
+    ? autoItemSteps(kind, profile).length > 0
+      ? '中身を配列にする手順がありません. 「学習用の配列にする手順を作る」を押してから書き出してください'
+      : '中身を配列にする手順がありません. 分析から手順を作れませんでした. 「足す中身の手順を選ぶ」から手で足してから書き出してください'
     : undefined
   // 選んでいる手順は, 動かした先でも選んだままにする
   const move = (index: number, delta: number) => {

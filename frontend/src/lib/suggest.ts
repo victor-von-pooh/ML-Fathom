@@ -183,14 +183,6 @@ export function autoRecipe(
 /** 1 件ずつの中身を持ち, 中身の手順を組み立てる種類 */
 export const ITEM_KINDS = ['image', 'text', 'pointcloud', 'audio']
 
-/** 中身の列の種類の呼び名 */
-export const ITEM_KIND_NAMES: Record<string, string> = {
-  image: '画像',
-  text: '文',
-  pointcloud: '点群',
-  audio: '音声',
-}
-
 /**
  * 分析から, 画像, 文, 点群, 音声を学習用の配列にする中身の手順を作る
  *
