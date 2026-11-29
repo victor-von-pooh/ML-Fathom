@@ -109,10 +109,13 @@ const SUMMARY: UpliftSummary = {
 }
 
 /** 効果を見積もるのレシピで前処理のタブを描く */
-function renderTab(recipe: Recipe = RECIPE) {
+function renderTab(
+  recipe: Recipe = RECIPE,
+  summary: () => Promise<UpliftSummary> = () => Promise.resolve(SUMMARY),
+) {
   vi.spyOn(api, 'recipe').mockResolvedValue(recipe)
   vi.spyOn(api, 'preview').mockResolvedValue(PREVIEW)
-  const uplift = vi.spyOn(api, 'uplift').mockResolvedValue(SUMMARY)
+  const uplift = vi.spyOn(api, 'uplift').mockImplementation(summary)
   const client = new QueryClient()
   render(
     <QueryClientProvider client={client}>
@@ -123,7 +126,7 @@ function renderTab(recipe: Recipe = RECIPE) {
           sourcePath="/work/coupons.csv"
           profile={PROFILE}
           target="purchased"
-          steps={[]}
+          steps={[{ op: 'impute', params: {}, description: '欠損を埋める', fits: false }]}
           kind="table"
           itemSteps={[]}
           loader="csv"
@@ -213,35 +216,50 @@ test('分割が層化でなければ誤りを出し, 処置の列が無ければ
   expect(uplift).not.toHaveBeenCalled()
 })
 
-test('学習できる形にする手順を作ると, 処置の後に決まる列を落とす', async () => {
+const MAKE = '学習できる形にする手順を作る'
+const makeButton = () => screen.getByRole('button', { name: MAKE }) as HTMLButtonElement
+const yamlText = () => screen.getByText(/format_version/).textContent ?? ''
+
+test('要約が届くまで手順を作れず理由を出し, 届いたら処置の後に決まる列を落とす', async () => {
   vi.spyOn(window, 'confirm').mockReturnValue(true)
-  renderTab()
-  // 要約が届くまで待つ (気付きは要約にある)
-  await screen.findByRole('button', { name: /used\) を落とす手順を足す/ })
-  await waitFor(() =>
-    expect(
-      (screen.getByRole('button', { name: '学習できる形にする手順を作る' }) as HTMLButtonElement)
-        .disabled,
-    ).toBe(false),
-  )
-  fireEvent.click(screen.getByRole('button', { name: '学習できる形にする手順を作る' }))
-  const yaml = () => screen.getByText(/format_version/).textContent ?? ''
-  await waitFor(() => expect(yaml()).toMatch(/drop_columns[\s\S]*- used/))
-  expect(yaml().match(/- used/g)).toHaveLength(1)
-  // 落とした後は押しボタンを出さない
+  let arrive: (value: UpliftSummary) => void = () => {}
+  renderTab(RECIPE, () => new Promise((resolve) => (arrive = resolve)))
+  await screen.findByLabelText('処置の列')
+  // 取得中は押せず, 理由を出す
+  await waitFor(() => expect(makeButton().disabled).toBe(true))
+  expect(makeButton().getAttribute('aria-describedby')).toBe('recipe-uplift-help')
+  expect(screen.getByText('介入の記録の要約を読んでいます')).toBeTruthy()
+  arrive(SUMMARY)
+  await waitFor(() => expect(makeButton().disabled).toBe(false))
+  expect(screen.queryByText('介入の記録の要約を読んでいます')).toBeNull()
+  fireEvent.click(makeButton())
+  await waitFor(() => expect(yamlText()).toMatch(/drop_columns[\s\S]*- used/))
+  expect(yamlText().match(/- used/g)).toHaveLength(1)
   await waitFor(() =>
     expect(screen.queryByRole('button', { name: /を落とす手順を足す/ })).toBeNull(),
   )
 })
 
-test('押しボタンで落とした後に学習できる形にする手順を作っても, 二重にならない', async () => {
+test('要約を読めないときは手順を作れず理由を出す', async () => {
+  renderTab(RECIPE, () => Promise.reject(new Error('失敗')))
+  await screen.findByLabelText('処置の列')
+  expect(await screen.findByText('要約を読めないので処置の後に決まる列を落とせません')).toBeTruthy()
+  expect(makeButton().disabled).toBe(true)
+})
+
+test('押しボタンで落とした後に別の手順を足してから作っても, 落とす手順は 1 つだけ', async () => {
   vi.spyOn(window, 'confirm').mockReturnValue(true)
   renderTab()
   fireEvent.click(await screen.findByRole('button', { name: /used\) を落とす手順を足す/ }))
-  await waitFor(() =>
-    expect(screen.queryByRole('button', { name: /を落とす手順を足す/ })).toBeNull(),
-  )
-  fireEvent.click(screen.getByRole('button', { name: '学習できる形にする手順を作る' }))
-  const yaml = screen.getByText(/format_version/).textContent ?? ''
-  expect(yaml.match(/- used/g)).toHaveLength(1)
+  await waitFor(() => expect(yamlText()).toContain('drop_columns'))
+  // 別の手順を足す (今の手順は drop_columns と standardize の 2 つ)
+  fireEvent.change(screen.getByLabelText('足す手順'), { target: { value: 'impute' } })
+  fireEvent.click(screen.getByRole('button', { name: '足す' }))
+  await screen.findByRole('button', { name: '手順 3 を消す' })
+  await waitFor(() => expect(makeButton().disabled).toBe(false))
+  fireEvent.click(makeButton())
+  await waitFor(() => expect(yamlText()).not.toContain('op: impute'))
+  // 落とす手順は 1 つで, その列は used だけ (二重に入ると used が 2 つ数えられる)
+  expect(yamlText().match(/drop_columns/g)).toHaveLength(1)
+  expect(yamlText().match(/- used\b/g)).toHaveLength(1)
 })
