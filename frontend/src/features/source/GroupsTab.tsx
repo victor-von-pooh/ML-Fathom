@@ -165,7 +165,7 @@ function ProblemAnswersCard({
   return (
     <Card title="問題">
       <p className="truncate text-xs text-ink-3" title={problem.path}>
-        {problem.name ?? '-'} · <span className="font-mono">{problem.path}</span>
+        {problem.name ?? '名前なし'} · <span className="font-mono">{problem.path}</span>
       </p>
       {answers ? (
         <>
@@ -173,9 +173,15 @@ function ProblemAnswersCard({
             label="群を作る列"
             value={answers.columns.length > 0 ? answers.columns.join(', ') : '答えていません'}
           />
-          <Stat label="行を見分ける列" value={answers.id ?? '-'} />
+          <Stat
+            label="行を見分ける列"
+            value={answers.id ?? '-'}
+            describedBy={answers.id ? undefined : 'answer-id-help'}
+          />
           {!answers.id && (
-            <p className="text-xs text-ink-3">行を見分ける列が「-」なら, 行の番号で見分けます.</p>
+            <p id="answer-id-help" className="text-xs text-ink-3">
+              行を見分ける列が「-」なら, 行の番号で見分けます.
+            </p>
           )}
           <Stat label="群の数" value={answers.k === null ? '答えていません' : String(answers.k)} />
           <Stat label="安定性の数え方" value={answers.stability_label ?? '答えていません'} />

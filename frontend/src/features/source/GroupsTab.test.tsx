@@ -191,7 +191,7 @@ test('同じ名前があれば置き換えの案内を添える', async () => {
   )
 })
 
-test('行を見分ける列を群を作る列にも入れると, 見せる値と送る値を「なし」にそろえる', async () => {
+test('行を見分ける列を群を作る列にも入れると, 見せる値と送る値を「-」にそろえる', async () => {
   const exporter = vi.spyOn(api, 'exportGroups').mockResolvedValue({
     path: '/home/datasets/customers_groups',
     info: {},
@@ -202,7 +202,7 @@ test('行を見分ける列を群を作る列にも入れると, 見せる値と
   fireEvent.change(id, { target: { value: 'member' } })
   expect(id).toHaveValue('member')
 
-  // member を群を作る列に入れると, 行を見分ける列の候補から外れて「なし」に戻る
+  // member を群を作る列に入れると, 行を見分ける列の候補から外れて「-」に戻る
   const fields = within(screen.getByRole('group', { name: '群を作る列' }))
   fireEvent.click(fields.getByRole('checkbox', { name: /member/ }))
   expect(id).toHaveValue('')
