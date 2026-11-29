@@ -61,8 +61,10 @@ function renderTab(
   shell: Partial<StageValue> = {},
   place: ProjectPlace = PLACE,
   problem: string | null = '/work/problem/problem.yaml',
+  kind = 'table',
+  recipe: Recipe = RECIPE,
 ) {
-  vi.spyOn(api, 'recipe').mockResolvedValue(RECIPE)
+  vi.spyOn(api, 'recipe').mockResolvedValue(recipe)
   vi.spyOn(api, 'preview').mockReturnValue(new Promise(() => undefined))
   vi.spyOn(api, 'project').mockResolvedValue(place)
   const check = vi.spyOn(api, 'checkProblem').mockResolvedValue({
@@ -85,7 +87,7 @@ function renderTab(
             profile={PROFILE}
             target={null}
             steps={[]}
-            kind="table"
+            kind={kind}
             itemSteps={[]}
             loader="csv"
             options={{}}
@@ -292,4 +294,28 @@ test('書き出し先を読む間と読めなかった間は, 名前を付けた
   await screen.findByText('読めません')
   expect(screen.getByRole('button', { name: '学習用に書き出す' }).closest('details')).toBeNull()
   expect(screen.getByRole('button', { name: '学習用に書き出す' }).closest('details')).toBeNull()
+})
+
+test('画像の中身の手順が 0 個なら, 2 つの書き出しを押せず, 理由を出し, 手順を足すと押せる', async () => {
+  vi.spyOn(api, 'groupProblem').mockResolvedValue(linked(null))
+  const media = { ...RECIPE, item_steps: [] }
+  renderTab({}, PLACE, '/work/problem/problem.yaml', 'image', media)
+  const project = await screen.findByRole('button', { name: '学習のプロジェクトへ書き出す' })
+  const named = screen.getByRole('button', { name: '学習用に書き出す' })
+  const reason =
+    '中身 (画像) を学習用の配列にする手順がありません. 「学習用の配列にする手順を作る」を押してから書き出してください'
+  const notes = await screen.findAllByText(reason)
+  expect(notes).toHaveLength(2)
+  for (const button of [project, named]) {
+    expect(button).toBeDisabled()
+    const ids = (button.getAttribute('aria-describedby') ?? '').split(' ')
+    expect(notes.some((note) => ids.includes(note.id))).toBe(true)
+  }
+})
+
+test('表なら, 中身の手順の理由を出さず書き出せる', async () => {
+  vi.spyOn(api, 'groupProblem').mockResolvedValue(linked(null))
+  renderTab()
+  expect(await screen.findByRole('button', { name: '学習のプロジェクトへ書き出す' })).toBeEnabled()
+  expect(screen.queryByText(/を学習用の配列にする手順がありません/)).toBeNull()
 })

@@ -53,7 +53,7 @@ import {
   withUnlabeled,
   type UnlabeledMode,
 } from '../../lib/recipe'
-import { autoRecipe, ITEM_KINDS, suggestSteps } from '../../lib/suggest'
+import { autoRecipe, ITEM_KIND_NAMES, ITEM_KINDS, suggestSteps } from '../../lib/suggest'
 import { useDecided } from '../../lib/useDecided'
 import { DecisionsCard } from './DecisionsCard'
 import { Findings } from './Findings'
@@ -506,6 +506,11 @@ export function RecipeTab({
   // (ファイルの組の書き出しの欄と同じ. API も 422 で止める)
   const limitErrors = media ? itemLimitErrors(items, kindSteps) : []
   const reasons = limitErrors.length > 0 ? 'item-step-reasons' : undefined
+  // 中身の列を持つデータで中身の手順が無いと, 表の情報 (幅, 高さなど) だけが書き出されるので止める
+  const emptyItems = media && items.length === 0
+  const emptyItemsReason = emptyItems
+    ? `中身 (${ITEM_KIND_NAMES[kind] ?? kind}) を学習用の配列にする手順がありません. 「学習用の配列にする手順を作る」を押してから書き出してください`
+    : undefined
   // 選んでいる手順は, 動かした先でも選んだままにする
   const move = (index: number, delta: number) => {
     const next = [...recipe.steps]
@@ -1482,6 +1487,7 @@ export function RecipeTab({
                 sourceId={sourceId}
                 recipe={recipe}
                 reasons={reasons}
+                emptyItemsReason={emptyItemsReason}
                 onExported={() => {
                   // 書き出しはレシピも保存するので, 編集中の印を外す
                   setDraft(null)
@@ -1521,12 +1527,22 @@ export function RecipeTab({
               variant="primary"
               icon={Upload}
               className="mt-3"
-              disabled={exporter.isPending || !name || reasons !== undefined}
-              aria-describedby={reasons}
+              disabled={
+                exporter.isPending ||
+                !name ||
+                reasons !== undefined ||
+                emptyItemsReason !== undefined
+              }
+              aria-describedby={describedBy(reasons, emptyItemsReason && 'export-empty-items')}
               onClick={() => exporter.mutate()}
             >
               {exporter.isPending ? '書き出し中…' : '学習用に書き出す'}
             </Button>
+            {emptyItemsReason && (
+              <p id="export-empty-items" className="mt-1 text-xs text-warning-text">
+                {emptyItemsReason}
+              </p>
+            )}
             {exporter.error && (
               <ErrorBox error={exporter.error}>
                 {String(exporter.error).includes('既にあります') && (
