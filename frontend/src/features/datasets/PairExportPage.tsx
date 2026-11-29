@@ -245,8 +245,8 @@ function LinksField({
       </label>
       <p id={`${prefix}-links-note`} className="col-start-2 text-xs text-ink-3">
         {fields.followLinks
-          ? 'ディレクトリの外を指すリンクの先 (共有の保存先など) もデータセットの中に写します. 書き出し先は変わりません.'
-          : 'ディレクトリの外を指すリンクの先は写さず, 数と例を書き出しの注意に書きます.'}
+          ? 'フォルダの外を指すリンクの先 (共有の保存先など) もデータセットの中に写します. 書き出し先は変わりません.'
+          : 'フォルダの外を指すリンクの先は写さず, 数と例を書き出しの注意に書きます.'}
       </p>
     </>
   )
@@ -792,7 +792,7 @@ function ImageMasksForm({ linked }: { linked?: Linked }) {
     [...common.errors, ...(named.error ? [named.error] : []), ...built.errors],
     linked,
   )
-  if (!images.trim() || !masks.trim()) errors.push('画像と領域のディレクトリを選んでください')
+  if (!images.trim() || !masks.trim()) errors.push('画像と領域のフォルダを選んでください')
   const exporter = useMutation({
     // 引数は送った時の欄の下書き (書き出し終えたときに, 欄を変えていなければ捨てる)
     mutationFn: (_sent: string): Promise<PairExportResult | ProblemPairsResult> => {
@@ -843,13 +843,13 @@ function ImageMasksForm({ linked }: { linked?: Linked }) {
         <Card title="画像と領域">
           <div className="grid grid-cols-[9rem_1fr] items-center gap-2 text-sm">
             <FolderField
-              label="画像のディレクトリ"
+              label="画像のフォルダ"
               value={images}
               onChange={setImages}
               placeholder="~/data/images"
             />
             <FolderField
-              label="領域のディレクトリ"
+              label="領域のフォルダ"
               value={masks}
               onChange={setMasks}
               placeholder="~/data/masks"
@@ -924,7 +924,7 @@ function CaptureCloudsForm({ linked }: { linked?: Linked }) {
   const built = itemStepsBody(steps, pairSteps?.capture_clouds ?? {}, ENTRY_LABELS.capture_clouds)
   const common = commonBody(fields, !linked)
   const errors = linkedErrors([...common.errors, ...built.errors], linked)
-  if (!captures.trim() || !clouds.trim()) errors.push('撮影と点群のディレクトリを選んでください')
+  if (!captures.trim() || !clouds.trim()) errors.push('撮影と点群のフォルダを選んでください')
   const exporter = useMutation({
     // 引数は送った時の欄の下書き (書き出し終えたときに, 欄を変えていなければ捨てる)
     mutationFn: (_sent: string): Promise<PairExportResult | ProblemPairsResult> => {
@@ -968,13 +968,13 @@ function CaptureCloudsForm({ linked }: { linked?: Linked }) {
         <Card title="撮影と点群">
           <div className="grid grid-cols-[9rem_1fr] items-center gap-2 text-sm">
             <FolderField
-              label="撮影のディレクトリ"
+              label="撮影のフォルダ"
               value={captures}
               onChange={setCaptures}
               placeholder="~/data/captures"
             />
             <FolderField
-              label="点群のディレクトリ"
+              label="点群のフォルダ"
               value={clouds}
               onChange={setClouds}
               placeholder="~/data/clouds"
@@ -996,10 +996,9 @@ function CaptureCloudsForm({ linked }: { linked?: Linked }) {
             </Row>
           </div>
           <p className="mt-2 text-xs text-ink-3">
-            撮影 (transforms.json を持つディレクトリか, それを並べたディレクトリ) と,
-            点群のディレクトリの直下の 「撮影の名前.拡張子」を組にします.
-            撮影の姿勢と点群に同じ平行移動 (姿勢から求めた物の中心を原点に) をかけ, 実寸 (メートル)
-            を残します.
+            撮影 (transforms.json を持つフォルダか, それを並べたフォルダ) と, 点群のフォルダの直下の
+            「撮影の名前.拡張子」を組にします. 撮影の姿勢と点群に同じ平行移動
+            (姿勢から求めた物の中心を原点に) をかけ, 実寸 (メートル) を残します.
           </p>
         </Card>
         <StepsCard

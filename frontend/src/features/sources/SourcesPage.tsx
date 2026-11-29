@@ -168,7 +168,7 @@ export function SourcesPage() {
       </p>
       {sources.data?.length === 0 && (
         <EmptyState icon={FolderSearch} title="まだデータがありません">
-          「データを登録」で, 分析したいファイルかディレクトリを選んでください.
+          「データを登録」で, 分析したいファイルかフォルダを選んでください.
           まず操作を試すなら「見本のデータを入れる」で, 表, 時系列, 画像, 文,
           点群の見本を登録できます
         </EmptyState>

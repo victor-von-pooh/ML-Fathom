@@ -20,7 +20,7 @@
     <td><img src="docs/images/recipe.png" alt="問題から始めた前処理と書き出し: 問題のカード (問題との食い違いは無し) と問題に書き戻すボタン, 目的の列とほぼ同じ列を落とすかを聞く決めてほしいこと, 手順の前と後の表, 分割ごとの行数"></td>
   </tr>
   <tr>
-    <td colspan="2" align="center"><img src="docs/images/pairs.png" width="50%" alt="ファイルの組の書き出し: 問題の値で埋めた画像と領域のディレクトリと分割を確かめ, 学習のプロジェクトへ書き出す"></td>
+    <td colspan="2" align="center"><img src="docs/images/pairs.png" width="50%" alt="ファイルの組の書き出し: 問題の値で埋めた画像と領域のフォルダと分割を確かめ, 学習のプロジェクトへ書き出す"></td>
   </tr>
 </table>
 
@@ -30,7 +30,7 @@
 
 ### データを入れる
 
-- 表 (csv, tsv, json, jsonl, parquet, xlsx, npy), 時系列, 画像, 文, 点群 (ply, pcd, xyz など), 多視点の撮影 (`transforms.json`), 音声 (wav, flac, mp3, ogg, opus, aif, aiff), 強化学習の記録した軌跡 (1 歩が 1 行の csv か parquet と, 説明の json) のファイルかディレクトリを選ぶと, 形式を判定した読み込みの候補が出るので, 選んで登録する. 元のファイルは書き換えない
+- 表 (csv, tsv, json, jsonl, parquet, xlsx, npy), 時系列, 画像, 文, 点群 (ply, pcd, xyz など), 多視点の撮影 (`transforms.json`), 音声 (wav, flac, mp3, ogg, opus, aif, aiff), 強化学習の記録した軌跡 (1 歩が 1 行の csv か parquet と, 説明の json) のファイルかフォルダを選ぶと, 形式を判定した読み込みの候補が出るので, 選んで登録する. 元のファイルは書き換えない
 - 「見本のデータを入れる」を押すと, 表, 時系列, 画像, 文, 点群の見本が入り, 自分のデータが無くても表, 時系列, 画像, 文, 点群の画面を試せる
 
 ### 中身を分析する

@@ -594,9 +594,9 @@ def browse(path: str = "~") -> dict[str, Any]:
     # 隠しファイルを除いて, ディレクトリを先に名前の順で並べる
     target = Path(path).expanduser().resolve()
     if not target.exists():
-        raise HTTPException(404, f"ディレクトリ {target} が見つかりません")
+        raise HTTPException(404, f"フォルダ {target} が見つかりません")
     if not target.is_dir():
-        raise HTTPException(404, f"{target} はディレクトリではありません")
+        raise HTTPException(404, f"{target} はフォルダではありません")
     entries = []
     try:
         children = sorted(

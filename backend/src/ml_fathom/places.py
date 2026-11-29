@@ -167,7 +167,7 @@ def changed_reason(part: Path, fd: int, name: str) -> str:
         linked = stat.S_ISLNK(mode)
     except OSError:
         linked = False
-    what = "シンボリックリンク" if linked else "ディレクトリでないもの"
+    what = "シンボリックリンク" if linked else "フォルダでないもの"
     reason = (
         f"書き出し先の途中 {part} が{what}になっているので書き出しません. "
         "学習のプロジェクトの外に書かないように, 確かめてからもう一度書き出して"
