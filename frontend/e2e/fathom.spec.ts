@@ -325,7 +325,7 @@ test('保存した問題を一覧から開き, 学習のプロジェクトへ書
   await expect(page.getByText(/学習のプロジェクトへ書き出しました/)).toBeVisible({
     timeout: 20_000,
   })
-  await expect(page.getByText('前に書き出したものがあります', { exact: false })).toBeVisible()
+  await expect(page.getByText('今書き出した物があります', { exact: false })).toBeVisible()
 
   // 2 回目は置き換えてよいかを確かめる (断ると送らない)
   page.removeAllListeners('dialog')

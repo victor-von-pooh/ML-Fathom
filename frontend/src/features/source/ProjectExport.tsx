@@ -93,10 +93,7 @@ export function ProjectExport({
     exporter.mutate({ recipe, overwrite: replace })
   }
   return (
-    <section
-      aria-labelledby={`project-export-${sourceId}`}
-      className="mt-4 border-t border-line pt-3"
-    >
+    <section aria-labelledby={`project-export-${sourceId}`} className="mt-4">
       <h3 id={`project-export-${sourceId}`} className="text-xs font-semibold text-ink-2">
         学習のプロジェクトへ書き出す
       </h3>
@@ -110,7 +107,9 @@ export function ProjectExport({
           </p>
           {data.state === 'dataset' && (
             <p className="text-xs text-ink-3">
-              前に書き出したものがあります (書き出すと, 確かめてから上書きします)
+              {done
+                ? '今書き出した物があります. もう一度書き出すと上書きします'
+                : '前に書き出したものがあります (書き出すと, 確かめてから上書きします)'}
             </p>
           )}
         </>

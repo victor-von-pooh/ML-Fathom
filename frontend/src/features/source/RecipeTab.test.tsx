@@ -57,7 +57,11 @@ function linked(group: GroupProblem['group']): GroupProblem {
 }
 
 /** 他の API は答えずに待たせ, 前処理のタブを描く */
-function renderTab(shell: Partial<StageValue> = {}, place: ProjectPlace = PLACE) {
+function renderTab(
+  shell: Partial<StageValue> = {},
+  place: ProjectPlace = PLACE,
+  problem: string | null = '/work/problem/problem.yaml',
+) {
   vi.spyOn(api, 'recipe').mockResolvedValue(RECIPE)
   vi.spyOn(api, 'preview').mockReturnValue(new Promise(() => undefined))
   vi.spyOn(api, 'project').mockResolvedValue(place)
@@ -85,7 +89,7 @@ function renderTab(shell: Partial<StageValue> = {}, place: ProjectPlace = PLACE)
             itemSteps={[]}
             loader="csv"
             options={{}}
-            problem="/work/problem/problem.yaml"
+            problem={problem ?? undefined}
           />
         </Shell>
       </MemoryRouter>
@@ -233,4 +237,36 @@ test('書き出した後の読み直しに失敗したら, 前に読んだ古い
   await waitFor(() => expect(read).toHaveBeenCalledTimes(2))
   expect(await screen.findAllByRole('alert')).not.toHaveLength(0)
   expect(screen.queryByText(STALE)).not.toBeInTheDocument()
+})
+
+test('問題から始めたデータでは, 学習のプロジェクトへの書き出しを上に, 名前を付けた書き出しを折りたたんだ従にする', async () => {
+  vi.spyOn(api, 'groupProblem').mockResolvedValue(linked(null))
+  renderTab()
+  const main = await screen.findByRole('button', { name: '学習のプロジェクトへ書き出す' })
+  const fold = screen.getByText('別の場所に名前を付けて書き出す').closest('details')!
+  expect(fold.open).toBe(false)
+  expect(fold.contains(main)).toBe(false)
+  expect(fold.contains(screen.getByRole('button', { name: '学習用に書き出す' }))).toBe(true)
+  // 主のボタンが従より前にある
+  expect(main.compareDocumentPosition(fold) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+})
+
+test('問題の記録が無いデータでは, 名前を付けた書き出しを折りたたまない', async () => {
+  renderTab({}, PLACE, null)
+  const button = await screen.findByRole('button', { name: '学習用に書き出す' })
+  expect(button.closest('details')).toBeNull()
+  expect(screen.queryByText('別の場所に名前を付けて書き出す')).toBeNull()
+})
+
+test('学習のプロジェクトへ書き出した直後は, 前の物の文でなく今書き出した物の文を出す', async () => {
+  vi.spyOn(api, 'groupProblem').mockResolvedValue(linked(null))
+  vi.spyOn(api, 'exportProject').mockResolvedValue(EXPORTED)
+  vi.spyOn(window, 'confirm').mockReturnValue(true)
+  const read = vi.spyOn(api, 'project')
+  renderTab({}, { ...PLACE, state: 'dataset' })
+  expect(await screen.findByText(/前に書き出したものがあります/)).toBeInTheDocument()
+  read.mockResolvedValue({ ...PLACE, state: 'dataset' })
+  fireEvent.click(screen.getByRole('button', { name: '学習のプロジェクトへ書き出す' }))
+  expect(await screen.findByText(/今書き出した物があります/)).toBeInTheDocument()
+  expect(screen.queryByText(/前に書き出したものがあります/)).not.toBeInTheDocument()
 })
