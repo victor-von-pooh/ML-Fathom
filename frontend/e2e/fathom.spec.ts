@@ -80,6 +80,33 @@ test('目的の列を選び, 手順を作って書き出す', async ({ page }) =
   await expect(page.getByText('people', { exact: true })).toBeVisible()
 })
 
+test('単独の起動では, 前処理と書き出しのタブでもページ全体がはみ出してスクロールしない', async ({
+  page,
+}) => {
+  await page.goto('/')
+  await page.getByRole('link', { name: 'people.csv' }).first().click()
+  // 単独でも成り立つよう, 目的の列をここで選ぶ
+  await page.getByRole('combobox', { name: '目的の列' }).selectOption('bought')
+  await page.getByRole('tab', { name: '前処理と書き出し' }).click()
+  await page.getByRole('button', { name: '学習できる形にする手順を作る' }).click()
+  await expect(page.getByText('学習に使う列')).toBeVisible({ timeout: 20_000 })
+
+  // 肯定: 本文 (main) は自分の中で長くスクロールする. この確かめは
+  // playwright.config の窓 (1600x900) の高さに頼る. 直しは main に効くので全てのタブに効く
+  const main = page.locator('main#main')
+  await expect
+    .poll(() => main.evaluate((el) => el.scrollHeight - el.clientHeight))
+    .toBeGreaterThan(0)
+  // 見えない欄の名前 (sr-only) が本文の外にはみ出し, ページ全体を伸ばさない
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => document.documentElement.scrollHeight - document.documentElement.clientHeight,
+      ),
+    )
+    .toBeLessThanOrEqual(0)
+})
+
 test('無作為の分割でもグループの列を選ぶと, 分割をまたぐ重なりを注意する', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('button', { name: 'データを登録' }).first().click()
