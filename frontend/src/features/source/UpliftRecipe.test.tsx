@@ -212,3 +212,36 @@ test('分割が層化でなければ誤りを出し, 処置の列が無ければ
   expect(screen.getByText(/処置の列を選ぶと/)).toBeTruthy()
   expect(uplift).not.toHaveBeenCalled()
 })
+
+test('学習できる形にする手順を作ると, 処置の後に決まる列を落とす', async () => {
+  vi.spyOn(window, 'confirm').mockReturnValue(true)
+  renderTab()
+  // 要約が届くまで待つ (気付きは要約にある)
+  await screen.findByRole('button', { name: /used\) を落とす手順を足す/ })
+  await waitFor(() =>
+    expect(
+      (screen.getByRole('button', { name: '学習できる形にする手順を作る' }) as HTMLButtonElement)
+        .disabled,
+    ).toBe(false),
+  )
+  fireEvent.click(screen.getByRole('button', { name: '学習できる形にする手順を作る' }))
+  const yaml = () => screen.getByText(/format_version/).textContent ?? ''
+  await waitFor(() => expect(yaml()).toMatch(/drop_columns[\s\S]*- used/))
+  expect(yaml().match(/- used/g)).toHaveLength(1)
+  // 落とした後は押しボタンを出さない
+  await waitFor(() =>
+    expect(screen.queryByRole('button', { name: /を落とす手順を足す/ })).toBeNull(),
+  )
+})
+
+test('押しボタンで落とした後に学習できる形にする手順を作っても, 二重にならない', async () => {
+  vi.spyOn(window, 'confirm').mockReturnValue(true)
+  renderTab()
+  fireEvent.click(await screen.findByRole('button', { name: /used\) を落とす手順を足す/ }))
+  await waitFor(() =>
+    expect(screen.queryByRole('button', { name: /を落とす手順を足す/ })).toBeNull(),
+  )
+  fireEvent.click(screen.getByRole('button', { name: '学習できる形にする手順を作る' }))
+  const yaml = screen.getByText(/format_version/).textContent ?? ''
+  expect(yaml.match(/- used/g)).toHaveLength(1)
+})

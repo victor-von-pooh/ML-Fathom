@@ -70,6 +70,7 @@ import { PriceSummaryCard } from './PriceSummaryCard'
 import { TokenizerTable } from './TokenizerTable'
 import { UpliftRows } from './UpliftRows'
 import { UpliftSummaryCard } from './UpliftSummaryCard'
+import { useUpliftSummary } from './useUpliftSummary'
 
 /** 手順の引数の値を, 入力の文字にする */
 function toText(value: unknown): string {
@@ -408,6 +409,8 @@ export function RecipeTab({
     enabled: pending.recipe !== null,
     retry: false,
   })
+  // 学習できる形にする手順を作る押しボタンが使う (処置の後に決まる列の気付きがある)
+  const upliftSummary = useUpliftSummary(sourceId, recipe, recipe?.task === 'uplift')
   // 保存したレシピを読み終えるまでは, 変更の印を出さない
   const dirty =
     draft !== null &&
@@ -1073,7 +1076,11 @@ export function RecipeTab({
                   const made = autoRecipe(
                     profile.columns,
                     target,
-                    profile.findings,
+                    [
+                      ...profile.findings,
+                      // 処置の後に決まる列は介入の記録の要約の気付きにある
+                      ...(uplift ? (upliftSummary.data?.findings ?? []) : []),
+                    ],
                     profile.overview.roles,
                     target ? (profile.timeseries?.columns[target]?.period ?? null) : null,
                     profile.timeseries?.series_by ?? null,
