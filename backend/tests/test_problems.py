@@ -610,12 +610,55 @@ def test_export_project(client: TestClient, tmp_path: Path) -> None:
     assert shown == {
         "project": str(project), "dataset": str(dataset),
         "state": "missing", "ready": True, "reason": None,
+        "stale": False, "stale_summary": None,
     }
     exported = client.post(f"{url}/export_project", json={"recipe": recipe})
     assert exported.status_code == 200
     assert (dataset / "dataset.yaml").is_file()
     assert exported.json()["hints"]["outputs"] == 1
-    assert client.get(f"{url}/project").json()["state"] == "dataset"
+    shown = client.get(f"{url}/project").json()
+    assert shown["state"] == "dataset" and shown["stale"] is False
+
+    # 書き出した後に問題の答えを替えると古い旨が出て, 書き出し直すと消える
+    changed = ml_quest.answer(
+        ml_quest.load_problem(path / "problem.yaml"),
+        f"{ml_quest.PART}.baseline", "前の週と同じ"
+    )
+    ml_quest.save_problem(changed, path)
+    shown = client.get(f"{url}/project").json()
+    assert shown["stale"] is True
+    assert "上書きして書き出し直して" in shown["stale_summary"]
+    assert client.post(f"{url}/export_project", json={
+        "recipe": recipe, "overwrite": True
+    }).status_code == 200
+    shown = client.get(f"{url}/project").json()
+    assert shown["stale"] is False and shown["stale_summary"] is None
+
+    # 書き出し直した後に, もう一度答えを替えると真に戻る
+    again = ml_quest.answer(
+        ml_quest.load_problem(path / "problem.yaml"),
+        f"{ml_quest.PART}.baseline", "前の月と同じ"
+    )
+    ml_quest.save_problem(again, path)
+    assert client.get(f"{url}/project").json()["stale"] is True
+
+    # 判定できないとき (印が無い, 別の問題の印, 読めない) は偽
+    store = SourceStore(tmp_path / "home")
+    key = str(dataset.parent.resolve() / dataset.name)
+    version = ml_quest.answer_version(again)
+    store.write_answer(key, str(tmp_path / "other" / "problem.yaml"), version)
+    assert client.get(f"{url}/project").json()["stale"] is False
+    store.write_answer(key, str(path / "problem.yaml"), None)
+    assert client.get(f"{url}/project").json()["stale"] is False
+    store.write_answer(key, str(path / "problem.yaml"), "0" * 64)
+    assert client.get(f"{url}/project").json()["stale"] is True
+    store.answers_path.unlink()
+    store.answers_path.mkdir()
+    assert client.get(f"{url}/project").json()["stale"] is False
+    store.answers_path.rmdir()
+    assert client.post(f"{url}/export_project", json={
+        "recipe": recipe, "overwrite": True
+    }).status_code == 200
 
     # 上限を超えた中身の手順の引数は書き出す前に 422
     wrong = {**recipe, "item_steps": [{"op": "resample", "rate": 192_001}]}

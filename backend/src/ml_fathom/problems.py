@@ -1401,13 +1401,15 @@ def pairs_draft(problem: dict[str, Any]) -> dict[str, Any]:
 
 
 @router.get("/problems/pairs")
-def get_problem_pairs(path: str) -> dict[str, Any]:
+def get_problem_pairs(request: Request, path: str) -> dict[str, Any]:
     """
     ファイルの組の受け持ちの問題の設定の, 書き出しの設定の下書きと書き出し
     先を返す関数
 
     Parameters
     ----------
+    request: Request
+        リクエスト
     path: str
         problem.yaml か, それを持つディレクトリ
 
@@ -1416,7 +1418,7 @@ def get_problem_pairs(path: str) -> dict[str, Any]:
     result: dict[str, Any]
         name, path, version (書き出すときに送り返す中身の印), form (画面の
         欄), export (書き出しの設定. 書き戻した設定があればそれ), notes,
-        project (書き出し先とその様子. get_project と同じ形)
+        project (書き出し先とその様子と古さ. get_project と同じ形)
 
     Raises
     ----------
@@ -1434,7 +1436,10 @@ def get_problem_pairs(path: str) -> dict[str, Any]:
         "name": problem.get("name"), "path": str(found), "version": version,
         "form": PAIR_FORMS[draft["export"]["function"]],
         "export": draft["export"], "notes": draft["notes"],
-        "project": project_place(project_record(problem)),
+        "project": with_stale(
+            request, project_place(project_record(problem)), problem, found,
+            False
+        ),
     }
 
     return result
@@ -2116,12 +2121,16 @@ def get_project(request: Request, source_id: str) -> dict[str, Any]:
     result: dict[str, Any]
         project (プロジェクトの場所), dataset (書き出し先), state (missing,
         dataset, occupied. 書き出し先が無ければ None), ready (書き出せるか),
-        reason (書き出せない理由)
+        reason (書き出せない理由), stale (書き出した後に問題の答えが変わった
+        か), stale_summary (古いときの文)
     """
     # 記録と書き出し先の様子
-    _, _, problem = linked_problem(request, source_id)
+    _, path, problem = linked_problem(request, source_id)
     single = is_rank(problem) or is_group(problem)
-    result = project_place(project_record(problem), single=single)
+    result = with_stale(
+        request, project_place(project_record(problem), single=single),
+        problem, path, single
+    )
 
     return result
 
@@ -2304,31 +2313,140 @@ def progress_of(
                 "ので, 空けてから書き出してください"}
 
     # 残した版と今の版 (印が無い, 読めない, 別の問題の印は新しさ不明)
-    unknown = {
-        "state": "done", "back": None,
-        "summary": f"{thing}を書き出しています (いつの問題の答えで書き出した"
-        "かは分かりません)",
-    }
-    version = ml_quest.answer_version(problem)
     try:
-        answer = get_store(request).get_answer(
-            answer_key(record), repair=False
-        )
-        same = answer is not None and (
-            Path(answer["problem"]).resolve() == path.resolve()
-        )
+        answer = answer_state(request, problem, path, record)
     except OSError:
-        return unknown
-    if version is None or answer is None or not same:
-        return unknown
-    if answer["answer_version"] != version:
+        answer = "unknown"
+    if answer == "unknown":
+        return {
+            "state": "done", "back": None,
+            "summary": f"{thing}を書き出しています (いつの問題の答えで書き"
+            "出したかは分かりません)",
+        }
+    if answer == "stale":
         return {"state": "stale", "back": "problem",
-                "summary": f"{thing}を書き出した後に問題の答えが変わりました"
-                " (上書きして書き出し直してください)"}
+                "summary": stale_summary(thing)}
     progress = {"state": "done", "back": None,
                 "summary": f"{thing}を書き出しています"}
 
     return progress
+
+
+def stale_summary(thing: str) -> str:
+    """
+    書き出した後に問題の答えが変わったときの文を返す関数
+
+    進みの state (stale) と書き出しの欄の古さで同じ文を使う
+
+    Parameters
+    ----------
+    thing: str
+        書き出した物の呼び名 (ファイル, データセット)
+
+    Returns
+    ----------
+    summary: str
+        変わった旨 (版は答え全体の印なので, どの問いかは分からない) と,
+        上書きして書き出し直す案内
+    """
+    # 版は答え全体の sha256 なので, どの問いかは分からない
+    summary = (
+        f"{thing}を書き出した後に, 問題の答え (問いへの答え) が変わりました"
+        " (どの問いかは記録していません). 上書きして書き出し直してください"
+    )
+
+    return summary
+
+
+def answer_state(
+    request: Request, problem: dict[str, Any], path: Path,
+    record: Optional[dict[str, str]]
+) -> str:
+    """
+    残した答えの版が今と違うかを返す関数 (進みと書き出しの欄の古さの
+    判定を 1 か所に持つ)
+
+    Parameters
+    ----------
+    request: Request
+        リクエスト
+    problem: dict[str, Any]
+        問題の設定
+    path: Path
+        problem.yaml の場所 (残した印の問題と比べる)
+    record: Optional[dict[str, str]]
+        問題の設定のプロジェクトの記録 (書き出し先を確かめた物)
+
+    Returns
+    ----------
+    state: str
+        current (同じ), stale (違う), unknown (印が無い, 別の問題の印,
+        版を求められない)
+
+    Raises
+    ----------
+    OSError
+        印のファイルを読めない
+    """
+    version = ml_quest.answer_version(problem)
+    answer = get_store(request).get_answer(answer_key(record), repair=False)
+    same = answer is not None and (
+        Path(answer["problem"]).resolve() == path.resolve()
+    )
+    if version is None or answer is None or not same:
+        return "unknown"
+    state = "stale" if answer["answer_version"] != version else "current"
+
+    return state
+
+
+def with_stale(
+    request: Request, result: dict[str, Any], problem: dict[str, Any],
+    path: Path, single: bool
+) -> dict[str, Any]:
+    """
+    書き出し先の様子に, 書き出した後に答えが変わったか (stale) を足す関数
+
+    書き出し先が書き出した物 (dataset, file) でなければ偽. 判定できない
+    ときも偽 (古いと言い切れないため)
+
+    Parameters
+    ----------
+    request: Request
+        リクエスト
+    result: dict[str, Any]
+        project_place の結果
+    problem: dict[str, Any]
+        問題の設定
+    path: Path
+        problem.yaml の場所
+    single: bool
+        書き出し先がファイル 1 つか
+
+    Returns
+    ----------
+    result: dict[str, Any]
+        stale (古いか), stale_summary (古いときの文. 他は None) を足した
+        もの
+    """
+    # 書き出していなければ比べない
+    result["stale"] = False
+    result["stale_summary"] = None
+    if result.get("state") not in ("dataset", "file"):
+        return result
+    try:
+        answer = answer_state(
+            request, problem, path, project_record(problem)
+        )
+    except (OSError, RuntimeError, HTTPException, ValueError):
+        return result
+    if answer == "stale":
+        result["stale"] = True
+        result["stale_summary"] = stale_summary(
+            "ファイル" if single else "データセット"
+        )
+
+    return result
 
 
 @router.get("/progress")
@@ -2739,7 +2857,10 @@ def get_group_problem(request: Request, source_id: str) -> dict[str, Any]:
              if item.get("value") == answers["stability"]]
     answers["stability_label"] = label[0] if label else answers["stability"]
     result["group"] = answers
-    result["project"] = project_place(project_record(problem), single=True)
+    result["project"] = with_stale(
+        request, project_place(project_record(problem), single=True),
+        problem, path, True
+    )
 
     return result
 

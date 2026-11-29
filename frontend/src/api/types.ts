@@ -68,6 +68,10 @@ export interface ProjectPlace {
   state: 'missing' | 'dataset' | 'file' | 'occupied' | null
   ready: boolean
   reason: string | null
+  /** 書き出した後に問題の答えが変わったか (GET /progress の stale と同じ判定) */
+  stale: boolean
+  /** 古いときの文 (何が変わったかと, 上書きして書き出し直すこと. 他は null) */
+  stale_summary: string | null
 }
 
 /** 問題の設定の確かめ (ML-Quest の check の形) */

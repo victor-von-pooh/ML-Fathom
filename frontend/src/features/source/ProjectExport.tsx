@@ -5,6 +5,7 @@ import { ApiError, useApi } from '../../api/client'
 import type { Recipe } from '../../api/types'
 import { Button, ErrorBox, Spinner } from '../../components/common'
 import { anomalyOf, demandOf, priceOf, upliftOf } from '../../lib/recipe'
+import { describedBy } from '../../components/common-utils'
 import { nextStepText, STAGE_NAMES, useStage } from '../../lib/stage'
 import { AnomalyRows } from './AnomalyRows'
 import { DemandRows } from './DemandRows'
@@ -77,6 +78,9 @@ export function ProjectExport({
   if (place.error) return <ErrorBox error={place.error} />
   if (!data) return null
 
+  // 書き出した直後の読み直しの間は, 読み直す前の古さを出さない
+  const showStale = Boolean(data.stale_summary) && !(exporter.isSuccess && place.isFetching)
+  const staleId = `project-stale-${sourceId}`
   // 前に書き出したデータセットがあれば, 置き換えてよいかを確かめる
   const run = () => {
     const replace = data.state === 'dataset'
@@ -112,6 +116,11 @@ export function ProjectExport({
         </>
       ) : null}
       {data.reason && <p className="mt-1 text-xs text-warning-text">{data.reason}</p>}
+      {showStale && (
+        <p id={staleId} className="mt-1 text-xs text-warning-text">
+          {data.stale_summary}
+        </p>
+      )}
       {data.ready && (
         <Button
           variant="primary"
@@ -119,7 +128,7 @@ export function ProjectExport({
           className="mt-2"
           // 書き出し先の様子を読み直す間は押せない (古い様子で置き換えを決めないように)
           disabled={exporter.isPending || place.isFetching || reasons !== undefined}
-          aria-describedby={reasons}
+          aria-describedby={describedBy(reasons, showStale && staleId)}
           onClick={run}
         >
           {exporter.isPending ? '書き出し中…' : '学習のプロジェクトへ書き出す'}

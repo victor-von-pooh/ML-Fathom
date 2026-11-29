@@ -124,6 +124,8 @@ test('問題から始めた書き出しは印なしで始め, 印を書き出し
       state: 'missing',
       ready: true,
       reason: null,
+      stale: false,
+      stale_summary: null,
     },
   }
   vi.spyOn(api, 'info').mockResolvedValue(INFO)
@@ -240,6 +242,8 @@ test('問題から始めた書き出しは下書きを残さず, 手で始めた
       state: 'missing',
       ready: true,
       reason: null,
+      stale: false,
+      stale_summary: null,
     },
   }
   vi.spyOn(api, 'info').mockResolvedValue(INFO)
@@ -314,6 +318,8 @@ const LINKED_PAIRS: ProblemPairs = {
     state: 'missing',
     ready: true,
     reason: null,
+    stale: false,
+    stale_summary: null,
   },
 }
 
@@ -355,4 +361,57 @@ test('手で始めた書き出しは学習のプロジェクトへの書き出�
   fireEvent.click(panel.getByRole('button', { name: 'ファイルの組を書き出す' }))
   expect(await panel.findByText(/外を指すリンクが 1 件あり/)).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: /の段階へ/ })).not.toBeInTheDocument()
+})
+
+test('書き出した後に答えが変わっていれば古い旨を出し, 書き出し直すと消え, 読み直しの失敗では出さない', async () => {
+  const stale =
+    'データセットを書き出した後に問題の答え (問いへの答え) が変わりました (どの問いかは記録していません). 上書きして書き出し直してください'
+  vi.spyOn(api, 'info').mockResolvedValue(INFO)
+  const read = vi.spyOn(api, 'problemPairs').mockResolvedValue({
+    ...LINKED_PAIRS,
+    project: { ...LINKED_PAIRS.project, state: 'dataset', stale: true, stale_summary: stale },
+  })
+  vi.spyOn(api, 'exportProblemPairs').mockResolvedValue({
+    ...SKIPPED,
+    changes: [],
+    conflicts: [],
+    version: 'v2',
+  })
+  const onProgressChange = vi.fn()
+  renderPage('/datasets/pairs?problem=/p/problem.yaml', { onProgressChange })
+  expect(await screen.findByText(stale)).toBeInTheDocument()
+
+  // 書き出し直すと読み直した様子から消える
+  read.mockResolvedValue({
+    ...LINKED_PAIRS,
+    project: { ...LINKED_PAIRS.project, state: 'dataset' },
+  })
+  fireEvent.click(screen.getByRole('button', { name: '学習のプロジェクトへ書き出す' }))
+  await waitFor(() => expect(read).toHaveBeenCalledTimes(2))
+  await waitFor(() => expect(screen.queryByText(stale)).not.toBeInTheDocument())
+  expect(onProgressChange).toHaveBeenCalledTimes(1)
+})
+
+test('書き出し先の様子を読めない間は, 前に読んだ古い旨を出さない', async () => {
+  const stale =
+    'データセットを書き出した後に問題の答え (問いへの答え) が変わりました (どの問いかは記録していません). 上書きして書き出し直してください'
+  vi.spyOn(api, 'info').mockResolvedValue(INFO)
+  const read = vi.spyOn(api, 'problemPairs').mockResolvedValue({
+    ...LINKED_PAIRS,
+    project: { ...LINKED_PAIRS.project, state: 'dataset', stale: true, stale_summary: stale },
+  })
+  vi.spyOn(api, 'exportProblemPairs').mockResolvedValue({
+    ...SKIPPED,
+    changes: [],
+    conflicts: [],
+    version: 'v2',
+  })
+  renderPage('/datasets/pairs?problem=/p/problem.yaml')
+  expect(await screen.findByText(stale)).toBeInTheDocument()
+
+  read.mockRejectedValue(new Error('読めません'))
+  fireEvent.click(screen.getByRole('button', { name: '学習のプロジェクトへ書き出す' }))
+  await waitFor(() => expect(read).toHaveBeenCalledTimes(2))
+  expect(await screen.findByText('読めません')).toBeInTheDocument()
+  expect(screen.queryByText(stale)).not.toBeInTheDocument()
 })

@@ -266,6 +266,7 @@ def test_start_and_export(
     ).json()
     assert again["export"] == saved["data"]["export"]
     assert again["project"]["state"] == "dataset"
+    assert again["project"]["stale"] is False
     datasets = client.get("/api/datasets").json()
     assert [(item["path"], item.get("project"), item.get("project_from"))
             for item in datasets] == [
@@ -324,6 +325,49 @@ def test_start_and_export(
     assert response.json()["info"]["format_version"] == 2
     saved = ml_quest.load_problem(path)
     assert "item_steps" not in saved["data"]["export"]["options"]
+
+
+def test_stale_after_answer_change(client: TestClient, tmp_path: Path) -> None:
+    """
+    書き出した後に問題の答えを替えると書き出し先に古さが出て, 書き出し直すと
+    消えることを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    path = write_kind_problem(tmp_path, "mask")
+    url = "/api/problems/pairs"
+    draft = client.get(url, params={"path": str(path)}).json()
+    assert draft["project"]["stale"] is False
+    body = export_body(path, draft)
+    assert client.post(f"{url}/export", json=body).status_code == 200
+    again = client.get(url, params={"path": str(path)}).json()
+    assert again["project"]["stale"] is False
+
+    # 答えを替える (別の画面や別のアプリで替える場合)
+    problem = ml_quest.answer(
+        ml_quest.load_problem(path / "problem.yaml"),
+        "ml.parts.0.baseline", "別のやり方"
+    )
+    ml_quest.save_problem(problem, path)
+    stale = client.get(url, params={"path": str(path)}).json()["project"]
+    assert stale["stale"] is True
+    assert "上書きして書き出し直して" in stale["stale_summary"]
+
+    # 書き出し直すと消える
+    body = export_body(path, client.get(url, params={"path": str(path)}).json())
+    body["overwrite"] = True
+    assert client.post(f"{url}/export", json=body).status_code == 200
+    fresh = client.get(url, params={"path": str(path)}).json()["project"]
+    assert fresh["stale"] is False and fresh["stale_summary"] is None
 
 
 def test_export_follow_links(client: TestClient, tmp_path: Path) -> None:

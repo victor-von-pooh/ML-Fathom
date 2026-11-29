@@ -348,6 +348,9 @@ function ProjectExportCard({
     exporter.mutate(replace)
   }
   const done = exporter.data
+  // 書き出した直後の読み直しの間は, 読み直す前の古さを出さない
+  const showStale = Boolean(place.stale_summary) && !(exporter.isSuccess && fetching)
+  const staleId = `group-stale-${sourceId}`
   return (
     <Card title="学習のプロジェクトへ書き出す">
       <p className="text-sm text-ink-2">
@@ -368,6 +371,11 @@ function ProjectExportCard({
         </p>
       )}
       {place.reason && <p className="mt-1 text-xs text-warning-text">{place.reason}</p>}
+      {showStale && (
+        <p id={staleId} className="mt-1 text-xs text-warning-text">
+          {place.stale_summary}
+        </p>
+      )}
       {place.ready && (
         <Button
           variant="primary"
@@ -375,6 +383,7 @@ function ProjectExportCard({
           className="mt-3"
           // 書き出し先の様子を読み直す間は押せない (古い様子で置き換えを決めないように)
           disabled={exporter.isPending || fetching}
+          aria-describedby={showStale ? staleId : undefined}
           onClick={run}
         >
           {exporter.isPending ? '書き出し中…' : '学習のプロジェクトへ書き出す'}

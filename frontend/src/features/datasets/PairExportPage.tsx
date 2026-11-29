@@ -14,7 +14,7 @@ import type {
   ProblemPairsResult,
 } from '../../api/types'
 import { FolderField } from '../../components/FolderField'
-import { tabPanelProps } from '../../components/common-utils'
+import { describedBy, tabPanelProps } from '../../components/common-utils'
 import { nextStepText, STAGE_NAMES, useStage } from '../../lib/stage'
 import {
   Button,
@@ -105,6 +105,8 @@ interface Linked {
   pairs: ProblemPairs
   /** 書き出すときに送り返す中身の印 (書き戻すたびに変わる) */
   version: string
+  /** 書き出し先の様子を読み直している間 (古い読みの古さの文を出さない) */
+  fetching: boolean
   onWritten: (result: ProblemPairsResult) => void
 }
 
@@ -551,6 +553,7 @@ function ExportCard({
   onExport: () => void
   mutation: {
     isPending: boolean
+    isSuccess: boolean
     error: Error | null
     data: PairExportResult | ProblemPairsResult | undefined
   }
@@ -561,6 +564,8 @@ function ExportCard({
   const result = mutation.data
   const written = result && 'changes' in result ? result : null
   const project = linked?.pairs.project
+  // 書き出した直後の読み直しの間は, 読み直す前の古さを出さない
+  const showStale = Boolean(project?.stale_summary) && !(mutation.isSuccess && linked?.fetching)
   const replace = linked ? '前に書き出したデータセットを上書きする' : '同じ名前があれば上書きする'
   const label = linked ? '学習のプロジェクトへ書き出す' : 'ファイルの組を書き出す'
   const info = result?.info as
@@ -589,6 +594,14 @@ function ExportCard({
               <>
                 <span />
                 <span className="text-xs text-ink-2">前に書き出したデータセットがあります.</span>
+              </>
+            )}
+            {showStale && (
+              <>
+                <span />
+                <span id={`${prefix}-stale`} className="text-xs text-warning-text">
+                  {project?.stale_summary}
+                </span>
               </>
             )}
           </>
@@ -624,7 +637,10 @@ function ExportCard({
         icon={Upload}
         className="mt-3"
         disabled={mutation.isPending || errors.length > 0}
-        aria-describedby={errors.length > 0 ? `${prefix}-reasons` : undefined}
+        aria-describedby={describedBy(
+          errors.length > 0 && `${prefix}-reasons`,
+          showStale && `${prefix}-stale`,
+        )}
         onClick={onExport}
       >
         {mutation.isPending ? '書き出し中…' : label}
@@ -1035,6 +1051,7 @@ function ProblemPairsView({ path }: { path: string }) {
   const linked: Linked = {
     pairs: data,
     version: version ?? data.version,
+    fetching: pairs.isFetching,
     onWritten: (result) => {
       setVersion(result.version)
       void client.invalidateQueries({ queryKey: ['problem-pairs', path] })
