@@ -68,7 +68,7 @@ function OrbitMap({ layout }: { layout: CaptureItem['layout'] }) {
                 strokeWidth={camera.tracked ? 0 : 2}
               >
                 <title>
-                  {camera.frame} 枚目{camera.tracked ? '' : ' (追跡できなかった)'}
+                  {camera.frame} 枚目{camera.tracked ? '' : ' (追跡不可)'}
                 </title>
               </circle>
             </g>
@@ -161,7 +161,7 @@ export function CaptureView({ sourceId, index }: { sourceId: string; index: numb
                     </div>
                   )}
                   <figcaption className="mt-0.5 text-xs text-ink-3">
-                    {frame.index} 枚目{tracked ? '' : ' · 追跡できなかった'}
+                    {frame.index} 枚目{tracked ? '' : ' · 追跡不可'}
                   </figcaption>
                 </figure>
               </li>

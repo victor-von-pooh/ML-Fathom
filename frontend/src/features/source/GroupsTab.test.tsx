@@ -452,7 +452,7 @@ test('まとめるでなくなった問題と, 数え方を答えていない問
     group: { ...GROUP_PROBLEM.group!, stability: null, stability_label: null },
   })
   renderLinked()
-  expect(await screen.findByText('答えていません')).toBeInTheDocument()
+  expect(await screen.findByText('未回答')).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: '群を作る' }))
   await waitFor(() => expect(groups).toHaveBeenCalledTimes(2))
   expect(groups).toHaveBeenLastCalledWith('s1', expect.objectContaining({ stability: 'seed' }))
@@ -465,7 +465,7 @@ test('群の数を答えていない問題は, 開いただけでは答えと違
   })
   renderLinked()
   expect(await screen.findByLabelText('群の数')).toHaveValue(3)
-  expect(screen.getByText('答えていません')).toBeInTheDocument()
+  expect(screen.getByText('未回答')).toBeInTheDocument()
   expect(screen.queryByText(/問題の答えと違います/)).not.toBeInTheDocument()
 
   // 群の数は答えていないので変えても知らせず, 列を変えると知らせる

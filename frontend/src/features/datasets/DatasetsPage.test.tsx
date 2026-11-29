@@ -184,7 +184,7 @@ function renderPage() {
   )
 }
 
-test('版 3 は項目と中身の手順と出どころ, 版 1 は表, 知らない版は「読めない版」として並べる', async () => {
+test('版 3 は項目と中身の手順と出どころ, 版 1 は表, 知らない版は「未対応の版」として並べる', async () => {
   vi.spyOn(api, 'datasets').mockResolvedValue(DATASETS)
   renderPage()
 
@@ -236,7 +236,7 @@ test('版 3 は項目と中身の手順と出どころ, 版 1 は表, 知らな�
 
   // 知らない版も消さずに理由を出す
   const future = within(screen.getByText('future').closest('section')!)
-  expect(future.getByText('読めない版')).toBeInTheDocument()
+  expect(future.getByText('未対応の版')).toBeInTheDocument()
   expect(future.getByText(/読める版 \(1, 2, 3\) ではありません/)).toBeInTheDocument()
 
   // データセットごとの欄は数が決まらないので区域にせず, 見出しは h2 のまま
