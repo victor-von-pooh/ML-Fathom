@@ -255,7 +255,7 @@ function UnreadableCard({ item }: { item: UnreadableDataset }) {
       actions={
         <span className="flex items-center gap-1 text-xs text-critical-text">
           <AlertTriangle size={14} aria-hidden />
-          {item.unknown_version ? '読めない版' : '読めない'}
+          {item.unknown_version ? '未対応の版' : '読み取り不可'}
         </span>
       }
     >

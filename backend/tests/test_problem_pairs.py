@@ -470,7 +470,7 @@ def test_export_refusals(client: TestClient, tmp_path: Path) -> None:
     body["export"]["targets"] = None
     response = client.post(url, json=body)
     assert response.status_code == 422
-    assert "ディレクトリ" in response.json()["detail"]
+    assert "フォルダ" in response.json()["detail"]
     body = export_body(path, draft)
     body["export"]["targets"] = str(tmp_path / "nowhere")
     assert client.post(url, json=body).status_code == 422

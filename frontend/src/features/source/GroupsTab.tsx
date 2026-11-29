@@ -171,7 +171,7 @@ function ProblemAnswersCard({
         <>
           <Stat
             label="群を作る列"
-            value={answers.columns.length > 0 ? answers.columns.join(', ') : '答えていません'}
+            value={answers.columns.length > 0 ? answers.columns.join(', ') : '未回答'}
           />
           <Stat
             label="行を見分ける列"
@@ -183,8 +183,8 @@ function ProblemAnswersCard({
               行を見分ける列が「-」なら, 行の番号で見分けます.
             </p>
           )}
-          <Stat label="群の数" value={answers.k === null ? '答えていません' : String(answers.k)} />
-          <Stat label="安定性の数え方" value={answers.stability_label ?? '答えていません'} />
+          <Stat label="群の数" value={answers.k === null ? '未回答' : String(answers.k)} />
+          <Stat label="安定性の数え方" value={answers.stability_label ?? '未回答'} />
           {answers.stability === 'sample' && (
             <p className="mt-2 text-xs text-ink-3">
               ここの調整ランド指数も骨組みと同じく標本を変えて数えます. 骨組みは学習用の行から引き,

@@ -1538,7 +1538,7 @@ def export_problem_pairs(
     settings = ml_quest.get_value(updated, "data.export")
     if not settings["inputs"] or not settings["targets"]:
         raise HTTPException(
-            422, "入力と正解のディレクトリを選んでください"
+            422, "入力と正解のフォルダを選んでください"
         )
 
     # 書き出し先と, 置き換えてよいか (書き出しと同じ鍵の中で)
@@ -2060,7 +2060,7 @@ def changed_message(target: Path, parent: Parent) -> str:
     # 書けた場所は開いた親の今の場所 (求められなければ開いた時の場所)
     place = opened_path(parent.fd) or parent.place.parent
     message = (
-        f"書いている最中に {target} の途中のディレクトリが別の場所に"
+        f"書いている最中に {target} の途中のフォルダが別の場所に"
         f"替わりました. データセットは {place / target.name} に書き, "
         f"今の {target} の先には書いていません. 確かめてからもう一度"
         "書き出してください"

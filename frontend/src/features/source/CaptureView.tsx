@@ -68,7 +68,7 @@ function OrbitMap({ layout }: { layout: CaptureItem['layout'] }) {
                 strokeWidth={camera.tracked ? 0 : 2}
               >
                 <title>
-                  {camera.frame} 枚目{camera.tracked ? '' : ' (追跡できなかった)'}
+                  {camera.frame} 枚目{camera.tracked ? '' : ' (追跡不可)'}
                 </title>
               </circle>
             </g>
@@ -76,8 +76,8 @@ function OrbitMap({ layout }: { layout: CaptureItem['layout'] }) {
         })}
       </svg>
       <figcaption className="mt-1 text-xs text-ink-3">
-        十字が物の中心, 点がカメラ (白抜きは追跡できなかった枚). 破線の円は中心から {far.toFixed(2)}{' '}
-        m. 色を付けた扇形は, 方位の最も大きい隙間を示します ({(layout.gap ?? 0).toFixed(0)} 度.
+        十字が物の中心, 点がカメラ (白抜きは追跡不可の枚). 破線の円は中心から {far.toFixed(2)} m.
+        色を付けた扇形は, 方位の最も大きい隙間を示します ({(layout.gap ?? 0).toFixed(0)} 度.
         追跡できた枚だけで測ります. その向きから見た形は, 撮った画像からは分かりません)
       </figcaption>
     </figure>
@@ -161,7 +161,7 @@ export function CaptureView({ sourceId, index }: { sourceId: string; index: numb
                     </div>
                   )}
                   <figcaption className="mt-0.5 text-xs text-ink-3">
-                    {frame.index} 枚目{tracked ? '' : ' · 追跡できなかった'}
+                    {frame.index} 枚目{tracked ? '' : ' · 追跡不可'}
                   </figcaption>
                 </figure>
               </li>

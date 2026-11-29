@@ -350,7 +350,7 @@ def test_not_found_messages(client: TestClient, tmp_path: Path) -> None:
     response = client.get("/api/browse", params={"path": str(missing)})
     assert response.status_code == 404
     assert response.json()["detail"] == (
-        f"ディレクトリ {missing.resolve()} が見つかりません"
+        f"フォルダ {missing.resolve()} が見つかりません"
     )
     response = client.post("/api/sources", json={"path": str(missing)})
     assert response.status_code == 404

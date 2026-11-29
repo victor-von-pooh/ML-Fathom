@@ -19,9 +19,9 @@ export const END_ORDER: TrajectoryEnd[] = ['terminated', 'truncated', 'stop', 'h
 
 /** 守りの結果の日本語の名前 (ML-Found の guard の値) */
 export const GUARD_LABELS: Record<string, string> = {
-  ok: 'そのまま通した',
-  clipped: '範囲に収めた',
-  fallback: '代わりの行動にした',
+  ok: '通過',
+  clipped: '範囲補正',
+  fallback: '代替行動',
   stop: '停止',
   handover: '引き継ぎ',
   missing: '空',
