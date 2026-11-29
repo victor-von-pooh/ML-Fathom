@@ -510,11 +510,10 @@ describe('StageApp', () => {
       await waitFor(() => expect(listCalls(fetchMock as never)).toBe(before + 2), {
         timeout: 4000,
       })
-      await act(async () => {
-        window.history.back()
-        await new Promise((resolve) => window.setTimeout(resolve, 0))
-      })
-      expect(window.location.pathname).toBe('/data/sources/s1')
+      act(() => window.history.back())
+      await waitFor(() => expect(window.location.pathname).toBe('/data/sources/s1'))
+      // 戻った後のデータの画面が描かれてから (見出し), 文が消えたことを見る
+      expect(await screen.findByRole('heading', { level: 1, name: '総菜の売上' })).toBeVisible()
       await waitFor(() => expect(listCalls(fetchMock as never)).toBe(before + 4), {
         timeout: 4000,
       })

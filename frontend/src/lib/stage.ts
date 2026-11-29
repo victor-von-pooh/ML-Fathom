@@ -1,5 +1,6 @@
-import type { Source } from '../api/types'
 import { createContext, useContext } from 'react'
+
+import type { Source } from '../api/types'
 
 /** 段階の鍵 (殻の段階の並びと同じ) */
 export type StageKey = 'problem' | 'data' | 'model' | 'train' | 'infer'
