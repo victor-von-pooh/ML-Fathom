@@ -2346,11 +2346,13 @@ def stale_summary(thing: str) -> str:
     Returns
     ----------
     summary: str
-        何が変わったかと, 上書きして書き出し直す案内
+        変わった旨 (版は答え全体の印なので, どの問いかは分からない) と,
+        上書きして書き出し直す案内
     """
+    # 版は答え全体の sha256 なので, どの問いかは分からない
     summary = (
-        f"{thing}を書き出した後に問題の答えが変わりました"
-        " (上書きして書き出し直してください)"
+        f"{thing}を書き出した後に, 問題の答え (問いへの答え) が変わりました"
+        " (どの問いかは記録していません). 上書きして書き出し直してください"
     )
 
     return summary
@@ -2436,8 +2438,7 @@ def with_stale(
         answer = answer_state(
             request, problem, path, project_record(problem)
         )
-    except (OSError, RuntimeError, HTTPException, ValueError, KeyError,
-            TypeError, AttributeError):
+    except (OSError, RuntimeError, HTTPException, ValueError):
         return result
     if answer == "stale":
         result["stale"] = True

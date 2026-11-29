@@ -57,11 +57,10 @@ function linked(group: GroupProblem['group']): GroupProblem {
 }
 
 /** 他の API は答えずに待たせ, 前処理のタブを描く */
-function renderTab(shell: Partial<StageValue> = {}) {
+function renderTab(shell: Partial<StageValue> = {}, place: ProjectPlace = PLACE) {
   vi.spyOn(api, 'recipe').mockResolvedValue(RECIPE)
   vi.spyOn(api, 'preview').mockReturnValue(new Promise(() => undefined))
-  // 書き出し先の様子を決めたテストはそのまま使う
-  if (!vi.isMockFunction(api.project)) vi.spyOn(api, 'project').mockResolvedValue(PLACE)
+  vi.spyOn(api, 'project').mockResolvedValue(place)
   const check = vi.spyOn(api, 'checkProblem').mockResolvedValue({
     name: '問題',
     path: '/work/problem/problem.yaml',
@@ -184,47 +183,54 @@ test('書き出した後は, nextStage が null ならボタンを出さない',
   expect(screen.queryByRole('button', { name: /の段階へ/ })).toBeNull()
 })
 
-test('書き出した後に答えが変わっていれば古い旨を出し, 書き出し直すと消え, 読み直しの失敗では出さない', async () => {
-  vi.spyOn(api, 'groupProblem').mockResolvedValue(linked(null))
-  const stale = '書き出した後に問題の答えが変わりました (上書きして書き出し直してください)'
-  const read = vi
-    .spyOn(api, 'project')
-    .mockResolvedValue({ ...PLACE, state: 'dataset', stale: true, stale_summary: stale })
-  vi.spyOn(window, 'confirm').mockReturnValue(true)
-  vi.spyOn(api, 'exportProject').mockResolvedValue({
-    path: PLACE.dataset!,
-    info: { format_version: 2, splits: {}, entries: {} },
-    hints: null,
-  } as unknown as Awaited<ReturnType<typeof api.exportProject>>)
-  const onProgressChange = vi.fn()
-  renderTab({ onProgressChange })
-  expect(await screen.findByText(stale)).toBeInTheDocument()
+const STALE =
+  '書き出した後に問題の答え (問いへの答え) が変わりました (どの問いかは記録していません). 上書きして書き出し直してください'
 
-  // 書き出し直すと読み直した様子から消える
+/** 書き出した後に答えが変わった様子 */
+const STALE_PLACE: ProjectPlace = {
+  ...PLACE,
+  state: 'dataset',
+  stale: true,
+  stale_summary: STALE,
+}
+
+const EXPORTED = {
+  path: PLACE.dataset!,
+  info: { format_version: 2, splits: {}, entries: {} },
+  hints: null,
+} as unknown as Awaited<ReturnType<typeof api.exportProject>>
+
+test('書き出した後に答えが変わっていれば古い旨を出し, 書き出し直すと消える', async () => {
+  vi.spyOn(api, 'groupProblem').mockResolvedValue(linked(null))
+  vi.spyOn(window, 'confirm').mockReturnValue(true)
+  vi.spyOn(api, 'exportProject').mockResolvedValue(EXPORTED)
+  const onProgressChange = vi.fn()
+  renderTab({ onProgressChange }, STALE_PLACE)
+  expect(await screen.findByText(STALE)).toBeInTheDocument()
+  expect(
+    screen.getByRole('button', { name: '学習のプロジェクトへ書き出す' }),
+  ).toHaveAccessibleDescription(STALE)
+
+  // 書き出し直すと, 読み直した様子 (古くない) から消える
+  const read = vi.mocked(api.project)
   read.mockResolvedValue({ ...PLACE, state: 'dataset' })
   fireEvent.click(screen.getByRole('button', { name: '学習のプロジェクトへ書き出す' }))
-  await waitFor(() => expect(screen.queryByText(stale)).not.toBeInTheDocument())
+  await waitFor(() => expect(read).toHaveBeenCalledTimes(2))
+  await waitFor(() => expect(screen.queryByText(STALE)).not.toBeInTheDocument())
   expect(onProgressChange).toHaveBeenCalledTimes(1)
 })
 
-test('書き出し先の様子を読めない間は, 前に読んだ古い旨を出さない', async () => {
+test('書き出した後の読み直しに失敗したら, 前に読んだ古い旨を出さない', async () => {
   vi.spyOn(api, 'groupProblem').mockResolvedValue(linked(null))
-  const stale = '書き出した後に問題の答えが変わりました (上書きして書き出し直してください)'
-  const read = vi
-    .spyOn(api, 'project')
-    .mockResolvedValue({ ...PLACE, state: 'dataset', stale: true, stale_summary: stale })
   vi.spyOn(window, 'confirm').mockReturnValue(true)
-  vi.spyOn(api, 'exportProject').mockResolvedValue({
-    path: PLACE.dataset!,
-    info: { format_version: 2, splits: {}, entries: {} },
-    hints: null,
-  } as unknown as Awaited<ReturnType<typeof api.exportProject>>)
-  renderTab()
-  expect(await screen.findByText(stale)).toBeInTheDocument()
+  vi.spyOn(api, 'exportProject').mockResolvedValue(EXPORTED)
+  renderTab({}, STALE_PLACE)
+  expect(await screen.findByText(STALE)).toBeInTheDocument()
 
-  // 書き出した後の読み直しが失敗すると, 前の data が残っても文は出さない
+  const read = vi.mocked(api.project)
   read.mockRejectedValue(new ApiError(500, '読めません'))
   fireEvent.click(screen.getByRole('button', { name: '学習のプロジェクトへ書き出す' }))
-  await waitFor(() => expect(screen.queryByText(stale)).not.toBeInTheDocument())
+  await waitFor(() => expect(read).toHaveBeenCalledTimes(2))
   expect(await screen.findAllByRole('alert')).not.toHaveLength(0)
+  expect(screen.queryByText(STALE)).not.toBeInTheDocument()
 })

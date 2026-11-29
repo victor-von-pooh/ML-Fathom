@@ -365,7 +365,7 @@ test('書き出しに失敗したら, 進みを知らせず次の段階へのボ
 
 test('書き出した後に答えが変わっていれば古い旨を出し, 書き出し直すと消える', async () => {
   const stale =
-    'ファイルを書き出した後に問題の答えが変わりました (上書きして書き出し直してください)'
+    'ファイルを書き出した後に問題の答え (問いへの答え) が変わりました (どの問いかは記録していません). 上書きして書き出し直してください'
   vi.spyOn(api, 'exportReactions').mockResolvedValue({
     path: PLACE.dataset!,
     copied: true,
@@ -385,15 +385,17 @@ test('書き出した後に答えが変わっていれば古い旨を出し, 書
   expect(await screen.findByText(stale)).toBeInTheDocument()
 
   // 書き出し直すと読み直した様子から消える
-  vi.spyOn(api, 'project').mockResolvedValue(PLACE)
+  const read = vi.mocked(api.project)
+  read.mockResolvedValue(PLACE)
   fireEvent.click(screen.getByRole('button', { name: '学習のプロジェクトへ書き出す' }))
+  await waitFor(() => expect(read).toHaveBeenCalledTimes(2))
   await waitFor(() => expect(screen.queryByText(stale)).not.toBeInTheDocument())
   expect(onProgressChange).toHaveBeenCalledTimes(1)
 })
 
 test('書き出し先の様子を読めない間は, 前に読んだ古い旨を出さない', async () => {
   const stale =
-    'ファイルを書き出した後に問題の答えが変わりました (上書きして書き出し直してください)'
+    'ファイルを書き出した後に問題の答え (問いへの答え) が変わりました (どの問いかは記録していません). 上書きして書き出し直してください'
   vi.spyOn(api, 'exportReactions').mockResolvedValue({
     path: PLACE.dataset!,
     copied: true,
@@ -404,8 +406,10 @@ test('書き出し先の様子を読めない間は, 前に読んだ古い旨を
   renderView(summaryOf(), 'export', { ...PLACE, stale: true, stale_summary: stale })
   expect(await screen.findByText(stale)).toBeInTheDocument()
 
-  vi.spyOn(api, 'project').mockRejectedValue(new ApiError(500, '読めません'))
+  const read = vi.mocked(api.project)
+  read.mockRejectedValue(new ApiError(500, '読めません'))
   fireEvent.click(screen.getByRole('button', { name: '学習のプロジェクトへ書き出す' }))
-  await waitFor(() => expect(screen.queryByText(stale)).not.toBeInTheDocument())
+  await waitFor(() => expect(read).toHaveBeenCalledTimes(2))
   expect(await screen.findAllByRole('alert')).not.toHaveLength(0)
+  expect(screen.queryByText(stale)).not.toBeInTheDocument()
 })

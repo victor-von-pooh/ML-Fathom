@@ -618,7 +618,7 @@ test('書き出した後は, nextStage が null ならボタンを出さない',
 
 test('書き出した後に答えが変わっていれば古い旨を出し, 書き出し直すと消え, 読み直しの失敗では出さない', async () => {
   const stale =
-    'ファイルを書き出した後に問題の答えが変わりました (上書きして書き出し直してください)'
+    'ファイルを書き出した後に問題の答え (問いへの答え) が変わりました (どの問いかは記録していません). 上書きして書き出し直してください'
   const read = vi.spyOn(api, 'groupProblem').mockResolvedValue({
     ...GROUP_PROBLEM,
     project: { ...GROUP_PROBLEM.project!, stale: true, stale_summary: stale },
@@ -638,6 +638,7 @@ test('書き出した後に答えが変わっていれば古い旨を出し, 書
   // 書き出し直すと読み直した様子から消える
   read.mockResolvedValue(GROUP_PROBLEM)
   fireEvent.click(screen.getByRole('button', { name: '学習のプロジェクトへ書き出す' }))
+  await waitFor(() => expect(read).toHaveBeenCalledTimes(2))
   await waitFor(() => expect(screen.queryByText(stale)).not.toBeInTheDocument())
   expect(exporter).toHaveBeenCalledTimes(1)
   expect(onProgressChange).toHaveBeenCalledTimes(1)
@@ -648,9 +649,11 @@ test('書き出した後に答えが変わっていれば古い旨を出し, 書
     project: { ...GROUP_PROBLEM.project!, stale: true, stale_summary: stale },
   })
   fireEvent.click(screen.getByRole('button', { name: '学習のプロジェクトへ書き出す' }))
+  await waitFor(() => expect(read).toHaveBeenCalledTimes(3))
   expect(await screen.findByText(stale)).toBeInTheDocument()
   read.mockRejectedValue(new ApiError(500, '読めません'))
   fireEvent.click(screen.getByRole('button', { name: '学習のプロジェクトへ書き出す' }))
-  await waitFor(() => expect(screen.queryByText(stale)).not.toBeInTheDocument())
+  await waitFor(() => expect(read).toHaveBeenCalledTimes(4))
   expect(await screen.findByRole('alert')).toHaveTextContent('読めません')
+  expect(screen.queryByText(stale)).not.toBeInTheDocument()
 })
