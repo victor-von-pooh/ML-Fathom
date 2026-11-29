@@ -11,9 +11,13 @@ import { RecipeTab } from './RecipeTab'
 
 beforeEach(() => {
   window.localStorage.clear()
+  window.sessionStorage.clear()
 })
 
 afterEach(() => {
+  cleanup()
+  // 外すときに書く下書きを次の試しへ残さない
+  window.localStorage.clear()
   vi.restoreAllMocks()
 })
 
@@ -61,8 +65,10 @@ function renderTab(
   shell: Partial<StageValue> = {},
   place: ProjectPlace = PLACE,
   problem: string | null = '/work/problem/problem.yaml',
+  kind = 'table',
+  recipe: Recipe = RECIPE,
 ) {
-  vi.spyOn(api, 'recipe').mockResolvedValue(RECIPE)
+  vi.spyOn(api, 'recipe').mockResolvedValue(recipe)
   vi.spyOn(api, 'preview').mockReturnValue(new Promise(() => undefined))
   vi.spyOn(api, 'project').mockResolvedValue(place)
   const check = vi.spyOn(api, 'checkProblem').mockResolvedValue({
@@ -85,7 +91,7 @@ function renderTab(
             profile={PROFILE}
             target={null}
             steps={[]}
-            kind="table"
+            kind={kind}
             itemSteps={[]}
             loader="csv"
             options={{}}
@@ -292,4 +298,48 @@ test('書き出し先を読む間と読めなかった間は, 名前を付けた
   await screen.findByText('読めません')
   expect(screen.getByRole('button', { name: '学習用に書き出す' }).closest('details')).toBeNull()
   expect(screen.getByRole('button', { name: '学習用に書き出す' }).closest('details')).toBeNull()
+})
+
+// 手順を足して下書きを書くテストは, 同じデータの下書きを残さないように後ろに置く
+test('音声で分析から手順を作れないときは, 手で足す逃げ道を理由に添える', async () => {
+  vi.spyOn(api, 'groupProblem').mockResolvedValue(linked(null))
+  renderTab({}, PLACE, '/work/problem/problem.yaml', 'audio', { ...RECIPE, item_steps: [] })
+  const project = await screen.findByRole('button', { name: '学習のプロジェクトへ書き出す' })
+  const notes = await screen.findAllByText(/分析から手順を作れませんでした/, {}, { timeout: 4000 })
+  expect(notes).toHaveLength(2)
+  for (const note of notes) expect(note).toHaveTextContent('「足す中身の手順を選ぶ」から手で足して')
+  expect(project).toBeDisabled()
+  // 作れないので押しても 0 個のまま. 手で足すための選びは出ている
+  fireEvent.click(screen.getByRole('button', { name: '学習用の配列にする手順を作る' }))
+  expect(project).toBeDisabled()
+  expect(screen.getByRole('combobox', { name: /足す中身の手順/ })).toBeInTheDocument()
+})
+
+test('表なら, 中身の手順の理由を出さず書き出せる', async () => {
+  vi.spyOn(api, 'groupProblem').mockResolvedValue(linked(null))
+  renderTab()
+  expect(await screen.findByRole('button', { name: '学習のプロジェクトへ書き出す' })).toBeEnabled()
+  expect(screen.queryByText(/を学習用の配列にする手順がありません/)).toBeNull()
+})
+
+test('画像の中身の手順が 0 個なら, 2 つの書き出しを押せず, 理由を出し, 手順を足すと押せる', async () => {
+  vi.spyOn(api, 'groupProblem').mockResolvedValue(linked(null))
+  const media = { ...RECIPE, item_steps: [] }
+  renderTab({}, PLACE, '/work/problem/problem.yaml', 'image', media)
+  const project = await screen.findByRole('button', { name: '学習のプロジェクトへ書き出す' })
+  const named = screen.getByRole('button', { name: '学習用に書き出す' })
+  const reason =
+    '中身を配列にする手順がありません. 「学習用の配列にする手順を作る」を押してから書き出してください'
+  const notes = await screen.findAllByText(reason)
+  expect(notes).toHaveLength(2)
+  for (const button of [project, named]) {
+    expect(button).toBeDisabled()
+    const ids = (button.getAttribute('aria-describedby') ?? '').split(' ')
+    expect(notes.some((note) => ids.includes(note.id))).toBe(true)
+  }
+  // 分析から手順を作ると理由が消え, 2 つの書き出しが押せる
+  fireEvent.click(screen.getByRole('button', { name: '学習用の配列にする手順を作る' }))
+  await waitFor(() => expect(screen.queryByText(reason)).toBeNull())
+  expect(screen.getByRole('button', { name: '学習のプロジェクトへ書き出す' })).toBeEnabled()
+  expect(screen.getByRole('button', { name: '学習用に書き出す' })).toBeEnabled()
 })

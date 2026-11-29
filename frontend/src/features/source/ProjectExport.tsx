@@ -24,12 +24,15 @@ export function ProjectExport({
   recipe,
   onExported,
   reasons,
+  emptyItemsReason,
 }: {
   sourceId: string
   recipe: Recipe
   onExported: () => void
   /** 書き出せない理由を並べた要素の id (理由があれば押せない) */
   reasons?: string
+  /** 中身の手順が無くて書き出せない理由の文 (あれば押せず, ボタンの近くに出す) */
+  emptyItemsReason?: string
 }) {
   const api = useApi()
   const queryClient = useQueryClient()
@@ -81,6 +84,7 @@ export function ProjectExport({
   // 書き出した直後の読み直しの間は, 読み直す前の古さを出さない
   const showStale = Boolean(data.stale_summary) && !(exporter.isSuccess && place.isFetching)
   const staleId = `project-stale-${sourceId}`
+  const emptyId = `project-empty-items-${sourceId}`
   // 前に書き出したデータセットがあれば, 置き換えてよいかを確かめる
   const run = () => {
     const replace = data.state === 'dataset'
@@ -126,12 +130,22 @@ export function ProjectExport({
           icon={FolderOutput}
           className="mt-2"
           // 書き出し先の様子を読み直す間は押せない (古い様子で置き換えを決めないように)
-          disabled={exporter.isPending || place.isFetching || reasons !== undefined}
-          aria-describedby={describedBy(reasons, showStale && staleId)}
+          disabled={
+            exporter.isPending ||
+            place.isFetching ||
+            reasons !== undefined ||
+            emptyItemsReason !== undefined
+          }
+          aria-describedby={describedBy(reasons, emptyItemsReason && emptyId, showStale && staleId)}
           onClick={run}
         >
           {exporter.isPending ? '書き出し中…' : '学習のプロジェクトへ書き出す'}
         </Button>
+      )}
+      {data.ready && emptyItemsReason && (
+        <p id={emptyId} className="mt-1 text-xs text-warning-text">
+          {emptyItemsReason}
+        </p>
       )}
       {failed && <ErrorBox error={failed} />}
       {done && (
