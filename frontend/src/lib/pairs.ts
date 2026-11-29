@@ -8,7 +8,7 @@ export const ORIGIN_LABELS: Record<string, string> = {
   unknown: '分からない',
   annotation: '人が付けた',
   process: '今ある処理の出力',
-  measurement: '測った',
+  measurement: '測定',
   synthetic: '作った正確な正解',
 }
 

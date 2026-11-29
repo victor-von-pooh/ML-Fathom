@@ -220,7 +220,7 @@ function ItemsCard({ item }: { item: ItemsDataset }) {
         {item.normalization && (
           <>
             <dt className="text-ink-3">正規化</dt>
-            <dd>{item.normalization} (表の shift の列. 推論のときは同じ正規化をかける)</dd>
+            <dd>{item.normalization} (表の shift の列. 推論のときは同じ正規化をかけます)</dd>
           </>
         )}
         {item.notes.length > 0 && (

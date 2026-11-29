@@ -245,7 +245,7 @@ function LinksField({
       </label>
       <p id={`${prefix}-links-note`} className="col-start-2 text-xs text-ink-3">
         {fields.followLinks
-          ? 'ディレクトリの外を指すリンクの先 (共有の保存先など) も, データセットの中に写します. 書き出し先は変わりません.'
+          ? 'ディレクトリの外を指すリンクの先 (共有の保存先など) もデータセットの中に写します. 書き出し先は変わりません.'
           : 'ディレクトリの外を指すリンクの先は写さず, 数と例を書き出しの注意に書きます.'}
       </p>
     </>
@@ -507,10 +507,10 @@ function StepsCard({
   return (
     <Card title="中身の手順 (任意)">
       <p className="mb-2 text-xs text-ink-3">
-        1 件ずつのファイルにかける手順 (足した順にかける). 足すと版 3 で書き出し,
+        1 件ずつのファイルにかける手順 (足した順にかけます). 足すと版 3 で書き出し,
         かけた手順をデータセットに残す (推論で新しい 1 件に同じ手順をかけるため).
         {form === 'image_masks' &&
-          ' 領域には, 画像の resize と同じ大きさの resize_mask (最も近い画素) を書き出すときに自動でかける.'}
+          ' 領域には, 画像の resize と同じ大きさの resize_mask (最も近い画素) を書き出すときに自動でかけます.'}
       </p>
       {pairSteps ? (
         <div className="space-y-3">
@@ -875,8 +875,8 @@ function ImageMasksForm({ linked }: { linked?: Linked }) {
             </Row>
           </div>
           <p className="mt-2 text-xs text-ink-3">
-            画像と領域は, ファイルの名前 (拡張子を除く) で組にします (それぞれ 2 階層まで). 領域は 1
-            チャンネルの整数の画像です. EXIF の向きの付いた画像は, 向きを直して保存してから渡します.
+            画像と領域はファイルの名前 (拡張子を除く) で組にします (それぞれ 2 階層まで). 領域は 1
+            チャンネルの整数の画像です. EXIF の向きの付いた画像は向きを直して保存してから渡します.
           </p>
         </Card>
         <StepsCard form="image_masks" pairSteps={pairSteps} drafts={steps} setDrafts={setSteps} />

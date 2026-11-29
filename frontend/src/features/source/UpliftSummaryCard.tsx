@@ -81,7 +81,7 @@ export function UpliftSummaryCard({
             <div className="overflow-x-auto">
               <table className="text-xs">
                 <caption className="mb-1 text-left text-ink-3">
-                  群どうしの釣り合い. 標準化した平均の差は, 2 つの群の平均の差を値の散らばりで
+                  群どうしの釣り合い. 標準化した平均の差は 2 つの群の平均の差を値の散らばりで
                   割った数で, 0 に近いほど 2 つの群がそろっています (目安: 絶対値が 0.1 未満なら
                   よくそろい, {IMBALANCE} 以上なら釣り合いが崩れています). 差の大きい順に{' '}
                   {BALANCE_ROWS} 列まで

@@ -19,7 +19,7 @@ function outputsText(model: ModelInputs): string {
     return `${model.outputs} (処置したときの予測と, しないときの予測で, それぞれ 1 つの値)`
   if (model.task === 'price') return `${model.outputs} (売れた数の予測. 値段の列は入力の最後)`
   if (model.task === 'demand')
-    return `${model.outputs} (先の期間の需要の, 分位点の水準 1 つあたりの値. 学ぶ水準の数をかける)`
+    return `${model.outputs} (先の期間の需要の, 分位点の水準 1 つあたりの値. 学ぶ水準の数をかけた数)`
   return `${model.outputs} (値)`
 }
 

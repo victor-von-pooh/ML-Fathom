@@ -55,7 +55,7 @@ function Measures({ summary }: { summary: GroupSummary }) {
         <StatTile label="シルエット係数 (まとまり)" value={formatNumber(summary.silhouette)} />
       </div>
       <p className="text-xs text-ink-3">
-        調整ランド指数は, {remade(stability)}群を {formatNumber(stability?.repeats ?? null)}{' '}
+        調整ランド指数は{remade(stability)}群を {formatNumber(stability?.repeats ?? null)}{' '}
         回作り直したときに, 行の分かれ方が今の群とどれだけ一致するかの平均です. 1
         で全く同じ分かれ方, 0 で偶然と同じ程度です. シルエット係数は群のまとまりで, -1 から 1
         の値を取り, 1 に近いほど同じ群の行どうしが近く, 他の群から離れています.
@@ -126,7 +126,7 @@ function SummaryTable({ summary }: { summary: GroupSummary }) {
         </table>
       </div>
       <p className="mt-2 text-xs text-ink-3">
-        安定性は, 作り直した群のうち最も重なる群との重なり (Jaccard 係数. 1 で同じ行の集まり)
+        安定性とは, 作り直した群のうち最も重なる群との重なり (Jaccard 係数. 1 で同じ行の集まり)
         の平均です. 数の列は群の中の平均を, 他の列は最も多い値と割合を出します.
         最後の行は全ての行です. 群は学習に通さず, 選んだ列をそのまま k 平均法で分けたもので,
         学習のプロジェクトが比べる相手と同じ作り方です.
@@ -194,7 +194,7 @@ function ProblemAnswersCard({
         </>
       ) : (
         <p className="mt-2 text-xs text-warning-text">
-          この問題は, まとめるで学習する受け持ちではなくなりました. 問題の答えで欄を埋めず,
+          この問題はまとめるで学習する受け持ちではなくなりました. 問題の答えで欄を埋めず,
           学習のプロジェクトへも書き出しません.
         </p>
       )}
@@ -339,10 +339,7 @@ function ProjectExportCard({
   if (!place) return null
   const run = () => {
     const replace = place.state === 'file'
-    if (
-      replace &&
-      !window.confirm(`${place.dataset} には前に置いた表があります. 上書きしますか?`)
-    ) {
+    if (replace && !window.confirm(`${place.dataset} には前に置いた表があります. 上書きしますか`)) {
       return
     }
     exporter.mutate(replace)
@@ -487,7 +484,7 @@ function ExportCard({
           }}
           className="h-8 rounded border border-line bg-surface px-2 font-mono"
         >
-          <option value="">なし (行の位置)</option>
+          <option value="">指定しない (行の位置)</option>
           {ids.map((column) => (
             <option key={column}>{column}</option>
           ))}

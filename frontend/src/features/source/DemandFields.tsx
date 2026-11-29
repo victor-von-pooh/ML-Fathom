@@ -120,7 +120,7 @@ export function DemandFields({
         id="demand-stock"
         help="demand-stock-help"
         value={recipe.stock}
-        empty="なし"
+        empty="指定しない"
         candidates={stockColumns}
         onChange={role('stock')}
       />

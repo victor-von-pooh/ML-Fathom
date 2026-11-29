@@ -167,7 +167,7 @@ function BiasPanel({ summary }: { summary: ReactionsSummary }) {
     <div className="space-y-4">
       <Card title="品物の人気の偏り">
         <div className="grid gap-x-6 md:grid-cols-2">
-          <Stat label="上位 10% の品物の数" value={formatNumber(popularity.top_items)} />
+          <Stat label="上位 10 % の品物の数" value={formatNumber(popularity.top_items)} />
           <Stat label="その品物の反応の割合" value={formatPercent(popularity.top_share)} />
           <Stat label="ジニ係数" value={formatNumber(popularity.gini)} />
           <Stat label="同じ組の 2 行目から" value={formatNumber(summary.repeated)} />
@@ -243,7 +243,7 @@ function ExportPanel({ sourceId }: { sourceId: string }) {
     const replace = data.state === 'file'
     if (
       replace &&
-      !window.confirm(`${data.dataset} には前に置いた反応の表があります. 上書きしますか?`)
+      !window.confirm(`${data.dataset} には前に置いた反応の表があります. 上書きしますか`)
     ) {
       return
     }

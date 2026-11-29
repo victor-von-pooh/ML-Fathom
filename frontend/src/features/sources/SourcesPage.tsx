@@ -211,7 +211,7 @@ export function SourcesPage() {
                 type="button"
                 aria-label={`${source.name} の登録を外す`}
                 onClick={() => {
-                  if (window.confirm(`${source.name} の登録を外しますか? (ファイルは消えません)`)) {
+                  if (window.confirm(`${source.name} の登録を外しますか (ファイルは消えません)`)) {
                     remove.mutate(source.id)
                   }
                 }}

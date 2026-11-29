@@ -124,11 +124,11 @@ export function DemandSummaryCard({ sourceId, recipe }: { sourceId: string; reci
             )}
           </div>
           <p className="text-xs text-ink-3">
-            {`先の期間は ${formatNumber(horizon)} 日です. 記録の短い商品は, 記録の日数が先の期間の ${SHORT} 倍 (${formatNumber(horizon * SHORT)} 日) 未満の商品です (前の期間と先の期間で ${formatNumber(horizon * 2)} 日を使うので, 書き出す行がわずかか, 作れません). 抜けの日は, 商品の最初の日から最後の日の間で行の無い日で, 抜けの日を含む期間は合計を作らず書き出しの行が減ります. 売れなかった日なら, 読み込む前の表に売れた数 0 の行を足してください. `}
+            {`先の期間は ${formatNumber(horizon)} 日です. 記録の短い商品は記録の日数が先の期間の ${SHORT} 倍 (${formatNumber(horizon * SHORT)} 日) 未満の商品です (前の期間と先の期間で ${formatNumber(horizon * 2)} 日を使うので, 書き出す行がわずかか, 作れません). 抜けの日は商品の最初の日から最後の日の間で行の無い日で, 抜けの日を含む期間は合計を作らず書き出しの行が減ります. 売れなかった日なら, 読み込む前の表に売れた数 0 の行を足してください. `}
             {data.stockout
               ? '在庫が 0 の日の売れた数は需要より少なく記録される (品切れで抑えられた) ので, 学んだ需要が少なめになります. '
               : '在庫の数の列を選ぶと, 在庫が 0 の日 (品切れで売れた数が抑えられた日) を数えます. '}
-            {`使う行は, 商品の id と日付が分かり, 売れた数が 0 以上の数の行で, 前処理の手順をかける前の表で数えます. 欠けた行: 商品の id ${formatNumber(data.missing.product)} 行, 日付 ${formatNumber(data.missing.date)} 行, 売れた数 ${formatNumber(data.missing.units)} 行. 値の誤り: 日付 ${formatNumber(data.invalid.date)} 行, 売れた数 ${formatNumber(data.invalid.units)} 行. 同じ商品の同じ日の行: ${formatNumber(data.duplicates)} 行.`}
+            {`使う行は商品の id と日付が分かり, 売れた数が 0 以上の数の行で, 前処理の手順をかける前の表で数えます. 欠けた行: 商品の id ${formatNumber(data.missing.product)} 行, 日付 ${formatNumber(data.missing.date)} 行, 売れた数 ${formatNumber(data.missing.units)} 行. 値の誤り: 日付 ${formatNumber(data.invalid.date)} 行, 売れた数 ${formatNumber(data.invalid.units)} 行. 同じ商品の同じ日の行: ${formatNumber(data.duplicates)} 行.`}
           </p>
           <Findings findings={data.findings} />
           {data.weekdays.length > 0 && (
