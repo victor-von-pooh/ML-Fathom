@@ -433,7 +433,7 @@ def test_progress_next(client: TestClient, tmp_path: Path) -> None:
     ml_quest.save_problem(problem, path)
     body = progress()
     assert body["state"] == "stale"
-    assert body["next"]["label"] == "学習のプロジェクトへ書き出し直す"
+    assert body["next"]["label"] == "学習のプロジェクトへ書き出す"
     assert body["next"]["path"] == f"/datasets/export?{query}"
 
 

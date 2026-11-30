@@ -68,7 +68,7 @@ test('目的の列を選び, 手順を作って書き出す', async ({ page }) =
 
   // 列の型から手順を作ると, 学習の前に直すことの注意が無くなる
   await page.getByRole('tab', { name: '前処理と書き出し' }).click()
-  await page.getByRole('button', { name: '学習できる形にする手順を作る' }).click()
+  await page.getByRole('button', { name: '列の型から手順を作る (下書き)' }).click()
   await expect(page.getByText('学習に使う列')).toBeVisible({ timeout: 20_000 })
   await expect(page.getByText(/数値ではありません/)).toHaveCount(0)
 
@@ -88,7 +88,7 @@ test('単独の起動では, 前処理と書き出しのタブでもページ全
   // 単独でも成り立つよう, 目的の列をここで選ぶ
   await page.getByRole('combobox', { name: '目的の列' }).selectOption('bought')
   await page.getByRole('tab', { name: '前処理と書き出し' }).click()
-  await page.getByRole('button', { name: '学習できる形にする手順を作る' }).click()
+  await page.getByRole('button', { name: '列の型から手順を作る (下書き)' }).click()
   await expect(page.getByText('学習に使う列')).toBeVisible({ timeout: 20_000 })
 
   // 肯定: 本文 (main) は自分の中で長くスクロールする. この確かめは
@@ -346,12 +346,13 @@ test('保存した問題を一覧から開き, 学習のプロジェクトへ書
   const button = page.getByRole('button', { name: '学習のプロジェクトへ書き出す' })
   await expect(button).toBeVisible({ timeout: 20_000 })
   await expect(page.getByText(/project\/data\/dataset$/)).toBeVisible()
-  // 店と品の文字の列が学習に使う列に残る間は書き出せず, その場の道で学習できる形にする
+  // 店と品の文字の列が学習に使う列に残る間は書き出せず, その場の道で学習できる形にして保存する
   await expect(button).toBeDisabled({ timeout: 20_000 })
   await expect(
     page.getByText(/数値でない列 \(store, item\) が残っているので書き出せません/),
   ).toBeVisible()
-  await page.getByRole('button', { name: '学習できる形にする手順を作る' }).last().click()
+  await page.getByRole('button', { name: '学習できる形にする手順を作る' }).click()
+  await expect(page.getByText('保存しました')).toBeVisible({ timeout: 20_000 })
   await expect(button).toBeEnabled({ timeout: 20_000 })
   const first = exported()
   await button.click()

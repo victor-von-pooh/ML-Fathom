@@ -14,6 +14,8 @@ import type {
 } from '../../api/types'
 import type { StageValue } from '../../lib/stage'
 import { Shell } from '../../test/stage'
+import { clearDraft } from '../../lib/drafts'
+import { autoRecipe } from '../../lib/suggest'
 import { RecipeTab } from './RecipeTab'
 
 beforeEach(() => {
@@ -23,8 +25,9 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
-  // 外すときに書く下書きを次の試しへ残さない
+  // 外すときに書く下書きを次の試しへ残さない (覚えている下書きも捨てる)
   window.localStorage.clear()
+  clearDraft('s1')
   vi.restoreAllMocks()
 })
 
@@ -374,9 +377,119 @@ test('学習に使う列に数値でない列が残る間は, 学習のプロジ
   const button = await screen.findByRole('button', { name: '学習のプロジェクトへ書き出す' })
   await waitFor(() => expect((button as HTMLButtonElement).disabled).toBe(true))
   expect(button).toHaveAccessibleDescription(expect.stringContaining('数値でない列 (plan)'))
-  // 書き出しの欄から, 手順の欄と同じ「学習できる形にする手順を作る」を押せる
-  const ways = screen.getAllByRole('button', { name: '学習できる形にする手順を作る' })
-  expect(ways).toHaveLength(2)
+  // 書き出しの欄に「学習できる形にする手順を作る」が 1 つ出る (手順の欄のボタンは別の名前)
+  expect(screen.getAllByRole('button', { name: '学習できる形にする手順を作る' })).toHaveLength(1)
+  expect(screen.getByRole('button', { name: '列の型から手順を作る (下書き)' })).toBeInTheDocument()
+})
+
+test('書き出しの欄の「学習できる形にする手順を作る」は, 作った手順を保存して進みを知らせる', async () => {
+  vi.spyOn(api, 'groupProblem').mockResolvedValue(linked(null))
+  const saved = vi
+    .spyOn(api, 'saveRecipe')
+    .mockImplementation((_, recipe) => Promise.resolve(recipe))
+  const onProgressChange = vi.fn()
+  renderTab(
+    { onProgressChange },
+    PLACE,
+    '/work/problem/problem.yaml',
+    'table',
+    RECIPE,
+    previewWith(['plan']),
+  )
+  fireEvent.click(await screen.findByRole('button', { name: '学習できる形にする手順を作る' }))
+  await waitFor(() => expect(onProgressChange).toHaveBeenCalledTimes(1))
+  expect(saved).toHaveBeenCalledTimes(1)
+  // 保存したのは列の型から作った手順 (手順の欄のボタンと同じ作り方)
+  const made = autoRecipe(PROFILE.columns, null, [], {}, null, null, null, 'none')
+  expect(made.length).toBeGreaterThan(0)
+  expect(saved).toHaveBeenCalledWith('s1', { ...RECIPE, steps: made })
+  expect(await screen.findByText('保存しました')).toBeInTheDocument()
+  expect(screen.queryByText(/保存していない変更があります/)).toBeNull()
+})
+
+/** 数値でない列が残る, 書き出しの欄の「学習できる形にする手順を作る」までを描く */
+async function renderMake(recipe: Recipe = RECIPE) {
+  vi.spyOn(api, 'groupProblem').mockResolvedValue(linked(null))
+  const onProgressChange = vi.fn()
+  renderTab(
+    { onProgressChange },
+    PLACE,
+    '/work/problem/problem.yaml',
+    'table',
+    recipe,
+    previewWith(['plan']),
+  )
+  const make = await screen.findByRole('button', { name: '学習できる形にする手順を作る' })
+  return { make, onProgressChange }
+}
+
+test('書き出しの欄の道は, 今の手順を置き換えて保存するかを確かめ, 断ると保存しない', async () => {
+  const saved = vi.spyOn(api, 'saveRecipe').mockResolvedValue(RECIPE)
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+  const steps = [{ op: 'drop_columns', columns: ['visits'] }]
+  const { make, onProgressChange } = await renderMake({ ...RECIPE, steps })
+  fireEvent.click(make)
+  expect(confirm).toHaveBeenCalledWith('今の手順を, 列の型から作った手順に置き換えて保存しますか')
+  expect(saved).not.toHaveBeenCalled()
+  expect(onProgressChange).not.toHaveBeenCalled()
+  expect(screen.getByText(/手順 \(1\)/)).toBeInTheDocument()
+})
+
+test('手順が空でも, 保存していない変更があれば一緒に保存するかを確かめる', async () => {
+  const saved = vi.spyOn(api, 'saveRecipe').mockResolvedValue(RECIPE)
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+  const { onProgressChange } = await renderMake()
+  fireEvent.change(screen.getByLabelText('タスク'), { target: { value: 'regression' } })
+  await screen.findByText(/保存していない変更があります/)
+  fireEvent.click(await screen.findByRole('button', { name: '学習できる形にする手順を作る' }))
+  expect(confirm).toHaveBeenCalledWith(
+    '列の型から作った手順に置き換えて, 保存していない変更と一緒に保存しますか',
+  )
+  expect(saved).not.toHaveBeenCalled()
+  expect(onProgressChange).not.toHaveBeenCalled()
+})
+
+test('書き出しの欄の道は, 保存している間は押せない', async () => {
+  vi.spyOn(api, 'saveRecipe').mockReturnValue(new Promise(() => undefined))
+  const { make } = await renderMake()
+  fireEvent.click(make)
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: '学習できる形にする手順を作る' })).toBeDisabled(),
+  )
+  expect(api.saveRecipe).toHaveBeenCalledTimes(1)
+})
+
+test('書き出しの欄の道の保存に失敗すると, 進みを知らせず, 誤りを出し, 下書きを残す', async () => {
+  vi.spyOn(api, 'saveRecipe').mockRejectedValue(new ApiError(500, '書けません'))
+  const { make, onProgressChange } = await renderMake()
+  fireEvent.click(make)
+  expect(await screen.findByText('書けません')).toBeInTheDocument()
+  expect(screen.getByText(/保存していない変更があります/)).toBeInTheDocument()
+  expect(onProgressChange).not.toHaveBeenCalled()
+})
+
+test('手順の欄の「列の型から手順を作る (下書き)」は, 下書きを替えるだけで保存しない', async () => {
+  vi.spyOn(api, 'groupProblem').mockResolvedValue(linked(null))
+  const saved = vi.spyOn(api, 'saveRecipe').mockResolvedValue(RECIPE)
+  const onProgressChange = vi.fn()
+  renderTab({ onProgressChange })
+  const button = await screen.findByRole('button', { name: '列の型から手順を作る (下書き)' })
+  // 作った手順は下書きで, 保存すると次へ進むことをボタンの近くに出す
+  await screen.findByText(/で保存すると次へ進みます/)
+  expect(button).toHaveAccessibleDescription(
+    expect.stringContaining('「レシピを保存」で保存すると次へ進みます'),
+  )
+  fireEvent.click(button)
+  expect(await screen.findByText(/保存していない変更があります/)).toBeInTheDocument()
+  expect(saved).not.toHaveBeenCalled()
+  expect(onProgressChange).not.toHaveBeenCalled()
+})
+
+test('学習できる形の下書きを保存していなければ, 保存すると次へ進むと出す', async () => {
+  vi.spyOn(api, 'groupProblem').mockResolvedValue(linked(null))
+  renderTab({}, PLACE, '/work/problem/problem.yaml', 'table', RECIPE, previewWith([]))
+  fireEvent.click(await screen.findByRole('button', { name: '列の型から手順を作る (下書き)' }))
+  expect(await screen.findByText('保存すると次へ進みます')).toBeInTheDocument()
 })
 
 test('数値でない列が残らなければ, 学習のプロジェクトへ書き出せる', async () => {
@@ -385,7 +498,7 @@ test('数値でない列が残らなければ, 学習のプロジェクトへ書
   const button = await screen.findByRole('button', { name: '学習のプロジェクトへ書き出す' })
   await waitFor(() => expect(api.preview).toHaveBeenCalled())
   await waitFor(() => expect((button as HTMLButtonElement).disabled).toBe(false))
-  expect(screen.getAllByRole('button', { name: '学習できる形にする手順を作る' })).toHaveLength(1)
+  expect(screen.queryByRole('button', { name: '学習できる形にする手順を作る' })).toBeNull()
 })
 
 test('レシピを保存したときと, 名前を付けて書き出したときに進みを知らせ, 失敗では知らせない', async () => {

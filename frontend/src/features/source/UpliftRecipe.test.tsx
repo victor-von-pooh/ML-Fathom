@@ -216,7 +216,7 @@ test('分割が層化でなければ誤りを出し, 処置の列が無ければ
   expect(uplift).not.toHaveBeenCalled()
 })
 
-const MAKE = '学習できる形にする手順を作る'
+const MAKE = '列の型から手順を作る (下書き)'
 const makeButton = () => screen.getByRole('button', { name: MAKE }) as HTMLButtonElement
 const yamlText = () => screen.getByText(/format_version/).textContent ?? ''
 
