@@ -136,7 +136,7 @@ test('異常の検知に変えた直後は, 前の分析で手順を作らず, �
 
   // 求め直す間は, 手順を作る押しボタンを止めて理由を出す. 前の分析の target_missing は,
   // 異常の検知では手順の案にしない (残るのは重複した行を落とす 1 手順)
-  const auto = screen.getByRole('button', { name: /学習できる形にする手順を作る/ })
+  const auto = screen.getByRole('button', { name: /列の型から手順を作る/ })
   const suggest = screen.getByRole('button', { name: /気付きから 1 手順を足す/ })
   expect((auto as HTMLButtonElement).disabled).toBe(true)
   expect((suggest as HTMLButtonElement).disabled).toBe(true)
@@ -151,13 +151,12 @@ test('異常の検知に変えた直後は, 前の分析で手順を作らず, �
   resolve(ANOMALY)
   await waitFor(() =>
     expect(
-      (screen.getByRole('button', { name: /学習できる形にする手順を作る/ }) as HTMLButtonElement)
-        .disabled,
+      (screen.getByRole('button', { name: /列の型から手順を作る/ }) as HTMLButtonElement).disabled,
     ).toBe(false),
   )
   expect(screen.queryByText(/分析を求め直しています/)).toBeNull()
   expect(screen.queryByRole('button', { name: /気付きから/ })).toBeNull()
-  fireEvent.click(screen.getByRole('button', { name: /学習できる形にする手順を作る/ }))
+  fireEvent.click(screen.getByRole('button', { name: /列の型から手順を作る/ }))
   expect(steps().length).toBeGreaterThan(0)
   expect(steps().some((step) => step.op === 'drop_missing')).toBe(false)
 })

@@ -456,8 +456,9 @@ export function RecipeTab({
     saved.data !== undefined &&
     JSON.stringify(draft) !== JSON.stringify(saved.data)
   // 保存と書き出しはレシピも保存するので, 編集中の印を外す
+  // 書き出しの欄の「学習できる形にする手順を作る」は, 作った手順のレシピを渡して保存まで済ませる
   const save = useMutation({
-    mutationFn: () => api.saveRecipe(sourceId, recipe!),
+    mutationFn: (next: Recipe) => api.saveRecipe(sourceId, next),
     onSuccess: (data) => {
       queryClient.setQueryData(['recipe', sourceId], data)
       setDraft(null)
@@ -616,9 +617,11 @@ export function RecipeTab({
   const notes = (result?.notes ?? []).filter(
     (note) => !findings.some((item) => item.message === note),
   )
-  // 列の型から学習できる形にする手順を作る (手順の欄のボタンと, 書き出しの欄の道で同じ)
+  // 列の型から学習できる形にする手順を作る (手順の欄のボタンと, 書き出しの欄の道で同じ).
+  // 手順の欄のボタンは下書きを替えるだけ. 書き出しの欄の道 (persist) は保存まで済ませ,
+  // 殻の進みを読み直させる (保存するまで進みの「次の 1 手」が替わらないため)
   const canMakeTrainable = !stale && upliftWait === null
-  const makeTrainable = () => {
+  const makeTrainable = (persist: boolean) => {
     const made = autoRecipe(
       profile.columns,
       target,
@@ -639,6 +642,7 @@ export function RecipeTab({
     ) {
       setSelected(null)
       setSteps(made)
+      if (persist) save.mutate({ ...recipe, steps: made })
     }
   }
   // 学習に使う列に残る数値でない列 (今のレシピの全ての手順の後の様子が届いたときだけ見る.
@@ -1161,10 +1165,10 @@ export function RecipeTab({
                 aria-describedby={
                   stale ? 'recipe-stale-help' : upliftWait ? 'recipe-uplift-help' : undefined
                 }
-                onClick={makeTrainable}
+                onClick={() => makeTrainable(false)}
                 title="文や ID の列を落とし, カテゴリを符号化し, 欠損を埋め, 標準化する手順を列の型から作ります (時系列は過去の値の列も足します)"
               >
-                学習できる形にする手順を作る
+                列の型から手順を作る (下書き)
               </Button>
               {suggestions.length > 0 && (
                 <Button
@@ -1494,7 +1498,7 @@ export function RecipeTab({
         )}
         <Card title="保存と書き出し">
           <div className="flex flex-wrap items-center gap-2">
-            <Button icon={Save} disabled={save.isPending} onClick={() => save.mutate()}>
+            <Button icon={Save} disabled={save.isPending} onClick={() => save.mutate(recipe)}>
               レシピを保存
             </Button>
             {save.isSuccess && <span className="text-xs text-good-text">保存しました</span>}
@@ -1513,7 +1517,7 @@ export function RecipeTab({
                 reasons={reasons}
                 emptyItemsReason={emptyItemsReason}
                 textColumns={textColumns}
-                onMakeTrainable={canMakeTrainable ? makeTrainable : undefined}
+                onMakeTrainable={canMakeTrainable ? () => makeTrainable(true) : undefined}
                 onExported={() => {
                   // 書き出しはレシピも保存するので, 編集中の印を外す
                   setDraft(null)

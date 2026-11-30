@@ -374,9 +374,43 @@ test('学習に使う列に数値でない列が残る間は, 学習のプロジ
   const button = await screen.findByRole('button', { name: '学習のプロジェクトへ書き出す' })
   await waitFor(() => expect((button as HTMLButtonElement).disabled).toBe(true))
   expect(button).toHaveAccessibleDescription(expect.stringContaining('数値でない列 (plan)'))
-  // 書き出しの欄から, 手順の欄と同じ「学習できる形にする手順を作る」を押せる
-  const ways = screen.getAllByRole('button', { name: '学習できる形にする手順を作る' })
-  expect(ways).toHaveLength(2)
+  // 書き出しの欄に「学習できる形にする手順を作る」が 1 つ出る (手順の欄のボタンは別の名前)
+  expect(screen.getAllByRole('button', { name: '学習できる形にする手順を作る' })).toHaveLength(1)
+  expect(screen.getByRole('button', { name: '列の型から手順を作る (下書き)' })).toBeInTheDocument()
+})
+
+test('書き出しの欄の「学習できる形にする手順を作る」は, 作った手順を保存して進みを知らせる', async () => {
+  vi.spyOn(api, 'groupProblem').mockResolvedValue(linked(null))
+  const saved = vi
+    .spyOn(api, 'saveRecipe')
+    .mockImplementation((_, recipe) => Promise.resolve(recipe))
+  const onProgressChange = vi.fn()
+  renderTab(
+    { onProgressChange },
+    PLACE,
+    '/work/problem/problem.yaml',
+    'table',
+    RECIPE,
+    previewWith(['plan']),
+  )
+  fireEvent.click(await screen.findByRole('button', { name: '学習できる形にする手順を作る' }))
+  await waitFor(() => expect(onProgressChange).toHaveBeenCalledTimes(1))
+  expect(saved).toHaveBeenCalledTimes(1)
+  // 保存したのは列の型から作った手順 (今の空の手順ではない)
+  expect(saved).toHaveBeenCalledWith('s1', expect.anything())
+  expect(saved.mock.calls[0]?.[1].steps.length).toBeGreaterThan(0)
+  expect(await screen.findByText('保存しました')).toBeInTheDocument()
+})
+
+test('手順の欄の「列の型から手順を作る (下書き)」は, 下書きを替えるだけで保存しない', async () => {
+  vi.spyOn(api, 'groupProblem').mockResolvedValue(linked(null))
+  const saved = vi.spyOn(api, 'saveRecipe').mockResolvedValue(RECIPE)
+  const onProgressChange = vi.fn()
+  renderTab({ onProgressChange })
+  fireEvent.click(await screen.findByRole('button', { name: '列の型から手順を作る (下書き)' }))
+  expect(await screen.findByText(/保存していない変更があります/)).toBeInTheDocument()
+  expect(saved).not.toHaveBeenCalled()
+  expect(onProgressChange).not.toHaveBeenCalled()
 })
 
 test('数値でない列が残らなければ, 学習のプロジェクトへ書き出せる', async () => {
@@ -385,7 +419,7 @@ test('数値でない列が残らなければ, 学習のプロジェクトへ書
   const button = await screen.findByRole('button', { name: '学習のプロジェクトへ書き出す' })
   await waitFor(() => expect(api.preview).toHaveBeenCalled())
   await waitFor(() => expect((button as HTMLButtonElement).disabled).toBe(false))
-  expect(screen.getAllByRole('button', { name: '学習できる形にする手順を作る' })).toHaveLength(1)
+  expect(screen.queryByRole('button', { name: '学習できる形にする手順を作る' })).toBeNull()
 })
 
 test('レシピを保存したときと, 名前を付けて書き出したときに進みを知らせ, 失敗では知らせない', async () => {
