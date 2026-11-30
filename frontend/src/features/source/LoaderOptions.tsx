@@ -6,6 +6,7 @@ import { useApi } from '../../api/client'
 import type { LoaderInfo, Source } from '../../api/types'
 import { Button, ErrorBox } from '../../components/common'
 import { clearDraft } from '../../lib/drafts'
+import { useStage } from '../../lib/stage'
 
 // 「読み方」で選ぶ設定 (ここでは出さない)
 const READ_AS = new Set(['kind', 'time_column', 'text_column'])
@@ -82,6 +83,8 @@ export function LoaderOptions({
 }) {
   const api = useApi()
   const queryClient = useQueryClient()
+  // 読み方は前処理の後の列の型を変えるので, 殻に進みを読み直してもらう
+  const { onProgressChange } = useStage()
   const id = useId()
   const box = useRef<HTMLDivElement>(null)
   const keys = Object.keys(loader?.options ?? {}).filter((key) => !READ_AS.has(key))
@@ -110,6 +113,7 @@ export function LoaderOptions({
       void queryClient.invalidateQueries({
         predicate: (query) => query.queryKey[0] === 'sources' || query.queryKey[1] === source.id,
       })
+      onProgressChange()
       close()
     },
   })

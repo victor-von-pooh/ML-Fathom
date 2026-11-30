@@ -801,8 +801,12 @@ def test_quest_price(
     assert ml_quest.get_value(problem, "data.recipe")["task"] == "price"
 
     # プロジェクトへの書き出しは値段を変えた記録の表で, 値段の列が最後
+    # (文字の列 category は符号化してから)
+    recipe = {**recipe, "steps": [
+        *recipe["steps"], {"op": "one_hot", "columns": ["category"]}
+    ]}
     exported = client.post(f"{url}/export_project", json={"recipe": recipe})
-    assert exported.status_code == 200
+    assert exported.status_code == 200, exported.text
     dataset = ml_eda.load_dataset(Path(exported.json()["path"]))
     assert dataset.info["task"] == "price"
     assert dataset.features[-1] == "price"

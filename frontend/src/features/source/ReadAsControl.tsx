@@ -5,6 +5,7 @@ import { useApi } from '../../api/client'
 import type { Profile, Source } from '../../api/types'
 import { ErrorBox } from '../../components/common'
 import { clearDraft } from '../../lib/drafts'
+import { useStage } from '../../lib/stage'
 
 // 表の読み込み (読み方を選べるもの)
 const TABLE_LOADERS = new Set(['csv', 'json', 'parquet', 'excel'])
@@ -21,6 +22,8 @@ function currentValue(options: Record<string, unknown>): string {
 export function ReadAsControl({ source, profile }: { source: Source; profile: Profile }) {
   const api = useApi()
   const queryClient = useQueryClient()
+  // 読み方は前処理の後の列の型を変えるので, 殻に進みを読み直してもらう
+  const { onProgressChange } = useStage()
   const change = useMutation({
     mutationFn: (value: string) => {
       // 読み方の設定を入れ替える (区切り文字などの他の設定は残す)
@@ -46,6 +49,7 @@ export function ReadAsControl({ source, profile }: { source: Source; profile: Pr
       void queryClient.invalidateQueries({
         predicate: (query) => query.queryKey[0] === 'sources' || query.queryKey[1] === source.id,
       })
+      onProgressChange()
     },
   })
   const fetching = useIsFetching({ queryKey: ['profile', source.id] }) > 0

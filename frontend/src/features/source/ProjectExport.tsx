@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { FolderOutput } from 'lucide-react'
+import { FolderOutput, Wand2 } from 'lucide-react'
 
 import { ApiError, useApi } from '../../api/client'
 import type { Recipe } from '../../api/types'
@@ -25,6 +25,8 @@ export function ProjectExport({
   onExported,
   reasons,
   emptyItemsReason,
+  textColumns = [],
+  onMakeTrainable,
 }: {
   sourceId: string
   recipe: Recipe
@@ -33,6 +35,10 @@ export function ProjectExport({
   reasons?: string
   /** 中身の手順が無くて書き出せない理由の文 (あれば押せず, ボタンの近くに出す) */
   emptyItemsReason?: string
+  /** 学習に使う列に残る数値でない列 (あれば押せず, 理由と学習できる形にする道を出す) */
+  textColumns?: string[]
+  /** 学習できる形にする手順を作る (作れないときは渡さない) */
+  onMakeTrainable?: () => void
 }) {
   const api = useApi()
   const queryClient = useQueryClient()
@@ -85,6 +91,10 @@ export function ProjectExport({
   const showStale = Boolean(data.stale_summary) && !(exporter.isSuccess && place.isFetching)
   const staleId = `project-stale-${sourceId}`
   const emptyId = `project-empty-items-${sourceId}`
+  const textId = `project-text-${sourceId}`
+  const hasText = textColumns.length > 0
+  // 列が多いときは先頭の 5 つ
+  const shownText = textColumns.slice(0, 5).join(', ') + (textColumns.length > 5 ? ' など' : '')
   // 前に書き出したデータセットがあれば, 置き換えてよいかを確かめる
   const run = () => {
     const replace = data.state === 'dataset'
@@ -134,13 +144,32 @@ export function ProjectExport({
             exporter.isPending ||
             place.isFetching ||
             reasons !== undefined ||
-            emptyItemsReason !== undefined
+            emptyItemsReason !== undefined ||
+            hasText
           }
-          aria-describedby={describedBy(reasons, emptyItemsReason && emptyId, showStale && staleId)}
+          aria-describedby={describedBy(
+            reasons,
+            emptyItemsReason && emptyId,
+            hasText && textId,
+            showStale && staleId,
+          )}
           onClick={run}
         >
           {exporter.isPending ? '書き出し中…' : '学習のプロジェクトへ書き出す'}
         </Button>
+      )}
+      {data.ready && hasText && (
+        <div className="mt-1 space-y-1">
+          <p id={textId} className="text-xs text-warning-text">
+            学習に使う列に数値でない列 ({shownText}) が残っているので書き出せません
+            (学習・評価の段階の学習が失敗するため). 学習できる形にしてから書き出してください.
+          </p>
+          {onMakeTrainable && (
+            <Button icon={Wand2} onClick={onMakeTrainable}>
+              学習できる形にする手順を作る
+            </Button>
+          )}
+        </div>
       )}
       {data.ready && emptyItemsReason && (
         <p id={emptyId} className="mt-1 text-xs text-warning-text">

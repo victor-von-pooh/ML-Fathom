@@ -97,7 +97,7 @@ export function SourcesPage() {
   const [adding, setAdding] = useState<'data' | 'problem' | null>(null)
   const navigate = useNavigate()
   const queryClient = useQueryClient()
-  const { project } = useStage()
+  const { project, onProgressChange } = useStage()
   // 殻で問題の設定を選んでいれば, そこから始めたデータに絞る (外すと全てを出す). 外したのは
   // そのときの問題の設定だけ (殻で選び直したら, また絞るため)
   const [allFor, setAllFor] = useState<string | null>(null)
@@ -123,6 +123,8 @@ export function SourcesPage() {
       // 登録を外したデータの編集中の手順も捨てる
       clearDraft(id)
       samples.reset()
+      // 問題から始めたデータは段階の次の 1 手の行き先なので, 殻に進みを読み直してもらう
+      onProgressChange()
       return queryClient.invalidateQueries({ queryKey: ['sources'] })
     },
   })

@@ -710,6 +710,8 @@ export interface PreviewResult {
   removed: string[]
   features?: string[]
   notes?: string[]
+  /** 学習に使う列に残る数値でない列 (全ての手順の後だけ. 残る間は学習のプロジェクトへ書き出せない) */
+  text_columns?: string[]
   /** 分割の後に分かる気付き (分割をまたぐグループや画像の重なり. 文は notes にも入る) */
   findings?: Finding[]
   splits?: Record<string, number>

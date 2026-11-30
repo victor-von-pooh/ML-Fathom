@@ -54,6 +54,7 @@ import {
   type UnlabeledMode,
 } from '../../lib/recipe'
 import { autoItemSteps, autoRecipe, ITEM_KINDS, suggestSteps } from '../../lib/suggest'
+import { useStage } from '../../lib/stage'
 import { useDecided } from '../../lib/useDecided'
 import { DecisionsCard } from './DecisionsCard'
 import { Findings } from './Findings'
@@ -356,6 +357,8 @@ export function RecipeTab({
   const media = ITEM_KINDS.includes(kind)
   const [addingItem, setAddingItem] = useState('')
   const queryClient = useQueryClient()
+  // 保存したレシピは段階の次の 1 手 (数値でない列の案内) を決めるので, 殻に進みを読み直してもらう
+  const { onProgressChange } = useStage()
   const saved = useQuery({ queryKey: ['recipe', sourceId], queryFn: () => api.recipe(sourceId) })
   // 始めた問題の設定の受け持ちを開くたびに読み直す. まとめるはレシピを持たないので,
   // 確かめと「プロジェクトへ書き出す」の代わりに群分けのタブへ導く
@@ -458,6 +461,7 @@ export function RecipeTab({
     onSuccess: (data) => {
       queryClient.setQueryData(['recipe', sourceId], data)
       setDraft(null)
+      onProgressChange()
     },
   })
   const exporter = useMutation({
@@ -466,6 +470,7 @@ export function RecipeTab({
       void queryClient.invalidateQueries({ queryKey: ['datasets'] })
       void queryClient.invalidateQueries({ queryKey: ['recipe', sourceId] })
       setDraft(null)
+      onProgressChange()
     },
   })
   // 既にある手順は候補から除く (押すたびに同じ手順が増えないように)
@@ -611,6 +616,40 @@ export function RecipeTab({
   const notes = (result?.notes ?? []).filter(
     (note) => !findings.some((item) => item.message === note),
   )
+  // 列の型から学習できる形にする手順を作る (手順の欄のボタンと, 書き出しの欄の道で同じ)
+  const canMakeTrainable = !stale && upliftWait === null
+  const makeTrainable = () => {
+    const made = autoRecipe(
+      profile.columns,
+      target,
+      [
+        ...profile.findings,
+        // 処置の後に決まる列は介入の記録の要約の気付きにある
+        ...(uplift ? (upliftSummary.data?.findings ?? []) : []),
+      ],
+      profile.overview.roles,
+      target ? (profile.timeseries?.columns[target]?.period ?? null) : null,
+      profile.timeseries?.series_by ?? null,
+      profile.timeseries?.interval_seconds ?? null,
+      recipe.task,
+    )
+    if (
+      recipe.steps.length === 0 ||
+      window.confirm('今の手順を, 列の型から作った手順に置き換えますか')
+    ) {
+      setSelected(null)
+      setSteps(made)
+    }
+  }
+  // 学習に使う列に残る数値でない列 (今のレシピの全ての手順の後の様子が届いたときだけ見る.
+  // 前と後の様子の注意「… は数値ではありません」と同じ判定で, 残る間は書き出しを押せない)
+  const textColumns =
+    result &&
+    !preview.isPlaceholderData &&
+    pending.upto === recipe.steps.length &&
+    JSON.stringify(pending.recipe) === JSON.stringify(recipe)
+      ? (result.text_columns ?? [])
+      : []
   return (
     <div className="grid gap-4 xl:grid-cols-[minmax(0,34rem)_minmax(0,1fr)]">
       <div className="min-w-0 space-y-4">
@@ -1118,33 +1157,11 @@ export function RecipeTab({
               <Button
                 icon={Wand2}
                 className={clsx(media && 'hidden')}
-                disabled={stale || upliftWait !== null}
+                disabled={!canMakeTrainable}
                 aria-describedby={
                   stale ? 'recipe-stale-help' : upliftWait ? 'recipe-uplift-help' : undefined
                 }
-                onClick={() => {
-                  const made = autoRecipe(
-                    profile.columns,
-                    target,
-                    [
-                      ...profile.findings,
-                      // 処置の後に決まる列は介入の記録の要約の気付きにある
-                      ...(uplift ? (upliftSummary.data?.findings ?? []) : []),
-                    ],
-                    profile.overview.roles,
-                    target ? (profile.timeseries?.columns[target]?.period ?? null) : null,
-                    profile.timeseries?.series_by ?? null,
-                    profile.timeseries?.interval_seconds ?? null,
-                    recipe.task,
-                  )
-                  if (
-                    recipe.steps.length === 0 ||
-                    window.confirm('今の手順を, 列の型から作った手順に置き換えますか')
-                  ) {
-                    setSelected(null)
-                    setSteps(made)
-                  }
-                }}
+                onClick={makeTrainable}
                 title="文や ID の列を落とし, カテゴリを符号化し, 欠損を埋め, 標準化する手順を列の型から作ります (時系列は過去の値の列も足します)"
               >
                 学習できる形にする手順を作る
@@ -1495,6 +1512,8 @@ export function RecipeTab({
                 recipe={recipe}
                 reasons={reasons}
                 emptyItemsReason={emptyItemsReason}
+                textColumns={textColumns}
+                onMakeTrainable={canMakeTrainable ? makeTrainable : undefined}
                 onExported={() => {
                   // 書き出しはレシピも保存するので, 編集中の印を外す
                   setDraft(null)

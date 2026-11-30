@@ -23,10 +23,12 @@ from ml_fathom.api import (
     export_message,
     find_source,
     get_store,
+    load_keyed,
     load_source,
     model_hints,
     pair_result,
     source_view,
+    text_features,
 )
 from ml_fathom.datasets import items_model
 from ml_fathom.demand import DEMAND_KINDS
@@ -2284,7 +2286,9 @@ def progress_of(
     Returns
     ----------
     progress: dict[str, Any]
-        state, summary, back, next (次の 1 手. 無ければ None)
+        state, summary, back, next (次の 1 手. 無ければ None. 学習に使う
+        列に数値でない列が残る間は, 状態によらず学習できる形にする手順を
+        作る案内)
     """
     # 要らない問題を先に採る (前提が足りなくても進める物が無いため)
     if ml_quest.stage_needs(problem)["data"]["needed"] is False:
@@ -2308,7 +2312,9 @@ def progress_of(
     thing = "ファイル" if single else "データセット"
     if state == "missing":
         return {"state": "none", "back": None,
-                "next": progress_next(request, problem, path, again=False),
+                "next": text_next(request, problem, path) or progress_next(
+                    request, problem, path, again=False
+                ),
                 "summary": f"{thing}をまだ書き出していません"}
     if state == "occupied":
         # 書き出し先を空けるのは画面の外の操作
@@ -2323,15 +2329,19 @@ def progress_of(
         answer = "unknown"
     if answer == "unknown":
         return {
-            "state": "done", "back": None, "next": None,
+            "state": "done", "back": None,
+            "next": text_next(request, problem, path),
             "summary": f"{thing}を書き出しています (いつの問題の答えで書き"
             "出したかは分かりません)",
         }
     if answer == "stale":
         return {"state": "stale", "back": "problem",
-                "next": progress_next(request, problem, path, again=True),
+                "next": text_next(request, problem, path) or progress_next(
+                    request, problem, path, again=True
+                ),
                 "summary": stale_summary(thing)}
-    progress = {"state": "done", "back": None, "next": None,
+    progress = {"state": "done", "back": None,
+                "next": text_next(request, problem, path),
                 "summary": f"{thing}を書き出しています"}
 
     return progress
@@ -2383,6 +2393,86 @@ def started_source(
             return source
 
     return None
+
+
+def text_next(
+    request: Request, problem: dict[str, Any], path: Path
+) -> Optional[dict[str, Any]]:
+    """
+    学習に使う列に数値でない列が残るときの, 次の 1 手を返す関数
+
+    始めたデータの保存したレシピで前処理した後の列を, 前処理と書き出しの
+    タブの注意 (「… は数値ではありません」) と同じ判定で見る. 読み込んで
+    いないデータは読まない (進みの GET を重くしないため)
+
+    Parameters
+    ----------
+    request: Request
+        リクエスト
+    problem: dict[str, Any]
+        問題の設定
+    path: Path
+        problem.yaml の場所
+
+    Returns
+    ----------
+    next: Optional[dict[str, Any]]
+        前処理と書き出しのタブで学習できる形にする手順を作る案内. 前処理
+        と書き出しのタブを使わない問題, 始めたデータかレシピが無い,
+        読み込んでいない, 数値でない列が無いときは None
+
+    Raises
+    ----------
+    OSError
+        置き場の場所を解決できない
+    """
+    # 並べる, まとめる, ファイルの組は前処理と書き出しのタブを使わない.
+    # 作るは骨組みが数でない列を種類の列として受ける
+    if is_items_part(problem) or is_rank(problem) or is_group(problem) or (
+        is_generate(problem)
+    ):
+        return None
+    source = started_source(request, problem, path)
+    if source is None:
+        return None
+    recipe = get_store(request).read_recipe(source["id"])
+    names = None if recipe is None else text_features(source, recipe)
+    if not names:
+        return None
+    detail = (
+        f"{names[0]} が数値でないので, 学習できる形にして保存します"
+        if len(names) == 1
+        else f"{names[0]} などの数値でない列を, 学習できる形にして保存します"
+    )
+    step = {"label": "学習できる形にする手順を作る", "detail": detail,
+            "path": f"/sources/{source['id']}?tab=recipe"}
+
+    return step
+
+
+def text_refusal(names: list[str]) -> str:
+    """
+    学習に使う列に数値でない列が残るときの, 書き出しを断る理由を返す関数
+
+    Parameters
+    ----------
+    names: list[str]
+        数値でない列の名前
+
+    Returns
+    ----------
+    message: str
+        残る列と, 学習できる形にする手順を作る案内
+    """
+    # 列が多いときは先頭の 5 つ
+    shown = ", ".join(names[:5]) + (" など" if len(names) > 5 else "")
+    message = (
+        f"学習に使う列に数値でない列 ({shown}) が残っているので書き出しま"
+        "せん. 学習・評価の段階の学習が失敗するためです. 「学習できる形に"
+        "する手順を作る」で学習できる形にしてから書き出してください"
+    )
+
+    return message
 
 
 def progress_next(
@@ -2621,7 +2711,8 @@ def get_progress(request: Request, problem: str) -> dict[str, Any]:
     progress: dict[str, Any]
         state (skip, blocked, stale, done, none), summary (短い文), back
         (blocked と stale では問題の設定の段階の鍵 problem. 他は None),
-        next (none と stale での次の 1 手. 他は None)
+        next (none と stale での次の 1 手. 学習に使う列に数値でない列が
+        残れば done でも. 他は None)
 
     Raises
     ----------
@@ -2670,7 +2761,7 @@ def export_project(
         プロジェクトの外かプロジェクトそのものの場合は 422, プロジェクトが
         無ければ 404,
         データセットでないものがあるか, 置き換えを指定せずにデータセット
-        がある場合は 409
+        がある場合は 409. 学習に使う列に数値でない列が残れば 422
     """
     # 手順の引数の上限と, 書き出し先と, 置き換えてよいか (確かめと書き出し
     # の間に変わらないように, 書き出しと同じ鍵の中で確かめる)
@@ -2678,7 +2769,17 @@ def export_project(
     source, path, problem = linked_problem(request, source_id)
     require_recipe(problem)
     record = project_record(problem)
-    data = load_source(source)
+    data, data_key = load_keyed(source)
+
+    # 学習に使う列に数値でない列が残れば, 学習が失敗するので書き出さない
+    # (前処理と書き出しのタブの注意と同じ判定. 前処理の失敗は書き出しの
+    # 誤りで返す). 作るは骨組みが数でない列を種類の列として受けるので
+    # 確かめない
+    names = None if is_generate(problem) else text_features(
+        source, body.recipe, (data, data_key)
+    )
+    if names:
+        raise HTTPException(422, text_refusal(names))
     try:
         with EXPORT_LOCK, pinned_export(record) as (target, parent):
             state = opened_state(parent)

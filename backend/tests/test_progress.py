@@ -9,7 +9,7 @@ import pytest
 from fastapi.testclient import TestClient
 from ml_quest import example_problem
 
-from ml_fathom import problems
+from ml_fathom import api, problems
 from ml_fathom.app import create_app
 from ml_fathom.store import SourceStore
 
@@ -501,6 +501,148 @@ def test_next_other_problem(client: TestClient, tmp_path: Path) -> None:
     assert progress(client)["next"]["path"] == f"/sources/{newest}?tab=recipe"
 
 
+def test_next_text_columns(client: TestClient, tmp_path: Path) -> None:
+    """
+    学習に使う列に数値でない列が残る間は, 状態を変えずに次の 1 手を学習
+    できる形にする手順を作る案内にすることを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    project = tmp_path / "proj"
+    project.mkdir()
+    dataset = project / "data" / "dataset"
+    path = save(tmp_path, project, dataset)
+    file = path / "problem.yaml"
+    store = SourceStore(tmp_path / "home")
+
+    # 問題から始めたレシピは store と item (文字) を学習に使う列に残す
+    response = client.post("/api/problems/start", json={"path": str(file)})
+    assert response.status_code == 201, response.text
+    source = response.json()["source"]["id"]
+    body = progress(client)
+    assert body["state"] == "none"
+    assert body["next"] == {
+        "label": "学習できる形にする手順を作る",
+        "detail": "store などの数値でない列を, 学習できる形にして保存します",
+        "path": f"/sources/{source}?tab=recipe",
+    }
+
+    # 前と後の様子の注意と同じ判定 (注意に出る列と同じ)
+    recipe = store.read_recipe(source)
+    assert recipe is not None
+    preview = client.post(
+        f"/api/sources/{source}/preview",
+        json={"recipe": recipe, "upto": len(recipe["steps"])},
+    )
+    assert preview.status_code == 200, preview.text
+    noted = [note.split(" ")[0] for note in preview.json()["notes"]
+             if "数値ではありません" in note]
+    assert noted == ["store", "item"]
+    assert preview.json()["text_columns"] == ["store", "item"]
+
+    # 書き出しも同じ判定で断り, 段階は none のまま案内を続ける
+    refused = client.post(
+        f"/api/sources/{source}/export_project", json={"recipe": recipe}
+    )
+    assert refused.status_code == 422
+    assert "数値でない列 (store, item)" in refused.json()["detail"]
+    assert not dataset.exists()
+    body = progress(client)
+    assert body["state"] == "none"
+    assert body["next"]["label"] == "学習できる形にする手順を作る"
+
+    # 1 つだけ残れば, その列の名前
+    steps = [*recipe["steps"], {"op": "one_hot", "columns": ["store"]}]
+    store.write_recipe(source, {**recipe, "steps": steps})
+    assert progress(client)["next"]["detail"] == (
+        "item が数値でないので, 学習できる形にして保存します"
+    )
+
+    # 符号化して残らなければ, 書き出す案内に戻る
+    steps = [*recipe["steps"],
+             {"op": "one_hot", "columns": ["store", "item"]}]
+    store.write_recipe(source, {**recipe, "steps": steps})
+    assert progress(client)["next"]["label"] == "学習のプロジェクトへ書き出す"
+
+    # 書き出した後も残れば, 状態は done のまま案内する
+    store.write_recipe(source, recipe)
+    written(dataset)
+    store.write_answer(
+        key_of(dataset), str(file),
+        ml_quest.answer_version(ml_quest.load_problem(file))
+    )
+    body = progress(client)
+    assert body["state"] == "done"
+    assert body["next"]["label"] == "学習できる形にする手順を作る"
+
+    # 前処理に失敗するレシピは案内せず, 失敗も覚える (読み直すたびに前処理
+    # しない)
+    broken = {**recipe, "steps": [{"op": "one_hot", "columns": ["無い列"]}]}
+    store.write_recipe(source, broken)
+    assert progress(client)["next"] is None
+    remembered = list(api.TEXT_CACHE.items.values())
+    assert {"names": None} in remembered
+    store.write_recipe(source, recipe)
+
+    # 中身の配列を使う種類は学習に使う列が無いので, 読まずに空
+    assert api.text_features({"kind": "image"}, recipe) == []
+
+    # 読み込んでいないデータは読まない (案内せず, 今までの次の 1 手)
+    for key in list(api.DATA_CACHE.items):
+        api.DATA_CACHE.items.pop(key)
+    for key in list(api.TEXT_CACHE.items):
+        api.TEXT_CACHE.items.pop(key)
+    assert progress(client)["next"] is None
+
+
+def test_text_unexpected_error(
+    client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    数値でない列を調べるときの想定外の誤りで, 進みの応答を落とさないこと
+    を確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+    monkeypatch: pytest.MonkeyPatch
+        前処理を差し替える
+
+    Returns
+    ----------
+    None
+    """
+    project = tmp_path / "proj"
+    project.mkdir()
+    file = save(tmp_path, project, project / "data" / "dataset")
+    response = client.post(
+        "/api/problems/start", json={"path": str(file / "problem.yaml")}
+    )
+    assert response.status_code == 201, response.text
+    for key in list(api.TEXT_CACHE.items):
+        api.TEXT_CACHE.items.pop(key)
+
+    def broken(*args: Any, **kwargs: Any) -> None:
+        raise RuntimeError("想定外")
+
+    monkeypatch.setattr(api.ml_eda, "prepare", broken)
+    body = progress(client)
+    assert body["state"] == "none"
+    assert body["next"]["label"] == "学習のプロジェクトへ書き出す"
+
+
 @pytest.mark.parametrize("name", [
     "none", "..", ".", "a/b", "../p", "a\\b", "%00", "x" * 300,
     "0123456789AB", "0123456789a", "0123456789abc",
@@ -798,3 +940,22 @@ def test_shape_errors_are_not_swallowed(
     assert client.get(
         "/api/progress", params={"problem": NAME}
     ).status_code == 500
+
+
+def test_numeric_column() -> None:
+    """
+    数値でない列の判定が, category 型を中の値の型で決めることを確かめる
+    関数
+
+    Parameters
+    ----------
+    None
+
+    Returns
+    ----------
+    None
+    """
+    assert api.numeric_column(pd.Series([1, 2], dtype="category"))
+    assert not api.numeric_column(pd.Series(["a", "b"], dtype="category"))
+    assert api.numeric_column(pd.Series([1.0, 2.0]))
+    assert not api.numeric_column(pd.Series(["a", "b"]))
