@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AlertTriangle, ClipboardList, FolderSearch, Plus, Sparkles, Trash2 } from 'lucide-react'
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { Link } from 'react-router'
 
 import { useApi } from '../../api/client'
 import type { ProblemStarted, Source } from '../../api/types'
@@ -10,6 +10,7 @@ import { Button, Card, EmptyState, ErrorBox, PageHeader, Spinner } from '../../c
 import { KIND_LABELS } from '../../lib/format'
 import { belongsToProject, problemIdOf, isStageKey, STAGE_NAMES, useStage } from '../../lib/stage'
 import { AddSourceDialog } from './AddSourceDialog'
+import { useOpenAdded } from './useOpenAdded'
 import { useStartFromProblem } from './useStartFromProblem'
 
 /**
@@ -21,7 +22,7 @@ function ProjectProblem({
   onAdded,
 }: {
   project: string
-  onAdded: (source: Source, tab?: ProblemStarted['tab']) => void
+  onAdded: (source: Source, tab?: ProblemStarted['tab']) => Promise<void>
 }) {
   const api = useApi()
   const problems = useQuery({ queryKey: ['problems'], queryFn: api.problems })
@@ -95,7 +96,6 @@ export function SourcesPage() {
   const api = useApi()
   const sources = useQuery({ queryKey: ['sources'], queryFn: api.listSources })
   const [adding, setAdding] = useState<'data' | 'problem' | null>(null)
-  const navigate = useNavigate()
   const queryClient = useQueryClient()
   const { project, onProgressChange } = useStage()
   // 殻で問題の設定を選んでいれば, そこから始めたデータに絞る (外すと全てを出す). 外したのは
@@ -106,12 +106,9 @@ export function SourcesPage() {
   const shown = filtered
     ? sources.data?.filter((source) => belongsToProject(source, project))
     : sources.data
-  // 登録したら一覧を読み直して, そのデータの画面 (開くタブがあればそのタブ) へ
-  const added = (source: Source, tab?: ProblemStarted['tab']) => {
-    void queryClient.invalidateQueries({ queryKey: ['sources'] })
-    setAdding(null)
-    void navigate(`/sources/${source.id}${tab ? `?tab=${tab}` : ''}`)
-  }
+  // 登録したら一覧を読み直してから, そのデータの画面へ (読み直す間は対話を開いたままにし,
+  // 登録のボタンを読み込み中のままにする)
+  const added = useOpenAdded(() => setAdding(null))
   // 途中で失敗しても登録できた分を一覧に出すため, 成否によらず読み直す
   const samples = useMutation({
     mutationFn: api.addSamples,

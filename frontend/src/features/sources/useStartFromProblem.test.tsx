@@ -14,7 +14,7 @@ afterEach(() => {
 })
 
 /** 殻の下で hook を動かす (殻への知らせを受け取る) */
-function renderStart(onProgressChange: () => void, onAdded: () => void) {
+function renderStart(onProgressChange: () => void, onAdded: () => Promise<void>) {
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={new QueryClient()}>
       <MemoryRouter>
@@ -38,7 +38,7 @@ test('始められたら onProgressChange を呼び, 失敗したら呼ばない
     .mockRejectedValueOnce(new Error('始められません'))
     .mockResolvedValue(started)
   const onProgressChange = vi.fn()
-  const onAdded = vi.fn()
+  const onAdded = vi.fn(() => Promise.resolve())
   const { result } = renderStart(onProgressChange, onAdded)
   act(() => result.current.mutate('/work/problem/problem.yaml'))
   await waitFor(() => expect(result.current.isError).toBe(true))
@@ -47,4 +47,22 @@ test('始められたら onProgressChange を呼び, 失敗したら呼ばない
   await waitFor(() => expect(onProgressChange).toHaveBeenCalledTimes(1))
   expect(start).toHaveBeenCalledTimes(2)
   expect(onAdded).toHaveBeenCalledWith(started.source, null)
+})
+
+test('データの画面へ移るまで (onAdded が解けるまで) isPending のままにする', async () => {
+  vi.spyOn(api, 'startFromProblem').mockResolvedValue({
+    source: { id: 's1' } as Source,
+    problem: '/work/problem/problem.yaml',
+    form: null,
+    notes: [],
+    tab: null,
+  })
+  let opened!: () => void
+  const onAdded = vi.fn(() => new Promise<void>((resolve) => (opened = resolve)))
+  const { result } = renderStart(() => {}, onAdded)
+  act(() => result.current.mutate('/work/problem/problem.yaml'))
+  await waitFor(() => expect(onAdded).toHaveBeenCalledTimes(1))
+  expect(result.current.isPending).toBe(true)
+  act(() => opened())
+  await waitFor(() => expect(result.current.isSuccess).toBe(true))
 })
