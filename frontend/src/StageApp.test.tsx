@@ -70,18 +70,27 @@ const LISTING: Listing = { path: '/home/user', parent: null, home: '/home/user',
 /** API の頭 `/api/data` の下だけに答える fetch (他の場所を呼べば 404) */
 /** 始めた場所を差し替えると, 置き場の外の写しから始めた形になる */
 function stubApi(startedAt?: string, progress?: StageProgress) {
+  // 始めた問題の設定の識別子 (null はまだ始めていない)
+  let started: string | null = null
   const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input)
     const method = init?.method ?? 'GET'
     if (!url.startsWith('/api/data/')) return new Response(null, { status: 404 })
     const path = url.slice('/api/data'.length)
-    if (path === '/sources' && method === 'GET') return Response.json(SOURCES)
+    // 始めた後の一覧は, 始めたデータを頭に持つ (新しい順). 読み直しは少し遅らせて返す
+    // (読み直しを待たずに移ると, 移った先が古い一覧を見るように)
+    if (path === '/sources' && method === 'GET') {
+      if (started === null) return Response.json(SOURCES)
+      await new Promise((resolve) => setTimeout(resolve, 20))
+      return Response.json([sourceOf('new', '始めたデータ', started), ...SOURCES])
+    }
     if (path === '/problems' && method === 'GET') return Response.json(PROBLEMS)
     if (path.startsWith('/progress') && progress) return Response.json(progress)
     if (path.startsWith('/browse')) return Response.json(LISTING)
     if (path === '/problems/start' && method === 'POST') {
       const { path: problem } = JSON.parse(String(init?.body)) as { path: string }
       const id = problem.split('/').at(-2) ?? ''
+      started = id
       return Response.json(
         {
           source: { ...sourceOf('new', '始めたデータ', id) },
@@ -325,6 +334,22 @@ describe('StageApp', () => {
     )
     await waitFor(() => expect(window.location.pathname).toBe('/data/sources/new'))
     expect(onProjectChange).not.toHaveBeenCalled()
+  })
+
+  it('殻で選んだ問題の欄から始めると, 一覧を読み直してから開き「データを開けません」を出さない', async () => {
+    stubApi()
+    // 移った先が一度でも開けないと出したかを見る
+    const headings: string[] = []
+    const observer = new MutationObserver(() => {
+      document.querySelectorAll('h1').forEach((heading) => headings.push(heading.textContent))
+    })
+    observer.observe(document.body, { childList: true, subtree: true, characterData: true })
+    renderStage({ project: 'aaaaaaaaaaaa' })
+    fireEvent.click(await screen.findByRole('button', { name: 'この問題から始める' }))
+    await waitFor(() => expect(window.location.pathname).toBe('/data/sources/new'))
+    expect(await screen.findByRole('heading', { level: 1, name: '始めたデータ' })).toBeVisible()
+    observer.disconnect()
+    expect(headings).not.toContain('データを開けません')
   })
 
   it('殻が project を替えると, データの一覧へ移る', async () => {
