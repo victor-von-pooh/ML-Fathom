@@ -150,6 +150,32 @@ def written(dataset: Path) -> None:
     (dataset / "dataset.yaml").write_text("version: 1\n", encoding="utf-8")
 
 
+def started(store: SourceStore, file: Path) -> str:
+    """
+    問題から始めたデータを登録する関数 (問題から始めたときと同じ欄)
+
+    Parameters
+    ----------
+    store: SourceStore
+        登録したデータの置き場
+    file: Path
+        problem.yaml
+
+    Returns
+    ----------
+    source_id: str
+        登録したデータの ID
+    """
+    source = store.add(file.parent, "見本", "csv", "table", {})
+    created = ml_quest.load_problem(file)["created_at"]
+    store.update(source["id"], {
+        "problem": str(file), "problem_created": str(created),
+    })
+    source_id = str(source["id"])
+
+    return source_id
+
+
 def progress(client: TestClient, name: str = NAME) -> dict[str, Any]:
     """
     GET /progress を呼び, 200 の本文を返す関数
@@ -164,12 +190,14 @@ def progress(client: TestClient, name: str = NAME) -> dict[str, Any]:
     Returns
     ----------
     body: dict[str, Any]
-        state, summary, back
+        state, summary, back, next
     """
     response = client.get("/api/progress", params={"problem": name})
     assert response.status_code == 200, response.text
     body: dict[str, Any] = response.json()
-    assert set(body) == {"state", "summary", "back"}
+    assert set(body) == {"state", "summary", "back", "next"}
+    step = body["next"]
+    assert step is None or set(step) == {"label", "detail", "path"}
 
     return body
 
@@ -195,6 +223,7 @@ def test_skip(client: TestClient, tmp_path: Path) -> None:
     ml_quest.save_problem(problem, place(tmp_path))
     body = progress(client)
     assert body["state"] == "skip" and body["back"] is None
+    assert body["next"] is None
     assert "要りません" in body["summary"]
 
 
@@ -221,6 +250,7 @@ def test_blocked(client: TestClient, tmp_path: Path) -> None:
     save(tmp_path, project, project / "data", data=False)
     body = progress(client)
     assert body["state"] == "blocked" and body["back"] == "problem"
+    assert body["next"] is None
     assert "データが入っていません" in body["summary"]
 
     # 記録が無い, 場所だけで書き出し先が無い
@@ -267,22 +297,32 @@ def test_none_done_stale(client: TestClient, tmp_path: Path) -> None:
     file = path / "problem.yaml"
     store = SourceStore(tmp_path / "home")
 
-    # まだ無い
+    # まだ無い (始めていないので段階の頭の「この問題から始める」)
     body = progress(client)
     assert body["state"] == "none" and body["back"] is None
     assert "まだ書き出していません" in body["summary"]
+    assert body["next"]["label"] == "この問題から始める"
+    assert body["next"]["path"] is None
 
-    # データセットでない物があれば空ける文
+    # 始めたデータがあれば, その前処理と書き出しのタブ
+    source = started(store, file)
+    body = progress(client)
+    assert body["next"]["label"] == "学習のプロジェクトへ書き出す"
+    assert body["next"]["path"] == f"/sources/{source}?tab=recipe"
+
+    # データセットでない物があれば空ける文 (画面の外の操作なので次の手は無い)
     dataset.parent.mkdir()
     dataset.write_text("x", encoding="utf-8")
     body = progress(client)
     assert body["state"] == "none" and "空けて" in body["summary"]
+    assert body["next"] is None
     dataset.unlink()
 
     # 印が無い (古い置き場) は done で新しさが分からない
     written(dataset)
     body = progress(client)
     assert body["state"] == "done" and body["back"] is None
+    assert body["next"] is None
     assert "分かりません" in body["summary"]
 
     # 今の版と同じ
@@ -299,6 +339,14 @@ def test_none_done_stale(client: TestClient, tmp_path: Path) -> None:
     body = progress(client)
     assert body["state"] == "stale" and body["back"] == "problem"
     assert "書き出し直して" in body["summary"]
+    assert body["next"]["label"] == "学習のプロジェクトへ書き出し直す"
+    assert body["next"]["path"] == f"/sources/{source}?tab=recipe"
+
+    # 始めたデータが無ければ始め直す
+    store.remove(source)
+    body = progress(client)
+    assert body["next"]["label"] == "この問題から始める"
+    assert body["next"]["path"] is None
 
     # 名前だけを変えても古くならない
     problem = ml_quest.load_problem(file)
@@ -376,6 +424,10 @@ def test_single_file(client: TestClient, tmp_path: Path) -> None:
     ml_quest.save_problem(problem, path)
     body = progress(client)
     assert body["state"] == "none" and "ファイル" in body["summary"]
+    assert body["next"]["path"] is None
+    source = started(SourceStore(tmp_path / "home"), path / "problem.yaml")
+    body = progress(client)
+    assert body["next"]["path"] == f"/sources/{source}?tab=export"
     target.parent.mkdir()
     target.mkdir()
     assert progress(client)["state"] == "none"
@@ -390,6 +442,46 @@ def test_single_file(client: TestClient, tmp_path: Path) -> None:
     )
     body = progress(client)
     assert body["state"] == "stale" and body["back"] == "problem"
+    assert body["next"]["label"] == "学習のプロジェクトへ書き出し直す"
+    assert body["next"]["path"] == f"/sources/{source}?tab=export"
+
+
+def test_next_other_problem(client: TestClient, tmp_path: Path) -> None:
+    """
+    別の問題から始めたデータと, 別の問題に替わった後のデータを次の手の
+    行き先にしないことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    project = tmp_path / "proj"
+    project.mkdir()
+    path = save(tmp_path, project, project / "data")
+    other = save(tmp_path, project, project / "other", name="ba9876543210")
+    store = SourceStore(tmp_path / "home")
+
+    # 別の問題から始めた
+    started(store, other / "problem.yaml")
+    assert progress(client)["next"]["path"] is None
+
+    # 同じ場所でも, 始めたときと別の問題に替わった
+    mine = started(store, path / "problem.yaml")
+    store.update(mine, {"problem_created": "2000-01-01T00:00:00"})
+    assert progress(client)["next"]["path"] is None
+
+    # 幾つかあれば最も新しく登録した物
+    first = started(store, path / "problem.yaml")
+    newest = started(store, path / "problem.yaml")
+    assert first != newest
+    assert progress(client)["next"]["path"] == f"/sources/{newest}?tab=recipe"
 
 
 @pytest.mark.parametrize("name", [

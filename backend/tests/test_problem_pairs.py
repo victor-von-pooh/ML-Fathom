@@ -3,6 +3,7 @@ import hashlib
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlencode
 
 import ml_eda
 import ml_quest
@@ -368,6 +369,62 @@ def test_stale_after_answer_change(client: TestClient, tmp_path: Path) -> None:
     assert client.post(f"{url}/export", json=body).status_code == 200
     fresh = client.get(url, params={"path": str(path)}).json()["project"]
     assert fresh["stale"] is False and fresh["stale_summary"] is None
+
+
+def test_progress_next(client: TestClient, tmp_path: Path) -> None:
+    """
+    進みの次の手が, 始めたときと同じファイルの組の書き出しの画面を指し,
+    答えを替えると書き出し直す文になることを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # 進みは 12 桁の 16 進の識別子の場所だけを読む
+    named = write_kind_problem(tmp_path, "mask")
+    path = named.parent / "0123456789ab"
+    named.rename(path)
+    file = path / "problem.yaml"
+    query = urlencode({"form": "image_masks", "problem": str(file.resolve())})
+    started = client.post("/api/problems/start", json={"path": str(file)})
+    assert started.json()["problem"] == str(file.resolve())
+
+    def progress() -> dict[str, Any]:
+        response = client.get(
+            "/api/progress", params={"problem": "0123456789ab"}
+        )
+        assert response.status_code == 200, response.text
+        body: dict[str, Any] = response.json()
+        return body
+
+    body = progress()
+    assert body["state"] == "none"
+    assert body["next"] == {
+        "label": "学習のプロジェクトへ書き出す",
+        "detail": "学習の段階が読むデータをまだ書き出していません",
+        "path": f"/datasets/export?{query}",
+    }
+
+    # 書き出すと次の手は無く, 答えを替えると書き出し直す
+    url = "/api/problems/pairs"
+    body = export_body(path, client.get(url, params={"path": str(path)}).json())
+    assert client.post(f"{url}/export", json=body).status_code == 200
+    assert progress()["next"] is None
+    problem = ml_quest.answer(
+        ml_quest.load_problem(file), "ml.parts.0.baseline", "別のやり方"
+    )
+    ml_quest.save_problem(problem, path)
+    body = progress()
+    assert body["state"] == "stale"
+    assert body["next"]["label"] == "学習のプロジェクトへ書き出し直す"
+    assert body["next"]["path"] == f"/datasets/export?{query}"
 
 
 def test_export_follow_links(client: TestClient, tmp_path: Path) -> None:

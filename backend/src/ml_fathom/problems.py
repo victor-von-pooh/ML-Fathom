@@ -6,6 +6,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Literal, Optional
+from urllib.parse import urlencode
 
 import ml_eda
 import ml_quest
@@ -2282,17 +2283,17 @@ def progress_of(
     Returns
     ----------
     progress: dict[str, Any]
-        state, summary, back
+        state, summary, back, next (次の 1 手. 無ければ None)
     """
     # 要らない問題を先に採る (前提が足りなくても進める物が無いため)
     if ml_quest.stage_needs(problem)["data"]["needed"] is False:
         return {
-            "state": "skip", "back": None,
+            "state": "skip", "back": None, "next": None,
             "summary": "この問題ではデータの分析の段階は要りません",
         }
     if has_no_data(problem):
         return {
-            "state": "blocked", "back": "problem",
+            "state": "blocked", "back": "problem", "next": None,
             "summary": "データが入っていません (問題の設定の段階の"
             "「手元のデータはどこにありますか」で入れてください)",
         }
@@ -2301,14 +2302,16 @@ def progress_of(
     place = project_place(record, single=single)
     state = place["state"]
     if state is None:
-        return {"state": "blocked", "back": "problem",
+        return {"state": "blocked", "back": "problem", "next": None,
                 "summary": place["reason"]}
     thing = "ファイル" if single else "データセット"
     if state == "missing":
         return {"state": "none", "back": None,
+                "next": progress_next(request, problem, path, again=False),
                 "summary": f"{thing}をまだ書き出していません"}
     if state == "occupied":
-        return {"state": "none", "back": None,
+        # 書き出し先を空けるのは画面の外の操作
+        return {"state": "none", "back": None, "next": None,
                 "summary": f"書き出し先 {place['dataset']} が{thing}でない"
                 "ので, 空けてから書き出してください"}
 
@@ -2319,17 +2322,127 @@ def progress_of(
         answer = "unknown"
     if answer == "unknown":
         return {
-            "state": "done", "back": None,
+            "state": "done", "back": None, "next": None,
             "summary": f"{thing}を書き出しています (いつの問題の答えで書き"
             "出したかは分かりません)",
         }
     if answer == "stale":
         return {"state": "stale", "back": "problem",
+                "next": progress_next(request, problem, path, again=True),
                 "summary": stale_summary(thing)}
-    progress = {"state": "done", "back": None,
+    progress = {"state": "done", "back": None, "next": None,
                 "summary": f"{thing}を書き出しています"}
 
     return progress
+
+
+def started_source(
+    request: Request, problem: dict[str, Any], path: Path
+) -> Optional[dict[str, Any]]:
+    """
+    この問題から始めた登録したデータのうち, 最も新しく登録した物を返す
+    関数
+
+    Parameters
+    ----------
+    request: Request
+        リクエスト
+    problem: dict[str, Any]
+        問題の設定
+    path: Path
+        problem.yaml の場所
+
+    Returns
+    ----------
+    source: Optional[dict[str, Any]]
+        始めた問題の場所と始めたときの created_at が同じデータ (登録は
+        先頭に加えるので最初の物). 無ければ None
+
+    Raises
+    ----------
+    OSError
+        置き場の場所を解決できない
+    """
+    # 別の問題に替わったデータは指さない
+    here = path.resolve()
+    created = str(problem.get("created_at"))
+    for source in get_store(request).read():
+        text = source.get("problem")
+        if not isinstance(text, str) or Path(text).resolve() != here:
+            continue
+        if source.get("problem_created") in (None, created):
+            return source
+
+    return None
+
+
+def progress_next(
+    request: Request, problem: dict[str, Any], path: Path, again: bool
+) -> dict[str, Any]:
+    """
+    書き出していないか古いときの, 次の 1 手 (殻の「次の 1 手」) を返す
+    関数
+
+    Parameters
+    ----------
+    request: Request
+        リクエスト
+    problem: dict[str, Any]
+        問題の設定
+    path: Path
+        problem.yaml の場所
+    again: bool
+        書き出し直すか (stale)
+
+    Returns
+    ----------
+    next: dict[str, Any]
+        label (ボタンの文), detail (理由の 1 行), path (段階の頭からの
+        行き先. 頭なら None)
+
+    Raises
+    ----------
+    OSError
+        置き場の場所を解決できない
+    """
+    # 書き出す所が開ける物なら, そこを指す
+    label = (
+        "学習のプロジェクトへ書き出し直す" if again
+        else "学習のプロジェクトへ書き出す"
+    )
+    detail = (
+        "書き出した後に問題の答えが変わりました" if again
+        else "学習の段階が読むデータをまだ書き出していません"
+    )
+    if is_items_part(problem):
+        # ファイルの組はデータを登録せず, 始めたときと同じ書き出しの画面
+        try:
+            form = PAIR_FORMS[pairs_draft(problem)["export"]["function"]]
+        except (HTTPException, *SHAPE_ERRORS):
+            form = None
+        if form is not None:
+            query = urlencode({"form": form, "problem": str(path.resolve())})
+            return {"label": label, "detail": detail,
+                    "path": f"/datasets/export?{query}"}
+    else:
+        source = started_source(request, problem, path)
+        if source is not None:
+            tab = (
+                "export" if is_rank(problem)
+                else "groups" if is_group(problem) else "recipe"
+            )
+            return {"label": label, "detail": detail,
+                    "path": f"/sources/{source['id']}?tab={tab}"}
+    start = {
+        "label": "この問題から始める",
+        "detail": (
+            "答えが変わりました. 始め直して書き出してください" if again
+            else "問題のデータを登録して, 分析と前処理を始めます"
+        ),
+        "path": None,
+    }
+
+    return start
 
 
 def stale_summary(thing: str) -> str:
@@ -2468,7 +2581,8 @@ def get_progress(request: Request, problem: str) -> dict[str, Any]:
     ----------
     progress: dict[str, Any]
         state (skip, blocked, stale, done, none), summary (短い文), back
-        (blocked と stale では問題の設定の段階の鍵 problem. 他は None)
+        (blocked と stale では問題の設定の段階の鍵 problem. 他は None),
+        next (none と stale での次の 1 手. 他は None)
 
     Raises
     ----------
