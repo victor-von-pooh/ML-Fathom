@@ -54,6 +54,18 @@ export interface StageProgress {
   summary: string
   /** 戻る段階の鍵 (blocked と stale では problem. 他は null) */
   back: string | null
+  /** 次の 1 手 (殻の「次の 1 手」. none と stale のほかは null) */
+  next?: StageNext | null
+}
+
+/** 段階の中で利用者が次に押す物 (殻へ渡す. 画面では使わない) */
+export interface StageNext {
+  /** 押すボタンの文 */
+  label: string
+  /** 理由の 1 行 */
+  detail: string
+  /** 段階の経路の頭からの行き先 (`/` から始める). 段階の頭なら null */
+  path: string | null
 }
 
 /** 始めた問題の設定のプロジェクトの書き出し先と, その場所の様子 */
