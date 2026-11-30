@@ -355,7 +355,7 @@ def test_none_done_stale(client: TestClient, tmp_path: Path) -> None:
     body = progress(client)
     assert body["state"] == "stale" and body["back"] == "problem"
     assert "書き出し直して" in body["summary"]
-    assert body["next"]["label"] == "学習のプロジェクトへ書き出し直す"
+    assert body["next"]["label"] == "学習のプロジェクトへ書き出す"
     assert body["next"]["path"] == f"/sources/{source}?tab=recipe"
     assert "書き出し直します" in body["next"]["detail"]
 
@@ -459,7 +459,7 @@ def test_single_file(client: TestClient, tmp_path: Path) -> None:
     )
     body = progress(client)
     assert body["state"] == "stale" and body["back"] == "problem"
-    assert body["next"]["label"] == "学習のプロジェクトへ書き出し直す"
+    assert body["next"]["label"] == "学習のプロジェクトへ書き出す"
     assert body["next"]["path"] == f"/sources/{source}?tab=export"
 
 

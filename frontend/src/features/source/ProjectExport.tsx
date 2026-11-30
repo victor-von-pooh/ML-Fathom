@@ -27,6 +27,7 @@ export function ProjectExport({
   emptyItemsReason,
   textColumns = [],
   onMakeTrainable,
+  makingTrainable = false,
 }: {
   sourceId: string
   recipe: Recipe
@@ -39,6 +40,8 @@ export function ProjectExport({
   textColumns?: string[]
   /** 学習できる形にする手順を作って保存する (作れないときは渡さない) */
   onMakeTrainable?: () => void
+  /** 学習できる形にする手順を保存している間 (二度押ししないように押せなくする) */
+  makingTrainable?: boolean
 }) {
   const api = useApi()
   const queryClient = useQueryClient()
@@ -165,7 +168,7 @@ export function ProjectExport({
             (学習・評価の段階の学習が失敗するため). 学習できる形にしてから書き出してください.
           </p>
           {onMakeTrainable && (
-            <Button icon={Wand2} onClick={onMakeTrainable}>
+            <Button icon={Wand2} disabled={makingTrainable} onClick={onMakeTrainable}>
               学習できる形にする手順を作る
             </Button>
           )}

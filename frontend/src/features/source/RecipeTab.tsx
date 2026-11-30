@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import clsx from 'clsx'
 import { ArrowDown, ArrowUp, Plus, Save, Sparkles, Trash2, Upload, Wand2 } from 'lucide-react'
-import { type ReactNode, useEffect, useMemo, useState } from 'react'
+import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 
 import { useRecipeDraft } from '../../lib/drafts'
 import { useDebounced } from '../../lib/useDebounced'
@@ -424,6 +424,11 @@ export function RecipeTab({
         : null,
     [base, target, guessed, draft],
   )
+  // 保存の応答が届いたときの今のレシピ (保存の間に編集した下書きを消さないため)
+  const latest = useRef(recipe)
+  useEffect(() => {
+    latest.current = recipe
+  }, [recipe])
   const [selected, setSelected] = useState<number | null>(null)
   const [adding, setAdding] = useState('')
   const [name, setName] = useState(defaultDatasetName(sourceName, sourcePath))
@@ -459,9 +464,10 @@ export function RecipeTab({
   // 書き出しの欄の「学習できる形にする手順を作る」は, 作った手順のレシピを渡して保存まで済ませる
   const save = useMutation({
     mutationFn: (next: Recipe) => api.saveRecipe(sourceId, next),
-    onSuccess: (data) => {
+    onSuccess: (data, sent) => {
       queryClient.setQueryData(['recipe', sourceId], data)
-      setDraft(null)
+      // 保存の間に編集した下書きは残す (送った物と同じときだけ編集中の印を外す)
+      if (JSON.stringify(latest.current) === JSON.stringify(sent)) setDraft(null)
       onProgressChange()
     },
   })
@@ -636,24 +642,28 @@ export function RecipeTab({
       profile.timeseries?.interval_seconds ?? null,
       recipe.task,
     )
-    if (
-      recipe.steps.length === 0 ||
-      window.confirm('今の手順を, 列の型から作った手順に置き換えますか')
-    ) {
-      setSelected(null)
-      setSteps(made)
-      if (persist) save.mutate({ ...recipe, steps: made })
-    }
+    // 保存まで進むときは, 保存することと保存していない変更も一緒に保存することを確かめる
+    // (手順が空でも, 保存していない変更があれば確かめる)
+    const message = !persist
+      ? recipe.steps.length > 0 && '今の手順を, 列の型から作った手順に置き換えますか'
+      : dirty
+        ? '列の型から作った手順に置き換えて, 保存していない変更と一緒に保存しますか'
+        : recipe.steps.length > 0 && '今の手順を, 列の型から作った手順に置き換えて保存しますか'
+    if (message && !window.confirm(message)) return
+    setSelected(null)
+    setSteps(made)
+    if (persist) save.mutate({ ...recipe, steps: made })
   }
   // 学習に使う列に残る数値でない列 (今のレシピの全ての手順の後の様子が届いたときだけ見る.
   // 前と後の様子の注意「… は数値ではありません」と同じ判定で, 残る間は書き出しを押せない)
-  const textColumns =
+  const previewed =
     result &&
     !preview.isPlaceholderData &&
     pending.upto === recipe.steps.length &&
     JSON.stringify(pending.recipe) === JSON.stringify(recipe)
-      ? (result.text_columns ?? [])
-      : []
+  const textColumns = previewed ? (result.text_columns ?? []) : []
+  // 下書きが学習できる形 (数値でない列が残らない) で, 保存すれば進みの「次の 1 手」が進む
+  const trainableDraft = checking && dirty && Boolean(previewed) && textColumns.length === 0
   return (
     <div className="grid gap-4 xl:grid-cols-[minmax(0,34rem)_minmax(0,1fr)]">
       <div className="min-w-0 space-y-4">
@@ -1163,7 +1173,13 @@ export function RecipeTab({
                 className={clsx(media && 'hidden')}
                 disabled={!canMakeTrainable}
                 aria-describedby={
-                  stale ? 'recipe-stale-help' : upliftWait ? 'recipe-uplift-help' : undefined
+                  stale
+                    ? 'recipe-stale-help'
+                    : upliftWait
+                      ? 'recipe-uplift-help'
+                      : checking
+                        ? 'recipe-draft-help'
+                        : undefined
                 }
                 onClick={() => makeTrainable(false)}
                 title="文や ID の列を落とし, カテゴリを符号化し, 欠損を埋め, 標準化する手順を列の型から作ります (時系列は過去の値の列も足します)"
@@ -1197,6 +1213,12 @@ export function RecipeTab({
               </p>
             )}
           </div>
+          {checking && !media && (
+            <p id="recipe-draft-help" className="mb-2 text-xs text-ink-2">
+              「列の型から手順を作る (下書き)」で作った手順は下書きです.
+              「レシピを保存」で保存すると次へ進みます
+            </p>
+          )}
           <ol className="space-y-2">
             {recipe.steps.map((step, index) => (
               <StepEditor
@@ -1507,6 +1529,7 @@ export function RecipeTab({
                 保存していない変更があります (タブを移っても, 読み込み直しても残ります)
               </span>
             )}
+            {trainableDraft && <span className="text-xs text-ink-2">保存すると次へ進みます</span>}
           </div>
           {save.error && <ErrorBox error={save.error} />}
           {checking && (
@@ -1518,6 +1541,7 @@ export function RecipeTab({
                 emptyItemsReason={emptyItemsReason}
                 textColumns={textColumns}
                 onMakeTrainable={canMakeTrainable ? () => makeTrainable(true) : undefined}
+                makingTrainable={save.isPending}
                 onExported={() => {
                   // 書き出しはレシピも保存するので, 編集中の印を外す
                   setDraft(null)
