@@ -55,14 +55,14 @@ function OverviewPanel({ result }: { result: ReactionsResult }) {
           <Stat label="品物" value={columns.item} />
           <Stat label="時刻" value={columns.time} />
           <Stat label="反応の強さ" value={columns.reaction ?? '-'} />
-          <Stat label="見せただけの目印" value={columns.shown ?? '-'} />
+          <Stat label="見せただけの印" value={columns.shown ?? '-'} />
           {columns.shown && <Stat label="提示" value={columns.presentation ?? '-'} />}
           <p className="mt-2 text-xs text-ink-3">
             {columns.reaction
               ? '反応の強さが 0 より大きい行だけを反応とみなします.'
               : '反応の強さの列が無いので, 全ての行を反応とみなします.'}{' '}
             {columns.shown &&
-              '見せただけの目印が真の行は見せただけの記録 (学習の負の例) にし, 反応には数えません. '}
+              '見せただけの印が真の行は見せただけの記録 (学習の負の例) にし, 反応には数えません. '}
             他の列は読みません. 列は問題の設定の段階で答え直せます.
           </p>
         </Card>
@@ -81,7 +81,7 @@ function OverviewPanel({ result }: { result: ReactionsResult }) {
           {columns.shown && (
             <>
               <Stat
-                label="見せただけの目印が読めない"
+                label="見せただけの印が読めない"
                 value={formatNumber(dropped.unreadable_shown)}
               />
               <Stat

@@ -893,7 +893,7 @@ export function RecipeTab({
               </div>
             ))}
             {/* グループの列は group, group_time, stratified_group の分割に使い (要る), 他の分割では
-                分割をまたぐ重なりを確かめる (任意)
+                分割をまたぐ重なりを確認する (任意)
                 (分けないときは重なりが無いので出さない) */}
             {recipe.split.method !== 'none' && (
               <>

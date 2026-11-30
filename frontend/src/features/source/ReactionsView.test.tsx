@@ -203,14 +203,14 @@ test('見せただけの印の列があれば, 見せただけの記録の要約
     }),
   )
   const columns = (await screen.findByText('読んだ列 (問題の答え)')).closest('section')!
-  expect(within(columns).getByText('見せただけの目印').nextSibling).toHaveTextContent('shown_only')
+  expect(within(columns).getByText('見せただけの印').nextSibling).toHaveTextContent('shown_only')
   expect(within(columns).getByText('提示').nextSibling).toHaveTextContent('impression_id')
   expect(within(columns).getByText(/学習の負の例/)).toBeInTheDocument()
   const dropped = card('除いた行')
   expect(within(dropped).getByText('利用者, 品物, 時刻か提示の欠け').nextSibling).toHaveTextContent(
     '1',
   )
-  expect(within(dropped).getByText('見せただけの目印が読めない').nextSibling).toHaveTextContent('1')
+  expect(within(dropped).getByText('見せただけの印が読めない').nextSibling).toHaveTextContent('1')
   expect(
     within(dropped).getByText('選んだ行と同じ提示の同じ品物の見せただけの行').nextSibling,
   ).toHaveTextContent('1')
@@ -229,7 +229,7 @@ test('見せただけの印の列があれば, 見せただけの記録の要約
 test('見せただけの印の列が無ければ, 見せただけの記録と内訳を出さない', async () => {
   renderView(summaryOf())
   const dropped = (await screen.findByText('除いた行', { selector: 'h2' })).closest('section')!
-  expect(within(dropped).queryByText('見せただけの目印が読めない')).not.toBeInTheDocument()
+  expect(within(dropped).queryByText('見せただけの印が読めない')).not.toBeInTheDocument()
   expect(screen.queryByText('見せただけの記録', { selector: 'h2' })).not.toBeInTheDocument()
   expect(screen.queryByText('提示')).not.toBeInTheDocument()
 })
