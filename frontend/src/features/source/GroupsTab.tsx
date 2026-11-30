@@ -358,7 +358,7 @@ function ProjectExportCard({
     <Card title="学習のプロジェクトへ書き出す">
       <p className="text-sm text-ink-2">
         表を前処理せず, ファイル 1 つのまま, 問題に記録した学習のプロジェクトの骨組みが読む場所
-        (config の data.dataset) に写します. 骨組みは問題の読み方で表を読み,
+        (config の data.dataset) にコピーします. 骨組みは問題の読み方で表を読み,
         答えた群を作る列と行を見分ける列だけを使い, 学習用と検証用に分けます.
         学習のプロジェクトへ渡すのはこの書き出しです (下の「群分けの表を分析用に書き出す」は
         分析用の書き出しで, 骨組みは読みません).
@@ -370,7 +370,7 @@ function ProjectExportCard({
       )}
       {place.state === 'file' && (
         <p className="text-xs text-ink-3">
-          前に置いたファイルがあります (書き出すと, 確かめてから上書きします)
+          前に置いたファイルがあります (書き出すと, 確認してから上書きします)
         </p>
       )}
       {place.reason && <p className="mt-1 text-xs text-warning-text">{place.reason}</p>}
@@ -399,7 +399,7 @@ function ProjectExportCard({
           `${
             done.copied
               ? `学習のプロジェクトへ書き出しました: ${done.path}`
-              : `書き出し先は登録した表そのものなので, 写さずにそのまま使います: ${done.path}`
+              : `書き出し先は登録した表そのものなので, コピーせずにそのまま使います: ${done.path}`
           } (${formatNumber(done.rows)} 行. 骨組みが群を作る列 ${done.columns.join(', ')}${
             done.id ? `, 行を見分ける列 ${done.id}` : ''
           })`}
@@ -578,7 +578,7 @@ function ExportCard({
         <ErrorBox error={exporter.error}>
           {String(exporter.error).includes('既にあります') && (
             <p className="mt-1 text-xs">
-              上書きする場合は「同じ名前があれば上書きする」に印を付けてください.
+              上書きする場合は「同じ名前があれば上書きする」にチェックを入れてください.
             </p>
           )}
         </ErrorBox>
@@ -596,7 +596,7 @@ function ExportCard({
               ))}
             </ul>
           )}
-          <p className="text-xs text-ink-3">読み直して群の要約を求める例:</p>
+          <p className="text-xs text-ink-3">読み込み直して群の要約を求める例:</p>
           <pre className="overflow-auto rounded bg-surface-2 p-2 text-xs">
             {groupUsage(done.path, exporter.variables?.k ?? k)}
           </pre>
@@ -707,7 +707,7 @@ function GroupsBody({
           ? '乱数の種は 0 以上の整数にしてください'
           : null
   // 問題の設定を読み直している間は, 古い答えの数え方で群を作らない
-  const waiting = fetching ? '問題を読み直しています' : null
+  const waiting = fetching ? '問題を読み込み直しています' : null
   const summary = grouping.data
   const differs = answers !== null && differsFromAnswers(answers, columns, k, chosenId)
   return (

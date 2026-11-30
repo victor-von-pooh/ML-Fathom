@@ -505,7 +505,7 @@ test('外を指すリンクの件は理由を出して読まず, 読み込みの
   // follow_links を true にして読み直すと, 一覧も中身も読む
   await page.getByRole('button', { name: '読み込みの設定', exact: true }).click()
   await page.getByLabel('follow_links').selectOption('true')
-  await page.getByRole('button', { name: '読み直す' }).click()
+  await page.getByRole('button', { name: '読み込み直す' }).click()
   await page.getByRole('tab', { name: '中身を見る' }).click()
   await expect(outside).toContainText('8,000 Hz', { timeout: 20_000 })
   await outside.click()
@@ -779,7 +779,7 @@ test('領域の問題から始め, 下書きのまま学習のプロジェクト
   await expect(page.getByText(/mask_project\/outputs\/dataset$/)).toBeVisible()
 
   // 中身の手順も選べ, 書き出しにかけて問題の設定に書き戻す (手順が無ければ空)
-  await expect(page.getByText('手順なし (ファイルをそのまま写す)')).toBeVisible()
+  await expect(page.getByText('手順なし (ファイルをそのままコピーする)')).toBeVisible()
   await page.getByLabel('画像に足す中身の手順').selectOption('grayscale')
   await page.getByRole('button', { name: '画像に手順を足す' }).click()
 
@@ -964,7 +964,7 @@ test('作るものが表の問題から始め, 書き戻して学習のプロジ
   await page.getByRole('button', { name: 'この問題から始める' }).click()
   await expect(page.getByRole('heading', { name: '合成の表の問題' })).toBeVisible()
   await page.getByRole('tab', { name: '前処理と書き出し' }).click()
-  const notes = page.getByRole('region', { name: '始めたときの知らせ' })
+  const notes = page.getByRole('region', { name: '始めたときのお知らせ' })
   await expect(notes.getByText(/drop_columns で落とし/)).toBeVisible({ timeout: 20_000 })
   await expect(page.getByText('問題との食い違いはありません.')).toBeVisible()
 
@@ -1253,7 +1253,7 @@ test('時間をまたぐ量の判断の問題から始め, 書き戻して学習
   await page.getByRole('button', { name: 'この問題から始める' }).click()
   await expect(page.getByRole('heading', { name: '発注の問題' })).toBeVisible()
   await page.getByRole('tab', { name: '前処理と書き出し' }).click()
-  const notes = page.getByRole('region', { name: '始めたときの知らせ' })
+  const notes = page.getByRole('region', { name: '始めたときのお知らせ' })
   await expect(notes.getByText(/one_hot で数の列にして/)).toBeVisible({ timeout: 20_000 })
   await expect(page.getByLabel('タスク')).toHaveValue('demand')
   await expect(page.getByLabel('商品の id の列')).toHaveValue('product_id')

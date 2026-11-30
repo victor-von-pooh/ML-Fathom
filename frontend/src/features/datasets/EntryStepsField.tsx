@@ -34,7 +34,7 @@ export function EntryStepsField({
   return (
     <div className="space-y-2">
       {drafts.length === 0 && (
-        <p className="text-xs text-ink-3">手順なし (ファイルをそのまま写す)</p>
+        <p className="text-xs text-ink-3">手順なし (ファイルをそのままコピーする)</p>
       )}
       <ol className="space-y-2" aria-label={`${label}の中身の手順`}>
         {drafts.map((draft, index) => {

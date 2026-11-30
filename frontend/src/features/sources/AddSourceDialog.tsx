@@ -33,7 +33,7 @@ function StoredProblems({
       {list?.error && <p className="text-xs text-critical-text">{list.error}</p>}
       {list && list.problems.length === 0 && !list.error && (
         <p className="text-xs text-ink-3">
-          置き場 (<span className="font-mono">{list.root}</span>) に問題がありません.
+          保存場所 (<span className="font-mono">{list.root}</span>) に問題がありません.
           下のファイルの選び方で選べます.
         </p>
       )}

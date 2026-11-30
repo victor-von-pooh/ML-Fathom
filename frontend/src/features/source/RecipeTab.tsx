@@ -271,7 +271,7 @@ function NamedExportFold({ fold, children }: { fold: boolean; children: ReactNod
         別の場所に名前を付けて書き出す
       </summary>
       <p className="mt-1 text-xs text-ink-3">
-        問題に記録した学習のプロジェクトではなく, 名前を付けた置き場に書き出します.
+        問題に記録した学習のプロジェクトではなく, 名前を付けた保存先に書き出します.
       </p>
       {children}
     </details>
@@ -900,7 +900,7 @@ export function RecipeTab({
                 <label htmlFor="split-column" className="text-ink-3">
                   グループの列
                   {!grouped && (
-                    <span className="block text-xs"> (任意. 分割をまたぐ重なりを確かめる)</span>
+                    <span className="block text-xs"> (任意. 分割をまたぐ重なりを確認する)</span>
                   )}
                 </label>
                 <select
@@ -1601,7 +1601,7 @@ export function RecipeTab({
               <ErrorBox error={exporter.error}>
                 {String(exporter.error).includes('既にあります') && (
                   <p className="mt-1 text-xs">
-                    上書きする場合は「同じ名前があれば上書きする」に印を付けてください.
+                    上書きする場合は「同じ名前があれば上書きする」にチェックを入れてください.
                   </p>
                 )}
               </ErrorBox>

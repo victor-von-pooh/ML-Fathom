@@ -187,7 +187,7 @@ test('同じ名前があれば置き換えの案内を添える', async () => {
   renderTab()
   fireEvent.click(screen.getByRole('button', { name: '群分けの表を分析用に書き出す' }))
   expect(await screen.findByRole('alert')).toHaveTextContent(
-    '「同じ名前があれば上書きする」に印を付けてください',
+    '「同じ名前があれば上書きする」にチェックを入れてください',
   )
 })
 
@@ -419,7 +419,7 @@ test('読み直しが失敗したら前の答えの数え方を使わず, 読み
 
   // 読み直している間は押せず, 理由を出す
   void client.invalidateQueries({ queryKey: ['group_problem', 's1'] })
-  expect(await screen.findByText('問題を読み直しています')).toBeInTheDocument()
+  expect(await screen.findByText('問題を読み込み直しています')).toBeInTheDocument()
   expect(screen.getByRole('button', { name: '群を作る' })).toBeDisabled()
 
   // 失敗すると前の答え (標本を変える) を使わず, 種を変えて数える

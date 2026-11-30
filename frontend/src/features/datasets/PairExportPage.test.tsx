@@ -77,9 +77,9 @@ test('外を指すリンクの先は既定で写さず, 印を付けた場合だ
   fireEvent.change(panel.getByLabelText('データセットの名前'), { target: { value: 'shapes' } })
 
   // 既定は印なしで, 写さないと案内し, 要求に follow_links を入れない
-  const links = panel.getByRole('checkbox', { name: '外を指すリンクの先も写す' })
+  const links = panel.getByRole('checkbox', { name: '外を指すリンクの先もコピーする' })
   expect(links).not.toBeChecked()
-  expect(panel.getByText(/先は写さず, 数と例を書き出しの注意に書きます/)).toBeInTheDocument()
+  expect(panel.getByText(/先はコピーせず, 数と例を書き出しの注意に書きます/)).toBeInTheDocument()
   fireEvent.click(panel.getByRole('button', { name: 'ファイルの組を書き出す' }))
   expect(await panel.findByText(/外を指すリンクが 1 件あり/)).toBeInTheDocument()
   expect(exporter.mock.calls[0]![0]).not.toHaveProperty('follow_links')
@@ -88,14 +88,14 @@ test('外を指すリンクの先は既定で写さず, 印を付けた場合だ
   expect(
     panel.getByText(/2 \(背景を含む領域のクラスの数: background, circle\)/),
   ).toBeInTheDocument()
-  expect(panel.getByText(/に印を付けて書き出し直してください/)).toBeInTheDocument()
+  expect(panel.getByText(/にチェックを入れて書き出し直してください/)).toBeInTheDocument()
 
   // 印を付けると前の結果を消し, follow_links: true で書き出す
   fireEvent.click(links)
   await waitFor(() =>
     expect(panel.queryByText(/外を指すリンクが 1 件あり/)).not.toBeInTheDocument(),
   )
-  expect(panel.getByText(/データセットの中に写します/)).toBeInTheDocument()
+  expect(panel.getByText(/データセットの中にコピーします/)).toBeInTheDocument()
   exporter.mockResolvedValue({ ...SKIPPED, notes: [], notices: [] })
   fireEvent.click(panel.getByRole('button', { name: 'ファイルの組を書き出す' }))
   expect(await panel.findByText('書き出しの注意はありません.')).toBeInTheDocument()
@@ -134,7 +134,7 @@ test('問題から始めた書き出しは印なしで始め, 印を書き出し
     .spyOn(api, 'exportProblemPairs')
     .mockResolvedValue({ ...SKIPPED, changes: [], conflicts: [], version: 'v2' })
   renderPage('/datasets/pairs?problem=/p/problem.yaml')
-  const links = await screen.findByRole('checkbox', { name: '外を指すリンクの先も写す' })
+  const links = await screen.findByRole('checkbox', { name: '外を指すリンクの先もコピーする' })
   expect(links).not.toBeChecked()
   fireEvent.click(links)
   fireEvent.click(screen.getByRole('button', { name: '学習のプロジェクトへ書き出す' }))
@@ -160,14 +160,14 @@ test('外を指すリンクの案内は, 注意の文の言い回しでなく注
   fireEvent.change(panel.getByLabelText('領域のフォルダ'), { target: { value: '/d/masks' } })
   fireEvent.change(panel.getByLabelText('データセットの名前'), { target: { value: 'shapes' } })
   fireEvent.click(panel.getByRole('button', { name: 'ファイルの組を書き出す' }))
-  expect(await panel.findByText(/に印を付けて書き出し直してください/)).toBeInTheDocument()
+  expect(await panel.findByText(/にチェックを入れて書き出し直してください/)).toBeInTheDocument()
 
   // 文に「外を指すリンク」の言葉があっても, 印が無ければ案内しない
   exporter.mockResolvedValue({ ...SKIPPED, notices: [] })
   fireEvent.change(panel.getByLabelText('データセットの名前'), { target: { value: 'again' } })
   fireEvent.click(panel.getByRole('button', { name: 'ファイルの組を書き出す' }))
   expect(await panel.findByText(/外を指すリンクが 1 件あり/)).toBeInTheDocument()
-  expect(panel.queryByText(/に印を付けて書き出し直してください/)).not.toBeInTheDocument()
+  expect(panel.queryByText(/にチェックを入れて書き出し直してください/)).not.toBeInTheDocument()
 })
 
 test('手で始めた書き出しの欄を埋めて画面を離れ, 戻ると欄が戻る', async () => {
@@ -181,7 +181,7 @@ test('手で始めた書き出しの欄を埋めて画面を離れ, 戻ると欄
   })
   fireEvent.change(panel.getByLabelText('検証用の割合'), { target: { value: '0.3' } })
   fireEvent.change(panel.getByLabelText('データセットの名前'), { target: { value: 'shapes' } })
-  fireEvent.click(panel.getByRole('checkbox', { name: '外を指すリンクの先も写す' }))
+  fireEvent.click(panel.getByRole('checkbox', { name: '外を指すリンクの先もコピーする' }))
   // 画面を離れる (殻で段階を移るか問題を替えると部品が外される)
   first.unmount()
 
@@ -193,7 +193,7 @@ test('手で始めた書き出しの欄を埋めて画面を離れ, 戻ると欄
   expect(panel.getByLabelText('検証用の割合')).toHaveValue('0.3')
   // 名前と外を指すリンクの印は残さない
   expect(panel.getByLabelText('データセットの名前')).toHaveValue('')
-  expect(panel.getByRole('checkbox', { name: '外を指すリンクの先も写す' })).not.toBeChecked()
+  expect(panel.getByRole('checkbox', { name: '外を指すリンクの先もコピーする' })).not.toBeChecked()
   // もう一方の組の欄には戻さない
   expect(window.localStorage.getItem('ml-fathom:pairs:capture_clouds')).toBeNull()
 })

@@ -78,7 +78,7 @@ READ_ERRORS = (OSError, ValueError, yaml.YAMLError)
 
 # 確かめた後に問題の設定が他で変わったときの断りの文
 CHANGED = (
-    "問題が他で変わりました. 確かめ直したので, 見直してからもう一度"
+    "問題が他で変わりました. 読み込み直したので, 見直してからもう一度"
     "書き戻してください"
 )
 
@@ -1557,7 +1557,7 @@ def export_problem_pairs(
             if state == "dataset" and not body.overwrite:
                 raise HTTPException(
                     409, f"{target} には既にデータセットがあります. 上書きし"
-                    "てよいかを確かめてから書き出してください"
+                    "てよいかを確認してから書き出してください"
                 )
             info = pair_call(
                 settings, parent, body.overwrite, body.follow_links
@@ -2066,7 +2066,7 @@ def changed_message(target: Path, parent: Parent) -> str:
     message = (
         f"書いている最中に {target} の途中のフォルダが別の場所に"
         f"替わりました. データセットは {place / target.name} に書き, "
-        f"今の {target} の先には書いていません. 確かめてからもう一度"
+        f"今の {target} の先には書いていません. 確認してからもう一度"
         "書き出してください"
     )
 
@@ -2229,7 +2229,7 @@ def progress_problem(
         LOGGER.warning("問題の場所を調べられません", exc_info=error)
         raise HTTPException(
             422, "問題の場所を調べられません (権限と, 循環したリンクが無い"
-            "ことを確かめてください)"
+            "ことを確認してください)"
         ) from error
     problem = read_problem(path)
 
@@ -2725,7 +2725,7 @@ def get_progress(request: Request, problem: str) -> dict[str, Any]:
         LOGGER.warning("書き出し先を調べられません", exc_info=error)
         raise HTTPException(
             422, "書き出し先を調べられません (権限と, 循環したリンクが無い"
-            "ことを確かめてください)"
+            "ことを確認してください)"
         ) from error
 
     return progress
@@ -2788,7 +2788,7 @@ def export_project(
             if state == "dataset" and not body.overwrite:
                 raise HTTPException(
                     409, f"{target} には既にデータセットがあります. 上書きし"
-                    "てよいかを確かめてから書き出してください"
+                    "てよいかを確認してから書き出してください"
                 )
             info = ml_eda.export_dataset(
                 data, body.recipe, parent.place, name=target.name,
@@ -2866,7 +2866,7 @@ def copy_to_project(
             if state == "file" and not overwrite:
                 raise HTTPException(
                     409, f"{target} には既にファイルがあります. 上書きして"
-                    "よいかを確かめてから書き出してください"
+                    "よいかを確認してから書き出してください"
                 )
             if target.suffix.lower() != data_path.suffix.lower():
                 raise HTTPException(

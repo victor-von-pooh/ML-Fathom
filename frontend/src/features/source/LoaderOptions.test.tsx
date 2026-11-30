@@ -48,7 +48,7 @@ test('follow_links を選んで真偽の値で読み直す', async () => {
   expect(field).toHaveValue('')
   expect(field).toHaveAccessibleDescription('外を指すリンクの先も読むか')
   fireEvent.change(field, { target: { value: 'true' } })
-  fireEvent.click(screen.getByRole('button', { name: '読み直す' }))
+  fireEvent.click(screen.getByRole('button', { name: '読み込み直す' }))
   await waitFor(() =>
     expect(update).toHaveBeenCalledWith('s1', { options: { follow_links: true } }),
   )
@@ -61,7 +61,7 @@ test('文字で保存した真偽の設定も選んだ形で出し, 既定に戻
   expect(screen.getByLabelText('follow_links')).toHaveValue('true')
   expect(screen.getByLabelText('digest')).toHaveValue('false')
   fireEvent.change(screen.getByLabelText('follow_links'), { target: { value: '' } })
-  fireEvent.click(screen.getByRole('button', { name: '読み直す' }))
+  fireEvent.click(screen.getByRole('button', { name: '読み込み直す' }))
   await waitFor(() => expect(update).toHaveBeenCalledWith('s1', { options: { digest: false } }))
 })
 
@@ -88,7 +88,7 @@ test('知らない文字は書いてある文字のまま選択肢に出し, 変
   expect(field).toHaveValue('maybe')
   expect(screen.getByRole('option', { name: 'maybe' })).toBeInTheDocument()
   fireEvent.change(screen.getByLabelText('digest'), { target: { value: 'false' } })
-  fireEvent.click(screen.getByRole('button', { name: '読み直す' }))
+  fireEvent.click(screen.getByRole('button', { name: '読み込み直す' }))
   await waitFor(() =>
     expect(update).toHaveBeenCalledWith('s1', {
       options: { follow_links: 'maybe', digest: false },

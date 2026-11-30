@@ -55,14 +55,14 @@ function OverviewPanel({ result }: { result: ReactionsResult }) {
           <Stat label="品物" value={columns.item} />
           <Stat label="時刻" value={columns.time} />
           <Stat label="反応の強さ" value={columns.reaction ?? '-'} />
-          <Stat label="見せただけの印" value={columns.shown ?? '-'} />
+          <Stat label="見せただけの目印" value={columns.shown ?? '-'} />
           {columns.shown && <Stat label="提示" value={columns.presentation ?? '-'} />}
           <p className="mt-2 text-xs text-ink-3">
             {columns.reaction
               ? '反応の強さが 0 より大きい行だけを反応とみなします.'
               : '反応の強さの列が無いので, 全ての行を反応とみなします.'}{' '}
             {columns.shown &&
-              '見せただけの印が真の行は見せただけの記録 (学習の負の例) にし, 反応には数えません. '}
+              '見せただけの目印が真の行は見せただけの記録 (学習の負の例) にし, 反応には数えません. '}
             他の列は読みません. 列は問題の設定の段階で答え直せます.
           </p>
         </Card>
@@ -81,7 +81,7 @@ function OverviewPanel({ result }: { result: ReactionsResult }) {
           {columns.shown && (
             <>
               <Stat
-                label="見せただけの印が読めない"
+                label="見せただけの目印が読めない"
                 value={formatNumber(dropped.unreadable_shown)}
               />
               <Stat
@@ -121,7 +121,7 @@ function OverviewPanel({ result }: { result: ReactionsResult }) {
                 ? '同じ利用者と提示の行を 1 回の提示とみなします.'
                 : '提示の列が無いので, 同じ利用者と時刻の行を 1 回の提示とみなします.'}{' '}
               骨組みは見せただけの品物を学習の負の例にし, 1
-              回の提示の中で選んだ品物を上に並べられたかも確かめます.
+              回の提示の中で選んだ品物を上に並べられたかも確認します.
             </p>
           </Card>
         )}
@@ -257,7 +257,7 @@ function ExportPanel({ sourceId }: { sourceId: string }) {
     <Card title="学習のプロジェクトへ書き出す">
       <p className="text-sm text-ink-2">
         反応の表を前処理せず, ファイル 1 つのまま,
-        問題に記録した学習のプロジェクトの骨組みが読む場所 (config の data.dataset) に写します.
+        問題に記録した学習のプロジェクトの骨組みが読む場所 (config の data.dataset) にコピーします.
         並べるはレシピを持たず, 分割は骨組みが時刻で行います.
       </p>
       {data.dataset && (
@@ -267,7 +267,7 @@ function ExportPanel({ sourceId }: { sourceId: string }) {
       )}
       {data.state === 'file' && (
         <p className="text-xs text-ink-3">
-          前に置いたファイルがあります (書き出すと, 確かめてから上書きします)
+          前に置いたファイルがあります (書き出すと, 確認してから上書きします)
         </p>
       )}
       {data.reason && <p className="mt-1 text-xs text-warning-text">{data.reason}</p>}
@@ -294,7 +294,7 @@ function ExportPanel({ sourceId }: { sourceId: string }) {
         <p role="status" className="mt-3 text-sm text-good-text">
           {done.copied
             ? `学習のプロジェクトへ書き出しました: ${done.path}`
-            : `書き出し先は登録した反応の表そのものなので, 写さずにそのまま使います: ${done.path}`}{' '}
+            : `書き出し先は登録した反応の表そのものなので, コピーせずにそのまま使います: ${done.path}`}{' '}
           (骨組みが反応とみなす行 {formatNumber(done.reactions)}, 除く行{' '}
           {formatNumber(done.dropped)})
         </p>
