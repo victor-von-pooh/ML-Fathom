@@ -122,6 +122,8 @@ beforeEach(() => {
   HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
     this.open = true
   }
+  // jsdom はタブの選びを見えるところへ送れない (始めた後に移るデータの画面がタブを出す)
+  Element.prototype.scrollIntoView ??= () => {}
   window.history.replaceState(null, '', '/data')
   document.documentElement.classList.remove('dark')
 })
@@ -447,10 +449,6 @@ describe('StageApp', () => {
 
   describe('開いているデータと選んだ問題の食い違い', () => {
     const MISMATCH = '開いているデータは選んだ問題の物ではありません'
-    // jsdom はタブの選びを見えるところへ送れない
-    beforeEach(() => {
-      Element.prototype.scrollIntoView ??= () => {}
-    })
     const listCalls = (fetchMock: ReturnType<typeof stubApi>) =>
       fetchMock.mock.calls.filter(
         ([i, init]) => String(i) === '/api/data/sources' && (init?.method ?? 'GET') === 'GET',
