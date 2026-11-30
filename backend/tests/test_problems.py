@@ -55,13 +55,14 @@ def write_problem(tmp_path: Path) -> Path:
     path: Path
         problem.yaml を持つディレクトリ
     """
-    # 40 日 × 2 店 × 2 品. 客数は予測の時点で分からない列
+    # 40 日 × 2 店 × 2 品. 客数は予測の時点で分からない列. 店と品は番号
+    # (数値でない列が学習に使う列に残ると書き出さないため)
     rows = [
         {"date": day.strftime("%Y-%m-%d"), "store": store, "item": item,
          "sales": 10 + day.day_of_week, "temperature_forecast": 15.0,
          "promo": 0, "customers": (10 + day.day_of_week) * 3}
         for day in pd.date_range("2025-01-01", periods=40)
-        for store in ("east", "west") for item in ("a", "b")
+        for store in (1, 2) for item in (1, 2)
     ]
     data = tmp_path / "sozai.csv"
     pd.DataFrame(rows).to_csv(data, index=False)

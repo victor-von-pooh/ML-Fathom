@@ -23,6 +23,7 @@ from ml_fathom.api import (
     export_message,
     find_source,
     get_store,
+    load_keyed,
     load_source,
     model_hints,
     pair_result,
@@ -2436,14 +2437,39 @@ def text_next(
     if not names:
         return None
     detail = (
-        f"{names[0]} が数値でないので, 学習できる形にします"
+        f"{names[0]} が数値でないので, 学習できる形にして保存します"
         if len(names) == 1
-        else f"{names[0]} などの数値でない列を, 学習できる形にします"
+        else f"{names[0]} などの数値でない列を, 学習できる形にして保存します"
     )
     step = {"label": "学習できる形にする手順を作る", "detail": detail,
             "path": f"/sources/{source['id']}?tab=recipe"}
 
     return step
+
+
+def text_refusal(names: list[str]) -> str:
+    """
+    学習に使う列に数値でない列が残るときの, 書き出しを断る理由を返す関数
+
+    Parameters
+    ----------
+    names: list[str]
+        数値でない列の名前
+
+    Returns
+    ----------
+    message: str
+        残る列と, 学習できる形にする手順を作る案内
+    """
+    # 列が多いときは先頭の 5 つ
+    shown = ", ".join(names[:5]) + (" など" if len(names) > 5 else "")
+    message = (
+        f"学習に使う列に数値でない列 ({shown}) が残っているので書き出しま"
+        "せん. 学習・評価の段階の学習が失敗するためです. 「学習できる形に"
+        "する手順を作る」で学習できる形にしてから書き出してください"
+    )
+
+    return message
 
 
 def progress_next(
@@ -2732,7 +2758,7 @@ def export_project(
         プロジェクトの外かプロジェクトそのものの場合は 422, プロジェクトが
         無ければ 404,
         データセットでないものがあるか, 置き換えを指定せずにデータセット
-        がある場合は 409
+        がある場合は 409. 学習に使う列に数値でない列が残れば 422
     """
     # 手順の引数の上限と, 書き出し先と, 置き換えてよいか (確かめと書き出し
     # の間に変わらないように, 書き出しと同じ鍵の中で確かめる)
@@ -2740,7 +2766,14 @@ def export_project(
     source, path, problem = linked_problem(request, source_id)
     require_recipe(problem)
     record = project_record(problem)
-    data = load_source(source)
+    data, data_key = load_keyed(source)
+
+    # 学習に使う列に数値でない列が残れば, 学習が失敗するので書き出さない
+    # (前処理と書き出しのタブの注意と同じ判定. 前処理の失敗は書き出しの
+    # 誤りで返す)
+    names = text_features(source, body.recipe, (data, data_key))
+    if names:
+        raise HTTPException(422, text_refusal(names))
     try:
         with EXPORT_LOCK, pinned_export(record) as (target, parent):
             state = opened_state(parent)

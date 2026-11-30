@@ -1,4 +1,5 @@
 import json
+import logging
 import os
 import threading
 import time
@@ -37,6 +38,9 @@ from ml_fathom.trajectories import (
     read_summary,
     trajectory_files,
 )
+
+# ログ
+LOGGER = logging.getLogger(__name__)
 
 # 頭なしの router (頭は mount する側が決める)
 router = APIRouter()
@@ -150,8 +154,12 @@ CAPTURE_CACHE = Cache(CACHE_SIZE * 4)
 TRAJECTORY_CACHE = Cache(CACHE_SIZE * 4)
 
 # レシピで前処理した後に学習に使う列に残る, 数値でない列 (前と後の様子の
-# 注意と, 進みの次の 1 手で同じ結果を使う)
+# 注意, 書き出しの断り, 進みの次の 1 手で同じ結果を使う. 前処理の失敗も
+# names を None にして覚える)
 TEXT_CACHE = Cache(CACHE_SIZE * 4)
+
+# 学習に使う列を持つデータの種類 (他は中身の配列を使い, 列が必ず空)
+FEATURE_KINDS = ("table", "timeseries")
 
 
 class SourceCreate(BaseModel):
@@ -371,6 +379,30 @@ def load_source(source: dict[str, Any]) -> ml_eda.Data:
     HTTPException
         読めない場合は 422
     """
+    data, _ = load_keyed(source)
+
+    return data
+
+
+def load_keyed(source: dict[str, Any]) -> tuple[ml_eda.Data, str]:
+    """
+    登録したデータを読み込み, 覚えた鍵と共に返す関数
+
+    Parameters
+    ----------
+    source: dict[str, Any]
+        登録したデータ
+
+    Returns
+    ----------
+    loaded: tuple[ml_eda.Data, str]
+        読み込んだデータと, 読み込んだ結果の鍵 (source_key)
+
+    Raises
+    ----------
+    HTTPException
+        読めない場合は 422
+    """
     # 記録した軌跡は表として読まず, 軌跡の要約だけを返す
     if source["loader"] == TRAJECTORY_LOADER:
         raise HTTPException(
@@ -381,7 +413,7 @@ def load_source(source: dict[str, Any]) -> ml_eda.Data:
     key = source_key(source)
     data = DATA_CACHE.get(key)
     if data is not None:
-        return data
+        return data, key
     try:
         data = ml_eda.load_data(
             source["path"], loader=source["loader"], **source["options"]
@@ -392,7 +424,7 @@ def load_source(source: dict[str, Any]) -> ml_eda.Data:
         raise HTTPException(422, f"読み込めませんでした: {error}") from error
     DATA_CACHE.put(key, data)
 
-    return data
+    return data, key
 
 
 def source_view(source: dict[str, Any]) -> dict[str, Any]:
@@ -1330,14 +1362,14 @@ def put_recipe(
     return recipe
 
 
-def text_key(source: dict[str, Any], recipe: dict[str, Any]) -> str:
+def text_key(data_key: str, recipe: dict[str, Any]) -> str:
     """
     数値でない列を覚える鍵を作る関数
 
     Parameters
     ----------
-    source: dict[str, Any]
-        登録したデータ
+    data_key: str
+        読み込んだ結果の鍵 (source_key. 読み込みに使った鍵をそのまま渡す)
     recipe: dict[str, Any]
         レシピ (形を整えてから鍵にする)
 
@@ -1353,28 +1385,19 @@ def text_key(source: dict[str, Any], recipe: dict[str, Any]) -> str:
     """
     # 保存したレシピと画面の下書きで, 同じ中身なら同じ鍵
     loaded = ml_eda.load_recipe(recipe)
-    key = json.dumps(
-        [source_key(source), loaded], sort_keys=True, default=str
-    )
+    key = json.dumps([data_key, loaded], sort_keys=True, default=str)
 
     return key
 
 
-def remember_text(
-    source: dict[str, Any], recipe: dict[str, Any],
-    prepared: ml_eda.Prepared
-) -> list[str]:
+def prepared_text(prepared: ml_eda.Prepared) -> list[str]:
     """
-    前処理した後に学習に使う列に残る, 数値でない列を覚えて返す関数
+    前処理した後に学習に使う列に残る, 数値でない列を返す関数
 
     ml_eda.prepare の注意 (「… は数値ではありません」) と同じ判定
 
     Parameters
     ----------
-    source: dict[str, Any]
-        登録したデータ
-    recipe: dict[str, Any]
-        前処理に使ったレシピ
     prepared: ml_eda.Prepared
         前処理の結果
 
@@ -1389,47 +1412,61 @@ def remember_text(
         str(name) for name in prepared.features
         if not pd.api.types.is_numeric_dtype(frame[name])
     ]
-    TEXT_CACHE.put(text_key(source, recipe), names)
 
     return names
 
 
 def text_features(
-    source: dict[str, Any], recipe: dict[str, Any]
+    source: dict[str, Any], recipe: dict[str, Any],
+    loaded: Optional[tuple[ml_eda.Data, str]] = None
 ) -> Optional[list[str]]:
     """
     レシピで前処理した後に学習に使う列に残る, 数値でない列を返す関数
 
-    覚えた結果か, 読み込み済みのデータだけを使う (読み込みと分析はしない.
-    進みの GET を重くしないため)
+    覚えた結果か, 読み込み済みのデータだけを使う (渡されなければ読み込み
+    と分析はしない. 進みの GET を重くしないため). 前処理の失敗も覚える
 
     Parameters
     ----------
     source: dict[str, Any]
         登録したデータ
     recipe: dict[str, Any]
-        保存したレシピ
+        レシピ
+    loaded: Optional[tuple[ml_eda.Data, str]] = None
+        読み込んだデータとその鍵 (無ければ覚えた読み込みだけを使う)
 
     Returns
     ----------
     names: Optional[list[str]]
         数値でない列の名前. 読み込んでいないか, 前処理できなければ None
     """
-    # 覚えていれば使い, 読み込み済みなら前処理だけをして覚える
+    # 表と時系列のほかは学習に使う列が無い (中身の配列を使う)
+    if source.get("kind") not in FEATURE_KINDS:
+        return []
     try:
-        cached: Optional[list[str]] = TEXT_CACHE.get(text_key(source, recipe))
-    except (ValueError, TypeError, AttributeError):
+        if loaded is None:
+            data_key = source_key(source)
+            data = DATA_CACHE.get(data_key)
+        else:
+            data, data_key = loaded
+        key = text_key(data_key, recipe)
+        cached: Optional[dict[str, Any]] = TEXT_CACHE.get(key)
+        if cached is not None:
+            names: Optional[list[str]] = cached["names"]
+            return names
+        if data is None:
+            return None
+        try:
+            names = prepared_text(
+                ml_eda.prepare(data, recipe, read_items=False)
+            )
+        except (ValueError, KeyError, TypeError, AttributeError):
+            names = None
+        TEXT_CACHE.put(key, {"names": names})
+    except Exception as error:
+        # 想定外の誤りでも進みの応答を落とさない (ログに残す)
+        LOGGER.warning("数値でない列を調べられません", exc_info=error)
         return None
-    if cached is not None:
-        return cached
-    data = DATA_CACHE.get(source_key(source))
-    if data is None:
-        return None
-    try:
-        prepared = ml_eda.prepare(data, recipe, read_items=False)
-    except (ValueError, KeyError, TypeError, AttributeError):
-        return None
-    names = remember_text(source, recipe, prepared)
 
     return names
 
@@ -1459,14 +1496,19 @@ def preview(
         値段を変える判断の値段の範囲 (price), 需要の予測の発注を決める日の
         範囲と期間の合計 (demand)
     """
-    source = find_source(request, source_id)
-    data = load_source(source)
+    data, data_key = load_keyed(find_source(request, source_id))
     try:
         result = ml_eda.preview(data, body.recipe, body.upto)
         if body.upto >= len(body.recipe.get("steps", [])):
             # 画像などは中身を読まずに, 手順の確認と注意だけをする
             prepared = ml_eda.prepare(data, body.recipe, read_items=False)
-            remember_text(source, body.recipe, prepared)
+            # 学習に使う列に残る数値でない列 (書き出しを押せなくする. 進み
+            # でも使うので, 読み込みに使った鍵で覚える)
+            result["text_columns"] = prepared_text(prepared)
+            TEXT_CACHE.put(
+                text_key(data_key, body.recipe),
+                {"names": result["text_columns"]}
+            )
             result["features"] = prepared.features
             result["notes"] = prepared.notes
             # 分割の後に分かる気付き (分割をまたぐグループや画像の重なり)

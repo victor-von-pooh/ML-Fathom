@@ -532,7 +532,7 @@ def test_next_text_columns(client: TestClient, tmp_path: Path) -> None:
     assert body["state"] == "none"
     assert body["next"] == {
         "label": "学習できる形にする手順を作る",
-        "detail": "store などの数値でない列を, 学習できる形にします",
+        "detail": "store などの数値でない列を, 学習できる形にして保存します",
         "path": f"/sources/{source}?tab=recipe",
     }
 
@@ -547,12 +547,24 @@ def test_next_text_columns(client: TestClient, tmp_path: Path) -> None:
     noted = [note.split(" ")[0] for note in preview.json()["notes"]
              if "数値ではありません" in note]
     assert noted == ["store", "item"]
+    assert preview.json()["text_columns"] == ["store", "item"]
+
+    # 書き出しも同じ判定で断り, 段階は none のまま案内を続ける
+    refused = client.post(
+        f"/api/sources/{source}/export_project", json={"recipe": recipe}
+    )
+    assert refused.status_code == 422
+    assert "数値でない列 (store, item)" in refused.json()["detail"]
+    assert not dataset.exists()
+    body = progress(client)
+    assert body["state"] == "none"
+    assert body["next"]["label"] == "学習できる形にする手順を作る"
 
     # 1 つだけ残れば, その列の名前
     steps = [*recipe["steps"], {"op": "one_hot", "columns": ["store"]}]
     store.write_recipe(source, {**recipe, "steps": steps})
     assert progress(client)["next"]["detail"] == (
-        "item が数値でないので, 学習できる形にします"
+        "item が数値でないので, 学習できる形にして保存します"
     )
 
     # 符号化して残らなければ, 書き出す案内に戻る
@@ -572,12 +584,63 @@ def test_next_text_columns(client: TestClient, tmp_path: Path) -> None:
     assert body["state"] == "done"
     assert body["next"]["label"] == "学習できる形にする手順を作る"
 
+    # 前処理に失敗するレシピは案内せず, 失敗も覚える (読み直すたびに前処理
+    # しない)
+    broken = {**recipe, "steps": [{"op": "one_hot", "columns": ["無い列"]}]}
+    store.write_recipe(source, broken)
+    assert progress(client)["next"] is None
+    remembered = list(api.TEXT_CACHE.items.values())
+    assert {"names": None} in remembered
+    store.write_recipe(source, recipe)
+
+    # 中身の配列を使う種類は学習に使う列が無いので, 読まずに空
+    assert api.text_features({"kind": "image"}, recipe) == []
+
     # 読み込んでいないデータは読まない (案内せず, 今までの次の 1 手)
     for key in list(api.DATA_CACHE.items):
         api.DATA_CACHE.items.pop(key)
     for key in list(api.TEXT_CACHE.items):
         api.TEXT_CACHE.items.pop(key)
     assert progress(client)["next"] is None
+
+
+def test_text_unexpected_error(
+    client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    数値でない列を調べるときの想定外の誤りで, 進みの応答を落とさないこと
+    を確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+    monkeypatch: pytest.MonkeyPatch
+        前処理を差し替える
+
+    Returns
+    ----------
+    None
+    """
+    project = tmp_path / "proj"
+    project.mkdir()
+    file = save(tmp_path, project, project / "data" / "dataset")
+    response = client.post(
+        "/api/problems/start", json={"path": str(file / "problem.yaml")}
+    )
+    assert response.status_code == 201, response.text
+    for key in list(api.TEXT_CACHE.items):
+        api.TEXT_CACHE.items.pop(key)
+
+    def broken(*args: Any, **kwargs: Any) -> None:
+        raise RuntimeError("想定外")
+
+    monkeypatch.setattr(api.ml_eda, "prepare", broken)
+    body = progress(client)
+    assert body["state"] == "none"
+    assert body["next"]["label"] == "学習のプロジェクトへ書き出す"
 
 
 @pytest.mark.parametrize("name", [

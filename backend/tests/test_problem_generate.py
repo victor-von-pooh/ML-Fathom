@@ -252,16 +252,26 @@ def test_generate_table(client: TestClient, tmp_path: Path) -> None:
     assert ml_quest.handoff(problem)["data"]["target"] is None
     assert problem["project"]["path"] == str(project)
 
-    # 骨組みの config の場所に, 目的の列と欠損の無い表のデータセット
-    # (検証用の分割付き) を書き出す
+    # 学習に使う列に文字の列 (city) が残る間は書き出さない (学習で読めない
+    # ため)
+    refused = client.post(f"{url}/export_project", json={"recipe": recipe})
+    assert refused.status_code == 422
+    assert "数値でない列 (city)" in refused.json()["detail"]
+
+    # 符号化すれば, 骨組みの config の場所に, 目的の列と欠損の無い表の
+    # データセット (検証用の分割付き) を書き出す
+    recipe = {**recipe, "steps": [
+        *recipe["steps"], {"op": "one_hot", "columns": ["city"]}
+    ]}
     exported = client.post(f"{url}/export_project", json={"recipe": recipe})
-    assert exported.status_code == 200
+    assert exported.status_code == 200, exported.text
     place = Path(exported.json()["path"])
     assert place == config_dataset(project)
     dataset = ml_eda.load_dataset(place)
     assert dataset.info["kind"] == "table" and dataset.info["task"] == "none"
     assert dataset.target is None and "valid" in dataset.frames
-    assert set(dataset.features) == {"age", "visits", "city"}
+    assert {"age", "visits"} <= set(dataset.features)
+    assert "city" not in dataset.features
     for frame in dataset.frames.values():
         assert not frame[list(dataset.features)].isna().any().any()
 

@@ -4,7 +4,14 @@ import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 import { api, ApiError } from '../../api/client'
-import type { ColumnInfo, GroupProblem, Profile, ProjectPlace, Recipe } from '../../api/types'
+import type {
+  ColumnInfo,
+  GroupProblem,
+  PreviewResult,
+  Profile,
+  ProjectPlace,
+  Recipe,
+} from '../../api/types'
 import type { StageValue } from '../../lib/stage'
 import { Shell } from '../../test/stage'
 import { RecipeTab } from './RecipeTab'
@@ -67,9 +74,12 @@ function renderTab(
   problem: string | null = '/work/problem/problem.yaml',
   kind = 'table',
   recipe: Recipe = RECIPE,
+  preview?: PreviewResult,
 ) {
   vi.spyOn(api, 'recipe').mockResolvedValue(recipe)
-  vi.spyOn(api, 'preview').mockReturnValue(new Promise(() => undefined))
+  vi.spyOn(api, 'preview').mockReturnValue(
+    preview ? Promise.resolve(preview) : new Promise(() => undefined),
+  )
   vi.spyOn(api, 'project').mockResolvedValue(place)
   const check = vi.spyOn(api, 'checkProblem').mockResolvedValue({
     name: '問題',
@@ -342,4 +352,58 @@ test('画像の中身の手順が 0 個なら, 2 つの書き出しを押せず,
   await waitFor(() => expect(screen.queryByText(reason)).toBeNull())
   expect(screen.getByRole('button', { name: '学習のプロジェクトへ書き出す' })).toBeEnabled()
   expect(screen.getByRole('button', { name: '学習用に書き出す' })).toBeEnabled()
+})
+
+/** 全ての手順の後の様子 (学習に使う列に残る数値でない列を渡す) */
+function previewWith(textColumns: string[]): PreviewResult {
+  const frame = { rows: 10, columns: [{ name: 'spend', dtype: 'float64' }], head: [] }
+  return {
+    before: frame,
+    after: frame,
+    added: [],
+    removed: [],
+    features: ['spend', ...textColumns],
+    notes: textColumns.map((name) => `${name} は数値ではありません (str). 学習の前に符号化…`),
+    text_columns: textColumns,
+  }
+}
+
+test('学習に使う列に数値でない列が残る間は, 学習のプロジェクトへ書き出せず, 理由と手順を作る道を出す', async () => {
+  vi.spyOn(api, 'groupProblem').mockResolvedValue(linked(null))
+  renderTab({}, PLACE, '/work/problem/problem.yaml', 'table', RECIPE, previewWith(['plan']))
+  const button = await screen.findByRole('button', { name: '学習のプロジェクトへ書き出す' })
+  await waitFor(() => expect((button as HTMLButtonElement).disabled).toBe(true))
+  expect(button).toHaveAccessibleDescription(expect.stringContaining('数値でない列 (plan)'))
+  // 書き出しの欄から, 手順の欄と同じ「学習できる形にする手順を作る」を押せる
+  const ways = screen.getAllByRole('button', { name: '学習できる形にする手順を作る' })
+  expect(ways).toHaveLength(2)
+})
+
+test('数値でない列が残らなければ, 学習のプロジェクトへ書き出せる', async () => {
+  vi.spyOn(api, 'groupProblem').mockResolvedValue(linked(null))
+  renderTab({}, PLACE, '/work/problem/problem.yaml', 'table', RECIPE, previewWith([]))
+  const button = await screen.findByRole('button', { name: '学習のプロジェクトへ書き出す' })
+  await waitFor(() => expect(api.preview).toHaveBeenCalled())
+  await waitFor(() => expect((button as HTMLButtonElement).disabled).toBe(false))
+  expect(screen.getAllByRole('button', { name: '学習できる形にする手順を作る' })).toHaveLength(1)
+})
+
+test('レシピを保存したときと, 名前を付けて書き出したときに進みを知らせ, 失敗では知らせない', async () => {
+  vi.spyOn(api, 'saveRecipe')
+    .mockRejectedValueOnce(new ApiError(500, '書けません'))
+    .mockResolvedValue(RECIPE)
+  vi.spyOn(api, 'exportDataset').mockResolvedValue({
+    path: '/work/datasets/表',
+    info: { format_version: 2, splits: {}, entries: {} },
+  } as unknown as Awaited<ReturnType<typeof api.exportDataset>>)
+  const onProgressChange = vi.fn()
+  renderTab({ onProgressChange }, PLACE, null)
+  const save = await screen.findByRole('button', { name: 'レシピを保存' })
+  fireEvent.click(save)
+  await screen.findAllByRole('alert')
+  expect(onProgressChange).not.toHaveBeenCalled()
+  fireEvent.click(save)
+  await waitFor(() => expect(onProgressChange).toHaveBeenCalledTimes(1))
+  fireEvent.click(screen.getByRole('button', { name: '学習用に書き出す' }))
+  await waitFor(() => expect(onProgressChange).toHaveBeenCalledTimes(2))
 })
