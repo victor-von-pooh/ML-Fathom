@@ -940,3 +940,22 @@ def test_shape_errors_are_not_swallowed(
     assert client.get(
         "/api/progress", params={"problem": NAME}
     ).status_code == 500
+
+
+def test_numeric_column() -> None:
+    """
+    数値でない列の判定が, category 型を中の値の型で決めることを確かめる
+    関数
+
+    Parameters
+    ----------
+    None
+
+    Returns
+    ----------
+    None
+    """
+    assert api.numeric_column(pd.Series([1, 2], dtype="category"))
+    assert not api.numeric_column(pd.Series(["a", "b"], dtype="category"))
+    assert api.numeric_column(pd.Series([1.0, 2.0]))
+    assert not api.numeric_column(pd.Series(["a", "b"]))

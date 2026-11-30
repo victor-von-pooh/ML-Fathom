@@ -1,5 +1,5 @@
 from pathlib import Path
-from typing import Any
+from typing import Any, Optional
 
 import ml_eda
 import ml_quest
@@ -134,7 +134,7 @@ def write_images(root: Path) -> Path:
 
 
 def saved_problem(
-    tmp_path: Path, kind: str, source: Path
+    tmp_path: Path, kind: str, source: Path, place: Optional[Path] = None
 ) -> tuple[Path, Path]:
     """
     データを入れた作るの問題の設定から ML-Quest でプロジェクトを作り,
@@ -148,6 +148,8 @@ def saved_problem(
         作るものの正解の種類
     source: Path
         入れるデータ
+    place: Optional[Path] = None
+        problem.yaml を置くディレクトリ (省略で一時ディレクトリの problem)
 
     Returns
     ----------
@@ -160,7 +162,7 @@ def saved_problem(
     project = tmp_path / "project"
     ml_quest.make_project(problem, project)
     problem = ml_quest.record_project(problem, project)
-    path = tmp_path / "problem"
+    path = place or tmp_path / "problem"
     ml_quest.save_problem(problem, path)
     paths = (path, project)
 
@@ -207,8 +209,11 @@ def test_generate_table(client: TestClient, tmp_path: Path) -> None:
     None
     """
     # 始められるものとして並び, 目的の列の無い task: none のレシピで始まる
+    # (進みを読むため, ML-Pathfinder の置き場に置く)
+    problem_id = "0123456789ab"
     path, project = saved_problem(
-        tmp_path, "table", write_table(tmp_path / "raw")
+        tmp_path, "table", write_table(tmp_path / "raw"),
+        tmp_path / "pathfinder" / "problems" / problem_id
     )
     started = client.post("/api/problems/start", json={"path": str(path)})
     assert started.status_code == 201
@@ -252,17 +257,21 @@ def test_generate_table(client: TestClient, tmp_path: Path) -> None:
     assert ml_quest.handoff(problem)["data"]["target"] is None
     assert problem["project"]["path"] == str(project)
 
-    # 学習に使う列に文字の列 (city) が残る間は書き出さない (学習で読めない
-    # ため)
-    refused = client.post(f"{url}/export_project", json={"recipe": recipe})
-    assert refused.status_code == 422
-    assert "数値でない列 (city)" in refused.json()["detail"]
+    # 文字の列 (city) は骨組みが種類の列として受けるので, 数値でない列の
+    # 判定の外 (前と後の様子の text_columns と進みの案内は出ない)
+    preview = client.post(f"{url}/preview", json={
+        "recipe": recipe, "upto": len(recipe["steps"])
+    })
+    assert preview.status_code == 200, preview.text
+    assert "city" in preview.json()["features"]
+    assert preview.json()["text_columns"] == []
+    step = client.get(
+        "/api/progress", params={"problem": problem_id}
+    ).json()["next"]
+    assert step["label"] == "学習のプロジェクトへ書き出す"
 
-    # 符号化すれば, 骨組みの config の場所に, 目的の列と欠損の無い表の
-    # データセット (検証用の分割付き) を書き出す
-    recipe = {**recipe, "steps": [
-        *recipe["steps"], {"op": "one_hot", "columns": ["city"]}
-    ]}
+    # 骨組みの config の場所に, 目的の列と欠損の無い表のデータセット
+    # (検証用の分割付き) を, 文字の列を残したまま書き出す
     exported = client.post(f"{url}/export_project", json={"recipe": recipe})
     assert exported.status_code == 200, exported.text
     place = Path(exported.json()["path"])
@@ -270,8 +279,7 @@ def test_generate_table(client: TestClient, tmp_path: Path) -> None:
     dataset = ml_eda.load_dataset(place)
     assert dataset.info["kind"] == "table" and dataset.info["task"] == "none"
     assert dataset.target is None and "valid" in dataset.frames
-    assert {"age", "visits"} <= set(dataset.features)
-    assert "city" not in dataset.features
+    assert set(dataset.features) == {"age", "visits", "city"}
     for frame in dataset.frames.values():
         assert not frame[list(dataset.features)].isna().any().any()
 

@@ -972,10 +972,9 @@ test('作るものが表の問題から始め, 書き戻して学習のプロジ
   await expect(page.getByText(/書き戻しました/)).toBeVisible()
   const button = page.getByRole('button', { name: '学習のプロジェクトへ書き出す' })
   await expect(page.getByText(/table_project\/outputs\/dataset$/)).toBeVisible()
-  // 文字の列が学習に使う列に残る間は書き出せず, その場の道で学習できる形にする
-  await expect(button).toBeDisabled({ timeout: 20_000 })
-  await page.getByRole('button', { name: '学習できる形にする手順を作る' }).last().click()
+  // 文字の列 (city) は骨組みが種類の列として受けるので, 残したまま書き出せる
   await expect(button).toBeEnabled({ timeout: 20_000 })
+  await expect(page.getByText(/数値でない列 .* が残っているので書き出せません/)).toHaveCount(0)
   await button.click()
   await expect(page.getByText(/学習のプロジェクトへ書き出しました/)).toBeVisible({
     timeout: 20_000,

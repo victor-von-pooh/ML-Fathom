@@ -2426,8 +2426,11 @@ def text_next(
     OSError
         置き場の場所を解決できない
     """
-    # 並べる, まとめる, ファイルの組は前処理と書き出しのタブを使わない
-    if is_items_part(problem) or is_rank(problem) or is_group(problem):
+    # 並べる, まとめる, ファイルの組は前処理と書き出しのタブを使わない.
+    # 作るは骨組みが数でない列を種類の列として受ける
+    if is_items_part(problem) or is_rank(problem) or is_group(problem) or (
+        is_generate(problem)
+    ):
         return None
     source = started_source(request, problem, path)
     if source is None:
@@ -2770,8 +2773,11 @@ def export_project(
 
     # 学習に使う列に数値でない列が残れば, 学習が失敗するので書き出さない
     # (前処理と書き出しのタブの注意と同じ判定. 前処理の失敗は書き出しの
-    # 誤りで返す)
-    names = text_features(source, body.recipe, (data, data_key))
+    # 誤りで返す). 作るは骨組みが数でない列を種類の列として受けるので
+    # 確かめない
+    names = None if is_generate(problem) else text_features(
+        source, body.recipe, (data, data_key)
+    )
     if names:
         raise HTTPException(422, text_refusal(names))
     try:

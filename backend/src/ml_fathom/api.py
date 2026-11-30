@@ -1390,11 +1390,37 @@ def text_key(data_key: str, recipe: dict[str, Any]) -> str:
     return key
 
 
+def numeric_column(values: pd.Series) -> bool:
+    """
+    列が数かを返す関数 (category 型は中の値の型で決める)
+
+    Parameters
+    ----------
+    values: pd.Series
+        列
+
+    Returns
+    ----------
+    numeric: bool
+        数の型か, 中の値が数の category 型なら True
+    """
+    # category 型は is_numeric_dtype が偽を返すので, 中の値の型で見る
+    dtype = values.dtype
+    if isinstance(dtype, pd.CategoricalDtype):
+        numeric = pd.api.types.is_numeric_dtype(dtype.categories.dtype)
+    else:
+        numeric = pd.api.types.is_numeric_dtype(dtype)
+
+    return bool(numeric)
+
+
 def prepared_text(prepared: ml_eda.Prepared) -> list[str]:
     """
     前処理した後に学習に使う列に残る, 数値でない列を返す関数
 
-    ml_eda.prepare の注意 (「… は数値ではありません」) と同じ判定
+    ml_eda.prepare の注意 (「… は数値ではありません」) と同じ判定. ただし
+    中身が数の category 型は数とみなし, 表の生成のレシピ (task: none) は
+    判定しない (骨組みが数でない列を種類の列として受けるため)
 
     Parameters
     ----------
@@ -1408,9 +1434,11 @@ def prepared_text(prepared: ml_eda.Prepared) -> list[str]:
     """
     # 分割ごとの表は同じ列の型なので, 学習用の表で見る
     frame = prepared.frames.get("train")
-    names = [] if frame is None else [
+    if frame is None or prepared.recipe.get("task") == "none":
+        return []
+    names = [
         str(name) for name in prepared.features
-        if not pd.api.types.is_numeric_dtype(frame[name])
+        if not numeric_column(frame[name])
     ]
 
     return names
