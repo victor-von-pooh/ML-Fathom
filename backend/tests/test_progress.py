@@ -257,9 +257,18 @@ def test_blocked(client: TestClient, tmp_path: Path) -> None:
     save(tmp_path)
     body = progress(client)
     assert body["state"] == "blocked" and body["back"] == "problem"
-    assert "project.dataset" in body["summary"]
+    assert body["summary"].startswith(
+        "学習のプロジェクトのデータセットの場所が記録されていません"
+    )
+    assert "project." not in body["summary"]
     save(tmp_path, project)
     assert progress(client)["state"] == "blocked"
+
+    # 記録の場所が絶対パスでない (設定の鍵の名前は文に出さない)
+    save(tmp_path, Path("proj"), Path("proj") / "data")
+    body = progress(client)
+    assert body["state"] == "blocked" and "絶対パス" in body["summary"]
+    assert "project." not in body["summary"]
 
     # 学習のプロジェクトが無い
     save(tmp_path, tmp_path / "gone", tmp_path / "gone" / "data")

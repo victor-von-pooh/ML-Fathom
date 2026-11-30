@@ -1998,21 +1998,22 @@ def export_place(record: Optional[dict[str, str]]) -> Path:
     text = (record or {}).get("dataset")
     if not text:
         raise HTTPException(
-            422, "この問題には学習のプロジェクトの記録 (project.dataset) が"
-            "ありません. 問題の設定の段階で学習のプロジェクトを書き出してください"
+            422, "学習のプロジェクトのデータセットの場所が記録されていません. "
+            "問題の設定の段階で学習のプロジェクトを書き出してください"
         )
     project = (record or {}).get("path")
     if not project:
         raise HTTPException(
-            422, "この問題の学習のプロジェクトの記録に場所 (project.path) "
-            "がありません. 問題の設定の段階で学習のプロジェクトを書き出し直してください"
+            422, "学習のプロジェクトの場所が記録されていません. 問題の設定の"
+            "段階で学習のプロジェクトを書き出し直してください"
         )
     target = Path(text)
     root = Path(project)
     if not target.is_absolute() or not root.is_absolute():
         raise HTTPException(
-            422, "学習のプロジェクトの記録 (project.path, project.dataset) が"
-            "絶対パスではありません"
+            422, "記録された学習のプロジェクトとデータセットの場所が絶対パス"
+            "ではありません. 問題の設定の段階で学習のプロジェクトを書き出し"
+            "直してください"
         )
 
     # プロジェクトがあること (消したか動かしたプロジェクトの場所に作らない

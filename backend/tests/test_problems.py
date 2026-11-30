@@ -596,7 +596,8 @@ def test_export_project(client: TestClient, tmp_path: Path) -> None:
     recipe = client.get(f"{url}/recipe").json()
     shown = client.get(f"{url}/project").json()
     assert shown["dataset"] is None and shown["ready"] is False
-    assert "project.dataset" in shown["reason"]
+    assert "データセットの場所が記録されていません" in shown["reason"]
+    assert "project." not in shown["reason"]
     assert client.post(f"{url}/export_project", json={
         "recipe": recipe
     }).status_code == 422
@@ -712,9 +713,13 @@ def test_export_project(client: TestClient, tmp_path: Path) -> None:
     problem = ml_quest.load_problem(path / "problem.yaml")
     problem["project"] = {"dataset": str(dataset)}
     ml_quest.save_problem(problem, path)
-    assert client.post(f"{url}/export_project", json={
+    response = client.post(f"{url}/export_project", json={
         "recipe": recipe, "overwrite": True
-    }).status_code == 422
+    })
+    assert response.status_code == 422
+    assert "学習のプロジェクトの場所が記録されていません" in (
+        response.json()["detail"]
+    )
 
     # プロジェクトが無いか, 書き出し先がプロジェクトの外なら書き出さない
     with_project(path, tmp_path / "gone", tmp_path / "gone" / "data")
