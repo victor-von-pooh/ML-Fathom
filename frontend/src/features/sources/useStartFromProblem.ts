@@ -23,7 +23,7 @@ export function useStartFromProblem({
   const api = useApi()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
-  const { project, onProjectChange } = useStage()
+  const { project, onProjectChange, onProgressChange } = useStage()
   return useMutation({
     mutationFn: (path: string) => api.startFromProblem(path),
     onSuccess: (result) => {
@@ -33,6 +33,8 @@ export function useStartFromProblem({
       const stored = queryClient.getQueryData<ProblemList>(['problems'])
       const known = stored?.problems.some((item) => item.path === result.problem) ?? false
       if (id !== null && known && id !== project) onProjectChange(id)
+      // 始めたデータは段階の次の 1 手の行き先なので, 殻に進みを読み直してもらう
+      onProgressChange()
       if (result.source) {
         onAdded(result.source, result.tab)
         return

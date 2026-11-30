@@ -9,6 +9,7 @@ from typing import Annotated, Any, Literal, Optional
 import ml_eda
 import ml_quest
 import numpy as np
+import pandas as pd
 import yaml
 from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import Response
@@ -147,6 +148,10 @@ CAPTURE_CACHE = Cache(CACHE_SIZE * 4)
 
 # 記録した軌跡の要約
 TRAJECTORY_CACHE = Cache(CACHE_SIZE * 4)
+
+# レシピで前処理した後に学習に使う列に残る, 数値でない列 (前と後の様子の
+# 注意と, 進みの次の 1 手で同じ結果を使う)
+TEXT_CACHE = Cache(CACHE_SIZE * 4)
 
 
 class SourceCreate(BaseModel):
@@ -1325,6 +1330,110 @@ def put_recipe(
     return recipe
 
 
+def text_key(source: dict[str, Any], recipe: dict[str, Any]) -> str:
+    """
+    数値でない列を覚える鍵を作る関数
+
+    Parameters
+    ----------
+    source: dict[str, Any]
+        登録したデータ
+    recipe: dict[str, Any]
+        レシピ (形を整えてから鍵にする)
+
+    Returns
+    ----------
+    key: str
+        読み込んだ結果の鍵とレシピから作った鍵
+
+    Raises
+    ----------
+    ValueError, TypeError, AttributeError
+        レシピの形の誤り
+    """
+    # 保存したレシピと画面の下書きで, 同じ中身なら同じ鍵
+    loaded = ml_eda.load_recipe(recipe)
+    key = json.dumps(
+        [source_key(source), loaded], sort_keys=True, default=str
+    )
+
+    return key
+
+
+def remember_text(
+    source: dict[str, Any], recipe: dict[str, Any],
+    prepared: ml_eda.Prepared
+) -> list[str]:
+    """
+    前処理した後に学習に使う列に残る, 数値でない列を覚えて返す関数
+
+    ml_eda.prepare の注意 (「… は数値ではありません」) と同じ判定
+
+    Parameters
+    ----------
+    source: dict[str, Any]
+        登録したデータ
+    recipe: dict[str, Any]
+        前処理に使ったレシピ
+    prepared: ml_eda.Prepared
+        前処理の結果
+
+    Returns
+    ----------
+    names: list[str]
+        数値でない列の名前 (学習に使う列の順)
+    """
+    # 分割ごとの表は同じ列の型なので, 学習用の表で見る
+    frame = prepared.frames.get("train")
+    names = [] if frame is None else [
+        str(name) for name in prepared.features
+        if not pd.api.types.is_numeric_dtype(frame[name])
+    ]
+    TEXT_CACHE.put(text_key(source, recipe), names)
+
+    return names
+
+
+def text_features(
+    source: dict[str, Any], recipe: dict[str, Any]
+) -> Optional[list[str]]:
+    """
+    レシピで前処理した後に学習に使う列に残る, 数値でない列を返す関数
+
+    覚えた結果か, 読み込み済みのデータだけを使う (読み込みと分析はしない.
+    進みの GET を重くしないため)
+
+    Parameters
+    ----------
+    source: dict[str, Any]
+        登録したデータ
+    recipe: dict[str, Any]
+        保存したレシピ
+
+    Returns
+    ----------
+    names: Optional[list[str]]
+        数値でない列の名前. 読み込んでいないか, 前処理できなければ None
+    """
+    # 覚えていれば使い, 読み込み済みなら前処理だけをして覚える
+    try:
+        cached: Optional[list[str]] = TEXT_CACHE.get(text_key(source, recipe))
+    except (ValueError, TypeError, AttributeError):
+        return None
+    if cached is not None:
+        return cached
+    data = DATA_CACHE.get(source_key(source))
+    if data is None:
+        return None
+    try:
+        prepared = ml_eda.prepare(data, recipe, read_items=False)
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return None
+    names = remember_text(source, recipe, prepared)
+
+    return names
+
+
 @router.post("/sources/{source_id}/preview")
 def preview(
     request: Request, source_id: str, body: PreviewRequest
@@ -1350,12 +1459,14 @@ def preview(
         値段を変える判断の値段の範囲 (price), 需要の予測の発注を決める日の
         範囲と期間の合計 (demand)
     """
-    data = load_source(find_source(request, source_id))
+    source = find_source(request, source_id)
+    data = load_source(source)
     try:
         result = ml_eda.preview(data, body.recipe, body.upto)
         if body.upto >= len(body.recipe.get("steps", [])):
             # 画像などは中身を読まずに, 手順の確認と注意だけをする
             prepared = ml_eda.prepare(data, body.recipe, read_items=False)
+            remember_text(source, body.recipe, prepared)
             result["features"] = prepared.features
             result["notes"] = prepared.notes
             # 分割の後に分かる気付き (分割をまたぐグループや画像の重なり)

@@ -27,6 +27,7 @@ from ml_fathom.api import (
     model_hints,
     pair_result,
     source_view,
+    text_features,
 )
 from ml_fathom.datasets import items_model
 from ml_fathom.demand import DEMAND_KINDS
@@ -2284,7 +2285,9 @@ def progress_of(
     Returns
     ----------
     progress: dict[str, Any]
-        state, summary, back, next (次の 1 手. 無ければ None)
+        state, summary, back, next (次の 1 手. 無ければ None. 学習に使う
+        列に数値でない列が残る間は, 状態によらず学習できる形にする手順を
+        作る案内)
     """
     # 要らない問題を先に採る (前提が足りなくても進める物が無いため)
     if ml_quest.stage_needs(problem)["data"]["needed"] is False:
@@ -2308,7 +2311,9 @@ def progress_of(
     thing = "ファイル" if single else "データセット"
     if state == "missing":
         return {"state": "none", "back": None,
-                "next": progress_next(request, problem, path, again=False),
+                "next": text_next(request, problem, path) or progress_next(
+                    request, problem, path, again=False
+                ),
                 "summary": f"{thing}をまだ書き出していません"}
     if state == "occupied":
         # 書き出し先を空けるのは画面の外の操作
@@ -2323,15 +2328,19 @@ def progress_of(
         answer = "unknown"
     if answer == "unknown":
         return {
-            "state": "done", "back": None, "next": None,
+            "state": "done", "back": None,
+            "next": text_next(request, problem, path),
             "summary": f"{thing}を書き出しています (いつの問題の答えで書き"
             "出したかは分かりません)",
         }
     if answer == "stale":
         return {"state": "stale", "back": "problem",
-                "next": progress_next(request, problem, path, again=True),
+                "next": text_next(request, problem, path) or progress_next(
+                    request, problem, path, again=True
+                ),
                 "summary": stale_summary(thing)}
-    progress = {"state": "done", "back": None, "next": None,
+    progress = {"state": "done", "back": None,
+                "next": text_next(request, problem, path),
                 "summary": f"{thing}を書き出しています"}
 
     return progress
@@ -2383,6 +2392,58 @@ def started_source(
             return source
 
     return None
+
+
+def text_next(
+    request: Request, problem: dict[str, Any], path: Path
+) -> Optional[dict[str, Any]]:
+    """
+    学習に使う列に数値でない列が残るときの, 次の 1 手を返す関数
+
+    始めたデータの保存したレシピで前処理した後の列を, 前処理と書き出しの
+    タブの注意 (「… は数値ではありません」) と同じ判定で見る. 読み込んで
+    いないデータは読まない (進みの GET を重くしないため)
+
+    Parameters
+    ----------
+    request: Request
+        リクエスト
+    problem: dict[str, Any]
+        問題の設定
+    path: Path
+        problem.yaml の場所
+
+    Returns
+    ----------
+    next: Optional[dict[str, Any]]
+        前処理と書き出しのタブで学習できる形にする手順を作る案内. 前処理
+        と書き出しのタブを使わない問題, 始めたデータかレシピが無い,
+        読み込んでいない, 数値でない列が無いときは None
+
+    Raises
+    ----------
+    OSError
+        置き場の場所を解決できない
+    """
+    # 並べる, まとめる, ファイルの組は前処理と書き出しのタブを使わない
+    if is_items_part(problem) or is_rank(problem) or is_group(problem):
+        return None
+    source = started_source(request, problem, path)
+    if source is None:
+        return None
+    recipe = get_store(request).read_recipe(source["id"])
+    names = None if recipe is None else text_features(source, recipe)
+    if not names:
+        return None
+    detail = (
+        f"{names[0]} が数値でないので, 学習できる形にします"
+        if len(names) == 1
+        else f"{names[0]} などの数値でない列を, 学習できる形にします"
+    )
+    step = {"label": "学習できる形にする手順を作る", "detail": detail,
+            "path": f"/sources/{source['id']}?tab=recipe"}
+
+    return step
 
 
 def progress_next(
@@ -2621,7 +2682,8 @@ def get_progress(request: Request, problem: str) -> dict[str, Any]:
     progress: dict[str, Any]
         state (skip, blocked, stale, done, none), summary (短い文), back
         (blocked と stale では問題の設定の段階の鍵 problem. 他は None),
-        next (none と stale での次の 1 手. 他は None)
+        next (none と stale での次の 1 手. 学習に使う列に数値でない列が
+        残れば done でも. 他は None)
 
     Raises
     ----------

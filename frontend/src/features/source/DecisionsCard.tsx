@@ -6,6 +6,7 @@ import type { Recipe } from '../../api/types'
 import { Button, Card, ErrorBox } from '../../components/common'
 import type { Decision, DecisionChoice } from '../../lib/decisions'
 import { clearDraft } from '../../lib/drafts'
+import { useStage } from '../../lib/stage'
 
 /** 自動では決めきれないことを, 選択肢のボタンで決めてもらう */
 export function DecisionsCard({
@@ -21,6 +22,8 @@ export function DecisionsCard({
 }) {
   const api = useApi()
   const queryClient = useQueryClient()
+  // 読み方は前処理の後の列の型を変えるので, 殻に進みを読み直してもらう
+  const { onProgressChange } = useStage()
   // 読み方と目的の列はデータの設定を変える (読み方を変えると分析をやり直す)
   const source = useMutation({
     mutationFn: (patch: { target?: string | null; options?: Record<string, unknown> }) =>
@@ -31,6 +34,7 @@ export function DecisionsCard({
         void queryClient.invalidateQueries({
           predicate: (query) => query.queryKey[0] === 'sources' || query.queryKey[1] === sourceId,
         })
+        onProgressChange()
       } else {
         void queryClient.invalidateQueries({ queryKey: ['sources'] })
       }

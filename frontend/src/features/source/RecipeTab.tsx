@@ -54,6 +54,7 @@ import {
   type UnlabeledMode,
 } from '../../lib/recipe'
 import { autoItemSteps, autoRecipe, ITEM_KINDS, suggestSteps } from '../../lib/suggest'
+import { useStage } from '../../lib/stage'
 import { useDecided } from '../../lib/useDecided'
 import { DecisionsCard } from './DecisionsCard'
 import { Findings } from './Findings'
@@ -356,6 +357,8 @@ export function RecipeTab({
   const media = ITEM_KINDS.includes(kind)
   const [addingItem, setAddingItem] = useState('')
   const queryClient = useQueryClient()
+  // 保存したレシピは段階の次の 1 手 (数値でない列の案内) を決めるので, 殻に進みを読み直してもらう
+  const { onProgressChange } = useStage()
   const saved = useQuery({ queryKey: ['recipe', sourceId], queryFn: () => api.recipe(sourceId) })
   // 始めた問題の設定の受け持ちを開くたびに読み直す. まとめるはレシピを持たないので,
   // 確かめと「プロジェクトへ書き出す」の代わりに群分けのタブへ導く
@@ -458,6 +461,7 @@ export function RecipeTab({
     onSuccess: (data) => {
       queryClient.setQueryData(['recipe', sourceId], data)
       setDraft(null)
+      onProgressChange()
     },
   })
   const exporter = useMutation({
@@ -466,6 +470,7 @@ export function RecipeTab({
       void queryClient.invalidateQueries({ queryKey: ['datasets'] })
       void queryClient.invalidateQueries({ queryKey: ['recipe', sourceId] })
       setDraft(null)
+      onProgressChange()
     },
   })
   // 既にある手順は候補から除く (押すたびに同じ手順が増えないように)
