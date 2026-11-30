@@ -309,6 +309,13 @@ def test_none_done_stale(client: TestClient, tmp_path: Path) -> None:
     body = progress(client)
     assert body["next"]["label"] == "学習のプロジェクトへ書き出す"
     assert body["next"]["path"] == f"/sources/{source}?tab=recipe"
+    assert "「保存と書き出し」で書き出します" in body["next"]["detail"]
+
+    # 始めた問題の場所を解決できない記録は飛ばす
+    broken = store.add(tmp_path, "壊れた記録", "csv", "table", {})
+    store.update(broken["id"], {"problem": "\0"})
+    assert progress(client)["next"]["path"] == f"/sources/{source}?tab=recipe"
+    store.remove(broken["id"])
 
     # データセットでない物があれば空ける文 (画面の外の操作なので次の手は無い)
     dataset.parent.mkdir()
@@ -341,6 +348,7 @@ def test_none_done_stale(client: TestClient, tmp_path: Path) -> None:
     assert "書き出し直して" in body["summary"]
     assert body["next"]["label"] == "学習のプロジェクトへ書き出し直す"
     assert body["next"]["path"] == f"/sources/{source}?tab=recipe"
+    assert "書き出し直します" in body["next"]["detail"]
 
     # 始めたデータが無ければ始め直す
     store.remove(source)

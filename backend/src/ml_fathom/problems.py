@@ -2368,7 +2368,15 @@ def started_source(
     created = str(problem.get("created_at"))
     for source in get_store(request).read():
         text = source.get("problem")
-        if not isinstance(text, str) or Path(text).resolve() != here:
+        if not isinstance(text, str):
+            continue
+        # 解決できない記録 (権限, 循環したリンク, ヌル文字) は 1 件ずつ
+        # 飛ばす (壊れた記録で全体を落とさない)
+        try:
+            same = Path(text).resolve() == here
+        except (OSError, RuntimeError, ValueError):
+            continue
+        if not same:
             continue
         if source.get("problem_created") in (None, created):
             return source
@@ -2405,14 +2413,15 @@ def progress_next(
     OSError
         置き場の場所を解決できない
     """
-    # 書き出す所が開ける物なら, そこを指す
+    # 書き出す所が開ける物なら, そこを指す. 前処理と群分けのタブでは書き
+    # 出しの欄が下にあるので, 欄の見出しを添える
     label = (
         "学習のプロジェクトへ書き出し直す" if again
         else "学習のプロジェクトへ書き出す"
     )
     detail = (
         "書き出した後に問題の答えが変わりました" if again
-        else "学習の段階が読むデータをまだ書き出していません"
+        else "学習・評価の段階が読むデータをまだ書き出していません"
     )
     if is_items_part(problem):
         # ファイルの組はデータを登録せず, 始めたときと同じ書き出しの画面
@@ -2431,18 +2440,47 @@ def progress_next(
                 "export" if is_rank(problem)
                 else "groups" if is_group(problem) else "recipe"
             )
+            if tab != "export":
+                detail = below_detail(tab == "groups", again)
             return {"label": label, "detail": detail,
                     "path": f"/sources/{source['id']}?tab={tab}"}
     start = {
         "label": "この問題から始める",
         "detail": (
-            "答えが変わりました. 始め直して書き出してください" if again
+            "答えが変わりました. 始め直してから書き出し直します" if again
             else "問題のデータを登録して, 分析と前処理を始めます"
         ),
         "path": None,
     }
 
     return start
+
+
+def below_detail(group: bool, again: bool) -> str:
+    """
+    書き出しの欄がタブの下にあるときの, 次の 1 手の理由の文を返す関数
+
+    Parameters
+    ----------
+    group: bool
+        群分けのタブか (欄の見出しはボタンと同じ「学習のプロジェクトへ
+        書き出す」. 前処理と書き出しのタブは「保存と書き出し」)
+    again: bool
+        書き出し直すか (stale)
+
+    Returns
+    ----------
+    detail: str
+        理由と, 下の欄の見出し
+    """
+    # 群分けの欄の見出しはボタンの文と同じなので「同じ名前の欄」と呼ぶ
+    where = "下の同じ名前の欄" if group else "下の「保存と書き出し」"
+    detail = (
+        f"答えが変わりました. {where}で書き出し直します" if again
+        else f"学習・評価の段階が読むデータを, {where}で書き出します"
+    )
+
+    return detail
 
 
 def stale_summary(thing: str) -> str:

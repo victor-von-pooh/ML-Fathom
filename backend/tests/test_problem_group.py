@@ -335,6 +335,55 @@ def test_group_start_and_export(client: TestClient, tmp_path: Path) -> None:
     assert target.is_file()
 
 
+def test_group_progress_next(client: TestClient, tmp_path: Path) -> None:
+    """
+    まとめるの問題の進みの次の手が, 始めたデータの群分けのタブを指すことを
+    確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # 進みは 12 桁の 16 進の識別子の場所だけを読む. 骨組みが置いた表を
+    # 消して, まだ書き出していない様子にする
+    named, project = saved_problem(tmp_path, group_problem())
+    path = named.parent / "0123456789ab"
+    named.rename(path)
+    (project / skeleton_config(project).data.dataset).unlink()
+
+    def progress() -> dict[str, Any]:
+        response = client.get(
+            "/api/progress", params={"problem": "0123456789ab"}
+        )
+        assert response.status_code == 200, response.text
+        body: dict[str, Any] = response.json()
+        return body
+
+    body = progress()
+    assert body["state"] == "none"
+    assert body["next"]["label"] == "この問題から始める"
+    assert body["next"]["path"] is None
+    started = client.post(
+        "/api/problems/start", json={"path": str(path / "problem.yaml")}
+    )
+    assert started.status_code == 201
+    source = started.json()["source"]["id"]
+    body = progress()
+    assert body["next"] == {
+        "label": "学習のプロジェクトへ書き出す",
+        "detail": "学習・評価の段階が読むデータを, 下の同じ名前の欄で"
+        "書き出します",
+        "path": f"/sources/{source}?tab=groups",
+    }
+
+
 def test_group_refusals(client: TestClient, tmp_path: Path) -> None:
     """
     まとめるの問題の設定はレシピの確かめと書き出しを断り, 答えの列が表に

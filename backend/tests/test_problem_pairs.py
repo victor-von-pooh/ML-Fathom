@@ -408,9 +408,19 @@ def test_progress_next(client: TestClient, tmp_path: Path) -> None:
     assert body["state"] == "none"
     assert body["next"] == {
         "label": "学習のプロジェクトへ書き出す",
-        "detail": "学習の段階が読むデータをまだ書き出していません",
+        "detail": "学習・評価の段階が読むデータをまだ書き出していません",
         "path": f"/datasets/export?{query}",
     }
+
+    # 書き出しの欄を決められなければ, 段階の頭の「この問題から始める」
+    def refused(*_: Any, **__: Any) -> Any:
+        raise problems.HTTPException(422, "問題を渡せません")
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(problems, "pairs_draft", refused)
+        body = progress()
+    assert body["next"]["label"] == "この問題から始める"
+    assert body["next"]["path"] is None
 
     # 書き出すと次の手は無く, 答えを替えると書き出し直す
     url = "/api/problems/pairs"
