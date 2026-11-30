@@ -25,7 +25,7 @@ PART = ml_quest.PART
 # 合成の反応の表の列
 COLUMNS = ["member", "item_id", "ts", "qty"]
 
-# 見せただけの印と提示の列を持つ, 合成の反応の表の列
+# 表示だけのフラグと提示の列を持つ, 合成の反応の表の列
 SHOWN_COLUMNS = [*COLUMNS, "shown_only", "impression_id"]
 
 # 合成の反応の表の行の数
@@ -582,11 +582,11 @@ def test_rank_not_startable(client: TestClient, tmp_path: Path) -> None:
 
 def write_shown(root: Path) -> Path:
     """
-    見せただけの印と提示の列を持つ反応の表の CSV を作る関数
+    表示だけのフラグと提示の列を持つ反応の表の CSV を作る関数
 
-    1 回の提示ごとに選んだ品物 1 行と見せただけの品物 3 行を置き, 印を
-    読めない行, 提示の欠けた行, 選んだ行と重なる見せただけの行, 同じ
-    見せただけの行を 1 つずつ含める
+    1 回の提示ごとに選んだ品物 1 行と表示だけの品物 3 行を置き, フラグを
+    読めない行, 提示の欠けた行, 選んだ行と重なる表示だけの行, 同じ
+    表示だけの行を 1 つずつ含める
 
     Parameters
     ----------
@@ -599,7 +599,7 @@ def write_shown(root: Path) -> Path:
         CSV のファイル (member, item_id, ts, qty, shown_only,
         impression_id)
     """
-    # 提示ごとに, 選んだ品物と見せただけの品物 (印の欠けは選んだ行)
+    # 提示ごとに, 選んだ品物と表示だけの品物 (フラグの欠けは選んだ行)
     rng = np.random.default_rng(1)
     rows = []
     for number in range(80):
@@ -622,7 +622,7 @@ def write_shown(root: Path) -> Path:
 
 def shown_reader(project: Path) -> Any:
     """
-    書き出した骨組みの学習のスクリプトから, 見せただけの印のある反応の表を
+    書き出した骨組みの学習のスクリプトから, 表示だけのフラグのある反応の表を
     読む関数を取り出す関数
 
     Parameters
@@ -683,8 +683,8 @@ class RankConfig(dict):  # type: ignore[type-arg]
 
 def test_rank_shown(client: TestClient, tmp_path: Path) -> None:
     """
-    見せただけの印と提示の列を答えた並べるの問題の設定では, 骨組みと同じ
-    決まりで除く行を数え, 見せただけの記録の要約を返すことを確かめる関数
+    表示だけのフラグと提示の列を答えた並べるの問題の設定では, 骨組みと同じ
+    決まりで除く行を数え, 表示だけの記録の要約を返すことを確かめる関数
 
     Parameters
     ----------
@@ -697,7 +697,7 @@ def test_rank_shown(client: TestClient, tmp_path: Path) -> None:
     ----------
     None
     """
-    # 印と提示の列を答えた問題から始める
+    # フラグと提示の列を答えた問題から始める
     problem = ml_quest.answer(
         rank_problem(), "information.columns", SHOWN_COLUMNS
     )
@@ -710,7 +710,7 @@ def test_rank_shown(client: TestClient, tmp_path: Path) -> None:
     source = started.json()["source"]
     url = f"/api/sources/{source['id']}"
 
-    # ML-EDA に印と提示の列を渡した要約と同じ
+    # ML-EDA にフラグと提示の列を渡した要約と同じ
     summary = client.get(f"{url}/reactions").json()["summary"]
     expected = ml_eda.describe_reactions(ml_eda.load_reactions(
         Path(source["path"]), "member", "item_id", "ts", "qty",
@@ -727,7 +727,7 @@ def test_rank_shown(client: TestClient, tmp_path: Path) -> None:
     assert shown["presentations"] == 80
     assert shown["chosen_presentations"] == 80
 
-    # 骨組みの学習のスクリプトと同じ数の反応, 見せただけの記録と知らせ
+    # 骨組みの学習のスクリプトと同じ数の反応, 表示だけの記録と知らせ
     target = project / skeleton_config(project).data.dataset
     exported = client.post(
         f"{url}/export_reactions", json={"overwrite": True}
@@ -746,7 +746,7 @@ def test_rank_shown(client: TestClient, tmp_path: Path) -> None:
     assert len(negatives) == shown["negatives"]
     assert notes == summary["notes"][:len(notes)]
 
-    # 印の列を答え直して外すと, 見せただけの記録の要約は無い
+    # フラグの列を答え直して外すと, 表示だけの記録の要約は無い
     problem = ml_quest.answer(
         ml_quest.load_problem(path), f"{PART}.rank.shown", None
     )

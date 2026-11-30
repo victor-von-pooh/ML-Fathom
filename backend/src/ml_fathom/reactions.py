@@ -17,7 +17,7 @@ from ml_fathom.places import Parent
 REACTIONS_KIND = "reactions"
 
 # 反応の表の列の役割 (ML-Quest の ml.parts.<n>.rank の問い. 見せただけの
-# 印と提示は任意)
+# フラグと提示は任意)
 ROLES = ("user", "item", "time", "reaction", "shown", "presentation")
 
 
@@ -132,11 +132,11 @@ def read_reactions(
     Raises
     ----------
     HTTPException
-        列の答えの誤り, 列が無い, 時刻を読めない, 見せただけの印を読めない
+        列の答えの誤り, 列が無い, 時刻を読めない, 表示だけのフラグを読めない
         か選んだ反応が残らない場合は 422
     """
     # 骨組みの学習のスクリプトと同じ決まりで, 除く行を数える (提示の列は
-    # 見せただけの印の列と一緒のときだけ. ML-Quest の問いと同じ)
+    # 表示だけのフラグの列と一緒のときだけ. ML-Quest の問いと同じ)
     shown = answers["shown"]
     try:
         reactions = ml_eda.load_reactions(

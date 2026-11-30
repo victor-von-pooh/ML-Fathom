@@ -1114,9 +1114,9 @@ export interface ReactionsSummary {
     item: string
     time: string
     reaction: string | null
-    /** 見せただけの印の列 */
+    /** 表示だけのフラグの列 */
     shown: string | null
-    /** 提示の列 (印の列があるときだけ) */
+    /** 提示の列 (フラグの列があるときだけ) */
     presentation: string | null
   }
   source: Record<string, unknown>
@@ -1128,11 +1128,11 @@ export interface ReactionsSummary {
     missing: number
     unreadable_time: number
     not_positive: number
-    /** 見せただけの印を読めない行 */
+    /** 表示だけのフラグを読めない行 */
     unreadable_shown: number
-    /** 選んだ行と同じ提示の同じ品物の見せただけの行 */
+    /** 選んだ行と同じ提示の同じ品物の表示だけの行 */
     conflict: number
-    /** 同じ提示の同じ品物の見せただけの行の 2 行目から */
+    /** 同じ提示の同じ品物の表示だけの行の 2 行目から */
     duplicate_shown: number
     total: number
   }
@@ -1162,9 +1162,9 @@ export interface ReactionsSummary {
     std: number | null
     median: number | null
   } | null
-  /** 見せただけの記録の要約 (印の列が無ければ null) */
+  /** 表示だけの記録の要約 (フラグの列が無ければ null) */
   shown: {
-    /** 残した見せただけの行 (学習の負の例) */
+    /** 残した表示だけの行 (学習の負の例) */
     negatives: number
     users: number
     items: number
@@ -1173,7 +1173,7 @@ export interface ReactionsSummary {
     presentations: number
     /** 選んだ反応のある提示の数 */
     chosen_presentations: number
-    /** 反応の表に無い品物の見せただけの行 */
+    /** 反応の表に無い品物の表示だけの行 */
     unseen_items: number
   } | null
   notes: string[]

@@ -26,7 +26,7 @@ import { Notes } from './TrajectoryView'
 
 type TabId = 'overview' | 'bias' | 'data' | 'export'
 
-/** 概要: 数, 気付き, 読んだ列, 除いた行, 時刻の範囲, 反応の強さ, 見せただけの記録 */
+/** 概要: 数, 気付き, 読んだ列, 除いた行, 時刻の範囲, 反応の強さ, 表示だけの記録 */
 function OverviewPanel({ result }: { result: ReactionsResult }) {
   const summary = result.summary
   const { columns, dropped, time, reaction, shown } = summary
@@ -55,14 +55,14 @@ function OverviewPanel({ result }: { result: ReactionsResult }) {
           <Stat label="品物" value={columns.item} />
           <Stat label="時刻" value={columns.time} />
           <Stat label="反応の強さ" value={columns.reaction ?? '-'} />
-          <Stat label="見せただけの印" value={columns.shown ?? '-'} />
+          <Stat label="表示だけのフラグ" value={columns.shown ?? '-'} />
           {columns.shown && <Stat label="提示" value={columns.presentation ?? '-'} />}
           <p className="mt-2 text-xs text-ink-3">
             {columns.reaction
               ? '反応の強さが 0 より大きい行だけを反応とみなします.'
               : '反応の強さの列が無いので, 全ての行を反応とみなします.'}{' '}
             {columns.shown &&
-              '見せただけの印が真の行は見せただけの記録 (学習の負の例) にし, 反応には数えません. '}
+              '表示だけのフラグが真の行は表示だけの記録 (学習の負の例) にし, 反応には数えません. '}
             他の列は読みません. 列は問題の設定の段階で答え直せます.
           </p>
         </Card>
@@ -81,15 +81,15 @@ function OverviewPanel({ result }: { result: ReactionsResult }) {
           {columns.shown && (
             <>
               <Stat
-                label="見せただけの印が読めない"
+                label="表示だけのフラグが読めない"
                 value={formatNumber(dropped.unreadable_shown)}
               />
               <Stat
-                label="選んだ行と同じ提示の同じ品物の見せただけの行"
+                label="選んだ行と同じ提示の同じ品物の表示だけの行"
                 value={formatNumber(dropped.conflict)}
               />
               <Stat
-                label="同じ提示の同じ品物の見せただけの行の 2 行目から"
+                label="同じ提示の同じ品物の表示だけの行の 2 行目から"
                 value={formatNumber(dropped.duplicate_shown)}
               />
             </>
@@ -109,8 +109,8 @@ function OverviewPanel({ result }: { result: ReactionsResult }) {
           </p>
         </Card>
         {shown && (
-          <Card title="見せただけの記録">
-            <Stat label="残した見せただけの行 (負の例)" value={formatNumber(shown.negatives)} />
+          <Card title="表示だけの記録">
+            <Stat label="残した表示だけの行 (負の例)" value={formatNumber(shown.negatives)} />
             <Stat label="利用者" value={formatNumber(shown.users)} />
             <Stat label="品物" value={formatNumber(shown.items)} />
             <Stat label="提示" value={formatNumber(shown.presentations)} />
@@ -120,7 +120,7 @@ function OverviewPanel({ result }: { result: ReactionsResult }) {
               {shown.by === 'presentation'
                 ? '同じ利用者と提示の行を 1 回の提示とみなします.'
                 : '提示の列が無いので, 同じ利用者と時刻の行を 1 回の提示とみなします.'}{' '}
-              骨組みは見せただけの品物を学習の負の例にし, 1
+              骨組みは表示だけの品物を学習の負の例にし, 1
               回の提示の中で選んだ品物を上に並べられたかも確認します.
             </p>
           </Card>

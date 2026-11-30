@@ -171,7 +171,7 @@ test('反応の強さの列が無ければ, 全ての行を反応とみなすと
   expect(screen.queryByText('反応の強さ (残した反応)')).not.toBeInTheDocument()
 })
 
-test('見せただけの印の列があれば, 見せただけの記録の要約と除いた行の内訳を出す', async () => {
+test('表示だけのフラグの列があれば, 表示だけの記録の要約と除いた行の内訳を出す', async () => {
   renderView(
     summaryOf({
       columns: {
@@ -203,34 +203,32 @@ test('見せただけの印の列があれば, 見せただけの記録の要約
     }),
   )
   const columns = (await screen.findByText('読んだ列 (問題の答え)')).closest('section')!
-  expect(within(columns).getByText('見せただけの印').nextSibling).toHaveTextContent('shown_only')
+  expect(within(columns).getByText('表示だけのフラグ').nextSibling).toHaveTextContent('shown_only')
   expect(within(columns).getByText('提示').nextSibling).toHaveTextContent('impression_id')
   expect(within(columns).getByText(/学習の負の例/)).toBeInTheDocument()
   const dropped = card('除いた行')
   expect(within(dropped).getByText('利用者, 品物, 時刻か提示の欠け').nextSibling).toHaveTextContent(
     '1',
   )
-  expect(within(dropped).getByText('見せただけの印が読めない').nextSibling).toHaveTextContent('1')
+  expect(within(dropped).getByText('表示だけのフラグが読めない').nextSibling).toHaveTextContent('1')
   expect(
-    within(dropped).getByText('選んだ行と同じ提示の同じ品物の見せただけの行').nextSibling,
+    within(dropped).getByText('選んだ行と同じ提示の同じ品物の表示だけの行').nextSibling,
   ).toHaveTextContent('1')
   expect(
-    within(dropped).getByText('同じ提示の同じ品物の見せただけの行の 2 行目から').nextSibling,
+    within(dropped).getByText('同じ提示の同じ品物の表示だけの行の 2 行目から').nextSibling,
   ).toHaveTextContent('1')
-  const shown = card('見せただけの記録')
-  expect(within(shown).getByText('残した見せただけの行 (負の例)').nextSibling).toHaveTextContent(
-    '12',
-  )
+  const shown = card('表示だけの記録')
+  expect(within(shown).getByText('残した表示だけの行 (負の例)').nextSibling).toHaveTextContent('12')
   expect(within(shown).getByText('選んだ反応のある提示').nextSibling).toHaveTextContent('4')
   expect(within(shown).getByText('反応の表に無い品物の行').nextSibling).toHaveTextContent('2')
   expect(within(shown).getByText(/同じ利用者と提示の行を 1 回の提示/)).toBeInTheDocument()
 })
 
-test('見せただけの印の列が無ければ, 見せただけの記録と内訳を出さない', async () => {
+test('表示だけのフラグの列が無ければ, 表示だけの記録と内訳を出さない', async () => {
   renderView(summaryOf())
   const dropped = (await screen.findByText('除いた行', { selector: 'h2' })).closest('section')!
-  expect(within(dropped).queryByText('見せただけの印が読めない')).not.toBeInTheDocument()
-  expect(screen.queryByText('見せただけの記録', { selector: 'h2' })).not.toBeInTheDocument()
+  expect(within(dropped).queryByText('表示だけのフラグが読めない')).not.toBeInTheDocument()
+  expect(screen.queryByText('表示だけの記録', { selector: 'h2' })).not.toBeInTheDocument()
   expect(screen.queryByText('提示')).not.toBeInTheDocument()
 })
 
