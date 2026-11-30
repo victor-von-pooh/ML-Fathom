@@ -476,7 +476,7 @@ export function usageSnippet(
       : uplift
         ? '# 入力の次元: len(dataset.features). 処置の列は入力に入らず, 処置 (1 か 0) は dataset.treatment("train") で読む\n# 分割ごとの群の数と結果の差: dataset.info["uplift"]["splits"]'
         : anomaly
-          ? '# 入力の次元: len(dataset.features). train は正常の行だけ. valid と test の正解 (異常は 1) で度合いを確かめる\n# 分割ごとの行の数: dataset.info["anomaly"]["rows"]'
+          ? '# 入力の次元: len(dataset.features). train は正常の行だけ. valid と test の正解 (異常は 1) で度合いを確認する\n# 分割ごとの行の数: dataset.info["anomaly"]["rows"]'
           : media
             ? '# 入力の形: dataset.info["splits"]["train"]["shape"][1:], クラスの数: len(dataset.info["classes"])'
             : '# 入力の次元: len(dataset.features), クラスの数: len(dataset.info["classes"])'

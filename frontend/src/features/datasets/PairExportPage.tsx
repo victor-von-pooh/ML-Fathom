@@ -241,12 +241,12 @@ function LinksField({
           aria-describedby={`${prefix}-links-note`}
           onChange={(event) => setFields({ ...fields, followLinks: event.target.checked })}
         />
-        外を指すリンクの先も写す
+        外を指すリンクの先もコピーする
       </label>
       <p id={`${prefix}-links-note`} className="col-start-2 text-xs text-ink-3">
         {fields.followLinks
-          ? 'フォルダの外を指すリンクの先 (共有の保存先など) もデータセットの中に写します. 書き出し先は変わりません.'
-          : 'フォルダの外を指すリンクの先は写さず, 数と例を書き出しの注意に書きます.'}
+          ? 'フォルダの外を指すリンクの先 (共有の保存先など) もデータセットの中にコピーします. 書き出し先は変わりません.'
+          : 'フォルダの外を指すリンクの先はコピーせず, 数と例を書き出しの注意に書きます.'}
       </p>
     </>
   )
@@ -309,7 +309,7 @@ function CommonCard({
           <p id={`${prefix}-unlabeled-note`} className="col-start-2 text-xs text-ink-3">
             正解の無い件は{unlabeledHint}です.{' '}
             {fields.unlabeled === 'keep'
-              ? '除かずに unlabeled という名前の分割に書きます (正解の項目は空). 半教師ありの学習や推論の確かめに使えます. 正解の付いた件の分割と中身は除く場合と同じで, 分割の割合とグループの確かめにも入りません.'
+              ? '除かずに unlabeled という名前の分割に書きます (正解の項目は空). 半教師ありの学習や推論の確認に使えます. 正解の付いた件の分割と中身は除く場合と同じで, 分割の割合とグループの確認にも入りません.'
               : '書き出さず, 数と例を書き出しの注意に書きます.'}
           </p>
           <Row id={`${prefix}-valid`} label="検証用の割合">
@@ -650,7 +650,9 @@ function ExportCard({
           {mutation.error instanceof ApiError &&
             mutation.error.status === 409 &&
             !fields.overwrite && (
-              <p className="mt-1 text-xs">上書きする場合は「{replace}」に印を付けてください.</p>
+              <p className="mt-1 text-xs">
+                上書きする場合は「{replace}」にチェックを入れてください.
+              </p>
             )}
         </ErrorBox>
       )}
@@ -711,8 +713,8 @@ function ExportCard({
                 </ul>
                 {!fields.followLinks && skippedLinks(result.notices ?? []) && (
                   <p className="text-xs text-ink-3">
-                    外を指すリンクの先も写すなら,
-                    「外を指すリンクの先も写す」に印を付けて書き出し直してください.
+                    外を指すリンクの先もコピーするなら,
+                    「外を指すリンクの先もコピーする」にチェックを入れて書き出し直してください.
                   </p>
                 )}
               </>

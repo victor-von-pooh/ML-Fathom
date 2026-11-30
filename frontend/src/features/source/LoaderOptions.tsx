@@ -197,7 +197,7 @@ export function LoaderOptions({
               やめる
             </Button>
             <Button type="submit" variant="primary" disabled={save.isPending}>
-              読み直す
+              読み込み直す
             </Button>
           </div>
         </form>

@@ -45,7 +45,7 @@ function ProjectProblem({
       {problems.data?.error && <p className="text-sm text-critical-text">{problems.data.error}</p>}
       {problems.data && !problems.data.error && !item && (
         <p className="text-sm text-critical-text">
-          問題 <span className="font-mono">{project}</span> は置き場 (
+          問題 <span className="font-mono">{project}</span> は保存場所 (
           <span className="font-mono">{problems.data.root}</span>) にありません.
         </p>
       )}
@@ -163,7 +163,7 @@ export function SourcesPage() {
         {samples.data &&
           (samples.data.length === 0
             ? '見本は登録済みです'
-            : `見本を ${samples.data.length} 件登録しました (置き場の samples に作りました)`)}
+            : `見本を ${samples.data.length} 件登録しました (保存場所の samples に作りました)`)}
       </p>
       {sources.data?.length === 0 && (
         <EmptyState icon={FolderSearch} title="まだデータがありません">

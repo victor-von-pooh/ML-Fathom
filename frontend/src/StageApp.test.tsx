@@ -216,7 +216,7 @@ describe('StageApp', () => {
         embedded
       />,
     )
-    expect(await screen.findByText(/は置き場/)).toBeInTheDocument()
+    expect(await screen.findByText(/は保存場所/)).toBeInTheDocument()
   })
 
   it('選んだ問題から始めると, データの画面へ移り, 同じ値は知らせない', async () => {

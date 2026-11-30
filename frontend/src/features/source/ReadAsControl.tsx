@@ -106,7 +106,7 @@ export function ReadAsControl({ source, profile }: { source: Source; profile: Pr
       </span>
       {change.isSuccess && (
         <p role="status" className="mt-1 text-xs text-warning-text">
-          読み方を変えました. 前処理と書き出しの手順が合っているか確かめてください
+          読み方を変えました. 前処理と書き出しの手順が合っているか確認してください
         </p>
       )}
       {change.error && <ErrorBox error={change.error} />}

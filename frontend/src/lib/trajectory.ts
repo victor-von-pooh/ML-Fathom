@@ -11,7 +11,7 @@ export const END_LABELS: Record<TrajectoryEnd, string> = {
   truncated: '打ち切り',
   stop: '守りで停止',
   handover: '守りで引き継ぎ',
-  open: '終わりの印なし',
+  open: '終わりの記録なし',
 }
 
 /** 終わり方の並び (ML-EDA の ends の順) */
