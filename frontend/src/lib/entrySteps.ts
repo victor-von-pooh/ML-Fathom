@@ -1,5 +1,6 @@
 // ファイルの組の書き出しの項目ごとの中身の手順 (ML-EDA の版 2 の書き出しの item_steps)
 import type { PairStepInfo, RecipeStep } from '../api/types'
+import { stepName } from './stepNames'
 
 /** 欄で組み立て中の手順 (引数は入れた文字のまま) */
 export interface StepDraft {
@@ -26,7 +27,7 @@ export function stepsBody(
   const value: RecipeStep[] = []
   drafts.forEach((draft, index) => {
     const info = infos.find((item) => item.op === draft.op)
-    const where = `${label}の手順 ${index + 1} (${draft.op})`
+    const where = `${label}の手順 ${index + 1} (${stepName(draft.op)})`
     if (!info) {
       errors.push(`${where} はこの項目に使えません`)
       return
