@@ -61,8 +61,21 @@ const PROBLEMS: ProblemList = {
     storedOf('aaaaaaaaaaaa', '総菜を作る量'),
     storedOf('bbbbbbbbbbbb', '解約の予測'),
     storedOf('cccccccccccc', '入れていない課題', 'データが入っていません'),
+    storedOf('eeeeeeeeeeee', 'まだ始めていない予測'),
   ],
   error: null,
+}
+
+/** 次にすることが「この問題から始める」の進捗 */
+const START_PROGRESS: StageProgress = {
+  state: 'none',
+  summary: 'まだ始めていません',
+  back: null,
+  next: {
+    label: 'この問題から始める',
+    detail: '問題のデータを登録して, 分析と前処理を始めます',
+    path: null,
+  },
 }
 
 const LISTING: Listing = { path: '/home/user', parent: null, home: '/home/user', entries: [] }
@@ -257,6 +270,165 @@ describe('StageApp', () => {
     fireEvent.click(within(card).getByRole('button', { name: '問題の設定の段階へ' }))
     expect(onStageChange).toHaveBeenCalledTimes(1)
     expect(onStageChange).toHaveBeenCalledWith('problem')
+  })
+
+  it('選んだ問題のデータがまだ無ければ, 開いたときに一度だけ自動で始めてデータの画面へ移る', async () => {
+    const fetchMock = stubApi(undefined, START_PROGRESS)
+    renderStage({ project: 'eeeeeeeeeeee' })
+    await waitFor(() => expect(window.location.pathname).toBe('/data/sources/new'))
+    expect(await screen.findByRole('heading', { level: 1, name: '始めたデータ' })).toBeVisible()
+    const starts = fetchMock.mock.calls.filter(
+      ([input]) => String(input) === '/api/data/problems/start',
+    )
+    expect(starts).toHaveLength(1)
+    expect(JSON.parse(String(starts[0]?.[1]?.body))).toEqual({
+      path: `${ROOT}/eeeeeeeeeeee/problem.yaml`,
+    })
+    // 一覧へ戻っても, もう一度は始めない (始めたデータがあるので, ボタンは主なボタンでない)
+    fireEvent.click(screen.getByRole('link', { name: 'データ' }))
+    const card = await screen.findByRole('region', { name: '選んだ問題' })
+    const button = await within(card).findByRole('button', { name: 'この問題から始める' })
+    await waitFor(() => expect(button.className).not.toMatch(/bg-accent-strong/))
+    expect(
+      fetchMock.mock.calls.filter(([input]) => String(input) === '/api/data/problems/start'),
+    ).toHaveLength(1)
+  })
+
+  it('前提が足りないときと, 問題のデータが既にあるときは自動で始めない', async () => {
+    const blocked = stubApi(undefined, { state: 'blocked', summary: '足りない物', back: 'problem' })
+    renderStage({ project: 'eeeeeeeeeeee' })
+    const card = await screen.findByRole('region', { name: '選んだ問題' })
+    expect(await within(card).findByText('足りない物')).toBeInTheDocument()
+    expect(blocked.mock.calls.some(([input]) => String(input).endsWith('/problems/start'))).toBe(
+      false,
+    )
+    cleanup()
+    const existing = stubApi(undefined, START_PROGRESS)
+    renderStage({ project: 'aaaaaaaaaaaa' })
+    await screen.findByRole('link', { name: '総菜の売上' })
+    expect(window.location.pathname).toBe('/data')
+    expect(existing.mock.calls.some(([input]) => String(input).endsWith('/problems/start'))).toBe(
+      false,
+    )
+  })
+
+  it.each<[string, StageProgress]>([
+    [
+      'ファイルの組 (次にすることが書き出し)',
+      {
+        state: 'none',
+        summary: '',
+        back: null,
+        next: { label: '学習のプロジェクトへ書き出す', detail: '', path: '/datasets/export' },
+      },
+    ],
+    ['skip', { state: 'skip', summary: 'この段階は不要です', back: null, next: null }],
+    ['done', { state: 'done', summary: '書き出しました', back: null, next: null }],
+  ])(
+    '次にすることが「この問題から始める」でない (%s) ときは自動で始めない',
+    async (_name, progress) => {
+      const fetchMock = stubApi(undefined, progress)
+      renderStage({ project: 'eeeeeeeeeeee' })
+      const card = await screen.findByRole('region', { name: '選んだ問題' })
+      await within(card).findByRole('button', { name: 'この問題から始める' })
+      await waitFor(() =>
+        expect(
+          fetchMock.mock.calls.some(([input]) =>
+            String(input).endsWith('/progress?problem=eeeeeeeeeeee'),
+          ),
+        ).toBe(true),
+      )
+      await new Promise((resolve) => setTimeout(resolve, 50))
+      expect(
+        fetchMock.mock.calls.some(([input]) => String(input).endsWith('/problems/start')),
+      ).toBe(false)
+      expect(window.location.pathname).toBe('/data')
+    },
+  )
+
+  it('進捗を読めないときは, データが無ければ自動で始める', async () => {
+    stubApi()
+    renderStage({ project: 'eeeeeeeeeeee' })
+    await waitFor(() => expect(window.location.pathname).toBe('/data/sources/new'))
+  })
+
+  it('データのある問題でその登録を外しても, 自動で始め直さない', async () => {
+    const base = stubApi(undefined, START_PROGRESS)
+    let removed = false
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      if (url === '/api/data/sources/s1' && init?.method === 'DELETE') {
+        removed = true
+        return new Response(null, { status: 204 })
+      }
+      if (url === '/api/data/sources' && removed) {
+        return Response.json(SOURCES.filter((source) => source.id !== 's1'))
+      }
+      return base(input, init)
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    vi.stubGlobal('confirm', () => true)
+    renderStage({ project: 'aaaaaaaaaaaa' })
+    await screen.findByRole('link', { name: '総菜の売上' })
+    fireEvent.click(screen.getByRole('button', { name: '総菜の売上 の登録を外す' }))
+    await waitFor(() =>
+      expect(screen.queryByRole('link', { name: '総菜の売上' })).not.toBeInTheDocument(),
+    )
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(fetchMock.mock.calls.some(([input]) => String(input).endsWith('/problems/start'))).toBe(
+      false,
+    )
+    expect(window.location.pathname).toBe('/data')
+  })
+
+  it('自動で始めるのに失敗したら, 理由を出し, ボタンで始め直せる', async () => {
+    const base = stubApi(undefined, START_PROGRESS)
+    let fail = true
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input) === '/api/data/problems/start' && fail) {
+        return Response.json({ detail: 'データ /data/x.csv が見つかりません' }, { status: 404 })
+      }
+      return base(input, init)
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    renderStage({ project: 'eeeeeeeeeeee' })
+    const card = await screen.findByRole('region', { name: '選んだ問題' })
+    expect(await within(card).findByText(/が見つかりません/)).toBeInTheDocument()
+    expect(window.location.pathname).toBe('/data')
+    fail = false
+    fireEvent.click(within(card).getByRole('button', { name: 'この問題から始める' }))
+    await waitFor(() => expect(window.location.pathname).toBe('/data/sources/new'))
+  })
+
+  it('主なボタンは 1 つ (選んだ問題があれば欄のボタン, 単独では「データを登録」)', async () => {
+    stubApi()
+    renderStage({ project: 'cccccccccccc' })
+    await screen.findByText('データが入っていません')
+    expect(screen.getByRole('button', { name: 'データを登録' }).className).not.toMatch(
+      /bg-accent-strong/,
+    )
+    cleanup()
+    // 始められてデータが無い問題 (自動では始めない done) では, 欄のボタンだけが主なボタン
+    stubApi(undefined, { state: 'done', summary: '', back: null, next: null })
+    renderStage({ project: 'eeeeeeeeeeee' })
+    const card = await screen.findByRole('region', { name: '選んだ問題' })
+    await within(card).findByRole('button', { name: 'この問題から始める' })
+    await waitFor(() =>
+      expect(
+        screen
+          .getAllByRole('button')
+          .filter((button) => button.className.includes('bg-accent-strong'))
+          .map((button) => button.textContent),
+      ).toEqual(['この問題から始める']),
+    )
+    cleanup()
+    stubApi()
+    renderStage()
+    await screen.findByRole('link', { name: '総菜の売上' })
+    const primaries = screen
+      .getAllByRole('button')
+      .filter((button) => button.className.includes('bg-accent-strong'))
+    expect(primaries.map((button) => button.textContent)).toEqual(['データを登録'])
   })
 
   it('単独 (onStageChange 無し) では文だけでボタンを出さず, state が blocked でなければ何も出さない', async () => {
