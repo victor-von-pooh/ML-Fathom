@@ -139,16 +139,16 @@ class GroupChoice(BaseModel):
     # ないので送らない)
     model_config = ConfigDict(extra="forbid")
     columns: Optional[list[str]] = Field(
-        None, max_length=MAX_COLUMNS, description="群を作る列"
+        None, max_length=MAX_COLUMNS, description="グループを作る列"
     )
     id: Optional[str] = Field(
         None, description="行を見分ける列 (None は外す)"
     )
     k: Optional[int] = Field(
-        None, ge=2, le=MAX_GROUPS, description="群の数"
+        None, ge=2, le=MAX_GROUPS, description="グループの数"
     )
     stability: Optional[Literal["seed", "sample"]] = Field(
-        None, description="群の安定性の数え方"
+        None, description="グループの安定性の算出方法"
     )
 
 
@@ -161,7 +161,7 @@ class GroupWrite(BaseModel):
     model_config = ConfigDict(extra="forbid")
     group: GroupChoice
     version: str = Field(
-        description="確かめたときの問題のファイルの中身の印"
+        description="確認したときの問題のファイルの中身の印"
     )
 
 
@@ -171,11 +171,11 @@ class PairsExport(BaseModel):
 
     path: str = Field(description="problem.yaml か, それを持つディレクトリ")
     version: str = Field(
-        description="確かめたときの問題のファイルの中身の印"
+        description="確認したときの問題のファイルの中身の印"
     )
     export: dict[str, Any] = Field(
         description="ML-Quest の書き出しの設定 (function, inputs, targets, "
-        "split, groups, origin, options. 中身の手順は options.item_steps)"
+        "split, groups, origin, options. 1 件ごとの前処理は options.item_steps)"
     )
     overwrite: bool = Field(
         False, description="前に書き出したデータセットを上書きするか"
@@ -183,7 +183,7 @@ class PairsExport(BaseModel):
     # 問題の設定に書き戻さない欄 (外を写すかは書き出しのたびに選ぶもの)
     follow_links: bool = Field(
         False, description="入力と正解のディレクトリの外を指すリンクの先も"
-        "写すか"
+        "コピーするか"
     )
 
 
@@ -191,7 +191,7 @@ class ProblemWrite(BaseModel):
     recipe: dict[str, Any]
     choices: dict[str, Literal["known", "drop"]] = Field(default_factory=dict)
     version: str = Field(
-        description="確かめたときの問題のファイルの中身の印"
+        description="確認したときの問題のファイルの中身の印"
     )
 
 
@@ -585,8 +585,8 @@ def require_recipe(problem: dict[str, Any]) -> None:
             return
         raise HTTPException(
             422, "問題を渡せません: 値段を変える判断の問題です"
-            "が, 組の ML-Quest は値段を変える判断を受けない版です. ML-Quest "
-            "を値段を変える判断を受ける版に上げてください"
+            "が, 同梱の ML-Quest は値段を変える判断に対応していない版です. ML-Quest "
+            "を値段を変える判断に対応する版に更新してください"
         )
     # 時間をまたぐ量の判断も, 受ける版の ML-Quest でだけ
     if is_demand(problem):
@@ -594,8 +594,8 @@ def require_recipe(problem: dict[str, Any]) -> None:
             return
         raise HTTPException(
             422, "問題を渡せません: 時間をまたぐ量の判断の問題"
-            "ですが, 組の ML-Quest は時間をまたぐ量の判断を受けない版です. "
-            "ML-Quest を時間をまたぐ量の判断を受ける版に上げてください"
+            "ですが, 同梱の ML-Quest は時間をまたぐ量の判断に対応していない版です. "
+            "ML-Quest を時間をまたぐ量の判断に対応する版に更新してください"
         )
     # 使えない受け持ちと正解の種類を, 画面の選択肢と同じ言葉で
     if is_column_part(problem) or is_generate(problem) or (
@@ -607,14 +607,14 @@ def require_recipe(problem: dict[str, Any]) -> None:
     kind = ml_quest.active_value(problem, f"{part}.target.kind")
     if is_rank(problem):
         raise HTTPException(
-            422, "並べるの問題はレシピを持ちません (反応の表をファイル "
-            "1 つのまま骨組みに渡し, 分割は骨組みが時刻で行うため). 反応の表"
+            422, "ランキングの問題はレシピを持ちません (反応の表をファイル "
+            "1 つのまま雛形に渡し, 分割は雛形が時刻で行うため). 反応の表"
             "の分析の画面から, そのまま学習のプロジェクトへ書き出してください"
         )
     if is_group(problem):
         raise HTTPException(
-            422, "まとめるの問題はレシピを持ちません (表をファイル 1 つ"
-            "のまま骨組みに渡し, 分割は骨組みが行うため). 群分けのタブから, "
+            422, "クラスタリングの問題はレシピを持ちません (表をファイル 1 つ"
+            "のまま雛形に渡し, 分割は雛形が行うため). グループ分けのタブから, "
             "そのまま学習のプロジェクトへ書き出してください"
         )
     if role == "effect" and ml_quest.active_value(
@@ -625,21 +625,20 @@ def require_recipe(problem: dict[str, Any]) -> None:
     elif role in ("predict", "rank", "group") and ml_quest.active_value(
         problem, f"{part}.method"
     ) == "pretrained":
-        name = {"predict": "予測", "rank": "並べる", "group": "まとめる"}[role]
+        name = {"predict": "予測", "rank": "ランキング", "group": "クラスタリング"}[role]
         why = (f"既製のモデルをそのまま使う{name}は学習しないので, データの"
                "分析の段階を通りません")
     else:
-        why = "この受け持ちと正解の種類はまだ扱えません"
+        why = "この役割と正解の種類はまだ扱えません"
     raise HTTPException(
         422,
-        f"この問題の受け持ち {choice_text(ml_quest.ROLES, role)} "
+        f"この問題の役割 {choice_text(ml_quest.ROLES, role)} "
         f"(正解の種類 {choice_text(ml_quest.TARGET_KINDS, kind)}) は"
-        f"問題から始めることと書き戻しに使えません ({why}). 使える"
-        "のは, 予測するで正解の種類が表の列, 画像の領域, 点群, 異常, 先の"
-        "期間の需要の場合と, "
-        "作るで正解の種類が画像か表の場合と, 並べるかまとめるで学習する"
-        "場合と, 効果を見積もる (今ある記録から. 値段を変える判断も) "
-        "場合です. "
+        f"問題から始めることと書き戻しに使えません ({why}). 使えるのは"
+        "次の場合です: 予測で, 正解の種類が表の列, 画像の領域, 点群, 異常, "
+        "予測期間の需要のどれか. 生成で, 正解の種類が画像か表. "
+        "ランキングかクラスタリングで学習する. 今ある記録から効果を見積もる "
+        "(値段を変える判断を含む). "
         "データは「データを登録」から入れて分析できます"
     )
 
@@ -674,7 +673,7 @@ def require_items(problem: dict[str, Any]) -> None:
         raise HTTPException(
             422, "この問題は列の予測か, 画像か表の生成か, 異常の検知か, "
             "効果の見積もりか, 値段を変える判断か, 時間をまたぐ量の判断か, "
-            "並べるか, まとめるです. "
+            "ランキングか, クラスタリングです. "
             "データの画面の「問題から始める」で始めてください"
         )
     require_recipe(problem)
@@ -945,7 +944,7 @@ def start_from_problem(
         check_demand_start(data, data_path, recipe)
     elif target not in [str(name) for name in data.frame.columns]:
         raise HTTPException(
-            422, f"目的の列 {target} がデータにありません"
+            422, f"目的変数 {target} がデータにありません"
         )
     store = get_store(request)
     source = store.add(data_path, problem["name"], loader, data.kind, options)
@@ -993,7 +992,7 @@ def check_anomaly_start(
         raise HTTPException(
             422, f"{data_path.name} は表ではありません (種類 {data.kind}). "
             "異常の検知の問題には, 問題の設定の段階の「手元のデータはどこにありますか」"
-            "で度合いに使う列を持つ表を入れてください"
+            "で異常スコアに使う列を持つ表を入れてください"
         )
     columns = [str(name) for name in data.frame.columns]
     for key, title in (("target", "異常の正解の列"), ("id", "行の id の列")):
@@ -1079,10 +1078,10 @@ def check_price_start(
         raise HTTPException(
             422, f"{data_path.name} は表ではありません (種類 {data.kind}). "
             "値段を変える判断の問題には, 問題の設定の段階の「手元のデータ"
-            "は」で値段の列と売れた数の列を持つ表を入れてください"
+            "は」で値段の列と販売数の列を持つ表を入れてください"
         )
     columns = [str(name) for name in data.frame.columns]
-    for key, title in (("target", "売れた数の列"), ("price", "値段の列"),
+    for key, title in (("target", "販売数の列"), ("price", "値段の列"),
                        ("cost", "原価の列"), ("product", "商品の id の列"),
                        ("id", "行の id の列")):
         name = recipe.get(key)
@@ -1124,11 +1123,11 @@ def check_demand_start(
         raise HTTPException(
             422, f"{data_path.name} は表ではありません (種類 {data.kind}). "
             "時間をまたぐ量の判断の問題には, 問題の設定の段階の「手元の"
-            "データは」で商品の id, 日付と日ごとの売れた数の列を持つ表を入れ"
+            "データは」で商品の id, 日付と日ごとの販売数の列を持つ表を入れ"
             "てください"
         )
     columns = [str(name) for name in data.frame.columns]
-    for key, title in (("target", "日ごとの売れた数の列"),
+    for key, title in (("target", "日ごとの販売数の列"),
                        ("product", "商品の id の列"), ("date", "日付の列"),
                        ("stock", "在庫の数の列"), ("id", "行の id の列")):
         name = recipe.get(key)
@@ -1311,7 +1310,7 @@ def start_rank(
         データが無ければ 404, 渡せないか, 反応の表として読めなければ 422
     """
     # 問題の設定の列で反応の表として読めること
-    loaded = load_place(problem, "並べるの反応の表")
+    loaded = load_place(problem, "ランキングの反応の表")
     read_reactions(loaded[3], rank_answers(problem))
     source = register_linked(request, path, problem, loaded, REACTIONS_KIND)
     started: dict[str, Any] = {
@@ -1354,12 +1353,12 @@ def start_group(
         表に無ければ 422
     """
     # 群分けのタブが読む種類で, 骨組みが読む列があること
-    loaded = load_place(problem, "まとめるの表")
+    loaded = load_place(problem, "クラスタリングの表")
     data = loaded[3]
     if data.kind not in GROUP_KINDS:
         raise HTTPException(
             422, f"{loaded[0].name} は表として読めません (読み込みの種類 "
-            f"{data.kind}). まとめるの問題には, 問題の設定の段階の「手元"
+            f"{data.kind}). クラスタリングの問題には, 問題の設定の段階の「手元"
             "のデータは」で 1 行が 1 つの対象の表を入れてください"
         )
     check_group_columns(data, group_answers(problem))
@@ -1683,7 +1682,7 @@ def write_problem(
         updated = ml_quest.resolve_choice(updated, name, option)
         changes.append(
             f"{name} を予測の時点で分かる列にした" if option == "known"
-            else f"{name} をレシピで落とした"
+            else f"{name} をレシピで削除した"
         )
     try:
         ml_quest.handoff(updated)
@@ -2294,7 +2293,7 @@ def progress_of(
     if ml_quest.stage_needs(problem)["data"]["needed"] is False:
         return {
             "state": "skip", "back": None, "next": None,
-            "summary": "この問題ではデータの分析の段階は要りません",
+            "summary": "この問題ではデータの分析の段階は必要ありません",
         }
     if has_no_data(problem):
         return {
@@ -2911,7 +2910,7 @@ def linked_rank(
     linked = linked_problem(request, source_id)
     if not is_rank(linked[2]):
         raise HTTPException(
-            422, "この問題は並べるで学習する受け持ちではありません. "
+            422, "この問題はランキングで学習する役割ではありません. "
             "問題から始め直してください"
         )
 
@@ -3060,7 +3059,7 @@ def require_group(problem: dict[str, Any]) -> None:
     # 始めた後に受け持ちを答え直した場合
     if not is_group(problem):
         raise HTTPException(
-            422, "この問題はまとめるで学習する受け持ちではありません. "
+            422, "この問題はクラスタリングで学習する役割ではありません. "
             "問題から始め直してください"
         )
 
@@ -3293,7 +3292,7 @@ def export_group_project(
         raise HTTPException(422, reason)
     target, copied = copy_to_project(
         project_record(problem), Path(source["path"]), body.overwrite,
-        "群分けの表"
+        "クラスタリングの表"
     )
     remember_answers(get_store(request), problem, path)
     result = {

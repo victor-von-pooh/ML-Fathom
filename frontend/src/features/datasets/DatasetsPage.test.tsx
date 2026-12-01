@@ -204,7 +204,7 @@ test('知っている版でも読めないデータセットは「読み取り�
   expect(broken.getByText(/dataset.yaml を読めません/)).toBeInTheDocument()
 })
 
-test('版 3 は項目と中身の手順と出どころ, 版 1 は表, 知らない版は「未対応の版」として並べる', async () => {
+test('版 3 は項目と 1 件ごとの前処理と出どころ, 版 1 は表, 知らない版は「未対応の版」として並べる', async () => {
   vi.spyOn(api, 'datasets').mockResolvedValue(DATASETS)
   renderPage()
 
@@ -264,7 +264,7 @@ test('版 3 は項目と中身の手順と出どころ, 版 1 は表, 知らな�
   expect(screen.getByRole('heading', { level: 2, name: 'people' })).toBeInTheDocument()
 })
 
-test('群分けの表は正解なしと列の項目を出し, 正解の出どころを出さない', async () => {
+test('クラスタリングの表は正解なしと列の項目を出し, 正解の出どころを出さない', async () => {
   vi.spyOn(api, 'datasets').mockResolvedValue([
     {
       form: 'items',
@@ -309,15 +309,15 @@ test('群分けの表は正解なしと列の項目を出し, 正解の出どこ
       splits: { train: 72, valid: 18 },
       items: 90,
       normalization: null,
-      notes: ['群を作る列に欠けた値のある行が 5 行あります'],
+      notes: ['グループを作る列に欠けた値のある行が 5 行あります'],
       model: null,
-      model_error: '群分けの表は学習に使わないので, モデルの入力はありません',
+      model_error: 'クラスタリングの表は学習に使わないので, モデルの入力はありません',
     },
   ])
   renderPage()
   const card = within((await screen.findByText('customers_groups')).closest('section')!)
-  expect(card.getByText('版 2 · 群分けの表')).toBeInTheDocument()
-  expect(card.getByText('まとめる · 正解なし')).toBeInTheDocument()
+  expect(card.getByText('版 2 · クラスタリングの表')).toBeInTheDocument()
+  expect(card.getByText('クラスタリング · 正解なし')).toBeInTheDocument()
   expect(card.getByText('数の値')).toBeInTheDocument()
   expect(card.getByText('種類の値')).toBeInTheDocument()
   expect(card.getByText('その他の値')).toBeInTheDocument()
@@ -325,7 +325,7 @@ test('群分けの表は正解なしと列の項目を出し, 正解の出どこ
   expect(card.queryByText('正解の出どころ')).not.toBeInTheDocument()
   expect(card.getByText(/欠けた値のある行が 5 行/)).toBeInTheDocument()
   // モデルの入力は無く, 理由を出す
-  expect(card.getByText(/^- \(群分けの表は学習に使わないので/)).toBeInTheDocument()
+  expect(card.getByText(/^- \(クラスタリングの表は学習に使わないので/)).toBeInTheDocument()
 })
 
 test('異常の検知のデータセットは, 正解の数と異常の割合と分割ごとの行の数を出す', async () => {
@@ -372,7 +372,7 @@ test('異常の検知のデータセットは, 正解の数と異常の割合と
   expect(card.getByRole('table').textContent).toContain('14')
 })
 
-test('効果を見積もるのデータセットは, 分割ごとの群の数と結果の差を出す', async () => {
+test('「効果を見積もる」のデータセットは, 分割ごとの群の数と結果の差を出す', async () => {
   vi.spyOn(api, 'datasets').mockResolvedValue([
     {
       form: 'table',
@@ -411,13 +411,13 @@ test('効果を見積もるのデータセットは, 分割ごとの群の数と
   expect(card.getByText(/効果を見積もる/)).toBeInTheDocument()
   expect(card.getByText(/1 \(処置したときの予測と, しないときの予測で/)).toBeInTheDocument()
   const table = card.getByRole('table', {
-    name: '分割ごとの処置の群と対照の群の行の数, 群ごとの結果の平均と差',
+    name: '分割ごとの処置群と対照群の行の数, 群ごとの結果の平均と差',
   })
   expect(table.textContent).toContain('0.17')
   expect(card.getByText(/処置の列:/).textContent).toContain('coupon')
 })
 
-test('値段を変える判断のデータセットは, 分割ごとの値段の範囲と売れた数を出す', async () => {
+test('値段を変える判断のデータセットは, 分割ごとの値段の範囲と販売数を出す', async () => {
   vi.spyOn(api, 'datasets').mockResolvedValue([
     {
       form: 'table',
@@ -464,9 +464,9 @@ test('値段を変える判断のデータセットは, 分割ごとの値段の
   renderPage()
   const card = within((await screen.findByText('sales')).closest('section')!)
   expect(card.getByText(/値段を変える判断/)).toBeInTheDocument()
-  expect(card.getByText(/1 \(売れた数の予測/)).toBeInTheDocument()
+  expect(card.getByText(/1 \(販売数の予測/)).toBeInTheDocument()
   const table = card.getByRole('table', {
-    name: '分割ごとの行と商品の数, 元の値段の範囲と種類の数, 売れた数と原価の平均',
+    name: '分割ごとの行と商品の数, 元の値段の範囲と種類の数, 販売数と原価の平均',
   })
   expect(table.textContent).toContain('324')
   expect(card.getByText(/値段の列:/).textContent).toContain('standardize')
@@ -524,7 +524,7 @@ test('時間をまたぐ量の判断のデータセットは, 分割ごとの発
   renderPage()
   const card = within((await screen.findByText('daily')).closest('section')!)
   expect(card.getByText(/時間をまたぐ量の判断/)).toBeInTheDocument()
-  expect(card.getByText(/1 \(先の期間の需要の/)).toBeInTheDocument()
+  expect(card.getByText(/1 \(予測期間の需要の/)).toBeInTheDocument()
   const table = card.getByRole('table', { name: /分割ごとの行と商品の数, 発注を決める日/ })
   expect(table.textContent).toContain('2025-02-17')
   expect(table.textContent).toContain('78.95')

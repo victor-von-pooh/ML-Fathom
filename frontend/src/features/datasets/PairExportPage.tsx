@@ -180,7 +180,7 @@ function commonBody(
   const settings = parseSettings(fields.originSettings)
   if (settings.error) errors.push(settings.error)
   if (fields.method === 'group' && !groups.value) {
-    errors.push('グループごとの分割にはグループが要ります')
+    errors.push('グループごとの分割にはグループが必要です')
   }
   if (errors.length > 0) return { body: null, errors }
   const body: PairExportBase = {
@@ -352,7 +352,8 @@ function CommonCard({
           </Row>
         </div>
         <p className="mt-2 text-xs text-ink-3">
-          1 行に「件の id,グループ」. 同じ物や現場の件が学習用と検証用に分かれると力を甘く測るので,
+          1 行に「件の id,グループ」.
+          同じ物や現場の件が学習用と検証用に分かれると性能を実際より高く見積もるので,
           グループごとに分けます.
         </p>
       </Card>
@@ -505,7 +506,7 @@ function StepsCard({
   setDrafts: (drafts: EntryDrafts) => void
 }) {
   return (
-    <Card title="中身の手順 (任意)">
+    <Card title="1 件ごとの前処理 (任意)">
       <p className="mb-2 text-xs text-ink-3">
         1 件ずつのファイルにかける手順 (足した順にかけます). 足すと版 3 で書き出し,
         かけた手順をデータセットに残す (推論で新しい 1 件に同じ手順をかけるため).
@@ -699,7 +700,7 @@ function ExportCard({
             </p>
             {result.model !== undefined && (
               <div>
-                <p className="text-xs text-ink-3">モデルに要るもの:</p>
+                <p className="text-xs text-ink-3">モデルに必要なもの:</p>
                 <ModelNeeds model={result.model} error={result.model_error} />
               </div>
             )}
@@ -1115,7 +1116,7 @@ export function PairExportPage() {
     <>
       <PageHeader
         title="ファイルの組を書き出す"
-        subtitle="正解が列でなくファイルのデータを, load_items で読める形 (dataset.yaml の版 2. 中身の手順を足すと版 3) に書き出します"
+        subtitle="正解が列でなくファイルのデータを, load_items で読める形 (dataset.yaml の版 2. 1 件ごとの前処理を足すと版 3) に書き出します"
         breadcrumb={<DatasetsCrumb />}
       />
       <div className="mb-4">

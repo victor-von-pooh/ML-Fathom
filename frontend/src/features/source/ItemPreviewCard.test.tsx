@@ -82,7 +82,7 @@ test('試せない理由があれば, 数件で試すを押せず理由を読み
   const client = new QueryClient()
   render(
     <QueryClientProvider client={client}>
-      <p id="reasons">中身の手順 1 (resample) の rate は 192000 以下にしてください</p>
+      <p id="reasons">1 件ごとの前処理の手順 1 (resample) の rate は 192000 以下にしてください</p>
       <ItemPreviewCard sourceId="s1" kind="audio" recipe={RECIPE} reasons="reasons" />
     </QueryClientProvider>,
   )

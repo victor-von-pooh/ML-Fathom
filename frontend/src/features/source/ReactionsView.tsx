@@ -37,12 +37,12 @@ function OverviewPanel({ result }: { result: ReactionsResult }) {
         <StatTile label="行" value={formatCount(summary.rows)} hint="除く前" />
         <StatTile label="除いた行" value={formatCount(dropped.total)} />
         <StatTile label="利用者" value={formatCount(summary.users)} />
-        <StatTile label="品物" value={formatCount(summary.items)} />
-        <StatTile label="利用者と品物の組" value={formatCount(summary.pairs)} />
+        <StatTile label="アイテム" value={formatCount(summary.items)} />
+        <StatTile label="利用者とアイテムの組" value={formatCount(summary.pairs)} />
         <StatTile
           label="密度"
           value={formatPercent(summary.density, 2)}
-          hint="組 ÷ (利用者 × 品物)"
+          hint="組 ÷ (利用者 × アイテム)"
         />
         <StatTile label="並べる件数 (K)" value={formatNumber(result.k)} />
       </div>
@@ -52,7 +52,7 @@ function OverviewPanel({ result }: { result: ReactionsResult }) {
       <div className="grid gap-4 xl:grid-cols-2">
         <Card title="読んだ列 (問題の答え)">
           <Stat label="利用者" value={columns.user} />
-          <Stat label="品物" value={columns.item} />
+          <Stat label="アイテム" value={columns.item} />
           <Stat label="時刻" value={columns.time} />
           <Stat label="反応の強さ" value={columns.reaction ?? '-'} />
           <Stat label="表示だけのフラグ" value={columns.shown ?? '-'} />
@@ -62,14 +62,16 @@ function OverviewPanel({ result }: { result: ReactionsResult }) {
               ? '反応の強さが 0 より大きい行だけを反応とみなします.'
               : '反応の強さの列が無いので, 全ての行を反応とみなします.'}{' '}
             {columns.shown &&
-              '表示だけのフラグが真の行は表示だけの記録 (学習の負の例) にし, 反応には数えません. '}
+              '表示だけのフラグが真の行は表示だけの記録 (学習の負例) にし, 反応には数えません. '}
             他の列は読みません. 列は問題の設定の段階で答え直せます.
           </p>
         </Card>
         <Card title="除いた行">
           <Stat
             label={
-              columns.presentation ? '利用者, 品物, 時刻か提示の欠け' : '利用者, 品物か時刻の欠け'
+              columns.presentation
+                ? '利用者, アイテム, 時刻, 提示のどれかの欠損'
+                : '利用者, アイテム, 時刻のどれかの欠損'
             }
             value={formatNumber(dropped.missing)}
           />
@@ -85,18 +87,18 @@ function OverviewPanel({ result }: { result: ReactionsResult }) {
                 value={formatNumber(dropped.unreadable_shown)}
               />
               <Stat
-                label="選んだ行と同じ提示の同じ品物の表示だけの行"
+                label="選んだ行と同じ提示の同じアイテムの表示だけの行"
                 value={formatNumber(dropped.conflict)}
               />
               <Stat
-                label="同じ提示の同じ品物の表示だけの行の 2 行目から"
+                label="同じ提示の同じアイテムの表示だけの行の 2 行目から"
                 value={formatNumber(dropped.duplicate_shown)}
               />
             </>
           )}
           <Stat label="合計" value={formatNumber(dropped.total)} />
           <p className="mt-2 text-xs text-ink-3">
-            骨組みの学習のスクリプトも同じ決まりで除き, 除いた数を train.log に書きます.
+            雛形の学習のスクリプトも同じ決まりで除き, 除いた数を train.log に書きます.
           </p>
         </Card>
         <Card title="時刻の範囲">
@@ -105,23 +107,23 @@ function OverviewPanel({ result }: { result: ReactionsResult }) {
           <Stat label="最も新しい" value={timeText(time.max)} />
           <Stat label="異なる時刻" value={formatNumber(time.distinct)} />
           <p className="mt-2 text-xs text-ink-3">
-            骨組みは反応を時刻の順に並べ, 古い反応を学習用, 新しい反応を検証用とテスト用にします.
+            雛形は反応を時刻の順に並べ, 古い反応を学習用, 新しい反応を検証用とテスト用にします.
           </p>
         </Card>
         {shown && (
           <Card title="表示だけの記録">
-            <Stat label="残した表示だけの行 (負の例)" value={formatNumber(shown.negatives)} />
+            <Stat label="残した表示だけの行 (負例)" value={formatNumber(shown.negatives)} />
             <Stat label="利用者" value={formatNumber(shown.users)} />
-            <Stat label="品物" value={formatNumber(shown.items)} />
+            <Stat label="アイテム" value={formatNumber(shown.items)} />
             <Stat label="提示" value={formatNumber(shown.presentations)} />
             <Stat label="選んだ反応のある提示" value={formatNumber(shown.chosen_presentations)} />
-            <Stat label="反応の表に無い品物の行" value={formatNumber(shown.unseen_items)} />
+            <Stat label="反応の表に無いアイテムの行" value={formatNumber(shown.unseen_items)} />
             <p className="mt-2 text-xs text-ink-3">
               {shown.by === 'presentation'
                 ? '同じ利用者と提示の行を 1 回の提示とみなします.'
                 : '提示の列が無いので, 同じ利用者と時刻の行を 1 回の提示とみなします.'}{' '}
-              骨組みは表示だけの品物を学習の負の例にし, 1
-              回の提示の中で選んだ品物を上に並べられたかも確認します.
+              雛形は表示だけのアイテムを学習の負例にし, 1
+              回の提示の中で選んだアイテムを上に並べられたかも確認します.
             </p>
           </Card>
         )}
@@ -165,24 +167,24 @@ function BiasPanel({ summary }: { summary: ReactionsSummary }) {
   const popularity = summary.popularity
   return (
     <div className="space-y-4">
-      <Card title="品物の人気の偏り">
+      <Card title="アイテムの人気の偏り">
         <div className="grid gap-x-6 md:grid-cols-2">
-          <Stat label="上位 10 % の品物の数" value={formatNumber(popularity.top_items)} />
-          <Stat label="その品物の反応の割合" value={formatPercent(popularity.top_share)} />
+          <Stat label="上位 10 % のアイテムの数" value={formatNumber(popularity.top_items)} />
+          <Stat label="そのアイテムの反応の割合" value={formatPercent(popularity.top_share)} />
           <Stat label="ジニ係数" value={formatNumber(popularity.gini)} />
           <Stat label="同じ組の 2 行目から" value={formatNumber(summary.repeated)} />
         </div>
         <p className="mt-2 text-xs text-ink-3">
-          ジニ係数は 0 でどの品物も同じ数, 1 に近いほど少ない品物に反応が集まります. 骨組みは人気順
-          (学習用の反応の多い順) と比べるので, 偏りが大きいほど人気順は強い相手です.
+          ジニ係数は 0 でどのアイテムも同じ数, 1 に近いほど少ないアイテムに反応が集まります.
+          雛形は人気順 (学習用の反応の多い順) と比べるので, 偏りが大きいほど人気順は強い相手です.
         </p>
         {popularity.popular.length > 0 && (
           <table className="mt-3 w-full text-sm">
-            <caption className="sr-only">反応の多い品物</caption>
+            <caption className="sr-only">反応の多いアイテム</caption>
             <thead className="text-xs text-ink-3">
               <tr>
                 <th scope="col" className="py-1 text-left font-normal">
-                  品物
+                  アイテム
                 </th>
                 <th scope="col" className="text-right font-normal">
                   反応
@@ -206,7 +208,7 @@ function BiasPanel({ summary }: { summary: ReactionsSummary }) {
       </Card>
       <div className="grid gap-4 xl:grid-cols-2">
         <CountsCard title="利用者ごとの反応の数" counts={summary.per_user} />
-        <CountsCard title="品物ごとの反応の数" counts={summary.per_item} />
+        <CountsCard title="アイテムごとの反応の数" counts={summary.per_item} />
       </div>
     </div>
   )
@@ -256,9 +258,9 @@ function ExportPanel({ sourceId }: { sourceId: string }) {
   return (
     <Card title="学習のプロジェクトへ書き出す">
       <p className="text-sm text-ink-2">
-        反応の表を前処理せず, ファイル 1 つのまま,
-        問題に記録した学習のプロジェクトの骨組みが読む場所 (config の data.dataset) にコピーします.
-        並べるはレシピを持たず, 分割は骨組みが時刻で行います.
+        反応の表を前処理せず, ファイル 1 つのまま, 問題に記録した学習のプロジェクトの雛形が読む場所
+        (config の data.dataset) にコピーします. ランキングの問題はレシピを持たず,
+        分割は雛形が時刻で行います.
       </p>
       {data.dataset && (
         <p className="mt-2 truncate font-mono text-xs" title={data.dataset}>
@@ -295,8 +297,7 @@ function ExportPanel({ sourceId }: { sourceId: string }) {
           {done.copied
             ? `学習のプロジェクトへ書き出しました: ${done.path}`
             : `書き出し先は登録した反応の表そのものなので, コピーせずにそのまま使います: ${done.path}`}{' '}
-          (骨組みが反応とみなす行 {formatNumber(done.reactions)}, 除く行{' '}
-          {formatNumber(done.dropped)})
+          (雛形が反応とみなす行 {formatNumber(done.reactions)}, 除く行 {formatNumber(done.dropped)})
         </p>
       )}
       {done && (
@@ -345,7 +346,7 @@ export function ReactionsView({ source }: { source: Source }) {
       />
       {source.problem && (
         <p className="mb-3 truncate text-xs text-ink-3" title={source.problem}>
-          並べるの問題から始めました: <span className="font-mono">{source.problem}</span>
+          ランキングの問題から始めました: <span className="font-mono">{source.problem}</span>
         </p>
       )}
       <Tabs

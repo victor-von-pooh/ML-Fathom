@@ -73,7 +73,7 @@ def group_problem() -> dict[str, Any]:
     Returns
     ----------
     problem: dict[str, Any]
-        まとめるで出力の形が群, 指標がシルエット係数で, 群を作る列, 行を
+        まとめるで出力の形が群, 指標がシルエット係数で, グループを作る列, 行を
         見分ける列, 群の数, 安定性の数え方に答えた問題の設定 (データは
         入れていない)
     """
@@ -417,7 +417,7 @@ def test_group_refusals(client: TestClient, tmp_path: Path) -> None:
         f"{url}/export_project", json={"recipe": recipe}
     ).status_code == 422
     pairs = client.get("/api/problems/pairs", params={"path": str(path)})
-    assert pairs.status_code == 422 and "まとめる" in pairs.json()["detail"]
+    assert pairs.status_code == 422 and "クラスタリング" in pairs.json()["detail"]
 
     # 書き出し先がディレクトリなら置き換えない
     target = project / skeleton_config(project).data.dataset
@@ -457,9 +457,9 @@ def test_group_refusals(client: TestClient, tmp_path: Path) -> None:
     STAMPS.clear()
     response = client.post(f"{url}/export_group_project", json={})
     assert response.status_code == 422
-    assert "群の要約の列" in response.json()["detail"]
+    assert "グループの要約の列" in response.json()["detail"]
 
-    # 群の割り当ての表の列と同じ名前の行を見分ける列も写さない
+    # グループの割り当ての表の列と同じ名前の行を見分ける列も写さない
     problem["ml"]["parts"][0]["group"]["columns"] = ["spend", "visits"]
     problem["ml"]["parts"][0]["group"]["id"] = "split"
     ml_quest.save_problem(problem, path)
@@ -479,7 +479,7 @@ def test_group_refusals(client: TestClient, tmp_path: Path) -> None:
     assert result["group"] is None and result["project"] is None
     response = client.post(f"{url}/export_group_project", json={})
     assert response.status_code == 422
-    assert "まとめる" in response.json()["detail"]
+    assert "クラスタリング" in response.json()["detail"]
 
 
 def outside_place(kind: str, project: Path, outside: Path) -> Path:
@@ -709,9 +709,9 @@ def test_group_start_refusals(
 
 
 @pytest.mark.parametrize("columns, key, word", [
-    (["spend", "id"], None, "群を作る列 id"),
-    (["spend", "split"], None, "群を作る列 split"),
-    (["spend", "share"], None, "群を作る列 share"),
+    (["spend", "id"], None, "グループを作る列 id"),
+    (["spend", "split"], None, "グループを作る列 split"),
+    (["spend", "share"], None, "グループを作る列 share"),
     (["spend"], "group", "行を見分ける列 group"),
     (["spend"], "split", "行を見分ける列 split"),
 ])
@@ -719,13 +719,13 @@ def test_group_column_names(
     columns: list[str], key: Optional[str], word: str
 ) -> None:
     """
-    骨組みが使えない名前の群を作る列と行を見分ける列を, ML-Quest の
+    骨組みが使えない名前のグループを作る列と行を見分ける列を, ML-Quest の
     決まり (GROUP_TAKEN と GROUP_ASSIGNED) で断ることを確かめる関数
 
     Parameters
     ----------
     columns: list[str]
-        群を作る列
+        グループを作る列
     key: Optional[str]
         行を見分ける列
     word: str
@@ -833,7 +833,7 @@ def test_group_export_reanswered(
     target = project / skeleton_config(project).data.dataset
     target.write_text("customer,spend\n", "utf-8")
 
-    # 行を見分ける列を群を作る列の 1 つに答え直すと, 置き換えの印でも断る
+    # 行を見分ける列をグループを作る列の 1 つに答え直すと, 置き換えの印でも断る
     problem = ml_quest.load_problem(path / "problem.yaml")
     problem["ml"]["parts"][0]["group"]["id"] = "spend"
     ml_quest.save_problem(problem, path)
@@ -1020,7 +1020,7 @@ def test_group_write_back_refusals(
     ----------
     None
     """
-    # 群を作る列と行を見分ける列の重なり, 無い列, 空の列は理由付きの 422
+    # グループを作る列と行を見分ける列の重なり, 無い列, 空の列は理由付きの 422
     path, _ = saved_problem(tmp_path, group_problem())
     source = client.post(
         "/api/problems/start", json={"path": str(path)}
@@ -1070,7 +1070,7 @@ def test_group_write_back_refusals(
         f"{url}/group_problem/check", json={"group": {"k": 5}}
     )
     assert response.status_code == 422
-    assert "まとめる" in response.json()["detail"]
+    assert "クラスタリング" in response.json()["detail"]
 
 
 @pytest.mark.parametrize("k", [1, 51, 1000])
@@ -1247,7 +1247,7 @@ def test_group_write_back_linked_refusals(
         "group": {"k": 5}, "version": hashlib.sha256(changed).hexdigest(),
     })
     assert response.status_code == 422
-    assert "まとめる" in response.json()["detail"]
+    assert "クラスタリング" in response.json()["detail"]
     assert file.read_bytes() == changed
 
 

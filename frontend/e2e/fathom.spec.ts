@@ -59,12 +59,12 @@ test('フォルダをたどって表を登録し, 気付きと列を見る', asy
   await expect(page.getByText('中央値')).toBeVisible()
 })
 
-test('目的の列を選び, 手順を作って書き出す', async ({ page }) => {
+test('目的変数を選び, 手順を作って書き出す', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('link', { name: 'people.csv' }).first().click()
-  await page.getByRole('combobox', { name: '目的の列' }).selectOption('bought')
+  await page.getByRole('combobox', { name: '目的変数' }).selectOption('bought')
   await page.getByRole('tab', { name: '関係' }).click()
-  await expect(page.getByText(/目的の列 bought \(分類\)/)).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByText(/目的変数 bought \(分類\)/)).toBeVisible({ timeout: 20_000 })
 
   // 列の型から手順を作ると, 学習の前に直すことの注意が無くなる
   await page.getByRole('tab', { name: '前処理と書き出し' }).click()
@@ -86,7 +86,7 @@ test('単独の起動では, 前処理と書き出しのタブでもページ全
   await page.goto('/')
   await page.getByRole('link', { name: 'people.csv' }).first().click()
   // 単独でも成り立つよう, 目的の列をここで選ぶ
-  await page.getByRole('combobox', { name: '目的の列' }).selectOption('bought')
+  await page.getByRole('combobox', { name: '目的変数' }).selectOption('bought')
   await page.getByRole('tab', { name: '前処理と書き出し' }).click()
   await page.getByRole('button', { name: '列の型から手順を作る (下書き)' }).click()
   await expect(page.getByText('学習に使う列')).toBeVisible({ timeout: 20_000 })
@@ -182,12 +182,12 @@ test('グループと時刻の組とグループの層化で分け, 使えない
   await expect(page.getByText(/目的の列が要ります/)).toBeVisible({ timeout: 20_000 })
 
   // 分類なら分けられる
-  await page.getByRole('combobox', { name: '目的の列' }).selectOption('returned')
+  await page.getByRole('combobox', { name: '目的変数' }).selectOption('returned')
   await page.getByRole('combobox', { name: 'タスク' }).selectOption('classification')
   await expect(page.getByText(/分割: train \d+ 行, valid \d+ 行/)).toBeVisible({ timeout: 20_000 })
 
   // 回帰にすると, 選択肢は選べなくなり, 残った指定には誤りを出す
-  await page.getByRole('combobox', { name: '目的の列' }).selectOption('amount')
+  await page.getByRole('combobox', { name: '目的変数' }).selectOption('amount')
   await page.getByRole('combobox', { name: 'タスク' }).selectOption('regression')
   // 欄の下の誤りは分割の欄から結ばれ, 欄は正しくない値になる
   const splitError = page.locator('#split-error-group')
@@ -214,7 +214,7 @@ test('グループと時刻の組とグループの層化で分け, 使えない
   await expect(page.getByText(/値がほぼ全て違う/)).toBeVisible({ timeout: 20_000 })
 })
 
-test('正解の欠けた行を unlabeled の分割に残し, 保存して読み直す', async ({ page }) => {
+test('正解の無い行を unlabeled の分割に残し, 保存して読み直す', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('button', { name: 'データを登録' }).first().click()
   await page.getByLabel('フォルダのパス').fill(path.dirname(TABLE))
@@ -225,15 +225,15 @@ test('正解の欠けた行を unlabeled の分割に残し, 保存して読み�
 
   // 目的の列が無ければ欄を出さない
   await page.getByRole('tab', { name: '前処理と書き出し' }).click()
-  const unlabeled = page.getByRole('combobox', { name: '正解の欠けた行' })
+  const unlabeled = page.getByRole('combobox', { name: '正解の無い行' })
   await expect(page.getByRole('combobox', { name: 'タスク' })).toBeVisible({ timeout: 20_000 })
   await expect(unlabeled).toHaveCount(0)
 
   // 目的の列を選ぶと, 欠けた行の数と使いどころを添えて出る (既定は落とす)
-  await page.getByRole('combobox', { name: '目的の列' }).selectOption('status')
+  await page.getByRole('combobox', { name: '目的変数' }).selectOption('status')
   await expect(unlabeled).toHaveValue('drop')
   await expect(unlabeled).toBeEnabled()
-  await expect(page.getByText(/目的の列の欠けた行: 40 行/)).toBeVisible()
+  await expect(page.getByText(/目的変数の欠損した行: 40 行/)).toBeVisible()
   await expect(page.getByText(/分割: train 48 行, valid 12 行$/)).toBeVisible({
     timeout: 20_000,
   })
@@ -255,7 +255,7 @@ test('正解の欠けた行を unlabeled の分割に残し, 保存して読み�
 
   // 前処理のタブの外で目的の列を外して戻しても, 残すには戻らない
   // (外したときに編集中のレシピから消し, 保存するまで編集中の印が出る)
-  const target = page.getByRole('combobox', { name: '目的の列' })
+  const target = page.getByRole('combobox', { name: '目的変数' })
   await page.getByRole('tab', { name: '概要と気付き' }).click()
   await target.selectOption('')
   await expect(target).toHaveValue('')
@@ -280,7 +280,7 @@ test('正解の欠けた行を unlabeled の分割に残し, 保存して読み�
   await expect(page.getByText(/unlabeled:/)).toHaveCount(0)
 })
 
-test('目的の列の欠けた行が無いデータでは, 正解の欠けた行を残す欄を選べない', async ({ page }) => {
+test('目的変数の欠損した行が無いデータでは, 正解の無い行を残す欄を選べない', async ({ page }) => {
   // 他のテストに頼らないように, 別の名前で登録して目的の列を決める
   const created = await page.request.post('/api/sources', {
     data: { path: TABLE, name: 'people-labeled' },
@@ -290,7 +290,7 @@ test('目的の列の欠けた行が無いデータでは, 正解の欠けた行
   const patched = await page.request.patch(`/api/sources/${id}`, { data: { target: 'bought' } })
   expect(patched.ok()).toBe(true)
   await page.goto(`/sources/${id}?tab=recipe`)
-  await expect(page.getByRole('combobox', { name: '正解の欠けた行' })).toBeDisabled({
+  await expect(page.getByRole('combobox', { name: '正解の無い行' })).toBeDisabled({
     timeout: 20_000,
   })
 })
@@ -316,10 +316,10 @@ test('問題から始め, 分からない列を使うと選んで書き戻す', 
   await expect(page.getByText(/customers は予測の時点で分からない列/)).toBeVisible()
   const write = page.getByRole('button', { name: '問題に書き戻す' })
   await expect(write).toBeDisabled()
-  await page.getByRole('button', { name: 'レシピで落とす' }).click()
+  await page.getByRole('button', { name: 'レシピで削除する' }).click()
   await write.click()
   await expect(page.getByText(/書き戻しました/)).toBeVisible()
-  await expect(page.getByText('customers をレシピで落とした')).toBeVisible()
+  await expect(page.getByText('customers をレシピで削除した')).toBeVisible()
 })
 
 test('保存した問題を一覧から開き, 学習のプロジェクトへ書き出して一覧で確かめる', async ({
@@ -443,7 +443,9 @@ test('音声を登録し, 種類の名前と, 1 件ずつの再生と波形を�
   expect((await played.body()).length).toBe(8000 * 2 * 30 + 44)
 })
 
-test('音声で中身の手順を分析から作り, 数件で試して前と後の再生と波形を見る', async ({ page }) => {
+test('音声で 1 件ごとの前処理を分析から作り, 数件で試して前と後の再生と波形を見る', async ({
+  page,
+}) => {
   await page.goto('/')
   await page.getByRole('button', { name: 'データを登録' }).first().click()
   await page.getByLabel('フォルダのパス').fill(path.resolve(import.meta.dirname, '.work', 'sounds'))
@@ -455,15 +457,15 @@ test('音声で中身の手順を分析から作り, 数件で試して前と後
   // 分析 (8000 Hz, 1 チャンネル, 長さの中央値 18 秒) から, 周波数, チャンネル, 長さの順の手順を作る
   await page.getByRole('tab', { name: '前処理と書き出し' }).click()
   await page.getByRole('button', { name: '学習用の配列にする手順を作る' }).click()
-  const steps = page.getByRole('region', { name: '中身の手順', exact: true })
-  await expect(steps.getByRole('heading', { level: 2 })).toHaveText('中身の手順 (3)')
+  const steps = page.getByRole('region', { name: '1 件ごとの前処理', exact: true })
+  await expect(steps.getByRole('heading', { level: 2 })).toHaveText('1 件ごとの前処理 (3)')
   await expect(steps.locator('ol > li code')).toHaveText(['resample', 'mix_channels', 'fix_length'])
   await expect(steps.getByLabel('rate', { exact: true })).toHaveValue('8000')
   await expect(steps.getByLabel('channels', { exact: true })).toHaveValue('1')
   await expect(steps.getByLabel('seconds', { exact: true })).toHaveValue('18')
 
   // 数件で試すと, 選んだ 1 件の前と後の再生と波形が出る
-  const preview = page.getByRole('region', { name: '中身の手順の前と後' })
+  const preview = page.getByRole('region', { name: '1 件ごとの前処理の前と後' })
   await preview.getByRole('button', { name: '数件で試す' }).click()
   await expect(preview.getByText(/学習用の .+ 件で当てはめた/)).toBeVisible({ timeout: 20_000 })
   const sounds: Record<string, Buffer> = {}
@@ -512,7 +514,9 @@ test('外を指すリンクの件は理由を出して読まず, 読み込みの
   await expect(page.getByRole('img', { name: /番目の音声の波形/ })).toBeVisible()
 })
 
-test('中身の手順の引数が上限を超えると, 理由を出して試すと書き出すを止める', async ({ page }) => {
+test('1 件ごとの前処理の引数が上限を超えると, 理由を出して試すと書き出すを止める', async ({
+  page,
+}) => {
   await page.goto('/')
   await page.getByRole('button', { name: 'データを登録' }).first().click()
   await page.getByLabel('フォルダのパス').fill(path.resolve(import.meta.dirname, '.work', 'sounds'))
@@ -524,11 +528,11 @@ test('中身の手順の引数が上限を超えると, 理由を出して試す
   // 周波数を上限 (192000 Hz) より大きくすると, 理由が出て試すと書き出すを押せない
   await page.getByRole('tab', { name: '前処理と書き出し' }).click()
   await page.getByRole('button', { name: '学習用の配列にする手順を作る' }).click()
-  const steps = page.getByRole('region', { name: '中身の手順', exact: true })
+  const steps = page.getByRole('region', { name: '1 件ごとの前処理', exact: true })
   const rate = steps.getByLabel('rate', { exact: true })
   await rate.fill('200000')
   await rate.blur()
-  const reason = '中身の手順 1 (resample) の rate は 192000 以下にしてください'
+  const reason = '1 件ごとの前処理の手順 1 (resample) の rate は 192000 以下にしてください'
   await expect(steps.getByText(reason)).toBeVisible()
   const trial = page.getByRole('button', { name: '数件で試す' })
   const exporter = page.getByRole('button', { name: '学習用に書き出す' })
@@ -646,7 +650,7 @@ test('画像と領域の組を版 2 で書き出し, 注意と使い方を見て
 // e2e/serve.sh が大きさの混ざった画像と領域を作った場所
 const MIXED = path.resolve(import.meta.dirname, '.work', 'mixed')
 
-test('大きさの混ざった画像を中身の手順でそろえて版 3 で書き出し, 一覧で手順を見る', async ({
+test('大きさの混ざった画像を 1 件ごとの前処理でそろえて版 3 で書き出し, 一覧で手順を見る', async ({
   page,
 }) => {
   await page.goto('/datasets/export')
@@ -657,14 +661,14 @@ test('大きさの混ざった画像を中身の手順でそろえて版 3 で�
   await form.getByLabel('同じ名前があれば上書きする').check()
 
   // 画像に選べる手順は resize, grayscale, rgb だけで, 領域の欄は無い
-  const adding = form.getByLabel('画像に足す中身の手順')
+  const adding = form.getByLabel('画像に追加する 1 件ごとの前処理')
   await expect(adding.locator('option')).toHaveText([
     '足す手順を選ぶ…',
     /^resize — /,
     /^grayscale — /,
     /^rgb — /,
   ])
-  await expect(form.getByLabel('領域に足す中身の手順')).toHaveCount(0)
+  await expect(form.getByLabel('領域に追加する 1 件ごとの前処理')).toHaveCount(0)
 
   // resize を足すと, 大きさを入れるまで書き出せない
   await adding.selectOption('resize')
@@ -694,7 +698,7 @@ test('大きさの混ざった画像を中身の手順でそろえて版 3 で�
   await expect(card.getByText('[バッチ, 3, 16, 20] float32')).toBeVisible()
 })
 
-test('撮影と点群の組を中身の手順でそろえ, グループで分けて書き出し, 一覧で確かめる', async ({
+test('撮影と点群の組を 1 件ごとの前処理でそろえ, グループで分けて書き出し, 一覧で確かめる', async ({
   page,
 }) => {
   await page.goto('/datasets/export?form=capture_clouds')
@@ -708,7 +712,7 @@ test('撮影と点群の組を中身の手順でそろえ, グループで分け
   await form.getByLabel('検証用の割合').fill('0.5')
   await page.getByRole('combobox', { name: '種類' }).selectOption('synthetic')
   // 撮影の大きさと点群の点の数を中身の手順でそろえる (上限を超えると書き出せない)
-  await form.getByLabel('撮影に足す中身の手順').selectOption('resize')
+  await form.getByLabel('撮影に追加する 1 件ごとの前処理').selectOption('resize')
   await form.getByRole('button', { name: '撮影に手順を足す' }).click()
   await form.getByLabel('撮影の手順 1 の width').fill('4097')
   await form.getByLabel('撮影の手順 1 の height').fill('24')
@@ -716,7 +720,7 @@ test('撮影と点群の組を中身の手順でそろえ, グループで分け
     form.getByText('撮影の手順 1 (resize) の width は 4096 以下にしてください'),
   ).toBeVisible()
   await form.getByLabel('撮影の手順 1 の width').fill('32')
-  await form.getByLabel('点群に足す中身の手順').selectOption('sample_points')
+  await form.getByLabel('点群に追加する 1 件ごとの前処理').selectOption('sample_points')
   await form.getByRole('button', { name: '点群に手順を足す' }).click()
   await form.getByLabel('点群の手順 1 の points').fill('50')
   await form.getByLabel('データセットの名前').fill('objects')
@@ -780,7 +784,7 @@ test('領域の問題から始め, 下書きのまま学習のプロジェクト
 
   // 中身の手順も選べ, 書き出しにかけて問題の設定に書き戻す (手順が無ければ空)
   await expect(page.getByText('手順なし (ファイルをそのままコピーする)')).toBeVisible()
-  await page.getByLabel('画像に足す中身の手順').selectOption('grayscale')
+  await page.getByLabel('画像に追加する 1 件ごとの前処理').selectOption('grayscale')
   await page.getByRole('button', { name: '画像に手順を足す' }).click()
 
   // 書き出すとプロジェクトに入り, 問題の設定に書き戻る
@@ -812,7 +816,9 @@ test('領域の問題から始め, 下書きのまま学習のプロジェクト
   // 画面を開き直すと, 中身の手順の欄も書き戻した手順で埋まる
   await page.reload()
   await expect(
-    page.getByRole('list', { name: '画像の中身の手順' }).getByText('grayscale', { exact: true }),
+    page
+      .getByRole('list', { name: '画像の 1 件ごとの前処理' })
+      .getByText('grayscale', { exact: true }),
   ).toBeVisible()
   await page
     .getByRole('navigation', { name: '移動' })
@@ -845,7 +851,7 @@ test('表として読んだデータで時刻の分割を選ぶと, 日時の列
   await split.selectOption('time')
   const hint = page.getByText(/「読み方」を「時系列 \(時刻: date\)」にすると使えます/)
   await expect(hint).toBeVisible({ timeout: 20_000 })
-  await expect(page.getByText(/日時の列が要ります/).first()).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByText(/日時の列が必要です/).first()).toBeVisible({ timeout: 20_000 })
 
   // 他の分割では出さない
   await split.selectOption('random')
@@ -874,9 +880,9 @@ test('記録した軌跡を登録し, 分布と行動の偏りと守りとエピ
   })
   await expect(page.getByRole('img', { name: '報酬の和のヒストグラム' })).toBeVisible()
   await expect(page.getByRole('img', { name: '終わり方ごとのエピソードの数' })).toBeVisible()
-  await expect(page.getByText('守り付きの評価')).toBeVisible()
+  await expect(page.getByText('安全上の制約付きの評価')).toBeVisible()
   // 表の分析の目的の列と前処理のタブは出さない
-  await expect(page.getByLabel('目的の列', { exact: true })).toHaveCount(0)
+  await expect(page.getByLabel('目的変数', { exact: true })).toHaveCount(0)
   await expect(page.getByRole('tab', { name: '前処理と書き出し' })).toHaveCount(0)
 
   // 観測と行動: 守りで停止の行は行動の欠けに数え, Discrete の行動は値ごとの数を描く
@@ -891,15 +897,15 @@ test('記録した軌跡を登録し, 分布と行動の偏りと守りとエピ
   await expect(page.getByRole('img', { name: 'action の値ごとの数' })).toBeVisible()
 
   // 守り: 結果と理由ごとの数
-  await page.getByRole('tab', { name: '守り' }).click()
-  await expect(page.getByRole('img', { name: '守りの結果ごとの行の数' })).toBeVisible()
+  await page.getByRole('tab', { name: '安全上の制約' }).click()
+  await expect(page.getByRole('img', { name: '安全上の制約の結果ごとの行の数' })).toBeVisible()
   await expect(page.getByRole('cell', { name: '観測の要素 0 が範囲の外 (3)' })).toBeVisible()
 
   // エピソードごとの一覧
   await page.getByRole('tab', { name: /エピソード/ }).click()
   const episodes = page.getByRole('table', { name: /エピソードごと/ })
   await expect(episodes.getByRole('row')).toHaveCount(3)
-  await expect(episodes.getByText('守りで停止')).toHaveCount(2)
+  await expect(episodes.getByText('安全上の制約で停止')).toHaveCount(2)
 
   // 分析を書き出すと, 要約の JSON を保存する
   const [download] = await Promise.all([
@@ -914,7 +920,7 @@ test('記録した軌跡を登録し, 分布と行動の偏りと守りとエピ
   expect(written.ends).toMatchObject({ stop: 2 })
 })
 
-test('Box の行動の軌跡では要素ごとの統計を出し, 守りのタブを出さない', async ({ page }) => {
+test('Box の行動の軌跡では要素ごとの統計を出し, 安全上の制約のタブを出さない', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('button', { name: 'データを登録' }).first().click()
   await page
@@ -930,7 +936,7 @@ test('Box の行動の軌跡では要素ごとの統計を出し, 守りのタ�
   const actions = page.getByRole('table', { name: '行動の要素ごとの統計' })
   await expect(actions.getByRole('row', { name: /action_0/ })).toContainText('number')
   await expect(page.getByRole('img', { name: /の値ごとの数/ })).toHaveCount(0)
-  await expect(page.getByRole('tab', { name: '守り' })).toHaveCount(0)
+  await expect(page.getByRole('tab', { name: '安全上の制約' })).toHaveCount(0)
 })
 
 test('行動を選んだ確率のある軌跡で, 確率の列の欠けと範囲の外の数を見る', async ({ page }) => {
@@ -948,7 +954,7 @@ test('行動を選んだ確率のある軌跡で, 確率の列の欠けと範囲
   // 確率の列: 守りで停止の 2 行は欠け, 範囲の外は無い
   await page.getByRole('tab', { name: '観測と行動' }).click()
   const card = page.getByRole('region', { name: '行動を選んだ確率', exact: true })
-  await expect(card.getByText('欠け', { exact: true }).locator('..')).toContainText('2')
+  await expect(card.getByText('欠損', { exact: true }).locator('..')).toContainText('2')
   await expect(card.getByText(/^範囲の外/).locator('..')).toContainText('0')
 })
 
@@ -982,7 +988,7 @@ test('作るものが表の問題から始め, 書き戻して学習のプロジ
   })
 })
 
-test('並べるの問題から始め, 反応の表の偏りを見て学習のプロジェクトへ写す', async ({ page }) => {
+test('ランキングの問題から始め, 反応の表の偏りを見て学習のプロジェクトへ写す', async ({ page }) => {
   // 骨組みが入れたデータを写しているので, 置き換えの確かめを受ける
   page.on('dialog', (dialog) => void dialog.accept())
 
@@ -1008,7 +1014,7 @@ test('並べるの問題から始め, 反応の表の偏りを見て学習のプ
 
   // 偏りに人気の偏りと多い品物が出る
   await page.getByRole('tab', { name: '偏り' }).click()
-  const popular = page.getByRole('table', { name: '反応の多い品物' })
+  const popular = page.getByRole('table', { name: '反応の多いアイテム' })
   await expect(popular.getByRole('row')).toHaveCount(11)
   await expect(
     page.getByRole('img', { name: '利用者ごとの反応の数の区切りごとの数' }),
@@ -1023,7 +1029,7 @@ test('並べるの問題から始め, 反応の表の偏りを見て学習のプ
   })
 })
 
-test('正解の無い表で群を作る列と群の数を選び, 群の要約を見て群分けの表を分析用に書き出す', async ({
+test('正解の無い表で群を作る列と群の数を選び, 群の要約を見てクラスタリングの表を分析用に書き出す', async ({
   page,
 }) => {
   await page.goto('/')
@@ -1035,16 +1041,16 @@ test('正解の無い表で群を作る列と群の数を選び, 群の要約を
   await expect(page.getByRole('heading', { name: 'segments.csv' })).toBeVisible()
 
   // 群分けのタブで, 初めは数と種類の列を選び, 会員の番号は外している
-  await page.getByRole('tab', { name: '群分け' }).click({ timeout: 20_000 })
-  const fields = page.getByRole('group', { name: '群を作る列' })
+  await page.getByRole('tab', { name: 'グループ分け' }).click({ timeout: 20_000 })
+  const fields = page.getByRole('group', { name: 'グループを作る列' })
   await expect(fields.getByRole('checkbox', { name: /spend/ })).toBeChecked()
   await expect(fields.getByRole('checkbox', { name: /region/ })).toBeChecked()
   await expect(fields.getByRole('checkbox', { name: /member/ })).not.toBeChecked()
-  await page.getByLabel('群の数', { exact: true }).fill('3')
-  await page.getByRole('button', { name: '群を作る' }).click()
+  await page.getByLabel('グループの数', { exact: true }).fill('3')
+  await page.getByRole('button', { name: 'グループを作る' }).click()
 
   // 3 つの群が 40 行ずつで, 種を変えても同じ群になる
-  const table = page.getByRole('table', { name: '群ごとの行の数, 割合, 安定性と列の特徴' })
+  const table = page.getByRole('table', { name: 'グループごとの行の数, 割合, 安定性と列の特徴' })
   await expect(table.getByRole('row')).toHaveCount(5, { timeout: 20_000 })
   await expect(table.getByRole('row').last()).toContainText('全体')
   await expect(table.getByText('40', { exact: true })).toHaveCount(3)
@@ -1053,17 +1059,19 @@ test('正解の無い表で群を作る列と群の数を選び, 群の要約を
   // 会員の番号で行を見分けて書き出し, 一覧に群分けの表として並ぶ
   await page.getByLabel('行を見分ける列').selectOption('member')
   await page.getByLabel('データセットの名前').fill('segments_groups')
-  await page.getByRole('button', { name: '群分けの表を分析用に書き出す' }).click()
+  await page.getByRole('button', { name: 'クラスタリングの表を分析用に書き出す' }).click()
   await expect(page.getByRole('status')).toContainText('書き出しました', { timeout: 20_000 })
   await page.getByRole('link', { name: 'データセット' }).click()
   const card = page.locator('section', { has: page.getByText('segments_groups', { exact: true }) })
-  await expect(card.getByText('版 2 · 群分けの表')).toBeVisible()
-  await expect(card.getByText('まとめる · 正解なし')).toBeVisible()
+  await expect(card.getByText('版 2 · クラスタリングの表')).toBeVisible()
+  await expect(card.getByText('クラスタリング · 正解なし')).toBeVisible()
   // 学習に使わないので, モデルの入力は無く理由を出す
-  await expect(card.getByText(/^- \(群分けの表は学習に使わないので/)).toBeVisible()
+  await expect(card.getByText(/^- \(クラスタリングの表は学習に使わないので/)).toBeVisible()
 })
 
-test('まとめるの問題から始め, 答えの列で群を作って学習のプロジェクトへ写す', async ({ page }) => {
+test('クラスタリングの問題から始め, 答えの列で群を作って学習のプロジェクトへ写す', async ({
+  page,
+}) => {
   // 骨組みが入れたデータを写しているので, 置き換えの確かめを受ける
   page.on('dialog', (dialog) => void dialog.accept())
 
@@ -1074,23 +1082,27 @@ test('まとめるの問題から始め, 答えの列で群を作って学習の
   await stored.getByRole('button', { name: /客の群の問題/ }).click()
   await page.getByRole('button', { name: 'この問題から始める' }).click()
   await expect(page.getByRole('heading', { name: '客の群の問題' })).toBeVisible()
-  await expect(page.getByRole('tab', { name: '群分け' })).toHaveAttribute('aria-selected', 'true', {
-    timeout: 20_000,
-  })
-  const fields = page.getByRole('group', { name: '群を作る列' })
+  await expect(page.getByRole('tab', { name: 'グループ分け' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+    {
+      timeout: 20_000,
+    },
+  )
+  const fields = page.getByRole('group', { name: 'グループを作る列' })
   await expect(fields.getByRole('checkbox', { name: /spend/ })).toBeChecked()
   await expect(fields.getByRole('checkbox', { name: /visits/ })).toBeChecked()
   await expect(fields.getByRole('checkbox', { name: /region/ })).not.toBeChecked()
-  await expect(page.getByLabel('群の数', { exact: true })).toHaveValue('3')
+  await expect(page.getByLabel('グループの数', { exact: true })).toHaveValue('3')
 
   // 安定性の数え方は答えの「標本を変えて作り直す」で, 骨組みと同じ数え方と添える
   await expect(page.getByText('標本を変えて作り直す')).toBeVisible()
-  await expect(page.getByText(/ここの調整ランド指数も骨組みと同じく標本を変えて/)).toBeVisible()
+  await expect(page.getByText(/ここの調整ランド指数も雛形と同じく標本を変えて/)).toBeVisible()
 
   // 答えの列で群を作ると, 40 行ずつの 3 つの群になり, 行の 8 割を引き直して数える.
   // はっきりした群なので, 引き直しても同じ群になる
-  await page.getByRole('button', { name: '群を作る' }).click()
-  const table = page.getByRole('table', { name: '群ごとの行の数, 割合, 安定性と列の特徴' })
+  await page.getByRole('button', { name: 'グループを作る' }).click()
+  const table = page.getByRole('table', { name: 'グループごとの行の数, 割合, 安定性と列の特徴' })
   await expect(table.getByText('40', { exact: true })).toHaveCount(3, { timeout: 20_000 })
   await expect(page.getByText(/全ての行から 80% の行を引き直し/)).toBeVisible()
   const ari = page.getByText('調整ランド指数 (安定性)').locator('..').locator('div').nth(1)
@@ -1106,23 +1118,26 @@ test('まとめるの問題から始め, 答えの列で群を作って学習の
   await expect(page.getByText(/group_project\/data\/segments\.csv$/)).toBeVisible()
   await page.getByRole('button', { name: '学習のプロジェクトへ書き出す' }).click()
   await expect(page.getByText(/学習のプロジェクトへ書き出しました/)).toContainText(
-    '120 行. 骨組みが群を作る列 spend, visits, 行を見分ける列 member',
+    '120 行. 雛形がグループを作る列 spend, visits, 行を見分ける列 member',
     { timeout: 20_000 },
   )
 
   // 前処理のタブは, レシピの確かめの誤りでなく案内を出し, 群分けのタブへ導く
   await page.getByRole('tab', { name: '前処理と書き出し' }).click()
-  await expect(page.getByText(/まとめる \(群分け\) の問題から始めたデータは/)).toBeVisible({
+  await expect(page.getByText(/クラスタリングの問題から始めたデータは/)).toBeVisible({
     timeout: 20_000,
   })
   await expect(page.getByText(/レシピを持ちません \(表をファイル/)).toHaveCount(0)
   await expect(page.getByRole('button', { name: '問題に書き戻す' })).toHaveCount(0)
-  await page.getByRole('link', { name: '群分けのタブへ移る' }).click()
-  await expect(page.getByRole('tab', { name: '群分け' })).toHaveAttribute('aria-selected', 'true')
+  await page.getByRole('link', { name: 'グループ分けのタブへ移る' }).click()
+  await expect(page.getByRole('tab', { name: 'グループ分け' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  )
 
   // 群の数を答えと違う値にすると, 変わる点を確かめてから問題の設定に書き戻せる.
   // 書き戻すと答えが欄と同じになり, 知らせが消える
-  await page.getByLabel('群の数', { exact: true }).fill('4')
+  await page.getByLabel('グループの数', { exact: true }).fill('4')
   await expect(page.getByText(/問題の答えと違います/)).toBeVisible()
   const changes = page.getByRole('region', { name: '書き戻すと変わる点' })
   await expect(changes).toContainText('群の数を 4 に書き戻した', { timeout: 20_000 })
@@ -1131,7 +1146,7 @@ test('まとめるの問題から始め, 答えの列で群を作って学習の
   await expect(page.getByText('問題に書き戻しました.')).toBeVisible({ timeout: 20_000 })
   await expect(page.getByText(/問題の答えと違います/)).toHaveCount(0)
   await expect(page.getByRole('button', { name: '問題に書き戻す' })).toHaveCount(0)
-  await expect(page.getByLabel('群の数', { exact: true })).toHaveValue('4')
+  await expect(page.getByLabel('グループの数', { exact: true })).toHaveValue('4')
 })
 
 test('値段を変えた売れ行きの記録で値段と原価と商品を選び, 要約を見て値段を変える判断を書き出す', async ({
@@ -1144,7 +1159,7 @@ test('値段を変えた売れ行きの記録で値段と原価と商品を選�
   await page.getByRole('button', { name: /sales\.csv/ }).click()
   await page.getByRole('button', { name: '登録', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'sales.csv' })).toBeVisible()
-  await page.getByRole('combobox', { name: '目的の列' }).selectOption('units')
+  await page.getByRole('combobox', { name: '目的変数' }).selectOption('units')
 
   // タスクを値段を変える判断にし, 値段, 原価, 商品の id, 行の id の列を選ぶ
   await page.getByRole('tab', { name: '前処理と書き出し' }).click()
@@ -1173,7 +1188,7 @@ test('値段を変えた売れ行きの記録で値段と原価と商品を選�
 
   // 学習用のデータに分割ごとの値段の範囲が出て, 書き出すと一覧に並ぶ
   const splits = page.getByRole('table', {
-    name: '分割ごとの行と商品の数, 元の値段の範囲と種類の数, 売れた数と原価の平均',
+    name: '分割ごとの行と商品の数, 元の値段の範囲と種類の数, 販売数と原価の平均',
   })
   await expect(splits).toContainText('valid', { timeout: 20_000 })
   await page.getByLabel('データセットの名前').fill('sales_price')
@@ -1182,11 +1197,11 @@ test('値段を変えた売れ行きの記録で値段と原価と商品を選�
   await expect(page.getByText(/dataset\.price_inputs/)).toBeVisible()
   await page.getByRole('link', { name: 'データセット' }).click()
   const card = page.locator('section', { has: page.getByText('sales_price', { exact: true }) })
-  await expect(card.getByText(/1 \(売れた数の予測/)).toBeVisible()
+  await expect(card.getByText(/1 \(販売数の予測/)).toBeVisible()
   await expect(card.getByText(/値段の列:/)).toContainText('standardize')
 })
 
-test('日ごとの売れた数の記録で商品と日付と在庫の数を選び, 要約を見て時間をまたぐ量の判断を書き出す', async ({
+test('日ごとの販売数の記録で商品と日付と在庫の数を選び, 要約を見て時間をまたぐ量の判断を書き出す', async ({
   page,
 }) => {
   await page.goto('/')
@@ -1196,7 +1211,7 @@ test('日ごとの売れた数の記録で商品と日付と在庫の数を選�
   await page.getByRole('button', { name: /daily\.csv/ }).click()
   await page.getByRole('button', { name: '登録', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'daily.csv' })).toBeVisible()
-  await page.getByRole('combobox', { name: '目的の列' }).selectOption('units')
+  await page.getByRole('combobox', { name: '目的変数' }).selectOption('units')
 
   // タスクを時間をまたぐ量の判断にし, 分割を時刻の順に, 商品の id, 日付, 在庫の数の列を選ぶ
   await page.getByRole('tab', { name: '前処理と書き出し' }).click()
@@ -1208,13 +1223,13 @@ test('日ごとの売れた数の記録で商品と日付と在庫の数を選�
 
   // 要約に記録の短い商品, 抜けの日, 在庫が 0 の日と曜日ごとの売れた数が出る
   await expect(page.getByText('記録の短い商品 1')).toBeVisible({ timeout: 20_000 })
-  await expect(page.getByText(/抜けの日のある商品 1 \(抜けの日は計 3 日\)/)).toBeVisible()
+  await expect(page.getByText(/欠損日のある商品 1 \(欠損日は計 3 日\)/)).toBeVisible()
   await expect(page.getByRole('table', { name: /商品ごとの記録/ })).toContainText('p4')
-  await expect(page.getByRole('table', { name: /曜日ごとの売れた数/ })).toContainText('土')
+  await expect(page.getByRole('table', { name: /曜日ごとの販売数/ })).toContainText('土')
 
   // 過去の売れた数と曜日の手順を足し, 種類の列を数にして標準化する. 商品の id と在庫の数の列は
   // 符号化の候補に出ない
-  await page.getByRole('button', { name: '過去の売れた数と曜日の手順を足す' }).click()
+  await page.getByRole('button', { name: '過去の販売数と曜日の手順を足す' }).click()
   await page.getByLabel('足す手順').selectOption('one_hot')
   await page.getByRole('button', { name: '足す', exact: true }).click()
   await page.getByRole('checkbox', { name: 'auto (型から選ぶ)' }).last().uncheck()
@@ -1235,7 +1250,7 @@ test('日ごとの売れた数の記録で商品と日付と在庫の数を選�
   await expect(page.getByText(/dataset\.previous/)).toBeVisible()
   await page.getByRole('link', { name: 'データセット' }).click()
   const card = page.locator('section', { has: page.getByText('daily_demand', { exact: true }) })
-  await expect(card.getByText(/1 \(先の期間の需要の/)).toBeVisible()
+  await expect(card.getByText(/1 \(予測期間の需要の/)).toBeVisible()
   await expect(card.getByText(/在庫の数の列:/)).toContainText('stock')
 })
 

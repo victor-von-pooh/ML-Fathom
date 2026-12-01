@@ -4,7 +4,7 @@ import { splitLabel } from '../../lib/recipe'
 
 /** 売れた数の欠けた行の扱いの言葉 */
 const UNLABELED_TEXT: Record<PriceSplits['unlabeled'], string> = {
-  drop: '落とす',
+  drop: '削除する',
   keep: 'unlabeled の分割に残す',
 }
 
@@ -23,14 +23,14 @@ export function PriceRows({ summary }: { summary: PriceSplits }) {
         {!summary.cost && ' (利益は売上で数えます)'}. 商品の id の列:{' '}
         <span className="font-mono">{summary.product ?? '-'}</span>
         {!summary.product && ' (行ごとに値段を選びます)'}. 行の id の列:{' '}
-        <span className="font-mono">{summary.id}</span>. 売れた数の欠けた行:{' '}
+        <span className="font-mono">{summary.id}</span>. 販売数の欠損した行:{' '}
         {UNLABELED_TEXT[summary.unlabeled] ?? summary.unlabeled}. 値段は手順をかける前の元の値段です
-        (unlabeled の分割は売れた数の平均を出しません).
+        (unlabeled の分割は販売数の平均を出しません).
       </p>
       <div className="overflow-x-auto">
         <table className="text-xs">
           <caption className="sr-only">
-            分割ごとの行と商品の数, 元の値段の範囲と種類の数, 売れた数と原価の平均
+            分割ごとの行と商品の数, 元の値段の範囲と種類の数, 販売数と原価の平均
           </caption>
           <thead className="text-ink-3">
             <tr>
@@ -43,7 +43,7 @@ export function PriceRows({ summary }: { summary: PriceSplits }) {
                 '値段の最小',
                 '値段の最大',
                 '値段の種類',
-                '売れた数の平均',
+                '販売数の平均',
                 '原価の平均',
               ].map((name) => (
                 <th key={name} scope="col" className="pr-3 text-right font-normal">

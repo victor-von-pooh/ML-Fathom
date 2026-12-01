@@ -23,9 +23,9 @@ class DemandRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     product: str = Field(min_length=1, description="商品の id の列")
     date: str = Field(min_length=1, description="日付の列")
-    units: str = Field(min_length=1, description="日ごとの売れた数の列")
+    units: str = Field(min_length=1, description="日ごとの販売数の列")
     stock: Optional[str] = Field(None, description="在庫の数の列")
-    horizon: int = Field(7, ge=1, description="先の期間の日数")
+    horizon: int = Field(7, ge=1, description="予測期間の日数")
 
 
 @router.post("/sources/{source_id}/demand")

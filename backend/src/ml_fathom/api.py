@@ -226,11 +226,11 @@ class PairExport(BaseModel):
     )
     origin: PairOrigin = PairOrigin()
     item_steps: Optional[dict[str, list[dict[str, Any]]]] = Field(
-        None, description="項目の名前から中身の手順の並び"
+        None, description="項目の名前から 1 件ごとの前処理の手順の並び"
     )
     follow_links: bool = Field(
         False, description="入力と正解のディレクトリの外を指すリンクの先も"
-        "写すか"
+        "コピーするか"
     )
 
 

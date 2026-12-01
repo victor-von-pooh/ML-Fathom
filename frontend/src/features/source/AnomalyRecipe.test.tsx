@@ -114,7 +114,7 @@ test('異常の検知では, 行の id の列と正常と見なすを選べ, 分
     'reading_id',
     'serial',
   ])
-  const unlabeled = screen.getByLabelText('正解の欠けた行') as HTMLSelectElement
+  const unlabeled = screen.getByLabelText('正解の無い行') as HTMLSelectElement
   expect(unlabeled.value).toBe('normal')
   const split = screen.getByLabelText('分割') as HTMLSelectElement
   const disabled = Array.from(split.options)
@@ -147,7 +147,7 @@ test('他のタスクに変えると, 行の id の列と正常と見なすを�
   await screen.findByLabelText('行の id の列')
   fireEvent.change(screen.getByLabelText('タスク'), { target: { value: 'classification' } })
   expect(screen.queryByLabelText('行の id の列')).toBeNull()
-  const unlabeled = screen.getByLabelText('正解の欠けた行') as HTMLSelectElement
+  const unlabeled = screen.getByLabelText('正解の無い行') as HTMLSelectElement
   expect(unlabeled.value).toBe('drop')
   expect(Array.from(unlabeled.options).map((option) => option.value)).toEqual(['drop', 'keep'])
   const yaml = screen.getByText(/format_version/).textContent ?? ''

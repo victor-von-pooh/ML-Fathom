@@ -83,8 +83,8 @@ export function RelationsTab({ profile }: { profile: Profile }) {
       {target ? (
         <div className="grid gap-4 xl:grid-cols-2">
           <Card
-            name="目的の列"
-            title={`目的の列 ${target.column} (${TASK_LABELS[target.task] ?? target.task})`}
+            name="目的変数"
+            title={`目的変数 ${target.column} (${TASK_LABELS[target.task] ?? target.task})`}
           >
             {target.classes ? (
               <Chart
@@ -93,12 +93,12 @@ export function RelationsTab({ profile }: { profile: Profile }) {
                 option={countsOption(target.classes.slice(0, 30))}
               />
             ) : (
-              <p className="text-sm text-ink-3">回帰の目的の列の分布は「列」で見られます.</p>
+              <p className="text-sm text-ink-3">回帰の目的変数の分布は「列」で見られます.</p>
             )}
           </Card>
-          <Card title="目的の列との関連の強さ (強い順)">
+          <Card title="目的変数との関連の強さ (強い順)">
             <Chart
-              label="目的の列との関連の強さ"
+              label="目的変数との関連の強さ"
               height={Math.max(160, Math.min(target.associations.length, 25) * 22)}
               option={countsOption(
                 target.associations.slice(0, 25).map((item) => ({
@@ -114,8 +114,8 @@ export function RelationsTab({ profile }: { profile: Profile }) {
           </Card>
         </div>
       ) : (
-        <EmptyState icon={Link2} title="目的の列が決まっていません">
-          上の「目的の列」で予測したい列を選ぶと, その列と各列の関係が出ます.
+        <EmptyState icon={Link2} title="目的変数が決まっていません">
+          上の「目的変数」で予測したい列を選ぶと, その列と各列の関係が出ます.
         </EmptyState>
       )}
       {correlations.columns.length >= 2 && (

@@ -94,8 +94,8 @@ export function DemandFields({
           '発注の数を決める単位の商品を指す列です. 学習に使う列から除き, 全ての分割にそのまま残します. 商品の特徴は別の列に書きます. '
         }
         {target
-          ? '目的の列は日ごとの売れた数の列 (その日に売れた数. 0 以上の数) です. 書き出す正解は, 発注を決める日から先の期間の売れた数の合計です.'
-          : '上で日ごとの売れた数の列 (その日に売れた数. 0 以上の数) を目的の列に選んでください.'}
+          ? '目的変数は日ごとの販売数の列 (その日の販売数. 0 以上の数) です. 書き出す正解は, 発注を決める日から予測期間の販売数の合計です.'
+          : '上で日ごとの販売数の列 (その日の販売数. 0 以上の数) を目的変数に選んでください.'}
       </p>
       <label htmlFor="demand-date" className="text-ink-3">
         日付の列
@@ -126,11 +126,11 @@ export function DemandFields({
       />
       <p id="demand-stock-help" className="col-span-2 text-xs text-ink-3">
         {
-          'その日の始めの在庫の数 (0 以上の数) の列です (任意). 学習に使う列から除き, 全ての分割に元の値で残します. 推論の段階は, 予測した需要から在庫の数を引いた数を発注します. 在庫が 0 の日の売れた数は需要より少ないので, 要約と書き出しで数えます.'
+          'その日の始めの在庫の数 (0 以上の数) の列です (任意). 学習に使う列から除き, 全ての分割に元の値で残します. 推論の段階は, 予測した需要から在庫の数を引いた数を発注します. 在庫が 0 の日の販売数は需要より少ないので, 要約と書き出しで数えます.'
         }
       </p>
       <label htmlFor="demand-horizon" className="text-ink-3">
-        先の期間の日数
+        予測期間の日数
       </label>
       <input
         id="demand-horizon"
@@ -153,21 +153,21 @@ export function DemandFields({
         step="1"
         aria-describedby="demand-period-help"
         value={recipe.interval ?? ''}
-        placeholder={`${horizon} (先の期間と同じ)`}
+        placeholder={`${horizon} (予測期間と同じ)`}
         onChange={(event) => period('interval')(event.target.value)}
         className="h-8 w-28 rounded border border-line bg-surface px-2"
       />
       <p id="demand-period-help" className="col-span-2 text-xs text-ink-3">
-        {`書き出す 1 行は (商品, 発注を決める日) で, 正解はその日から ${horizon} 日の売れた数の合計です. 発注を決める日は記録の最初の日から間隔の日数ごとで, 間隔が先の期間より短いと隣の行の期間が重なり, 分割の境目をまたぐ行を落とします. 空なら既定 (先の期間は ${DEMAND_HORIZON} 日, 間隔は先の期間と同じ) です. 分割は発注を決める日の時刻の順だけです.`}
+        {`書き出す 1 行は (商品, 発注を決める日) で, 正解はその日から ${horizon} 日の販売数の合計です. 発注を決める日は記録の最初の日から間隔の日数ごとで, 間隔が予測期間より短いと隣の行の期間が重なり, 分割の境目をまたぐ行を削除します. 空なら既定 (予測期間は ${DEMAND_HORIZON} 日, 間隔は予測期間と同じ) です. 分割は発注を決める日の時刻の順だけです.`}
       </p>
       {made.length > 0 && !lagged && (
         <div className="col-span-2">
           <Button
             icon={Plus}
             onClick={() => onChange({ ...recipe, steps: [...made, ...recipe.steps] })}
-            title="過去の売れた数 (1 日前と 7 日前, 前の 7 日と 28 日の平均) を商品ごとに日付でずらす lag と, 曜日と月の datetime_parts を手順の先頭に足す"
+            title="過去の販売数 (1 日前と 7 日前, 前の 7 日と 28 日の平均) を商品ごとに日付でずらす lag と, 曜日と月の datetime_parts を手順の先頭に足す"
           >
-            過去の売れた数と曜日の手順を足す
+            過去の販売数と曜日の手順を足す
           </Button>
         </div>
       )}

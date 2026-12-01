@@ -85,8 +85,8 @@ export function DemandSummaryCard({ sourceId, recipe }: { sourceId: string; reci
       {body === null && (
         <p className="text-sm text-ink-3">
           {recipe.target
-            ? '商品の id の列と日付の列を選ぶと, 商品ごとの記録の日数と抜けの日, 曜日ごとの売れた数, 在庫が 0 の日と気付きを出します.'
-            : '上で日ごとの売れた数の列 (目的の列) を選び, 商品の id の列と日付の列を選ぶと, 商品ごとの記録の日数と抜けの日, 曜日ごとの売れた数, 在庫が 0 の日と気付きを出します.'}
+            ? '商品の id の列と日付の列を選ぶと, 商品ごとの記録の日数と欠損日, 曜日ごとの販売数, 在庫が 0 の日と気付きを出します.'
+            : '上で日ごとの販売数の列 (目的変数) を選び, 商品の id の列と日付の列を選ぶと, 商品ごとの記録の日数と欠損日, 曜日ごとの販売数, 在庫が 0 の日と気付きを出します.'}
         </p>
       )}
       {summary.isFetching && <Spinner label="需要の記録を要約しています" />}
@@ -103,17 +103,17 @@ export function DemandSummaryCard({ sourceId, recipe }: { sourceId: string; reci
           </div>
           <div className="flex flex-wrap gap-x-4">
             <span>
-              売れた数 {formatNumber(data.unit_stats.min)} 〜 {formatNumber(data.unit_stats.max)}{' '}
+              販売数 {formatNumber(data.unit_stats.min)} 〜 {formatNumber(data.unit_stats.max)}{' '}
               (平均 {formatNumber(data.unit_stats.mean)})
             </span>
-            <span>売れた数が 0 の日 {formatPercent(data.unit_stats.zero_rate)}</span>
+            <span>販売数が 0 の日 {formatPercent(data.unit_stats.zero_rate)}</span>
           </div>
           <div className="flex flex-wrap gap-x-4">
             <span className={data.products.short > 0 ? 'text-warning-text' : undefined}>
               記録の短い商品 {formatNumber(data.products.short)}
             </span>
             <span className={data.products.gaps > 0 ? 'text-warning-text' : undefined}>
-              抜けの日のある商品 {formatNumber(data.products.gaps)} (抜けの日は計{' '}
+              欠損日のある商品 {formatNumber(data.products.gaps)} (欠損日は計{' '}
               {formatNumber(data.products.missing_days)} 日)
             </span>
             {data.stockout && (
@@ -124,11 +124,11 @@ export function DemandSummaryCard({ sourceId, recipe }: { sourceId: string; reci
             )}
           </div>
           <p className="text-xs text-ink-3">
-            {`先の期間は ${formatNumber(horizon)} 日です. 記録の短い商品は記録の日数が先の期間の ${SHORT} 倍 (${formatNumber(horizon * SHORT)} 日) 未満の商品です (前の期間と先の期間で ${formatNumber(horizon * 2)} 日を使うので, 書き出す行がわずかか, 作れません). 抜けの日は商品の最初の日から最後の日の間で行の無い日で, 抜けの日を含む期間は合計を作らず書き出しの行が減ります. 売れなかった日なら, 読み込む前の表に売れた数 0 の行を足してください. `}
+            {`予測期間は ${formatNumber(horizon)} 日です. 記録の短い商品は記録の日数が予測期間の ${SHORT} 倍 (${formatNumber(horizon * SHORT)} 日) 未満の商品です (直前の期間と予測期間で ${formatNumber(horizon * 2)} 日を使うので, 書き出す行がわずかか, 作れません). 欠損日は商品の最初の日から最後の日の間で行の無い日で, 欠損日を含む期間は合計を作らず書き出しの行が減ります. 売れなかった日なら, 読み込む前の表に販売数 0 の行を足してください. `}
             {data.stockout
-              ? '在庫が 0 の日の売れた数は需要より少なく記録される (品切れで抑えられた) ので, 学んだ需要が少なめになります. '
-              : '在庫の数の列を選ぶと, 在庫が 0 の日 (品切れで売れた数が抑えられた日) を数えます. '}
-            {`使う行は商品の id と日付が分かり, 売れた数が 0 以上の数の行で, 前処理の手順をかける前の表で数えます. 欠けた行: 商品の id ${formatNumber(data.missing.product)} 行, 日付 ${formatNumber(data.missing.date)} 行, 売れた数 ${formatNumber(data.missing.units)} 行. 値の誤り: 日付 ${formatNumber(data.invalid.date)} 行, 売れた数 ${formatNumber(data.invalid.units)} 行. 同じ商品の同じ日の行: ${formatNumber(data.duplicates)} 行.`}
+              ? '在庫が 0 の日の販売数は需要より少なく記録される (品切れで抑えられた) ので, 学んだ需要が少なめになります. '
+              : '在庫の数の列を選ぶと, 在庫が 0 の日 (品切れで販売数が抑えられた日) を数えます. '}
+            {`使う行は商品の id と日付が分かり, 販売数が 0 以上の数の行で, 前処理の手順をかける前の表で数えます. 欠損のある行: 商品の id ${formatNumber(data.missing.product)} 行, 日付 ${formatNumber(data.missing.date)} 行, 販売数 ${formatNumber(data.missing.units)} 行. 値の誤り: 日付 ${formatNumber(data.invalid.date)} 行, 販売数 ${formatNumber(data.invalid.units)} 行. 同じ商品の同じ日の行: ${formatNumber(data.duplicates)} 行.`}
           </p>
           <Findings findings={data.findings} />
           {data.weekdays.length > 0 && (
@@ -136,10 +136,10 @@ export function DemandSummaryCard({ sourceId, recipe }: { sourceId: string; reci
               <table className="text-xs">
                 <caption className="mb-1 text-left text-ink-3">
                   {
-                    '曜日ごとの売れた数. 曜日で平均が違えば, 曜日の列 (datetime_parts の weekday) が手がかりになります'
+                    '曜日ごとの販売数. 曜日で平均が違えば, 曜日の列 (datetime_parts の weekday) が手がかりになります'
                   }
                 </caption>
-                <Head names={['曜日', '行', '売れた数の平均']} right={['行', '売れた数の平均']} />
+                <Head names={['曜日', '行', '販売数の平均']} right={['行', '販売数の平均']} />
                 <tbody>
                   {data.weekdays.map((item) => (
                     <tr key={item.weekday} className="border-t border-line">
@@ -158,7 +158,7 @@ export function DemandSummaryCard({ sourceId, recipe }: { sourceId: string; reci
             <div className="overflow-x-auto">
               <table className="text-xs">
                 <caption className="mb-1 text-left text-ink-3">
-                  {`商品ごとの記録. 記録の日数の少ない順に ${TABLE_ROWS} 商品まで. 記録の短い商品と抜けの日と在庫が 0 の日のある商品の数を注意の色で出します`}
+                  {`商品ごとの記録. 記録の日数の少ない順に ${TABLE_ROWS} 商品まで. 記録の短い商品と欠損日と在庫が 0 の日のある商品の数を注意の色で出します`}
                 </caption>
                 <Head
                   names={[
@@ -166,11 +166,11 @@ export function DemandSummaryCard({ sourceId, recipe }: { sourceId: string; reci
                     '記録の日数',
                     '最初の日',
                     '最後の日',
-                    '抜けの日',
+                    '欠損日',
                     '在庫が 0 の日',
-                    '売れた数の平均',
+                    '販売数の平均',
                   ]}
-                  right={['記録の日数', '抜けの日', '在庫が 0 の日', '売れた数の平均']}
+                  right={['記録の日数', '欠損日', '在庫が 0 の日', '販売数の平均']}
                 />
                 <tbody>
                   {products.map((item) => (

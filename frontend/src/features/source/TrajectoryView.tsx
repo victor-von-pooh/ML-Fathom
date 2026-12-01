@@ -133,7 +133,7 @@ function OverviewPanel({ summary }: { summary: TrajectorySummary }) {
     ['エポック', summary.epoch],
     ['説明の文', summary.description],
     ['全てのエピソードを記録したか', summary.complete],
-    ['落としたエピソード', summary.dropped_episodes],
+    ['削除したエピソード', summary.dropped_episodes],
     ['観測の空間', summary.observation_space],
     ['行動の空間', summary.action_space],
     ['観測の列', summary.observation_columns.join(', ')],
@@ -148,7 +148,7 @@ function OverviewPanel({ summary }: { summary: TrajectorySummary }) {
         <StatTile label="環境を進めた歩数" value={formatCount(summary.steps)} hint="報酬のある行" />
         <StatTile label="長さの平均" value={formatNumber(summary.length.mean)} />
         <StatTile label="報酬の和の平均" value={formatNumber(summary.return.mean)} />
-        <StatTile label="守り" value={summary.guarded ? 'あり' : 'なし'} />
+        <StatTile label="安全上の制約" value={summary.guarded ? 'あり' : 'なし'} />
         <StatTile
           label="行動を選んだ確率"
           value={summary.with_action_prob ? 'あり' : 'なし'}
@@ -194,7 +194,7 @@ function OverviewPanel({ summary }: { summary: TrajectorySummary }) {
 function ElementTable({ caption, elements }: { caption: string; elements: TrajectoryElement[] }) {
   const headers = [
     '型',
-    '欠け',
+    '欠損',
     'nan (数でない値)',
     '無限大',
     '最小',
@@ -258,7 +258,7 @@ function ActionProbCard({ summary }: { summary: TrajectorySummary }) {
       ) : (
         <>
           <div className="grid gap-x-6 md:grid-cols-2">
-            <Stat label="欠け" value={formatNumber(prob.missing)} />
+            <Stat label="欠損" value={formatNumber(prob.missing)} />
             <Stat
               label="範囲の外 (0 より大きく 1 以下でない値)"
               value={formatNumber(prob.out_of_range)}
@@ -269,7 +269,7 @@ function ActionProbCard({ summary }: { summary: TrajectorySummary }) {
             <Stat label="中央値" value={formatNumber(prob.median)} />
           </div>
           <p className="mt-2 text-xs text-ink-3">
-            確率の列 (action_prob) の欠けは空の値の数です (守りで止めた行は確率が空).
+            確率の列 (action_prob) の欠損は空の値の数です (安全上の制約で止めた行は確率が空).
             最小から中央値は範囲の中の値で求めます.
           </p>
         </>
@@ -286,7 +286,7 @@ function ElementsPanel({ summary }: { summary: TrajectorySummary }) {
       <Card name="行動" title={`行動 (${summary.actions.length} 要素)`}>
         <ElementTable caption="行動の要素ごとの統計" elements={summary.actions} />
         <p className="mt-2 text-xs text-ink-3">
-          欠けは空の値の数です (守りで止めた行は行動が空). nan は値として数えます.
+          欠損は空の値の数です (安全上の制約で止めた行は行動が空). nan は値として数えます.
         </p>
         {counted.map((item) => (
           <div key={item.name} className="mt-4">
@@ -318,19 +318,22 @@ function GuardPanel({ guard }: { guard: NonNullable<TrajectorySummary['guard']> 
     .map(([result, count]) => ({ value: guardLabel(result), count }))
   return (
     <div className="space-y-4">
-      <Card title="守りの結果ごとの行の数">
+      <Card title="安全上の制約の結果ごとの行の数">
         <Chart
-          label="守りの結果ごとの行の数"
+          label="安全上の制約の結果ごとの行の数"
           height={Math.max(120, results.length * 28)}
           option={countsOption(results)}
         />
       </Card>
-      <Card name="守りが働いた理由" title={`守りが働いた理由 (${guard.reasons.length} 種類)`}>
+      <Card
+        name="安全上の制約が働いた理由"
+        title={`安全上の制約が働いた理由 (${guard.reasons.length} 種類)`}
+      >
         {guard.reasons.length === 0 ? (
-          <p className="text-sm text-ink-3">守りが働いた理由はありません.</p>
+          <p className="text-sm text-ink-3">安全上の制約が働いた理由はありません.</p>
         ) : (
           <table className="w-full text-sm">
-            <caption className="sr-only">守りが働いた理由ごとの行の数</caption>
+            <caption className="sr-only">安全上の制約が働いた理由ごとの行の数</caption>
             <thead className="text-xs text-ink-3">
               <tr>
                 <th scope="col" className="py-1 text-left font-normal">
@@ -424,7 +427,7 @@ export function TrajectoryView({ source }: { source: Source }) {
   const items: TabItem<TabId>[] = [
     { id: 'overview', label: '概要と気付き', count: data?.notes.length },
     { id: 'elements', label: '観測と行動' },
-    ...(data?.guard ? [{ id: 'guard' as const, label: '守り' }] : []),
+    ...(data?.guard ? [{ id: 'guard' as const, label: '安全上の制約' }] : []),
     { id: 'episodes', label: 'エピソード', count: data?.episodes },
   ]
   const requested = (search.get('tab') as TabId | null) ?? 'overview'

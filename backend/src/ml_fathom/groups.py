@@ -37,16 +37,16 @@ class GroupRequest(BaseModel):
     # 知らない欄は断る (取り違えた欄を黙って捨てないため)
     model_config = ConfigDict(extra="forbid")
     columns: list[str] = Field(
-        min_length=1, max_length=MAX_COLUMNS, description="群を作る列"
+        min_length=1, max_length=MAX_COLUMNS, description="グループを作る列"
     )
-    k: int = Field(ge=2, le=MAX_GROUPS, description="群の数")
+    k: int = Field(ge=2, le=MAX_GROUPS, description="グループの数")
     seed: Annotated[
         int, Field(ge=0, description="k-means の乱数の種")
     ] = 0
     # 問題の設定の答え group.stability の数え方 (画面が答えから送る. 引く
     # 割合は答えが無いので ML-EDA の既定で, 骨組みの config の既定と同じ)
     stability: Literal["seed", "sample"] = Field(
-        "seed", description="群の安定性の数え方"
+        "seed", description="グループの安定性の算出方法"
     )
 
 
@@ -61,7 +61,7 @@ class GroupSplit(BaseModel):
 class GroupExport(BaseModel):
     model_config = ConfigDict(extra="forbid")
     columns: list[str] = Field(
-        min_length=1, max_length=MAX_COLUMNS, description="群を作る列"
+        min_length=1, max_length=MAX_COLUMNS, description="グループを作る列"
     )
     id: Optional[str] = Field(None, description="行を見分ける列")
     split: GroupSplit = GroupSplit()
@@ -163,8 +163,8 @@ def check_group_columns(
     names = list(answers["columns"])
     if not names:
         raise HTTPException(
-            422, "問題に群を作る列の答えがありません (問題の設定の段階の"
-            "「群を作るのに使う列はどれですか」で答えてください)"
+            422, "問題にグループを作る列の答えがありません (問題の設定の段階の"
+            "「グループを作るのに使う列はどれですか」で答えてください)"
         )
     wanted = names + ([answers["id"]] if answers["id"] else [])
     present = {str(name) for name in data.frame.columns}
@@ -172,7 +172,7 @@ def check_group_columns(
     if missing:
         raise HTTPException(
             422, f"表に {', '.join(missing)} の列がありません. 問題の設定の段階"
-            "で群を作る列か行を見分ける列を答え直してください"
+            "でグループを作る列か行を見分ける列を答え直してください"
         )
     # 骨組みが使えない名前 (群の要約と 1 件の鍵, 群の割り当ての表の列)
     taken = [name for name in names if name in ml_quest.GROUP_TAKEN]
@@ -181,15 +181,15 @@ def check_group_columns(
                    if name not in ROW_KEYS]
         row = [name for name in ml_quest.GROUP_TAKEN if name in ROW_KEYS]
         raise HTTPException(
-            422, f"群を作る列 {', '.join(taken)} は, 群の要約の列 ("
+            422, f"グループを作る列 {', '.join(taken)} は, グループの要約の列 ("
             f"{', '.join(summary)}) か 1 件の行の決まった列 ("
-            f"{', '.join(row)}) と同じ名前なので群を作るのに使えません. "
-            "名前を変えた列を持つ表を入れ直すか, 問題の設定の段階で群を作る"
+            f"{', '.join(row)}) と同じ名前なのでグループを作るのに使えません. "
+            "名前を変えた列を持つ表を入れ直すか, 問題の設定の段階でグループを作る"
             "列に別の列を答え直してください"
         )
     if answers["id"] in ml_quest.GROUP_ASSIGNED:
         raise HTTPException(
-            422, f"行を見分ける列 {answers['id']} は群の割り当ての表の列 ("
+            422, f"行を見分ける列 {answers['id']} はグループの割り当ての表の列 ("
             f"{', '.join(ml_quest.GROUP_ASSIGNED)}) と同じ名前なので行を"
             "見分けるのに使えません. 名前を変えた列を持つ表を入れ直すか, "
             "問題の設定の段階で行を見分ける列に別の列を答え直してください"
@@ -231,7 +231,7 @@ def describe(
         ))
     except INPUT_ERRORS as error:
         raise HTTPException(
-            422, f"群を作れません: {error}"
+            422, f"グループを作れません: {error}"
         ) from error
 
     return summary

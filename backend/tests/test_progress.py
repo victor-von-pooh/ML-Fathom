@@ -224,7 +224,7 @@ def test_skip(client: TestClient, tmp_path: Path) -> None:
     body = progress(client)
     assert body["state"] == "skip" and body["back"] is None
     assert body["next"] is None
-    assert "要りません" in body["summary"]
+    assert "必要ありません" in body["summary"]
 
 
 def test_blocked(client: TestClient, tmp_path: Path) -> None:

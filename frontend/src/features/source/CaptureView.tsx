@@ -131,7 +131,7 @@ export function CaptureView({ sourceId, index }: { sourceId: string; index: numb
           </div>
           {layer !== 'image' && (
             <span className="text-xs text-ink-3">
-              深度は枚ごとの 2 % 点から 98 % 点で明るさにしています (明るいほど遠い. 黒は欠け).
+              深度は枚ごとの 2 % 点から 98 % 点で明るさにしています (明るいほど遠い. 黒は欠損).
               信頼度は明るいほど信頼できる
             </span>
           )}

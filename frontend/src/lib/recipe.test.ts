@@ -52,7 +52,7 @@ const column = (missing: number): ColumnInfo =>
     unique: 2,
   }) as ColumnInfo
 
-test('残すを選ぶと split.unlabeled を keep にし, 落とすで項目を消す', () => {
+test('残すを選ぶと split.unlabeled を keep にし, 削除するで項目を消す', () => {
   const kept = withUnlabeled(recipe, 'keep')
   expect(kept.split).toEqual({ ...recipe.split, unlabeled: 'keep' })
   // 元のレシピは変えない
@@ -64,14 +64,14 @@ test('残すを選ぶと split.unlabeled を keep にし, 落とすで項目を�
   expect(withUnlabeled(dropped, 'drop').split.unlabeled).toBeUndefined()
 })
 
-test('目的の列が無いと split.unlabeled を消し, あればそのまま', () => {
+test('目的変数が無いと split.unlabeled を消し, あればそのまま', () => {
   const kept = withUnlabeled(recipe, 'keep')
   expect(fitUnlabeled(kept, 'y')).toBe(kept)
   expect(fitUnlabeled(kept, null).split).toEqual(recipe.split)
   expect(fitUnlabeled(recipe, null)).toBe(recipe)
 })
 
-test('目的の列が欠けた行の無いデータでは, 残すを選べない (選んでいれば戻せる)', () => {
+test('目的変数が欠けた行の無いデータでは, 残すを選べない (選んでいれば戻せる)', () => {
   expect(canKeepUnlabeled(recipe, column(3), false)).toBe(true)
   expect(canKeepUnlabeled(recipe, column(0), false)).toBe(false)
   // 間引いて分析した場合と, 列の分析が無い場合は分からないので選べる
@@ -86,7 +86,7 @@ test('分割の名前は unlabeled にだけ正解なしと添える', () => {
   expect(splitLabel('unlabeled')).toBe('unlabeled (正解なし)')
 })
 
-test('目的の列を外すと, 編集中か保存したレシピから split.unlabeled を消した下書きにする', () => {
+test('目的変数を外すと, 編集中か保存したレシピから split.unlabeled を消した下書きにする', () => {
   const kept = withUnlabeled(recipe, 'keep')
   // 編集中のレシピがあればそれから (他の編集は残す)
   const edited: Recipe = { ...kept, steps: [{ op: 'standardize', columns: 'auto' }] }
@@ -136,7 +136,7 @@ test('日時の型の列と, よく出る値が全て日付の文字の列を日
   expect(looksLikeDatetime(info({ type: 'numeric' }))).toBe(false)
 })
 
-test('中身の手順の引数が上限を超えた値だけに, 手順の番号と上限を添えた理由を出す', () => {
+test('1 件ごとの前処理の引数が上限を超えた値だけに, 手順の番号と上限を添えた理由を出す', () => {
   const info = (op: string, limits: Record<string, number>): ItemStepInfo => ({
     op,
     kind: 'audio',
@@ -167,8 +167,8 @@ test('中身の手順の引数が上限を超えた値だけに, 手順の番号
       infos,
     ),
   ).toEqual([
-    '中身の手順 2 (resample) の rate は 192000 以下にしてください',
-    '中身の手順 3 (fix_length) の seconds は 600 以下にしてください',
+    '1 件ごとの前処理の手順 2 (resample) の rate は 192000 以下にしてください',
+    '1 件ごとの前処理の手順 3 (fix_length) の seconds は 600 以下にしてください',
   ])
 })
 
@@ -232,7 +232,7 @@ test('異常の検知の使い方の例は, 学習用が正常の行だけであ
   expect(snippet).not.toContain('クラスの数')
 })
 
-test('行の id の列の候補は, 目的の列でなく欠けも同じ値も無い列だけ', () => {
+test('行の id の列の候補は, 目的変数でなく欠けも同じ値も無い列だけ', () => {
   const info = (count: number, missing: number, unique: number): ColumnInfo =>
     ({ ...column(missing), count, unique }) as ColumnInfo
   const columns = {
@@ -270,7 +270,7 @@ test('効果を見積もるでなくなると, 処置の列と結果の種類を
   expect(uplift.treatment).toBe('coupon')
 })
 
-test('処置の列は行の id の列か目的の列と同じになると消す', () => {
+test('処置の列は行の id の列か目的変数と同じになると消す', () => {
   const uplift: Recipe = { ...recipe, task: 'uplift', treatment: 'coupon' }
   expect(withRowId(uplift, 'coupon').treatment).toBeUndefined()
   expect(withRowId(uplift, 'customer_id').treatment).toBe('coupon')
@@ -293,7 +293,7 @@ test('処置の後に決まる列のうち, まだ落としていない列だけ
   ])
 })
 
-test('効果を見積もるの説明と使い方の例', () => {
+test('「効果を見積もる」の説明と使い方の例', () => {
   const summary = {
     id: 'row_id',
     treatment: 'coupon',
@@ -330,7 +330,7 @@ test('値段を変える判断でなくなると, 値段, 原価, 商品の id �
   expect(uplift.id).toBe('record_id')
 })
 
-test('値段を変える判断の列は互いに違う列にし, 目的の列と同じなら消す', () => {
+test('値段を変える判断の列は互いに違う列にし, 目的変数と同じなら消す', () => {
   const price: Recipe = { ...recipe, task: 'price', price: 'price', id: 'record_id' }
   // 原価の列を値段の列と同じにすると値段の列を消す
   const cost = withPriceRole(price, 'cost', 'price')
@@ -344,7 +344,7 @@ test('値段を変える判断の列は互いに違う列にし, 目的の列と
   expect(fitPrice(price, 'units')).toBe(price)
 })
 
-test('値段の列は値段の手順だけ, 原価と商品の id の列は落とす手順だけで書ける', () => {
+test('値段の列は値段の手順だけ, 原価と商品の id の列は削除する手順だけで書ける', () => {
   const price: Recipe = {
     ...recipe,
     task: 'price',
@@ -434,7 +434,7 @@ test('時間をまたぐ量の判断の列は互いに違う列にし, 期間は
   }
 })
 
-test('時間をまたぐ量の判断の手順の決まりと, 過去の売れた数の手順', () => {
+test('時間をまたぐ量の判断の手順の決まりと, 過去の販売数の手順', () => {
   const demand: Recipe = {
     ...recipe,
     task: 'demand',

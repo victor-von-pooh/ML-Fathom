@@ -19,7 +19,7 @@ const LEVELS: Record<ProblemFinding['level'], { label: string; className: string
 /** 選ぶ問いの選択肢の名前 */
 const OPTIONS = {
   known: '予測の時点で分かる列にする',
-  drop: 'レシピで落とす',
+  drop: 'レシピで削除する',
 } as const
 
 /**
@@ -236,16 +236,16 @@ export function GroupProblemNote({ problem }: { problem: GroupProblem }) {
     >
       <div className="space-y-3 text-sm">
         <p className="text-ink-2">
-          まとめる (群分け) の問題から始めたデータはレシピを持ちません.
-          学習のプロジェクトは表をファイル 1 つのまま読み, 分割も学習のプロジェクトが行うため,
-          ここでの前処理は問題に書き戻さず, 学習のプロジェクトへも書き出しません.
+          クラスタリングの問題から始めたデータはレシピを持ちません. 学習のプロジェクトは表をファイル
+          1 つのまま読み, 分割も学習のプロジェクトが行うため, ここでの前処理は問題に書き戻さず,
+          学習のプロジェクトへも書き出しません.
         </p>
         <p>
           <Link to="?tab=groups" replace className="text-accent-text underline">
-            群分けのタブへ移る
+            グループ分けのタブへ移る
           </Link>
           <span className="ml-1 text-xs text-ink-3">
-            (答えた列で群を見て, 表をそのまま学習のプロジェクトへ書き出します)
+            (答えた列でグループを見て, 表をそのまま学習のプロジェクトへ書き出します)
           </span>
         </p>
         <p className="truncate font-mono text-xs text-ink-3" title={problem.path}>

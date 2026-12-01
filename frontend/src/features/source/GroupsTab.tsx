@@ -45,7 +45,7 @@ function Measures({ summary }: { summary: GroupSummary }) {
   return (
     <div className="space-y-2">
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <StatTile label="群の数" value={formatNumber(summary.k)} />
+        <StatTile label="グループの数" value={formatNumber(summary.k)} />
         <StatTile label="行" value={formatNumber(summary.rows)} />
         <StatTile
           label="調整ランド指数 (安定性)"
@@ -55,10 +55,10 @@ function Measures({ summary }: { summary: GroupSummary }) {
         <StatTile label="シルエット係数 (まとまり)" value={formatNumber(summary.silhouette)} />
       </div>
       <p className="text-xs text-ink-3">
-        調整ランド指数は{remade(stability)}群を {formatNumber(stability?.repeats ?? null)}{' '}
-        回作り直したときに, 行の分かれ方が今の群とどれだけ一致するかの平均です. 1
-        で全く同じ分かれ方, 0 で偶然と同じ程度です. シルエット係数は群のまとまりで, -1 から 1
-        の値を取り, 1 に近いほど同じ群の行どうしが近く, 他の群から離れています.
+        調整ランド指数は{remade(stability)}グループを {formatNumber(stability?.repeats ?? null)}{' '}
+        回作り直したときに, 行の分かれ方が今のグループとどれだけ一致するかの平均です. 1
+        で全く同じ分かれ方, 0 で偶然と同じ程度です. シルエット係数はグループのまとまりで, -1 から 1
+        の値を取り, 1 に近いほど同じグループの行どうしが近く, 他のグループから離れています.
       </p>
     </div>
   )
@@ -69,14 +69,14 @@ function SummaryTable({ summary }: { summary: GroupSummary }) {
   const columns = summaryColumns(summary.groups)
   const numeric = new Set(summary.columns.numeric)
   return (
-    <Card title="群の要約">
+    <Card title="グループの要約">
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
-          <caption className="sr-only">群ごとの行の数, 割合, 安定性と列の特徴</caption>
+          <caption className="sr-only">グループごとの行の数, 割合, 安定性と列の特徴</caption>
           <thead className="text-xs text-ink-3">
             <tr>
               <th scope="col" className="py-1 pr-3 text-left font-normal">
-                群
+                グループ
               </th>
               <th scope="col" className="pr-3 text-right font-normal">
                 行
@@ -126,10 +126,10 @@ function SummaryTable({ summary }: { summary: GroupSummary }) {
         </table>
       </div>
       <p className="mt-2 text-xs text-ink-3">
-        安定性とは, 作り直した群のうち最も重なる群との重なり (Jaccard 係数. 1 で同じ行の集まり)
-        の平均です. 数の列は群の中の平均を, 他の列は最も多い値と割合を出します.
-        最後の行は全ての行です. 群は学習に通さず, 選んだ列をそのまま k 平均法で分けたもので,
-        学習のプロジェクトが比べる相手と同じ作り方です.
+        安定性とは, 作り直したグループのうち最も重なるグループとの重なり (Jaccard 係数. 1
+        で同じ行の集まり) の平均です. 数の列はグループの中の平均を,
+        他の列は最も多い値と割合を出します. 最後の行は全ての行です. グループは学習に通さず,
+        選んだ列をそのまま k 平均法で分けたもので, 学習のプロジェクトが比べる相手と同じ作り方です.
       </p>
     </Card>
   )
@@ -139,7 +139,7 @@ function SummaryTable({ summary }: { summary: GroupSummary }) {
 function UsedColumns({ summary }: { summary: GroupSummary }) {
   const { numeric, categorical } = summary.columns
   return (
-    <Card title="群を作った列">
+    <Card title="グループを作った列">
       <Stat label="数の列 (平均 0, 散らばり 1 にそろえる)" value={numeric.join(', ') || '-'} />
       <Stat label="種類の列 (値ごとに 0 と 1 の列にする)" value={categorical.join(', ') || '-'} />
       <Stat label="そろえた後の列の数" value={formatNumber(summary.width)} />
@@ -170,7 +170,7 @@ function ProblemAnswersCard({
       {answers ? (
         <>
           <Stat
-            label="群を作る列"
+            label="グループを作る列"
             value={answers.columns.length > 0 ? answers.columns.join(', ') : '未回答'}
           />
           <Stat
@@ -183,24 +183,24 @@ function ProblemAnswersCard({
               行を見分ける列が「-」なら, 行の番号で見分けます.
             </p>
           )}
-          <Stat label="群の数" value={answers.k === null ? '未回答' : String(answers.k)} />
-          <Stat label="安定性の数え方" value={answers.stability_label ?? '未回答'} />
+          <Stat label="グループの数" value={answers.k === null ? '未回答' : String(answers.k)} />
+          <Stat label="安定性の算出方法" value={answers.stability_label ?? '未回答'} />
           {answers.stability === 'sample' && (
             <p className="mt-2 text-xs text-ink-3">
-              ここの調整ランド指数も骨組みと同じく標本を変えて数えます. 骨組みは学習用の行から引き,
+              ここの調整ランド指数も雛形と同じく標本を変えて数えます. 雛形は学習用の行から引き,
               ここは全ての行から引きます.
             </p>
           )}
           {/* 読み上げに知らせるため, 枠は常に置いて中身だけ変える (空の間は見た目だけ隠し, 読み上げの木に残す) */}
           <p role="status" className="mt-2 text-xs text-warning-text empty:sr-only">
             {differs &&
-              '群を作る列, 行を見分ける列か群の数が問題の答えと違います. 学習のプロジェクトの骨組みは問題の答えで群を作ります. この選び方にするなら, 問題に書き戻してください.'}
+              'グループを作る列, 行を見分ける列かグループの数が問題の答えと違います. 学習のプロジェクトの雛形は問題の答えでグループを作ります. この選び方にするなら, 問題に書き戻してください.'}
           </p>
           {children}
         </>
       ) : (
         <p className="mt-2 text-xs text-warning-text">
-          この問題はまとめるで学習する受け持ちではなくなりました. 問題の答えで欄を埋めず,
+          この問題はクラスタリングで学習する役割ではなくなりました. 問題の答えで欄を埋めず,
           学習のプロジェクトへも書き出しません.
         </p>
       )}
@@ -357,11 +357,11 @@ function ProjectExportCard({
   return (
     <Card title="学習のプロジェクトへ書き出す">
       <p className="text-sm text-ink-2">
-        表を前処理せず, ファイル 1 つのまま, 問題に記録した学習のプロジェクトの骨組みが読む場所
-        (config の data.dataset) にコピーします. 骨組みは問題の読み方で表を読み,
-        答えた群を作る列と行を見分ける列だけを使い, 学習用と検証用に分けます.
-        学習のプロジェクトへ渡すのはこの書き出しです (下の「群分けの表を分析用に書き出す」は
-        分析用の書き出しで, 骨組みは読みません).
+        表を前処理せず, ファイル 1 つのまま, 問題に記録した学習のプロジェクトの雛形が読む場所
+        (config の data.dataset) にコピーします. 雛形は問題の読み方で表を読み,
+        答えたグループを作る列と行を見分ける列だけを使い, 学習用と検証用に分けます.
+        学習のプロジェクトへ渡すのはこの書き出しです (下の「クラスタリングの表を分析用に書き出す」は
+        分析用の書き出しで, 雛形は読みません).
       </p>
       {place.dataset && (
         <p className="mt-2 truncate font-mono text-xs" title={place.dataset}>
@@ -400,7 +400,7 @@ function ProjectExportCard({
             done.copied
               ? `学習のプロジェクトへ書き出しました: ${done.path}`
               : `書き出し先は登録した表そのものなので, コピーせずにそのまま使います: ${done.path}`
-          } (${formatNumber(done.rows)} 行. 骨組みが群を作る列 ${done.columns.join(', ')}${
+          } (${formatNumber(done.rows)} 行. 雛形がグループを作る列 ${done.columns.join(', ')}${
             done.id ? `, 行を見分ける列 ${done.id}` : ''
           })`}
       </p>
@@ -461,7 +461,7 @@ function ExportCard({
   const reset = () => exporter.reset()
   const reason =
     columns.length === 0
-      ? '群を作る列を 1 つ以上選んでください'
+      ? 'グループを作る列を 1 つ以上選んでください'
       : !(valid >= 0 && valid < 1)
         ? '検証用の割合は 0 以上 1 未満にしてください'
         : null
@@ -470,12 +470,12 @@ function ExportCard({
   // かを取り違えないように)
   const done = exporter.variables?.selection === selection ? exporter.data : undefined
   return (
-    <Card title="群分けの表を分析用に書き出す">
+    <Card title="クラスタリングの表を分析用に書き出す">
       <p className="text-sm text-ink-2">
-        選んだ列を, 後で群の要約を見直すために, 分析用として書き出します. 学習には使えません.
-        学習のプロジェクトへ表を渡すには, まとめるの問題から始めて
-        「学習のプロジェクトへ書き出す」を使います. 書き出すのは群を作る列 (上で選んだ列) と
-        行を見分ける列だけで, データセットの一覧に群分けの表として並びます.
+        選んだ列を, 後でグループの要約を見直すために, 分析用として書き出します. 学習には使えません.
+        学習のプロジェクトへ表を渡すには, クラスタリングの問題から始めて
+        「学習のプロジェクトへ書き出す」を使います. 書き出すのはグループを作る列 (上で選んだ列) と
+        行を見分ける列だけで, データセットの一覧にクラスタリングの表として並びます.
       </p>
       <div className="mt-3 grid grid-cols-[9rem_1fr] items-center gap-2 text-sm">
         <label htmlFor="group-id" className="text-ink-3">
@@ -572,7 +572,7 @@ function ExportCard({
         aria-describedby={reason ? reasonId : undefined}
         onClick={() => exporter.mutate({ k, selection })}
       >
-        {exporter.isPending ? '書き出し中…' : '群分けの表を分析用に書き出す'}
+        {exporter.isPending ? '書き出し中…' : 'クラスタリングの表を分析用に書き出す'}
       </Button>
       {exporter.error && (
         <ErrorBox error={exporter.error}>
@@ -596,7 +596,7 @@ function ExportCard({
               ))}
             </ul>
           )}
-          <p className="text-xs text-ink-3">読み込み直して群の要約を求める例:</p>
+          <p className="text-xs text-ink-3">読み込み直してグループの要約を求める例:</p>
           <pre className="overflow-auto rounded bg-surface-2 p-2 text-xs">
             {groupUsage(done.path, exporter.variables?.k ?? k)}
           </pre>
@@ -700,9 +700,9 @@ function GroupsBody({
     )
   const reason =
     columns.length === 0
-      ? '群を作る列を 1 つ以上選んでください'
+      ? 'グループを作る列を 1 つ以上選んでください'
       : !Number.isInteger(k) || k < MIN_GROUPS || k > MAX_GROUPS
-        ? `群の数は ${MIN_GROUPS} から ${MAX_GROUPS} の整数にしてください`
+        ? `グループの数は ${MIN_GROUPS} から ${MAX_GROUPS} の整数にしてください`
         : !Number.isInteger(seed) || seed < 0
           ? '乱数の種は 0 以上の整数にしてください'
           : null
@@ -722,13 +722,14 @@ function GroupsBody({
           />
         </ProblemAnswersCard>
       )}
-      <Card title="群を作る列と群の数">
+      <Card title="グループを作る列とグループの数">
         <p className="text-sm text-ink-2">
-          正解の無い表を, 選んだ列の値の近さで群に分けます. 学習に通さずに, 群ごとの行の数と特徴,
-          群がどれだけ安定しているかを見ます. 行を見分ける列, 文と日時の列は初めは外しています.
+          正解の無い表を, 選んだ列の値の近さでグループに分けます. 学習に通さずに,
+          グループごとの行の数と特徴, グループがどれだけ安定しているかを見ます. 行を見分ける列,
+          文と日時の列は初めは外しています.
         </p>
         <fieldset className="mt-3">
-          <legend className="text-xs text-ink-3">群を作る列</legend>
+          <legend className="text-xs text-ink-3">グループを作る列</legend>
           <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
             {all.map((name) => (
               <label key={name} className="flex items-center gap-1 text-sm">
@@ -747,7 +748,7 @@ function GroupsBody({
         </fieldset>
         <div className="mt-3 flex flex-wrap items-end gap-4 text-sm">
           <label htmlFor={kId} className="flex flex-col gap-1">
-            <span className="text-xs text-ink-3">群の数</span>
+            <span className="text-xs text-ink-3">グループの数</span>
             <input
               id={kId}
               type="number"
@@ -778,7 +779,7 @@ function GroupsBody({
             aria-describedby={reason || waiting ? reasonId : undefined}
             onClick={() => grouping.mutate()}
           >
-            {grouping.isPending ? '群を作っています…' : '群を作る'}
+            {grouping.isPending ? 'グループを作っています…' : 'グループを作る'}
           </Button>
         </div>
         {(reason || waiting) && (

@@ -170,7 +170,7 @@ export function priceStepErrors(recipe: Recipe): string[] {
       errors.push(
         name === recipe.price
           ? `手順 ${index + 1} (${step.op}) は値段の列 ${name} を変えられません. 値段の列を変えられるのは ${PRICE_STEPS.join(', ')} だけです (候補の値段にも同じ手順をかけ直すため)`
-          : `手順 ${index + 1} (${step.op}) には ${name} を書けません (原価と商品の id の列は学習に使わず, 元の値のまま残すため. 落とす drop_columns だけは書けます)`,
+          : `手順 ${index + 1} (${step.op}) には ${name} を書けません (原価と商品の id の列は学習に使わず, 元の値のまま残すため. 削除する drop_columns だけは書けます)`,
       )
     }
   })
@@ -254,12 +254,12 @@ export function demandStepErrors(recipe: Recipe, fits: (op: string) => boolean):
     const named = Array.isArray(step.columns) ? (step.columns as string[]) : []
     for (const name of demandBlockedColumns(recipe, step.op).filter((item) => named.includes(item)))
       errors.push(
-        `${label} には ${name} を書けません (商品の id と在庫の数の列は学習に使わず, 元の値のまま残すため. 落とす drop_columns だけは書けます)`,
+        `${label} には ${name} を書けません (商品の id と在庫の数の列は学習に使わず, 元の値のまま残すため. 削除する drop_columns だけは書けます)`,
       )
     if (step.op !== 'lag') return
     if (head >= 0 && index > head)
       errors.push(
-        `${label} は値を学ぶ最初の手順 (手順 ${head + 1}) より前に置いてください (過去の売れた数は日ごとの全ての行でずらし, 発注を決める日の行に絞るのはその後のため)`,
+        `${label} は値を学ぶ最初の手順 (手順 ${head + 1}) より前に置いてください (過去の販売数は日ごとの全ての行でずらし, 発注を決める日の行に絞るのはその後のため)`,
       )
     const lags = step.lags ?? [1]
     if (
@@ -267,12 +267,12 @@ export function demandStepErrors(recipe: Recipe, fits: (op: string) => boolean):
       !lags.every((lag) => typeof lag === 'number' && Number.isInteger(lag) && lag >= 1)
     )
       errors.push(
-        `${label} の lags は 1 以上の整数の並びにしてください (0 以下は発注を決める日か先の日の売れた数で, 目的の値が入るため)`,
+        `${label} の lags は 1 以上の整数の並びにしてください (0 以下は発注を決める日か先の日の販売数で, 目的の値が入るため)`,
       )
     const by = typeof step.by === 'string' ? [step.by] : Array.isArray(step.by) ? step.by : []
     if (recipe.product && !by.includes(recipe.product))
       errors.push(
-        `${label} の by に商品の id の列 ${recipe.product} を書いてください (別の商品の売れた数を読まないように)`,
+        `${label} の by に商品の id の列 ${recipe.product} を書いてください (別の商品の販売数を読まないように)`,
       )
     if (recipe.date && step.time !== recipe.date)
       errors.push(
@@ -470,13 +470,13 @@ export function usageSnippet(
   const unlabeled =
     'unlabeled' in splits ? '# 正解の無い行: dataset.tensors("unlabeled") (入力だけ)' : null
   const sizes = demand
-    ? '# 入力の次元: len(dataset.features). 正解は先の期間の売れた数の合計 (demand). 前の期間の合計: dataset.previous("valid"), 在庫の数: dataset.stock("valid")\n# 先の期間の日数と分割ごとの発注を決める日の範囲: dataset.info["demand"]["horizon"], dataset.info["demand"]["splits"]'
+    ? '# 入力の次元: len(dataset.features). 正解は予測期間の販売数の合計 (demand). 直前の期間の合計: dataset.previous("valid"), 在庫の数: dataset.stock("valid")\n# 予測期間の日数と分割ごとの発注を決める日の範囲: dataset.info["demand"]["horizon"], dataset.info["demand"]["splits"]'
     : price
       ? '# 入力の次元: len(dataset.features). 値段の列は入力の最後. 候補の値段での入力: dataset.price_inputs("valid", 候補の値段)\n# 元の値段: dataset.price("train"), 原価: dataset.cost("train"), 分割ごとの値段の範囲: dataset.info["price"]["splits"]'
       : uplift
         ? '# 入力の次元: len(dataset.features). 処置の列は入力に入らず, 処置 (1 か 0) は dataset.treatment("train") で読む\n# 分割ごとの群の数と結果の差: dataset.info["uplift"]["splits"]'
         : anomaly
-          ? '# 入力の次元: len(dataset.features). train は正常の行だけ. valid と test の正解 (異常は 1) で度合いを確認する\n# 分割ごとの行の数: dataset.info["anomaly"]["rows"]'
+          ? '# 入力の次元: len(dataset.features). train は正常の行だけ. valid と test の正解 (異常は 1) で異常スコアを確認する\n# 分割ごとの行の数: dataset.info["anomaly"]["rows"]'
           : media
             ? '# 入力の形: dataset.info["splits"]["train"]["shape"][1:], クラスの数: len(dataset.info["classes"])'
             : '# 入力の次元: len(dataset.features), クラスの数: len(dataset.info["classes"])'
@@ -525,7 +525,7 @@ export function itemLimitErrors(steps: RecipeStep[], infos: ItemStepInfo[]): str
       const value = step[name]
       if (typeof value === 'number' && value > highest) {
         errors.push(
-          `中身の手順 ${index + 1} (${step.op}) の ${name} は ${highest} 以下にしてください`,
+          `1 件ごとの前処理の手順 ${index + 1} (${step.op}) の ${name} は ${highest} 以下にしてください`,
         )
       }
     }

@@ -7,7 +7,7 @@ cd "$(dirname "$0")"
 WORK="$PWD/.work"
 PORT="${E2E_PORT:-8793}"
 
-# 前回の結果を消し, 欠損とカテゴリと 2 クラスの目的の列を持つ表を作る
+# 前回の結果を消し, 欠損とカテゴリと 2 クラスの目的変数を持つ表を作る
 rm -rf "$WORK"
 mkdir -p "$WORK"
 cd ../../backend
@@ -68,7 +68,7 @@ for customer in range(40):
 pd.DataFrame(rows).to_csv(sys.argv[1], index=False)
 PY
 
-# 目的の列が一部の行にだけある表 (正解の欠けた行を unlabeled の分割に残す)
+# 目的変数が一部の行にだけある表 (正解の無い行を unlabeled の分割に残す)
 uv run python - "$WORK/sensors.csv" <<'PY'
 import sys
 
@@ -86,7 +86,7 @@ frame.loc[60:, "status"] = np.nan
 frame.to_csv(sys.argv[1], index=False)
 PY
 
-# 問題の設定の見本 (総菜を作る量) に, 日々の売れた数の表を入れて保存する
+# 問題の設定の見本 (総菜を作る量) に, 日々の販売数の表を入れて保存する
 uv run python - "$WORK" <<'PY'
 import sys
 from pathlib import Path
@@ -259,7 +259,7 @@ ml_quest.save_problem(problem, work / "pathfinder" / "problems" / "masks")
 PY
 
 # ML-Pathfinder の置き場に, 作るものが表の問題の設定 (ID の列を持つ客の表を
-# 入れ, ML-Quest で骨組みのプロジェクトを作った記録付き)
+# 入れ, ML-Quest で雛形のプロジェクトを作った記録付き)
 uv run python - "$WORK" <<'PY'
 import sys
 from pathlib import Path
@@ -298,8 +298,8 @@ problem = ml_quest.record_project(problem, project)
 ml_quest.save_problem(problem, work / "pathfinder" / "problems" / "table")
 PY
 
-# ML-Pathfinder の置き場に, 並べるで学習する問題の設定 (会員と品の反応の表を
-# 入れ, ML-Quest で骨組みのプロジェクトを作った記録付き. 反応の強さ 0 の行と
+# ML-Pathfinder の置き場に, ランキングで学習する問題の設定 (会員と品の反応の表を
+# 入れ, ML-Quest で雛形のプロジェクトを作った記録付き. 反応の強さ 0 の行と
 # 会員の欠けた行を含む)
 uv run python - "$WORK" <<'PY'
 import sys
@@ -346,7 +346,7 @@ problem = ml_quest.record_project(problem, project)
 ml_quest.save_problem(problem, work / "pathfinder" / "problems" / "rank")
 PY
 
-# 群分けの表 (正解の無い 1 行 1 人の客の表. 使った額, 回数, 地域で 3 つの
+# クラスタリングの表 (正解の無い 1 行 1 人の客の表. 使った額, 回数, 地域で 3 つの
 # はっきりした群に分かれ, 会員の番号で行を見分ける)
 uv run python - "$WORK/segments.csv" <<'PY'
 import sys
@@ -368,7 +368,7 @@ pd.DataFrame({
 }).to_csv(sys.argv[1], index=False)
 PY
 
-# まとめるの問題の設定 (群分けの表を入れ, 群を作る列, 会員の番号, 群の数を
+# クラスタリングの問題の設定 (クラスタリングの表を入れ, 群を作る列, 会員の番号, 群の数を
 # 答えた. ML-Quest でプロジェクトを作り, 記録とともに ML-Pathfinder の置き場に
 # 保存する)
 uv run python - "$WORK" <<'PY'
@@ -405,7 +405,7 @@ ml_quest.save_problem(problem, work / "pathfinder" / "problems" / "group")
 PY
 
 # 値段を変えた売れ行きの記録 (商品ごとの元の値段を無作為に 0.8 から 1.2 倍に
-# 変え, 値段を上げると売れた数が減る. 商品 p9 は試した値段が 1 つ)
+# 変え, 値段を上げると販売数が減る. 商品 p9 は試した値段が 1 つ)
 uv run python - "$WORK/sales.csv" <<'PY'
 import sys
 
@@ -429,8 +429,8 @@ pd.DataFrame({
 }).to_csv(sys.argv[1], index=False)
 PY
 
-# 商品ごとの日ごとの売れた数の記録 (商品ごとに水準が違い, 土日に多く売れる.
-# 商品 p4 は最後の 20 日だけの短い記録, p1 は 15 日の抜けの日, p2 は 3 日と
+# 商品ごとの日ごとの販売数の記録 (商品ごとに水準が違い, 土日に多く売れる.
+# 商品 p4 は最後の 20 日だけの短い記録, p1 は 15 日の欠損日, p2 は 3 日と
 # 4 日の在庫が 0)
 uv run python - "$WORK/daily.csv" <<'PY'
 import sys
@@ -459,8 +459,8 @@ pd.DataFrame(rows).to_csv(sys.argv[1], index=False)
 PY
 
 # ML-Pathfinder の置き場に, 時間をまたぐ量の判断の問題の設定 (上の日ごとの記録
-# を入れ, 商品の id, 日付, 売れた数, 在庫の数の列と発注の判断を答えた. ML-Quest
-# で骨組みのプロジェクトを作った記録付き)
+# を入れ, 商品の id, 日付, 販売数, 在庫の数の列と発注の判断を答えた. ML-Quest
+# で雛形のプロジェクトを作った記録付き)
 uv run python - "$WORK" <<'PY'
 import sys
 from pathlib import Path
@@ -499,7 +499,7 @@ problem = ml_quest.record_project(problem, project)
 ml_quest.save_problem(problem, work / "pathfinder" / "problems" / "demand")
 PY
 
-# 記録した軌跡の見本 (ML-EDA のテストの見本を写す. 守りの付いた Discrete の
+# 記録した軌跡の見本 (ML-EDA のテストの見本を写す. ガードの付いた Discrete の
 # 行動の軌跡, Box の行動の軌跡と, 行動を選んだ確率の列を持つ軌跡. どれも表と
 # 説明の JSON)
 mkdir -p "$WORK/trajectories"
