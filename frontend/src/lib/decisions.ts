@@ -34,7 +34,7 @@ const TABLE_LOADERS = new Set(['csv', 'json', 'parquet', 'excel'])
 const TARGET_NAMES =
   /^(label|labels|target|y|class|category|sentiment|price|sales|churn|survived)$/i
 
-const UNITS: Record<string, string> = { char: '文字', word: '語', subword: '部分語' }
+const UNITS: Record<string, string> = { char: '文字', word: '語', subword: 'サブワード' }
 
 /** 中身の手順を分析から作り, 読めない件を除く手順を先頭に足したレシピ */
 export function withAutoItems(recipe: Recipe, kind: string, profile: Profile): Recipe {
@@ -193,7 +193,7 @@ export function findDecisions({
         id: `text_column:${name}`,
         title: `列 ${name} は文です`,
         message:
-          '表のままでは, 学習できる形にする手順で削除します. 文として読むと, 区切り方 (文字, 語, 部分語) を比べて番号の並びにし, 文のモデルで学習できます. 他の列は表に残りますが, 学習に使うのは文と目的変数だけになり, 時刻の順の並べ替えもしません.',
+          '表のままでは, 学習できる形にする手順で削除します. 文として読むと, 区切り方 (文字, 語, サブワード) を比べて番号の並びにし, 文のモデルで学習できます. 他の列は表に残りますが, 学習に使うのは文と目的変数だけになり, 時刻の順の並べ替えもしません.',
         choices: [
           {
             label: '文として読む',

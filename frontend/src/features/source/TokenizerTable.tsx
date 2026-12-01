@@ -4,7 +4,7 @@ import type { RecipeStep, TokenizerComparison } from '../../api/types'
 import { Button } from '../../components/common'
 import { formatCount, formatPercent } from '../../lib/format'
 
-const UNITS: Record<string, string> = { char: '文字', word: '語', subword: '部分語' }
+const UNITS: Record<string, string> = { char: '文字', word: '語', subword: 'サブワード' }
 
 /** 文を区切る単位 (文字, 語, 部分語) を比べた表と, 選んだ区切り方を手順にするボタン */
 export function TokenizerTable({
