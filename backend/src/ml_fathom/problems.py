@@ -46,7 +46,6 @@ from ml_fathom.places import (
     opened_state,
     pinned_parent,
     same_parent,
-    short_path,
 )
 from ml_fathom.reactions import (
     REACTIONS_KIND,
@@ -2320,7 +2319,7 @@ def progress_of(
     if state == "occupied":
         # 書き出し先を空けるのは画面の外の操作
         return {"state": "none", "back": None, "next": None,
-                "summary": f"書き出し先 {short_path(place['dataset'])} が{thing}でない"
+                "summary": f"書き出し先 {place['dataset']} が{thing}でない"
                 "ので, 空けてから書き出してください"}
 
     # 残した版と今の版 (印が無い, 読めない, 別の問題の印は新しさ不明)

@@ -109,9 +109,11 @@ export function defaultDatasetName(name: string, path: string): string {
 }
 
 /**
- * 絶対パスを画面に出す短い形にする. ホームの下は ~ から書き, それ以外はそのまま返す
+ * ホームの下 (/Users/名前, /home/名前. /Users/Shared は除く) を ~ にした短いパス
  * (全体のパスは呼ぶ側が title などで見せる)
  */
 export function shortPath(path: string): string {
-  return path.replace(/^\/(?:Users|home)\/[^/]+(?=\/|$)/, '~')
+  const match = /^\/(?:Users|home)\/([^/]+)(?=\/|$)/.exec(path)
+  if (match === null || match[1] === 'Shared') return path
+  return `~${path.slice(match[0].length)}`
 }

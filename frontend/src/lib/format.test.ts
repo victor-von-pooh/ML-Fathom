@@ -13,4 +13,14 @@ describe('shortPath', () => {
     expect(shortPath('outputs/dataset')).toBe('outputs/dataset')
     expect(shortPath('/Users')).toBe('/Users')
   })
+
+  it('空白を含む名前も 1 つの名前として扱い, 共有フォルダは縮めない', () => {
+    expect(shortPath('/Users/John Doe/x')).toBe('~/x')
+    expect(shortPath('/home/runner/x')).toBe('~/x')
+    expect(shortPath('/Users/Shared/data')).toBe('/Users/Shared/data')
+  })
+
+  it('名前の形で決めるので, ホームでない /home/datasets も縮む (限界)', () => {
+    expect(shortPath('/home/datasets/x')).toBe('~/x')
+  })
 })

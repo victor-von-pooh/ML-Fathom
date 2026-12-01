@@ -94,10 +94,7 @@ function ProjectProblem({
       {problems.data && !problems.data.error && !item && (
         <p className="text-sm text-critical-text">
           問題 <span className="font-mono">{project}</span> は保存場所 (
-          <span className="font-mono" title={problems.data.root}>
-            {shortPath(problems.data.root)}
-          </span>
-          ) にありません.
+          <span className="font-mono">{problems.data.root}</span>) にありません.
         </p>
       )}
       {item && (

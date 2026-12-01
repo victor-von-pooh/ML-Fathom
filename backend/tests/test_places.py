@@ -181,24 +181,3 @@ def test_opened_state(tmp_path: Path) -> None:
         # 名前を変えた後の今の場所
         (project / "a").rename(project / "b")
         assert places.opened_path(parent.fd) == (project / "b").resolve()
-
-
-def test_short_path(monkeypatch: pytest.MonkeyPatch) -> None:
-    """
-    画面に出す文のパスを, ホームの下だけ ~ から書くことを確かめる関数
-
-    Parameters
-    ----------
-    monkeypatch: pytest.MonkeyPatch
-        ホームの場所を替える道具
-
-    Returns
-    ----------
-    None
-    """
-    monkeypatch.setattr(Path, "home", lambda: Path("/home/someone"))
-    assert places.short_path("/home/someone/proj/dataset") == "~/proj/dataset"
-    assert places.short_path(Path("/home/someone")) == "~"
-    # 名前の頭が同じ別のフォルダとホームの外はそのまま
-    assert places.short_path("/home/someone2/a") == "/home/someone2/a"
-    assert places.short_path("/tmp/a") == "/tmp/a"

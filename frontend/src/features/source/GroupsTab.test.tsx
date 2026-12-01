@@ -138,7 +138,7 @@ test('グループを作れない理由を出す', async () => {
 
 test('グループを作る列と行を見分ける列で, クラスタリングの表を分析用に書き出す', async () => {
   const exporter = vi.spyOn(api, 'exportGroups').mockResolvedValue({
-    path: '/home/datasets/customers_groups',
+    path: '/Users/alice/datasets/customers_groups',
     info: {},
     notes: ['行の数の半分より多い種類の値を持つ列があります'],
   })
@@ -169,13 +169,15 @@ test('グループを作る列と行を見分ける列で, クラスタリング
     }),
   )
   await waitFor(() =>
-    expect(screen.getByRole('status')).toHaveTextContent('書き出しました: ~/customers_groups'),
+    expect(screen.getByRole('status')).toHaveTextContent(
+      '書き出しました: ~/datasets/customers_groups',
+    ),
   )
   // ホームの下は ~ から短く出し, 全体のパスは title で見せる
-  expect(screen.getByTitle('/home/datasets/customers_groups')).toBeInTheDocument()
+  expect(screen.getByTitle('/Users/alice/datasets/customers_groups')).toBeInTheDocument()
   expect(screen.getByText(/半分より多い種類の値/)).toBeInTheDocument()
   expect(
-    screen.getByText(/ml_eda.load_items\("\/home\/datasets\/customers_groups"\)/),
+    screen.getByText(/ml_eda.load_items\("\/Users\/alice\/datasets\/customers_groups"\)/),
   ).toBeInTheDocument()
 
   // 分けない場合は検証用の割合を出さない
