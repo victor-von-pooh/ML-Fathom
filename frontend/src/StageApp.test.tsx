@@ -61,6 +61,7 @@ const PROBLEMS: ProblemList = {
     storedOf('aaaaaaaaaaaa', '総菜を作る量'),
     storedOf('bbbbbbbbbbbb', '解約の予測'),
     storedOf('cccccccccccc', '入れていない課題', 'データが入っていません'),
+    storedOf('eeeeeeeeeeee', 'まだ始めていない予測'),
   ],
   error: null,
 }
@@ -257,6 +258,86 @@ describe('StageApp', () => {
     fireEvent.click(within(card).getByRole('button', { name: '問題の設定の段階へ' }))
     expect(onStageChange).toHaveBeenCalledTimes(1)
     expect(onStageChange).toHaveBeenCalledWith('problem')
+  })
+
+  it('選んだ問題のデータがまだ無ければ, 開いたときに一度だけ自動で始めてデータの画面へ移る', async () => {
+    const fetchMock = stubApi(undefined, {
+      state: 'none',
+      summary: 'まだ始めていません',
+      back: null,
+    })
+    renderStage({ project: 'eeeeeeeeeeee' })
+    await waitFor(() => expect(window.location.pathname).toBe('/data/sources/new'))
+    expect(await screen.findByRole('heading', { level: 1, name: '始めたデータ' })).toBeVisible()
+    const starts = fetchMock.mock.calls.filter(
+      ([input]) => String(input) === '/api/data/problems/start',
+    )
+    expect(starts).toHaveLength(1)
+    expect(JSON.parse(String(starts[0]?.[1]?.body))).toEqual({
+      path: `${ROOT}/eeeeeeeeeeee/problem.yaml`,
+    })
+    // 一覧へ戻っても, もう一度は始めない (始めたデータがあるので, ボタンは主なボタンでない)
+    fireEvent.click(screen.getByRole('link', { name: 'データ' }))
+    const card = await screen.findByRole('region', { name: '選んだ問題' })
+    const button = await within(card).findByRole('button', { name: 'この問題から始める' })
+    await waitFor(() => expect(button.className).not.toMatch(/bg-accent-strong/))
+    expect(
+      fetchMock.mock.calls.filter(([input]) => String(input) === '/api/data/problems/start'),
+    ).toHaveLength(1)
+  })
+
+  it('前提が足りないときと, 問題のデータが既にあるときは自動で始めない', async () => {
+    const blocked = stubApi(undefined, { state: 'blocked', summary: '足りない物', back: 'problem' })
+    renderStage({ project: 'eeeeeeeeeeee' })
+    const card = await screen.findByRole('region', { name: '選んだ問題' })
+    expect(await within(card).findByText('足りない物')).toBeInTheDocument()
+    expect(blocked.mock.calls.some(([input]) => String(input).endsWith('/problems/start'))).toBe(
+      false,
+    )
+    cleanup()
+    const existing = stubApi(undefined, { state: 'none', summary: '', back: null })
+    renderStage({ project: 'aaaaaaaaaaaa' })
+    await screen.findByRole('link', { name: '総菜の売上' })
+    expect(window.location.pathname).toBe('/data')
+    expect(existing.mock.calls.some(([input]) => String(input).endsWith('/problems/start'))).toBe(
+      false,
+    )
+  })
+
+  it('自動で始めるのに失敗したら, 理由を出し, ボタンで始め直せる', async () => {
+    const base = stubApi(undefined, { state: 'none', summary: '', back: null })
+    let fail = true
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input) === '/api/data/problems/start' && fail) {
+        return Response.json({ detail: 'データ /data/x.csv が見つかりません' }, { status: 404 })
+      }
+      return base(input, init)
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    renderStage({ project: 'eeeeeeeeeeee' })
+    const card = await screen.findByRole('region', { name: '選んだ問題' })
+    expect(await within(card).findByText(/が見つかりません/)).toBeInTheDocument()
+    expect(window.location.pathname).toBe('/data')
+    fail = false
+    fireEvent.click(within(card).getByRole('button', { name: 'この問題から始める' }))
+    await waitFor(() => expect(window.location.pathname).toBe('/data/sources/new'))
+  })
+
+  it('主なボタンは 1 つ (選んだ問題があれば欄のボタン, 単独では「データを登録」)', async () => {
+    stubApi()
+    renderStage({ project: 'cccccccccccc' })
+    await screen.findByText('データが入っていません')
+    expect(screen.getByRole('button', { name: 'データを登録' }).className).not.toMatch(
+      /bg-accent-strong/,
+    )
+    cleanup()
+    stubApi()
+    renderStage()
+    await screen.findByRole('link', { name: '総菜の売上' })
+    const primaries = screen
+      .getAllByRole('button')
+      .filter((button) => button.className.includes('bg-accent-strong'))
+    expect(primaries.map((button) => button.textContent)).toEqual(['データを登録'])
   })
 
   it('単独 (onStageChange 無し) では文だけでボタンを出さず, state が blocked でなければ何も出さない', async () => {

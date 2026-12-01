@@ -1,6 +1,6 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { type QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AlertTriangle, ClipboardList, FolderSearch, Plus, Sparkles, Trash2 } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 
 import { useApi } from '../../api/client'
@@ -13,18 +13,36 @@ import { AddSourceDialog } from './AddSourceDialog'
 import { useOpenAdded } from './useOpenAdded'
 import { useStartFromProblem } from './useStartFromProblem'
 
+/** 開いたときに自動で始めた問題の識別子 (部品ごとの client に持つ. 一度だけ始めるため) */
+const autoStarted = new WeakMap<QueryClient, Set<string>>()
+
+/** 部品ごとの, 自動で始めた問題の識別子の集合 */
+function autoStartedOf(queryClient: QueryClient): Set<string> {
+  let started = autoStarted.get(queryClient)
+  if (!started) {
+    started = new Set()
+    autoStarted.set(queryClient, started)
+  }
+  return started
+}
+
 /**
- * 殻で選んだ問題の設定の欄. 名前と「この問題の設定から始める」を出す.
- * 始められなければ理由を, 置き場に無ければ無いと出す
+ * ML-Studio で選んだ問題の欄. 名前と「この問題から始める」を出す.
+ * 始められなければ理由を, 保存場所に無ければ無いと出す. 問題のデータをまだ登録していなければ,
+ * 開いたときに一度だけ自動で始める (失敗したら理由を出し, ボタンで始め直せる)
  */
 function ProjectProblem({
   project,
+  hasData,
   onAdded,
 }: {
   project: string
+  /** この問題から始めたデータがあるか (一覧を読み終えるまでと, 読めないときは undefined) */
+  hasData: boolean | undefined
   onAdded: (source: Source, tab?: ProblemStarted['tab']) => Promise<void>
 }) {
   const api = useApi()
+  const queryClient = useQueryClient()
   const problems = useQuery({ queryKey: ['problems'], queryFn: api.problems })
   const start = useStartFromProblem({ onAdded })
   const { onStageChange } = useStage()
@@ -38,6 +56,21 @@ function ProjectProblem({
   // 戻り先は API の back (段階の鍵でなければボタンを出さない)
   const back = blocked && isStageKey(blocked.back) ? blocked.back : null
   const item = problems.data?.problems.find((entry) => problemIdOf(entry.path) === project)
+  // 自動で始めるのは, 始められる問題で, この問題のデータが無く, 前提が足りている (進捗を
+  // 読み終えて blocked でない) とき. 問題ごとに一度だけ (登録を外した後や失敗した後は, ボタンで始める)
+  const auto =
+    item?.startable === true && hasData === false && !progress.isPending && blocked === null
+  const startPath = item?.path
+  const { mutate } = start
+  useEffect(() => {
+    if (!auto || startPath === undefined) return
+    const started = autoStartedOf(queryClient)
+    if (started.has(project)) return
+    started.add(project)
+    mutate(startPath)
+  }, [auto, startPath, project, queryClient, mutate])
+  // ほかに押すデータが無いときだけ, 始めるボタンを主なボタンにする
+  const primary = hasData !== true
   return (
     <Card title="選んだ問題" className="mb-4">
       {problems.isPending && <Spinner />}
@@ -61,7 +94,7 @@ function ProjectProblem({
           </div>
           {item.startable && (
             <Button
-              variant="primary"
+              variant={primary ? 'primary' : 'secondary'}
               disabled={start.isPending}
               onClick={() => start.mutate(item.path)}
             >
@@ -82,9 +115,15 @@ function ProjectProblem({
           )}
         </div>
       )}
+      <p role="status" className="mt-3 text-sm text-ink-2 empty:hidden">
+        {start.isPending && '問題に入れたデータを読み込み, 分析を始めています…'}
+      </p>
       {start.error && (
         <div className="mt-3">
           <ErrorBox error={start.error} />
+          <p className="mt-2 text-sm text-ink-2">
+            理由を直してから「この問題から始める」を押すと, もう一度始めます.
+          </p>
         </div>
       )}
     </Card>
@@ -125,7 +164,15 @@ export function SourcesPage() {
       return queryClient.invalidateQueries({ queryKey: ['sources'] })
     },
   })
-  // 操作を試すための見本 (表, 時系列, 画像, 文, 点群) を置き場に作って登録
+  // この問題から始めたデータがあるか (一覧を読み終えるまでと, 読めないときは分からない)
+  const hasData =
+    project !== null && sources.data && !sources.isError
+      ? sources.data.some((source) => belongsToProject(source, project))
+      : undefined
+  // 主なボタンは 1 つ. ML-Studio で問題を選んでいれば欄の「この問題から始める」で,
+  // 見出しのボタンは目立たせない. 単独では「データを登録」
+  const headerVariant = project === null ? 'secondary' : 'ghost'
+  // 操作を試すための見本 (表, 時系列, 画像, 文, 点群) を保存場所に作って登録
   return (
     <>
       <PageHeader
@@ -133,19 +180,32 @@ export function SourcesPage() {
         subtitle="分析して前処理するデータ. 元のファイルは変えません"
         actions={
           <>
-            <Button icon={Sparkles} disabled={samples.isPending} onClick={() => samples.mutate()}>
+            <Button
+              variant="ghost"
+              icon={Sparkles}
+              disabled={samples.isPending}
+              onClick={() => samples.mutate()}
+            >
               {samples.isPending ? '見本を作っています…' : '見本のデータを入れる'}
             </Button>
-            <Button icon={ClipboardList} onClick={() => setAdding('problem')}>
+            <Button
+              variant={headerVariant}
+              icon={ClipboardList}
+              onClick={() => setAdding('problem')}
+            >
               問題から始める
             </Button>
-            <Button variant="primary" icon={Plus} onClick={() => setAdding('data')}>
+            <Button
+              variant={project === null ? 'primary' : headerVariant}
+              icon={Plus}
+              onClick={() => setAdding('data')}
+            >
               データを登録
             </Button>
           </>
         }
       />
-      {project !== null && <ProjectProblem project={project} onAdded={added} />}
+      {project !== null && <ProjectProblem project={project} hasData={hasData} onAdded={added} />}
       {project !== null && (
         <label className="mb-3 flex items-center gap-2 text-sm text-ink-2">
           <input
