@@ -13,6 +13,9 @@ import { AddSourceDialog } from './AddSourceDialog'
 import { useOpenAdded } from './useOpenAdded'
 import { useStartFromProblem } from './useStartFromProblem'
 
+/** 始めるボタンの文 (進捗の API の next.label と同じ) */
+const START_LABEL = 'この問題から始める'
+
 /** 開いたときに自動で始めた問題の識別子 (部品ごとの client に持つ. 一度だけ始めるため) */
 const autoStarted = new WeakMap<QueryClient, Set<string>>()
 
@@ -35,11 +38,14 @@ function ProjectProblem({
   project,
   hasData,
   onAdded,
+  onStartingChange,
 }: {
   project: string
   /** この問題から始めたデータがあるか (一覧を読み終えるまでと, 読めないときは undefined) */
   hasData: boolean | undefined
   onAdded: (source: Source, tab?: ProblemStarted['tab']) => Promise<void>
+  /** 始めている間かが変わったときに呼ぶ (一覧の空の案内を隠すため) */
+  onStartingChange: (starting: boolean) => void
 }) {
   const api = useApi()
   const queryClient = useQueryClient()
@@ -56,10 +62,11 @@ function ProjectProblem({
   // 戻り先は API の back (段階の鍵でなければボタンを出さない)
   const back = blocked && isStageKey(blocked.back) ? blocked.back : null
   const item = problems.data?.problems.find((entry) => problemIdOf(entry.path) === project)
-  // 自動で始めるのは, 始められる問題で, この問題のデータが無く, 前提が足りている (進捗を
-  // 読み終えて blocked でない) とき. 問題ごとに一度だけ (登録を外した後や失敗した後は, ボタンで始める)
-  const auto =
-    item?.startable === true && hasData === false && !progress.isPending && blocked === null
+  // 自動で始めるのは, 始められる問題で, この問題のデータが無く, 進捗の次にすることが
+  // 「この問題から始める」のとき (進捗を読めないときは, データが無ければ始める). ファイルの組,
+  // skip, done の問題を開くたびに始め直さないため. 部品ごとに一度だけ (失敗した後はボタンで始める)
+  const nextIsStart = progress.isError || progress.data?.next?.label === START_LABEL
+  const auto = item?.startable === true && hasData === false && !progress.isPending && nextIsStart
   const startPath = item?.path
   const { mutate } = start
   useEffect(() => {
@@ -69,6 +76,10 @@ function ProjectProblem({
     started.add(project)
     mutate(startPath)
   }, [auto, startPath, project, queryClient, mutate])
+  useEffect(() => {
+    onStartingChange(start.isPending)
+    return () => onStartingChange(false)
+  }, [start.isPending, onStartingChange])
   // ほかに押すデータが無いときだけ, 始めるボタンを主なボタンにする
   const primary = hasData !== true
   return (
@@ -98,7 +109,7 @@ function ProjectProblem({
               disabled={start.isPending}
               onClick={() => start.mutate(item.path)}
             >
-              {start.isPending ? '読み込み中…' : 'この問題から始める'}
+              {start.isPending ? '読み込み中…' : START_LABEL}
             </Button>
           )}
         </div>
@@ -122,7 +133,7 @@ function ProjectProblem({
         <div className="mt-3">
           <ErrorBox error={start.error} />
           <p className="mt-2 text-sm text-ink-2">
-            理由を直してから「この問題から始める」を押すと, もう一度始めます.
+            原因を直してから「この問題から始める」を押すと, もう一度始めます.
           </p>
         </div>
       )}
@@ -135,6 +146,8 @@ export function SourcesPage() {
   const api = useApi()
   const sources = useQuery({ queryKey: ['sources'], queryFn: api.listSources })
   const [adding, setAdding] = useState<'data' | 'problem' | null>(null)
+  // 選んだ問題から始めている間 (空の一覧の案内を出さない)
+  const [starting, setStarting] = useState(false)
   const queryClient = useQueryClient()
   const { project, onProgressChange } = useStage()
   // 殻で問題の設定を選んでいれば, そこから始めたデータに絞る (外すと全てを出す). 外したのは
@@ -205,7 +218,14 @@ export function SourcesPage() {
           </>
         }
       />
-      {project !== null && <ProjectProblem project={project} hasData={hasData} onAdded={added} />}
+      {project !== null && (
+        <ProjectProblem
+          project={project}
+          hasData={hasData}
+          onAdded={added}
+          onStartingChange={setStarting}
+        />
+      )}
       {project !== null && (
         <label className="mb-3 flex items-center gap-2 text-sm text-ink-2">
           <input
@@ -225,14 +245,14 @@ export function SourcesPage() {
             ? '見本は登録済みです'
             : `見本を ${samples.data.length} 件登録しました (保存場所の samples に作りました)`)}
       </p>
-      {sources.data?.length === 0 && (
+      {sources.data?.length === 0 && !starting && (
         <EmptyState icon={FolderSearch} title="まだデータがありません">
           「データを登録」で, 分析したいファイルかフォルダを選んでください.
           まず操作を試すなら「見本のデータを入れる」で, 表, 時系列, 画像, 文,
           点群の見本を登録できます
         </EmptyState>
       )}
-      {filtered && sources.data && sources.data.length > 0 && shown?.length === 0 && (
+      {filtered && !starting && sources.data && sources.data.length > 0 && shown?.length === 0 && (
         <p className="mb-3 text-sm text-ink-3">
           選んだ問題から始めたデータはまだありません. 「この問題から始める」で始めるか,
           「全てのデータを出す」で他のデータを開けます.
