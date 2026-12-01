@@ -352,6 +352,35 @@ describe('StageApp', () => {
     await waitFor(() => expect(window.location.pathname).toBe('/data/sources/new'))
   })
 
+  it('データのある問題でその登録を外しても, 自動で始め直さない', async () => {
+    const base = stubApi(undefined, START_PROGRESS)
+    let removed = false
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      if (url === '/api/data/sources/s1' && init?.method === 'DELETE') {
+        removed = true
+        return new Response(null, { status: 204 })
+      }
+      if (url === '/api/data/sources' && removed) {
+        return Response.json(SOURCES.filter((source) => source.id !== 's1'))
+      }
+      return base(input, init)
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    vi.stubGlobal('confirm', () => true)
+    renderStage({ project: 'aaaaaaaaaaaa' })
+    await screen.findByRole('link', { name: '総菜の売上' })
+    fireEvent.click(screen.getByRole('button', { name: '総菜の売上 の登録を外す' }))
+    await waitFor(() =>
+      expect(screen.queryByRole('link', { name: '総菜の売上' })).not.toBeInTheDocument(),
+    )
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(fetchMock.mock.calls.some(([input]) => String(input).endsWith('/problems/start'))).toBe(
+      false,
+    )
+    expect(window.location.pathname).toBe('/data')
+  })
+
   it('自動で始めるのに失敗したら, 理由を出し, ボタンで始め直せる', async () => {
     const base = stubApi(undefined, START_PROGRESS)
     let fail = true

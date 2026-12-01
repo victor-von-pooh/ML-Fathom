@@ -64,11 +64,15 @@ function ProjectProblem({
   const item = problems.data?.problems.find((entry) => problemIdOf(entry.path) === project)
   // 自動で始めるのは, 始められる問題で, この問題のデータが無く, 進捗の次にすることが
   // 「この問題から始める」のとき (進捗を読めないときは, データが無ければ始める). ファイルの組,
-  // skip, done の問題を開くたびに始め直さないため. 部品ごとに一度だけ (失敗した後はボタンで始める)
+  // skip, done の問題を開くたびに始め直さないため. 部品ごとに一度だけで, 開いたときにデータが
+  // 無かった場合だけ (データがあると分かった後と, ボタンで始めた後は, 登録を外しても始めない)
   const nextIsStart = progress.isError || progress.data?.next?.label === START_LABEL
   const auto = item?.startable === true && hasData === false && !progress.isPending && nextIsStart
   const startPath = item?.path
   const { mutate } = start
+  useEffect(() => {
+    if (hasData === true) autoStartedOf(queryClient).add(project)
+  }, [hasData, project, queryClient])
   useEffect(() => {
     if (!auto || startPath === undefined) return
     const started = autoStartedOf(queryClient)
@@ -107,7 +111,10 @@ function ProjectProblem({
             <Button
               variant={primary ? 'primary' : 'secondary'}
               disabled={start.isPending}
-              onClick={() => start.mutate(item.path)}
+              onClick={() => {
+                autoStartedOf(queryClient).add(project)
+                start.mutate(item.path)
+              }}
             >
               {start.isPending ? '読み込み中…' : START_LABEL}
             </Button>
