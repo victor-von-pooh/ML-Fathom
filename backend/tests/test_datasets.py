@@ -678,8 +678,8 @@ def test_check_step_limits() -> None:
                            {"op": "resample", "rate": 200_000}])
     assert caught.value.status_code == 422
     assert caught.value.detail == (
-        "中身の手順 3 の resample の rate (200000) は 192000 以下に"
-        "してください"
+        "1 件ごとの前処理の手順 3 の resample の rate (200000) は "
+        "192000 以下にしてください"
     )
     with pytest.raises(HTTPException) as caught:
         check_step_limits({"image": [{"op": "resize", "width": 8,

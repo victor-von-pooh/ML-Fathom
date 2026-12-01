@@ -138,7 +138,7 @@ test('概要に数, 気付き, 読んだ列, 除いた行, 時刻の範囲を出
   expect(
     await screen.findByText('利用者, アイテムか時刻の欠けた 3 行を除きました'),
   ).toBeInTheDocument()
-  expect(screen.getByText('並べる件数 (K)').parentElement).toHaveTextContent('10')
+  expect(screen.getByText('ランキングの件数 (K)').parentElement).toHaveTextContent('10')
   expect(screen.getByText('除いた行', { selector: 'div' }).parentElement).toHaveTextContent('4')
   const columns = card('読んだ列 (問題の答え)')
   expect(within(columns).getByText('qty')).toBeInTheDocument()

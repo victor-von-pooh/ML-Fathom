@@ -44,7 +44,7 @@ function OverviewPanel({ result }: { result: ReactionsResult }) {
           value={formatPercent(summary.density, 2)}
           hint="組 ÷ (利用者 × アイテム)"
         />
-        <StatTile label="並べる件数 (K)" value={formatNumber(result.k)} />
+        <StatTile label="ランキングの件数 (K)" value={formatNumber(result.k)} />
       </div>
       <Card name="気付き" title={`気付き (${summary.notes.length} 件)`}>
         <Notes notes={summary.notes} />
