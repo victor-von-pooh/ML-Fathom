@@ -6,7 +6,7 @@ import { useRef, useState } from 'react'
 import { useApi } from '../../api/client'
 import type { ProblemStarted, Source } from '../../api/types'
 import { Button, Dialog, ErrorBox, Spinner } from '../../components/common'
-import { formatBytes, KIND_LABELS } from '../../lib/format'
+import { formatBytes, KIND_LABELS, shortPath } from '../../lib/format'
 import { useStartFromProblem } from './useStartFromProblem'
 
 /**
@@ -60,7 +60,7 @@ function StoredProblems({
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-medium">{item.name}</span>
                   <span className="block truncate font-mono text-xs text-ink-3" title={item.path}>
-                    {item.path}
+                    {shortPath(item.path)}
                   </span>
                   {item.reason && (
                     <span id={`reason-${item.path}`} className="block text-xs text-warning-text">

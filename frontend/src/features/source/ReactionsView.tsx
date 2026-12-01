@@ -18,7 +18,7 @@ import {
 } from '../../components/common'
 import { Chart } from '../../lib/chart'
 import { countsOption } from '../../lib/charts'
-import { formatCount, formatNumber, formatPercent, KIND_LABELS } from '../../lib/format'
+import { formatCount, formatNumber, formatPercent, KIND_LABELS, shortPath } from '../../lib/format'
 import { binCounts, TIME_KIND_LABELS, timeText } from '../../lib/reactions'
 import { Stat } from './ColumnsTab'
 import { DataTab } from './DataTab'
@@ -295,9 +295,10 @@ function ExportPanel({ sourceId }: { sourceId: string }) {
       {done && (
         <p role="status" className="mt-3 text-sm text-good-text">
           {done.copied
-            ? `学習のプロジェクトへ書き出しました: ${done.path}`
-            : `書き出し先は登録した反応の表そのものなので, コピーせずにそのまま使います: ${done.path}`}{' '}
-          (雛形が反応とみなす行 {formatNumber(done.reactions)}, 除く行 {formatNumber(done.dropped)})
+            ? '学習のプロジェクトへ書き出しました: '
+            : '書き出し先は登録した反応の表そのものなので, コピーせずにそのまま使います: '}
+          <span title={done.path}>{shortPath(done.path)}</span> (雛形が反応とみなす行{' '}
+          {formatNumber(done.reactions)}, 除く行 {formatNumber(done.dropped)})
         </p>
       )}
       {done && (
@@ -340,7 +341,7 @@ export function ReactionsView({ source }: { source: Source }) {
         title={source.name}
         subtitle={
           <span className="font-mono" title={source.path}>
-            {KIND_LABELS[source.kind] ?? source.kind} · {source.loader} · {source.path}
+            {KIND_LABELS[source.kind] ?? source.kind} · {source.loader} · {shortPath(source.path)}
           </span>
         }
       />

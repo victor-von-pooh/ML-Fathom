@@ -26,7 +26,7 @@ import {
   type TabItem,
 } from '../../components/common'
 import { itemStepsBody, itemStepsDrafts, stepText, type EntryDrafts } from '../../lib/entrySteps'
-import { formatNumber } from '../../lib/format'
+import { formatNumber, shortPath } from '../../lib/format'
 import {
   classesText,
   groupsText,
@@ -661,7 +661,9 @@ function ExportCard({
       <div role="status" aria-live="polite" className="mt-3 space-y-2 text-sm">
         {result && (
           <>
-            <p className="text-good-text">書き出しました: {result.path}</p>
+            <p className="text-good-text">
+              書き出しました: <span title={result.path}>{shortPath(result.path)}</span>
+            </p>
             {written && (
               <>
                 <p className="text-good-text">問題に書き戻しました.</p>
@@ -1064,7 +1066,9 @@ function ProblemPairsView({ path }: { path: string }) {
   return (
     <>
       <Card name="問題" title={`問題: ${data.name ?? ''}`} className="mb-4">
-        <p className="break-all font-mono text-xs text-ink-3">{data.path}</p>
+        <p className="truncate font-mono text-xs text-ink-3" title={data.path}>
+          {shortPath(data.path)}
+        </p>
         <p className="mt-2 text-sm text-ink-2">
           問題の答えで欄を埋めました. 書き出すと, 学習のプロジェクトの書き出し先に書き出し,
           欄の値を問題に書き戻します.

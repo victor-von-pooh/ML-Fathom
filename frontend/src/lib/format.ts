@@ -107,3 +107,13 @@ export function defaultDatasetName(name: string, path: string): string {
     .slice(0, 64)
   return cleaned || 'dataset'
 }
+
+/**
+ * ホームの下 (/Users/名前, /home/名前. /Users/Shared は除く) を ~ にした短いパス
+ * (全体のパスは呼ぶ側が title などで見せる)
+ */
+export function shortPath(path: string): string {
+  const match = /^\/(?:Users|home)\/([^/]+)(?=\/|$)/.exec(path)
+  if (match === null || match[1] === 'Shared') return path
+  return `~${path.slice(match[0].length)}`
+}

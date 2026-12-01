@@ -5,7 +5,7 @@ import { useApi } from '../../api/client'
 import { tabPanelProps } from '../../components/common-utils'
 import { Button, ErrorBox, PageHeader, Spinner, Tabs, type TabItem } from '../../components/common'
 import { readDraft, useRecipeDraft, writeDraft } from '../../lib/drafts'
-import { KIND_LABELS } from '../../lib/format'
+import { KIND_LABELS, shortPath } from '../../lib/format'
 import { ANOMALY_KINDS, untargetedDraft } from '../../lib/recipe'
 import { belongsToProject, useStage } from '../../lib/stage'
 import { ColumnsTab } from './ColumnsTab'
@@ -156,7 +156,7 @@ export function SourcePage() {
         title={source.name}
         subtitle={
           <span className="font-mono" title={source.path}>
-            {KIND_LABELS[source.kind] ?? source.kind} · {source.loader} · {source.path}
+            {KIND_LABELS[source.kind] ?? source.kind} · {source.loader} · {shortPath(source.path)}
           </span>
         }
         actions={
