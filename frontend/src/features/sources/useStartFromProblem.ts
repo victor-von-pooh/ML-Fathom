@@ -19,7 +19,7 @@ export function useStartFromProblem({
    * 登録したデータと, 開くタブ (まとめるの問題の設定から始めた群分けなど). 返す Promise が
    * 解けるまで mutation を isPending のままにする (移る前の二度押しを防ぐため)
    */
-  onAdded: (source: Source, tab?: ProblemStarted['tab']) => Promise<void>
+  onAdded: (source: Source, tab?: ProblemStarted['tab'] | 'recipe') => Promise<void>
   /** 書き出しの画面へ移る前に呼ぶ (対話を閉じるなど) */
   onLeave?: () => void
 }) {
@@ -38,7 +38,9 @@ export function useStartFromProblem({
       if (id !== null && known && id !== project) onProjectChange(id)
       // 始めたデータは段階の次の 1 手の行き先なので, 殻に進みを読み直してもらう
       onProgressChange()
-      if (result.source) return onAdded(result.source, result.tab)
+      // 開くタブが無ければ前処理と書き出しのタブ (進捗の次にすることが指すタブ). そのタブの無い
+      // データの画面は概要と気付きを開く
+      if (result.source) return onAdded(result.source, result.tab ?? 'recipe')
       const search = new URLSearchParams({ form: result.form ?? '', problem: result.problem })
       onLeave?.()
       void navigate(`/datasets/export?${search.toString()}`)

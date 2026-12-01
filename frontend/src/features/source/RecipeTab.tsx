@@ -1,7 +1,7 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { type QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import clsx from 'clsx'
 import { ArrowDown, ArrowUp, Plus, Save, Sparkles, Trash2, Upload, Wand2 } from 'lucide-react'
-import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
+import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
 import { useRecipeDraft } from '../../lib/drafts'
 import { useDebounced } from '../../lib/useDebounced'
@@ -53,7 +53,13 @@ import {
   withUnlabeled,
   type UnlabeledMode,
 } from '../../lib/recipe'
-import { autoItemSteps, autoRecipe, ITEM_KINDS, suggestSteps } from '../../lib/suggest'
+import {
+  autoItemSteps,
+  autoRecipe,
+  ITEM_KINDS,
+  replacesSafely,
+  suggestSteps,
+} from '../../lib/suggest'
 import { useStage } from '../../lib/stage'
 import { useDecided } from '../../lib/useDecided'
 import { DecisionsCard } from './DecisionsCard'
@@ -314,6 +320,55 @@ function FramePreview({ view, highlight }: { view: FrameView; highlight: string[
   )
 }
 
+/** 学習できる形にする手順を作るボタンの文 (進捗の API の next.label と同じ) */
+const TRAINABLE_LABEL = '学習できる形にする手順を作る'
+
+/** 開いたときに自動で学習できる形にしたデータの id (部品ごとの client に持つ. 一度だけ作るため) */
+const autoTrainable = new WeakMap<QueryClient, Set<string>>()
+
+/**
+ * ML-Studio で開いたときに, 学習できる形にする手順を一度だけ自動で作って保存する部品
+ *
+ * ready が真になったら run を呼ぶ. run は作って保存を始め, 保存できたら渡した onSaved を呼ぶ
+ * (置き換えると失うものがあれば作らず, 利用者がボタンで作る). 保存できたら確かめてほしいことを
+ * 出す (保存の途中と失敗したときは出さない)
+ */
+function AutoTrainable({
+  sourceId,
+  ready,
+  run,
+}: {
+  sourceId: string
+  ready: boolean
+  run: (onSaved: () => void) => void
+}) {
+  const queryClient = useQueryClient()
+  const [made, setMade] = useState(false)
+  // 呼ぶのは ready が変わったときだけなので, 最新の run を覚えておく
+  const latest = useRef(run)
+  useLayoutEffect(() => {
+    latest.current = run
+  })
+  useEffect(() => {
+    if (!ready) return
+    let done = autoTrainable.get(queryClient)
+    if (!done) {
+      done = new Set()
+      autoTrainable.set(queryClient, done)
+    }
+    if (done.has(sourceId)) return
+    done.add(sourceId)
+    latest.current(() => setMade(true))
+  }, [ready, sourceId, queryClient])
+  if (!made) return null
+  return (
+    <p role="status" className="mt-2 text-sm text-ink-2">
+      数値でない列を学習できる形にする手順を作って保存しました. 上の手順の一覧を確かめてから,
+      「学習のプロジェクトへ書き出す」を押してください.
+    </p>
+  )
+}
+
 /** 前処理のレシピの編集, 1 段ずつの前と後, 書き出し */
 export function RecipeTab({
   sourceId,
@@ -358,7 +413,14 @@ export function RecipeTab({
   const [addingItem, setAddingItem] = useState('')
   const queryClient = useQueryClient()
   // 保存したレシピは段階の次の 1 手 (数値でない列の案内) を決めるので, 殻に進みを読み直してもらう
-  const { onProgressChange } = useStage()
+  const { onProgressChange, project } = useStage()
+  // ML-Studio で選んだ問題の進捗 (次にすることが学習できる形にする手順なら, 開いたときに作る)
+  const progress = useQuery({
+    queryKey: ['progress', project],
+    queryFn: () => api.progress(project!),
+    enabled: project !== null && Boolean(problem),
+    retry: false,
+  })
   const saved = useQuery({ queryKey: ['recipe', sourceId], queryFn: () => api.recipe(sourceId) })
   // 始めた問題の設定の受け持ちを開くたびに読み直す. まとめるはレシピを持たないので,
   // 確かめと「プロジェクトへ書き出す」の代わりに群分けのタブへ導く
@@ -627,8 +689,8 @@ export function RecipeTab({
   // 手順の欄のボタンは下書きを替えるだけ. 書き出しの欄の道 (persist) は保存まで済ませ,
   // 殻の進みを読み直させる (保存するまで進みの「次の 1 手」が替わらないため)
   const canMakeTrainable = !stale && upliftWait === null
-  const makeTrainable = (persist: boolean) => {
-    const made = autoRecipe(
+  const trainableSteps = () =>
+    autoRecipe(
       profile.columns,
       target,
       [
@@ -642,6 +704,8 @@ export function RecipeTab({
       profile.timeseries?.interval_seconds ?? null,
       recipe.task,
     )
+  const makeTrainable = (persist: boolean) => {
+    const made = trainableSteps()
     // 保存まで進むときは, 保存することと保存していない変更も一緒に保存することを確かめる
     // (手順が空でも, 保存していない変更があれば確かめる)
     const message = !persist
@@ -664,6 +728,26 @@ export function RecipeTab({
   const textColumns = previewed ? (result.text_columns ?? []) : []
   // 下書きが学習できる形 (数値でない列が残らない) で, 保存すれば進みの「次の 1 手」が進む
   const trainableDraft = checking && dirty && Boolean(previewed) && textColumns.length === 0
+  // 開いたときに自動で学習できる形にするか. ML-Studio の進捗の次にすることが, このデータの
+  // 「学習できる形にする手順を作る」で, 保存していない変更が無く, 数値でない列が残るとき
+  const nextStep = progress.data?.next
+  const autoReady =
+    checking &&
+    !waiting &&
+    canMakeTrainable &&
+    !dirty &&
+    !save.isPending &&
+    textColumns.length > 0 &&
+    nextStep?.label === TRAINABLE_LABEL &&
+    (nextStep.path ?? '').startsWith(`/sources/${sourceId}?`)
+  // 置き換えても失うものが無いときだけ, 確かめずに作って保存する
+  const autoMake = (onSaved: () => void) => {
+    const made = trainableSteps()
+    if (!replacesSafely(recipe.steps, made)) return
+    setSelected(null)
+    setSteps(made)
+    save.mutate({ ...recipe, steps: made }, { onSuccess: onSaved })
+  }
   return (
     <div className="grid gap-4 xl:grid-cols-[minmax(0,34rem)_minmax(0,1fr)]">
       <div className="min-w-0 space-y-4">
@@ -1532,6 +1616,7 @@ export function RecipeTab({
             )}
             {trainableDraft && <span className="text-xs text-ink-2">保存すると次へ進みます</span>}
           </div>
+          <AutoTrainable sourceId={sourceId} ready={autoReady} run={autoMake} />
           {save.error && <ErrorBox error={save.error} />}
           {checking && (
             <div hidden={waiting}>
