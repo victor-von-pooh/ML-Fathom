@@ -6,7 +6,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Optional
+from typing import Optional, Union
 
 from fastapi import HTTPException
 
@@ -32,6 +32,28 @@ class Parent:
 
     fd: int
     place: Path
+
+
+def short_path(path: Union[str, Path]) -> str:
+    """
+    画面に出す文の中のパスを短くする関数 (ホームの下は ~ から書く)
+
+    Parameters
+    ----------
+    path: Union[str, Path]
+        絶対パス
+
+    Returns
+    -------
+    str
+        ホームの下なら ~/ から始まる形, それ以外は元のまま
+    """
+    text = str(path)
+    home = str(Path.home())
+    if home != "/" and (text == home or text.startswith(home + "/")):
+        return "~" + text[len(home):]
+
+    return text
 
 
 def same_parent(parent: Parent) -> bool:

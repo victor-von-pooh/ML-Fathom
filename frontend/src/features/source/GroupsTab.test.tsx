@@ -169,10 +169,10 @@ test('グループを作る列と行を見分ける列で, クラスタリング
     }),
   )
   await waitFor(() =>
-    expect(screen.getByRole('status')).toHaveTextContent(
-      '書き出しました: /home/datasets/customers_groups',
-    ),
+    expect(screen.getByRole('status')).toHaveTextContent('書き出しました: ~/customers_groups'),
   )
+  // ホームの下は ~ から短く出し, 全体のパスは title で見せる
+  expect(screen.getByTitle('/home/datasets/customers_groups')).toBeInTheDocument()
   expect(screen.getByText(/半分より多い種類の値/)).toBeInTheDocument()
   expect(
     screen.getByText(/ml_eda.load_items\("\/home\/datasets\/customers_groups"\)/),
@@ -378,11 +378,11 @@ test('前に置いた表は確かめてから置き換え, 写した場所と雛
   expect(exporter).not.toHaveBeenCalled()
   fireEvent.click(button)
   await waitFor(() => expect(exporter).toHaveBeenCalledWith('s1', true))
-  expect(
-    await screen.findByText(
-      /学習のプロジェクトへ書き出しました: \/projects\/group\/data\/customers.csv/,
+  await waitFor(() =>
+    expect(screen.getByText(/学習のプロジェクトへ書き出しました/)).toHaveTextContent(
+      '学習のプロジェクトへ書き出しました: /projects/group/data/customers.csv (120 行. 雛形がグループを作る列 region, spend, 行を見分ける列 member)',
     ),
-  ).toHaveTextContent('120 行. 雛形がグループを作る列 region, spend, 行を見分ける列 member')
+  )
 })
 
 test('問題を読めなくてもグループ分けを続けられる', async () => {

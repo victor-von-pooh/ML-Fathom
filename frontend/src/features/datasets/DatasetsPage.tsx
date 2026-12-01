@@ -6,7 +6,7 @@ import { useApi } from '../../api/client'
 import type { ItemsDataset, TableDataset, UnreadableDataset, DatasetSummary } from '../../api/types'
 import { Card, EmptyState, ErrorBox, PageHeader, Spinner } from '../../components/common'
 import { stepText } from '../../lib/entrySteps'
-import { formatNumber, KIND_LABELS, TASK_LABELS } from '../../lib/format'
+import { formatNumber, KIND_LABELS, TASK_LABELS, shortPath } from '../../lib/format'
 import { AnomalyRows } from '../source/AnomalyRows'
 import { DemandRows } from '../source/DemandRows'
 import { PriceRows } from '../source/PriceRows'
@@ -35,7 +35,7 @@ function Footer({ item }: { item: DatasetSummary }) {
     <>
       <dt className="text-ink-3">場所</dt>
       <dd className="truncate font-mono text-xs" title={item.path}>
-        {item.path}
+        {shortPath(item.path)}
       </dd>
       <dt className="text-ink-3">作った時刻</dt>
       <dd>{item.created_at?.slice(0, 19).replace('T', ' ') ?? '-'}</dd>
@@ -285,7 +285,7 @@ export function DatasetsPage() {
       <PageHeader
         breadcrumb={<Link to="/">データの分析</Link>}
         title="書き出したデータセット"
-        subtitle="表は load_dataset, ファイルの組 (版 2, 3) は load_items で ML-EDA から読み込めます"
+        subtitle="前処理を済ませて書き出したデータセットです. 学習・評価の段階で, そのまま読み込んで学習に使えます"
         actions={
           <Link
             to="/datasets/export"

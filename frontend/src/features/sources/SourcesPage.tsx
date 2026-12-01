@@ -7,7 +7,7 @@ import { useApi } from '../../api/client'
 import type { ProblemStarted, Source } from '../../api/types'
 import { clearDraft } from '../../lib/drafts'
 import { Button, Card, EmptyState, ErrorBox, PageHeader, Spinner } from '../../components/common'
-import { KIND_LABELS } from '../../lib/format'
+import { KIND_LABELS, shortPath } from '../../lib/format'
 import { belongsToProject, problemIdOf, isStageKey, STAGE_NAMES, useStage } from '../../lib/stage'
 import { AddSourceDialog } from './AddSourceDialog'
 import { useOpenAdded } from './useOpenAdded'
@@ -94,7 +94,10 @@ function ProjectProblem({
       {problems.data && !problems.data.error && !item && (
         <p className="text-sm text-critical-text">
           問題 <span className="font-mono">{project}</span> は保存場所 (
-          <span className="font-mono">{problems.data.root}</span>) にありません.
+          <span className="font-mono" title={problems.data.root}>
+            {shortPath(problems.data.root)}
+          </span>
+          ) にありません.
         </p>
       )}
       {item && (
@@ -103,7 +106,7 @@ function ProjectProblem({
           <div className="min-w-0 flex-1">
             <div className="truncate font-semibold">{item.name}</div>
             <div className="truncate font-mono text-xs text-ink-3" title={item.path}>
-              {item.path}
+              {shortPath(item.path)}
             </div>
             {item.reason && !blocked && <p className="text-sm text-warning-text">{item.reason}</p>}
           </div>
@@ -277,7 +280,7 @@ export function SourcesPage() {
                   {source.name}
                 </Link>
                 <div className="truncate font-mono text-xs text-ink-3" title={source.path}>
-                  {source.path}
+                  {shortPath(source.path)}
                 </div>
               </div>
               <span className="shrink-0 rounded-full bg-surface-2 px-2 py-0.5 text-xs">

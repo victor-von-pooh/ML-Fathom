@@ -107,3 +107,11 @@ export function defaultDatasetName(name: string, path: string): string {
     .slice(0, 64)
   return cleaned || 'dataset'
 }
+
+/**
+ * 絶対パスを画面に出す短い形にする. ホームの下は ~ から書き, それ以外はそのまま返す
+ * (全体のパスは呼ぶ側が title などで見せる)
+ */
+export function shortPath(path: string): string {
+  return path.replace(/^\/(?:Users|home)\/[^/]+(?=\/|$)/, '~')
+}

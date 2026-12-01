@@ -19,7 +19,7 @@ import type {
 } from '../../api/types'
 import { describedBy } from '../../components/common-utils'
 import { Button, Card, ErrorBox, FieldError, Spinner } from '../../components/common'
-import { defaultDatasetName, formatNumber, TASK_LABELS } from '../../lib/format'
+import { defaultDatasetName, formatNumber, TASK_LABELS, shortPath } from '../../lib/format'
 import { findDecisions, withAutoItems } from '../../lib/decisions'
 import {
   ANOMALY_KINDS,
@@ -1743,7 +1743,10 @@ export function RecipeTab({
             )}
             {exporter.data && (
               <div className="mt-3 space-y-2 text-sm">
-                <p className="text-good-text">書き出しました: {exporter.data.path}</p>
+                <p className="text-good-text">
+                  書き出しました:{' '}
+                  <span title={exporter.data.path}>{shortPath(exporter.data.path)}</span>
+                </p>
                 {exportedAnomaly && <AnomalyRows summary={exportedAnomaly} />}
                 {exportedUplift && <UpliftRows summary={exportedUplift} />}
                 {exportedPrice && <PriceRows summary={exportedPrice} />}

@@ -14,7 +14,13 @@ import type {
 } from '../../api/types'
 import { Button, Card, ErrorBox, Spinner, StatTile } from '../../components/common'
 import { nextStepText, STAGE_NAMES, useStage } from '../../lib/stage'
-import { defaultDatasetName, formatNumber, formatPercent, TYPE_LABELS } from '../../lib/format'
+import {
+  defaultDatasetName,
+  formatNumber,
+  formatPercent,
+  TYPE_LABELS,
+  shortPath,
+} from '../../lib/format'
 import {
   answerColumns,
   answerId,
@@ -165,7 +171,7 @@ function ProblemAnswersCard({
   return (
     <Card title="問題">
       <p className="truncate text-xs text-ink-3" title={problem.path}>
-        {problem.name ?? '名前なし'} · <span className="font-mono">{problem.path}</span>
+        {problem.name ?? '名前なし'} · <span className="font-mono">{shortPath(problem.path)}</span>
       </p>
       {answers ? (
         <>
@@ -395,14 +401,17 @@ function ProjectExportCard({
       {exporter.error && <ErrorBox error={exporter.error} />}
       {/* 読み上げに知らせるため, 枠は常に置いて中身だけ変える (空の間は見た目だけ隠し, 読み上げの木に残す) */}
       <p role="status" className="mt-3 text-sm text-good-text empty:sr-only">
-        {done &&
-          `${
-            done.copied
-              ? `学習のプロジェクトへ書き出しました: ${done.path}`
-              : `書き出し先は登録した表そのものなので, コピーせずにそのまま使います: ${done.path}`
-          } (${formatNumber(done.rows)} 行. 雛形がグループを作る列 ${done.columns.join(', ')}${
-            done.id ? `, 行を見分ける列 ${done.id}` : ''
-          })`}
+        {done && (
+          <>
+            {done.copied
+              ? '学習のプロジェクトへ書き出しました: '
+              : '書き出し先は登録した表そのものなので, コピーせずにそのまま使います: '}
+            <span title={done.path}>{shortPath(done.path)}</span>
+            {` (${formatNumber(done.rows)} 行. 雛形がグループを作る列 ${done.columns.join(', ')}${
+              done.id ? `, 行を見分ける列 ${done.id}` : ''
+            })`}
+          </>
+        )}
       </p>
       {done && (
         <>
@@ -585,7 +594,11 @@ function ExportCard({
       )}
       {/* 読み上げに知らせるため, 枠は常に置いて中身だけ変える (空の間は見た目だけ隠し, 読み上げの木に残す) */}
       <p role="status" className="mt-3 text-sm text-good-text empty:sr-only">
-        {done && `書き出しました: ${done.path}`}
+        {done && (
+          <>
+            書き出しました: <span title={done.path}>{shortPath(done.path)}</span>
+          </>
+        )}
       </p>
       {done && (
         <div className="mt-2 space-y-2 text-sm">

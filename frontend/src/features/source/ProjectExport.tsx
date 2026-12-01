@@ -4,6 +4,7 @@ import { FolderOutput, Wand2 } from 'lucide-react'
 import { ApiError, useApi } from '../../api/client'
 import type { Recipe } from '../../api/types'
 import { Button, ErrorBox, Spinner } from '../../components/common'
+import { shortPath } from '../../lib/format'
 import { anomalyOf, demandOf, priceOf, upliftOf } from '../../lib/recipe'
 import { describedBy } from '../../components/common-utils'
 import { nextStepText, STAGE_NAMES, useStage } from '../../lib/stage'
@@ -183,7 +184,8 @@ export function ProjectExport({
       {done && (
         <div className="mt-3 space-y-2 text-sm">
           <p role="status" className="text-good-text">
-            学習のプロジェクトへ書き出しました: {done.path}
+            学習のプロジェクトへ書き出しました:{' '}
+            <span title={done.path}>{shortPath(done.path)}</span>
           </p>
           {doneAnomaly && <AnomalyRows summary={doneAnomaly} />}
           {doneUplift && <UpliftRows summary={doneUplift} />}

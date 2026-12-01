@@ -7,6 +7,7 @@ import { Link } from 'react-router'
 import { ApiError, useApi } from '../../api/client'
 import type { GroupProblem, ProblemFinding, Recipe } from '../../api/types'
 import { Button, Card, ErrorBox, Spinner } from '../../components/common'
+import { shortPath } from '../../lib/format'
 import { useStage } from '../../lib/stage'
 
 /** 食い違いの重さの名前と色 */
@@ -194,7 +195,7 @@ export function ProblemCard({
             </span>
           </div>
           <p className="truncate font-mono text-xs text-ink-3" title={data.path}>
-            {data.path}
+            {shortPath(data.path)}
           </p>
         </div>
       )}
@@ -249,7 +250,7 @@ export function GroupProblemNote({ problem }: { problem: GroupProblem }) {
           </span>
         </p>
         <p className="truncate font-mono text-xs text-ink-3" title={problem.path}>
-          {problem.path}
+          {shortPath(problem.path)}
         </p>
       </div>
     </Card>
