@@ -165,7 +165,7 @@ def test_describe_groups(client: TestClient, tmp_path: Path) -> None:
     noted = client.post(
         f"/api/sources/{sid}/groups", json={"columns": ["age"], "k": 2}
     ).json()
-    assert any("欠け" in note for note in noted["notes"])
+    assert any("欠損" in note for note in noted["notes"])
 
 
 def test_describe_groups_errors(client: TestClient, tmp_path: Path) -> None:
@@ -242,7 +242,7 @@ def test_export_groups(client: TestClient, tmp_path: Path) -> None:
     assert info["entries"]["region"]["kind"] == "class"
     assert info["entries"]["spend"]["kind"] == "value"
     assert info["source"]["id"] == "member"
-    assert any("欠け" in note for note in result["notes"])
+    assert any("欠損" in note for note in result["notes"])
 
     # 書き出した表を読み, 学習用と検証用に分かれている
     dataset = ml_eda.load_items(result["path"])

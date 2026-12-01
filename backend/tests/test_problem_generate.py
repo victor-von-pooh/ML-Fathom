@@ -486,7 +486,7 @@ def test_other_roles(client: TestClient, tmp_path: Path) -> None:
     )
     assert response.status_code == 422
     detail = response.json()["detail"]
-    assert "「並べる」(rank)" in detail and "学習しない" in detail
+    assert "「ランキング」(rank)" in detail and "学習しない" in detail
 
     # 作るでも正解の種類が文なら断る
     text = ml_quest.answer(generate_problem("table"), f"{PART}.output", "text")
