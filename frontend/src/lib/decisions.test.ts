@@ -39,7 +39,7 @@ function ids(...args: Parameters<typeof findDecisions>): string[] {
 const base = { kind: 'table', loader: 'csv', options: {}, decided: new Set<string>() }
 
 describe('決めてほしいこと', () => {
-  test('目的の列が無ければ, よくある名前の列を先に候補にする', () => {
+  test('目的変数が無ければ, よくある名前の列を先に候補にする', () => {
     const profile = profileOf({
       id: column('id'),
       age: column('numeric'),
@@ -72,7 +72,7 @@ describe('決めてほしいこと', () => {
     expect(ids({ ...base, loader: 'npy', profile, recipe, target: 'label' })).toEqual([])
   })
 
-  test('リークの疑いの列は, 落とすか残すかをレシピに反映する', () => {
+  test('リークの疑いの列は, 削除するか残すかをレシピに反映する', () => {
     const findings: Finding[] = [
       { severity: 'warning', code: 'target_leak', message: '列 a は…', columns: ['a', 'y'] },
     ]
@@ -99,7 +99,7 @@ describe('決めてほしいこと', () => {
     })
   })
 
-  test('時系列の分割, 偏ったクラスの分割, 時刻の抜けと過去の値の列', () => {
+  test('時系列の分割, 偏ったクラスの分割, 時刻の欠損と過去の値の列', () => {
     const findings: Finding[] = [
       { severity: 'info', code: 'irregular_interval', message: '', columns: ['date'] },
     ]
@@ -173,7 +173,7 @@ describe('決めてほしいこと', () => {
     expect(ids({ ...base, profile: imbalance, recipe, target: 'y' })).toEqual(['split:stratified'])
   })
 
-  test('文は中身の手順が無ければ作り, 区切り方が勧めと違えば聞く', () => {
+  test('文は 1 件ごとの前処理が無ければ作り, 区切り方が勧めと違えば聞く', () => {
     const tokenizers = {
       candidates: [],
       recommended: { op: 'vocabulary', unit: 'subword', length: 16, max_tokens: 500 },
@@ -197,7 +197,7 @@ describe('決めてほしいこと', () => {
     expect(ids({ ...text, recipe: same })).toEqual([])
   })
 
-  test('音声は中身の手順が無ければ, 読めない件を除いて形をそろえる手順を作る', () => {
+  test('音声は 1 件ごとの前処理が無ければ, 読めない件を除いて形をそろえる手順を作る', () => {
     const items = {
       kind: 'audio',
       count: 9,

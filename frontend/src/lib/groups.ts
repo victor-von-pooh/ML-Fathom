@@ -88,7 +88,7 @@ export function summaryColumns(rows: GroupRow[]): string[] {
 
 /** 群の名前 (群の番号はそのまま. 全ての行をまとめた行は「全体」) */
 export function groupLabel(group: GroupRow['group']): string {
-  return typeof group === 'number' ? `群 ${group}` : group
+  return typeof group === 'number' ? `グループ ${group}` : group
 }
 
 /** 群の要約の 1 つの値 (数は丸め, 文はそのまま, 無ければ -) */
@@ -104,7 +104,7 @@ export function groupUsage(path: string, k: number): string {
     'import ml_eda',
     '',
     `dataset = ml_eda.load_items(${JSON.stringify(path)})`,
-    'dataset.items  # 1 行が 1 つの対象 (id, split と群を作る列)',
-    `summary = ml_eda.describe_groups(dataset, k=${k})  # 学習の前の群の要約`,
+    'dataset.items  # 1 行が 1 つの対象 (id, split とグループを作る列)',
+    `summary = ml_eda.describe_groups(dataset, k=${k})  # 学習の前のグループの要約`,
   ].join('\n')
 }

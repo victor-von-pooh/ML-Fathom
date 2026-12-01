@@ -4,7 +4,7 @@ import { splitLabel } from '../../lib/recipe'
 
 /** 先の期間の合計の分からない行の扱いの言葉 */
 const UNLABELED_TEXT: Record<DemandSplits['unlabeled'], string> = {
-  drop: '落とす',
+  drop: '削除する',
   keep: 'unlabeled の分割に残す',
 }
 
@@ -19,25 +19,25 @@ export function DemandRows({ summary }: { summary: DemandSplits }) {
       <p className="text-xs text-ink-3">
         1 行は (商品, 発注を決める日) で, 正解の列{' '}
         <span className="font-mono">{summary.target}</span> はその日から{' '}
-        {formatNumber(summary.horizon)} 日 (先の期間) の売れた数の合計, 比べる相手の列{' '}
+        {formatNumber(summary.horizon)} 日 (予測期間) の販売数の合計, 比べる相手の列{' '}
         <span className="font-mono">{summary.previous}</span> はその日の前の{' '}
-        {formatNumber(summary.horizon)} 日 (前の期間) の合計です. 発注を決める日は{' '}
+        {formatNumber(summary.horizon)} 日 (直前の期間) の合計です. 発注を決める日は{' '}
         {formatNumber(summary.interval)} 日ごと. 商品の id の列:{' '}
         <span className="font-mono">{summary.product}</span>. 日付の列:{' '}
-        <span className="font-mono">{summary.date}</span>. 日ごとの売れた数の列:{' '}
+        <span className="font-mono">{summary.date}</span>. 日ごとの販売数の列:{' '}
         <span className="font-mono">{summary.units}</span>. 在庫の数の列:{' '}
         <span className="font-mono">{summary.stock ?? '-'}</span>. 行の id の列:{' '}
-        <span className="font-mono">{summary.id}</span>. 先の期間の合計の分からない行:{' '}
-        {UNLABELED_TEXT[summary.unlabeled] ?? summary.unlabeled}. 落とした行: 前の期間が揃わない{' '}
-        {formatNumber(summary.skipped.previous)} 行, 先の期間が分割の境目をまたぐ{' '}
+        <span className="font-mono">{summary.id}</span>. 予測期間の合計の分からない行:{' '}
+        {UNLABELED_TEXT[summary.unlabeled] ?? summary.unlabeled}. 削除した行: 直前の期間が揃わない{' '}
+        {formatNumber(summary.skipped.previous)} 行, 予測期間が分割の境目をまたぐ{' '}
         {formatNumber(summary.skipped.boundary)} 行 (unlabeled
-        の分割は先の期間の合計の平均を出しません).
+        の分割は予測期間の合計の平均を出しません).
       </p>
       <div className="overflow-x-auto">
         <table className="text-xs">
           <caption className="sr-only">
-            分割ごとの行と商品の数, 発注を決める日の範囲, 先の期間と前の期間の合計の平均,
-            先の期間に在庫が 0 の日を含む行の数
+            分割ごとの行と商品の数, 発注を決める日の範囲, 予測期間と直前の期間の合計の平均,
+            予測期間に在庫が 0 の日を含む行の数
           </caption>
           <thead className="text-ink-3">
             <tr>
@@ -49,7 +49,7 @@ export function DemandRows({ summary }: { summary: DemandSplits }) {
                   {name}
                 </th>
               ))}
-              {['先の期間の合計の平均', '前の期間の合計の平均', '在庫が 0 の日を含む行'].map(
+              {['予測期間の合計の平均', '直前の期間の合計の平均', '在庫が 0 の日を含む行'].map(
                 (name) => (
                   <th key={name} scope="col" className="pr-3 text-right font-normal">
                     {name}

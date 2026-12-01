@@ -242,7 +242,7 @@ def test_check_and_write(client: TestClient, tmp_path: Path) -> None:
         "recipe": recipe, "choices": {"customers": "drop"},
         "version": current(path),
     }).json()
-    assert "customers をレシピで落とした" in written["changes"]
+    assert "customers をレシピで削除した" in written["changes"]
     saved = ml_quest.load_problem(path)
     drop = next(step for step in saved["data"]["recipe"]["steps"]
                 if step["op"] == "drop_columns")

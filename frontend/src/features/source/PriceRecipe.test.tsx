@@ -165,7 +165,7 @@ const SUMMARY: PriceSummary = {
 /** 手順の説明 (列の欄を出す手順. 列を落とすは名前で選ぶだけ) */
 const STEPS: StepInfo[] = ['impute', 'clip', 'drop_columns'].map((op) => ({
   op,
-  params: { columns: op === 'drop_columns' ? '落とす列' : '列 (auto も)' },
+  params: { columns: op === 'drop_columns' ? '削除する列' : '列 (auto も)' },
   description: op,
   fits: false,
 }))
@@ -212,7 +212,7 @@ test('値段を変える判断では, 値段, 原価, 商品の id と行の id 
   expect(optionsOf('原価の列')).toEqual(['', 'weekday', 'price', 'unit_cost'])
   expect(optionsOf('商品の id の列')).toEqual(['', 'product_id', 'weekday', 'price', 'unit_cost'])
   expect(optionsOf('行の id の列')).toEqual(['', 'record_id'])
-  expect(optionsOf('正解の欠けた行')).toEqual(['drop', 'keep'])
+  expect(optionsOf('正解の無い行')).toEqual(['drop', 'keep'])
   const split = screen.getByLabelText('分割') as HTMLSelectElement
   const enabled = Array.from(split.options)
     .filter((option) => !option.disabled)
@@ -228,7 +228,7 @@ test('値段を変えた記録の要約に値段の幅, 弾力性, 商品ごと�
   expect(await screen.findByText('弾力性の目安 -1.5')).toBeTruthy()
   expect(screen.getByText('値段の種類 40')).toBeTruthy()
   expect(screen.getByText('試した値段が 1 つの商品 1')).toBeTruthy()
-  expect(screen.getByText(/売れた数がおよそ 1.5 % 減ります/)).toBeTruthy()
+  expect(screen.getByText(/販売数がおよそ 1.5 % 減ります/)).toBeTruthy()
   expect(price).toHaveBeenCalledWith('s1', {
     price: 'price',
     units: 'units',
@@ -243,10 +243,10 @@ test('値段を変えた記録の要約に値段の幅, 弾力性, 商品ごと�
   expect(screen.getByText(/試した値段が 1 つの商品があります/)).toBeTruthy()
 })
 
-test('学習用のデータに, 分割ごとの値段の範囲と売れた数を出す', async () => {
+test('学習用のデータに, 分割ごとの値段の範囲と販売数を出す', async () => {
   renderTab()
   const table = await screen.findByRole('table', {
-    name: '分割ごとの行と商品の数, 元の値段の範囲と種類の数, 売れた数と原価の平均',
+    name: '分割ごとの行と商品の数, 元の値段の範囲と種類の数, 販売数と原価の平均',
   })
   expect(table.textContent).toContain('valid')
   expect(table.textContent).toContain('20.25')

@@ -140,7 +140,9 @@ export function SourcePage() {
     { id: 'relations', label: '関係' },
     ...(data?.timeseries ? [{ id: 'timeseries' as const, label: '時系列' }] : []),
     ...(data?.summary.has_items ? [{ id: 'samples' as const, label: '中身を見る' }] : []),
-    ...(data && GROUP_KINDS.has(source.kind) ? [{ id: 'groups' as const, label: '群分け' }] : []),
+    ...(data && GROUP_KINDS.has(source.kind)
+      ? [{ id: 'groups' as const, label: 'グループ分け' }]
+      : []),
     { id: 'data', label: '表の中身' },
     { id: 'recipe', label: '前処理と書き出し' },
   ]
@@ -172,7 +174,7 @@ export function SourcePage() {
                 {/* 多視点の撮影は前処理と書き出しを扱わないので, 目的の列は選ばない */}
                 {source.kind !== 'capture' && (
                   <label className="flex items-center gap-2 text-sm">
-                    目的の列
+                    目的変数
                     <select
                       value={source.target ?? ''}
                       onChange={(event) => setTarget.mutate(event.target.value || null)}

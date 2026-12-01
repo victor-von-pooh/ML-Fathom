@@ -373,7 +373,7 @@ def test_rank_refusals(client: TestClient, tmp_path: Path) -> None:
         f"{url}/export_project", json={"recipe": recipe}
     ).status_code == 422
     pairs = client.get("/api/problems/pairs", params={"path": str(path)})
-    assert pairs.status_code == 422 and "並べる" in pairs.json()["detail"]
+    assert pairs.status_code == 422 and "ランキング" in pairs.json()["detail"]
 
     # 書き出し先がディレクトリなら置き換えない
     target = project / skeleton_config(project).data.dataset

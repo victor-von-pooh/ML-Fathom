@@ -47,7 +47,7 @@ const SUMMARY: GroupSummary = {
   stability: { method: 'seed', repeats: 5, fraction: null, ari: 0.9, ari_min: 0.75 },
   silhouette: 0.62,
   source: { path: 'customers.csv' },
-  notes: ['群を作る列に欠けた値のある行が 1 行あります'],
+  notes: ['グループを作る列に欠けた値のある行が 1 行あります'],
 }
 
 function renderTab() {
@@ -59,17 +59,17 @@ function renderTab() {
   )
 }
 
-test('初めは数と種類の列を選び, 選んだ列と群の数で群を作って要約を出す', async () => {
+test('初めは数と種類の列を選び, 選んだ列とグループの数でグループを作って要約を出す', async () => {
   const groups = vi.spyOn(api, 'groups').mockResolvedValue(SUMMARY)
   renderTab()
-  const fields = within(screen.getByRole('group', { name: '群を作る列' }))
+  const fields = within(screen.getByRole('group', { name: 'グループを作る列' }))
   expect(fields.getByRole('checkbox', { name: /spend/ })).toBeChecked()
   expect(fields.getByRole('checkbox', { name: /region/ })).toBeChecked()
   expect(fields.getByRole('checkbox', { name: /member/ })).not.toBeChecked()
   expect(fields.getByRole('checkbox', { name: /memo/ })).not.toBeChecked()
 
-  fireEvent.change(screen.getByLabelText('群の数'), { target: { value: '2' } })
-  fireEvent.click(screen.getByRole('button', { name: '群を作る' }))
+  fireEvent.change(screen.getByLabelText('グループの数'), { target: { value: '2' } })
+  fireEvent.click(screen.getByRole('button', { name: 'グループを作る' }))
   await waitFor(() =>
     expect(groups).toHaveBeenCalledWith('s1', {
       columns: ['spend', 'region'],
@@ -85,15 +85,15 @@ test('初めは数と種類の列を選び, 選んだ列と群の数で群を作
   )
   expect(screen.getByText('シルエット係数 (まとまり)').parentElement).toHaveTextContent('0.62')
   expect(screen.getByText(/1 で全く同じ分かれ方, 0 で偶然と同じ程度/)).toBeInTheDocument()
-  expect(screen.getByText(/乱数の種を変えて群を 5 回作り直した/)).toBeInTheDocument()
+  expect(screen.getByText(/乱数の種を変えてグループを 5 回作り直した/)).toBeInTheDocument()
   expect(screen.queryByText(/の行を引き直し/)).not.toBeInTheDocument()
-  expect(screen.getByText('群を作る列に欠けた値のある行が 1 行あります')).toBeInTheDocument()
+  expect(screen.getByText('グループを作る列に欠けた値のある行が 1 行あります')).toBeInTheDocument()
 
   // 群ごとの行と全体の行, 列の要約
-  const table = screen.getByRole('table', { name: '群ごとの行の数, 割合, 安定性と列の特徴' })
+  const table = screen.getByRole('table', { name: 'グループごとの行の数, 割合, 安定性と列の特徴' })
   const rows = within(table).getAllByRole('row')
   expect(rows).toHaveLength(4)
-  expect(rows[1]).toHaveTextContent('群 0')
+  expect(rows[1]).toHaveTextContent('グループ 0')
   expect(rows[1]).toHaveTextContent('50.0%')
   expect(rows[1]).toHaveTextContent('east (100 %)')
   expect(rows[3]).toHaveTextContent('全体')
@@ -102,37 +102,41 @@ test('初めは数と種類の列を選び, 選んだ列と群の数で群を作
   expect(screen.queryByText(/kmeans/)).not.toBeInTheDocument()
 })
 
-test('選び方を変えると前の要約を消し, 列が無いか群の数が範囲の外なら作れない', async () => {
+test('選び方を変えると前の要約を消し, 列が無いかグループの数が範囲の外なら作れない', async () => {
   vi.spyOn(api, 'groups').mockResolvedValue(SUMMARY)
   renderTab()
-  fireEvent.click(screen.getByRole('button', { name: '群を作る' }))
-  expect(await screen.findByText('群の要約')).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'グループを作る' }))
+  expect(await screen.findByText('グループの要約')).toBeInTheDocument()
 
   // 群の数を変えると要約を消す. 範囲の外は理由を出して押せない
-  fireEvent.change(screen.getByLabelText('群の数'), { target: { value: '1' } })
-  expect(screen.queryByText('群の要約')).not.toBeInTheDocument()
-  expect(screen.getByText('群の数は 2 から 50 の整数にしてください')).toBeInTheDocument()
-  expect(screen.getByRole('button', { name: '群を作る' })).toBeDisabled()
+  fireEvent.change(screen.getByLabelText('グループの数'), { target: { value: '1' } })
+  expect(screen.queryByText('グループの要約')).not.toBeInTheDocument()
+  expect(screen.getByText('グループの数は 2 から 50 の整数にしてください')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'グループを作る' })).toBeDisabled()
 
   // 列を全て外すと作れず, 書き出せない
-  fireEvent.change(screen.getByLabelText('群の数'), { target: { value: '3' } })
-  const fields = within(screen.getByRole('group', { name: '群を作る列' }))
+  fireEvent.change(screen.getByLabelText('グループの数'), { target: { value: '3' } })
+  const fields = within(screen.getByRole('group', { name: 'グループを作る列' }))
   fireEvent.click(fields.getByRole('checkbox', { name: /spend/ }))
   fireEvent.click(fields.getByRole('checkbox', { name: /region/ }))
-  expect(screen.getByRole('button', { name: '群を作る' })).toBeDisabled()
-  expect(screen.getByRole('button', { name: '群分けの表を分析用に書き出す' })).toBeDisabled()
+  expect(screen.getByRole('button', { name: 'グループを作る' })).toBeDisabled()
+  expect(
+    screen.getByRole('button', { name: 'クラスタリングの表を分析用に書き出す' }),
+  ).toBeDisabled()
 })
 
-test('群を作れない理由を出す', async () => {
+test('グループを作れない理由を出す', async () => {
   vi.spyOn(api, 'groups').mockRejectedValue(
-    new ApiError(422, '群を作れません: 群の数 3 が行の数 2 より多いです'),
+    new ApiError(422, 'グループを作れません: グループの数 3 が行の数 2 より多いです'),
   )
   renderTab()
-  fireEvent.click(screen.getByRole('button', { name: '群を作る' }))
-  expect(await screen.findByRole('alert')).toHaveTextContent('群の数 3 が行の数 2 より多いです')
+  fireEvent.click(screen.getByRole('button', { name: 'グループを作る' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'グループの数 3 が行の数 2 より多いです',
+  )
 })
 
-test('群を作る列と行を見分ける列で, 群分けの表を分析用に書き出す', async () => {
+test('グループを作る列と行を見分ける列で, クラスタリングの表を分析用に書き出す', async () => {
   const exporter = vi.spyOn(api, 'exportGroups').mockResolvedValue({
     path: '/home/datasets/customers_groups',
     info: {},
@@ -143,7 +147,7 @@ test('群を作る列と行を見分ける列で, 群分けの表を分析用に
   expect(name).toHaveValue('customers_groups')
   // 版 2 は分析用の書き出しで, 学習のプロジェクトへは表のファイルを渡すと案内する
   expect(
-    screen.getByText(/後で群の要約を見直すために, 分析用として書き出します/),
+    screen.getByText(/後でグループの要約を見直すために, 分析用として書き出します/),
   ).toHaveTextContent('学習には使えません. 学習のプロジェクトへ表を渡すには')
 
   // 行を見分ける列は群を作る列の他から選ぶ
@@ -154,7 +158,7 @@ test('群を作る列と行を見分ける列で, 群分けの表を分析用に
   expect(options).toEqual(['-', 'member', 'memo'])
   fireEvent.change(id, { target: { value: 'member' } })
   fireEvent.change(screen.getByLabelText('検証用の割合'), { target: { value: '0.25' } })
-  fireEvent.click(screen.getByRole('button', { name: '群分けの表を分析用に書き出す' }))
+  fireEvent.click(screen.getByRole('button', { name: 'クラスタリングの表を分析用に書き出す' }))
   await waitFor(() =>
     expect(exporter).toHaveBeenCalledWith('s1', {
       columns: ['spend', 'region'],
@@ -185,13 +189,13 @@ test('同じ名前があれば置き換えの案内を添える', async () => {
     new ApiError(409, 'customers_groups は既にあります'),
   )
   renderTab()
-  fireEvent.click(screen.getByRole('button', { name: '群分けの表を分析用に書き出す' }))
+  fireEvent.click(screen.getByRole('button', { name: 'クラスタリングの表を分析用に書き出す' }))
   expect(await screen.findByRole('alert')).toHaveTextContent(
     '「同じ名前があれば上書きする」にチェックを入れてください',
   )
 })
 
-test('行を見分ける列を群を作る列にも入れると, 見せる値と送る値を「-」にそろえる', async () => {
+test('行を見分ける列をグループを作る列にも入れると, 見せる値と送る値を「-」にそろえる', async () => {
   const exporter = vi.spyOn(api, 'exportGroups').mockResolvedValue({
     path: '/home/datasets/customers_groups',
     info: {},
@@ -203,10 +207,10 @@ test('行を見分ける列を群を作る列にも入れると, 見せる値と
   expect(id).toHaveValue('member')
 
   // member を群を作る列に入れると, 行を見分ける列の候補から外れて「-」に戻る
-  const fields = within(screen.getByRole('group', { name: '群を作る列' }))
+  const fields = within(screen.getByRole('group', { name: 'グループを作る列' }))
   fireEvent.click(fields.getByRole('checkbox', { name: /member/ }))
   expect(id).toHaveValue('')
-  fireEvent.click(screen.getByRole('button', { name: '群分けの表を分析用に書き出す' }))
+  fireEvent.click(screen.getByRole('button', { name: 'クラスタリングの表を分析用に書き出す' }))
   await waitFor(() =>
     expect(exporter).toHaveBeenCalledWith(
       's1',
@@ -215,25 +219,25 @@ test('行を見分ける列を群を作る列にも入れると, 見せる値と
   )
 })
 
-test('書き出した後に群を作る列か群の数を変えると結果を消し, 読み方の群の数は書き出したときの値', async () => {
+test('書き出した後にグループを作る列かグループの数を変えると結果を消し, 読み方のグループの数は書き出したときの値', async () => {
   vi.spyOn(api, 'exportGroups').mockResolvedValue({
     path: '/home/datasets/customers_groups',
     info: {},
     notes: [],
   })
   renderTab()
-  fireEvent.change(screen.getByLabelText('群の数'), { target: { value: '4' } })
-  fireEvent.click(screen.getByRole('button', { name: '群分けの表を分析用に書き出す' }))
+  fireEvent.change(screen.getByLabelText('グループの数'), { target: { value: '4' } })
+  fireEvent.click(screen.getByRole('button', { name: 'クラスタリングの表を分析用に書き出す' }))
   expect(await screen.findByText(/describe_groups\(dataset, k=4\)/)).toBeInTheDocument()
 
   // 群の数を変えると書き出しの結果を消す
-  fireEvent.change(screen.getByLabelText('群の数'), { target: { value: '5' } })
+  fireEvent.change(screen.getByLabelText('グループの数'), { target: { value: '5' } })
   expect(screen.queryByText(/書き出しました/)).not.toBeInTheDocument()
 
   // もう一度書き出し, 列を外すと消す
-  fireEvent.click(screen.getByRole('button', { name: '群分けの表を分析用に書き出す' }))
+  fireEvent.click(screen.getByRole('button', { name: 'クラスタリングの表を分析用に書き出す' }))
   expect(await screen.findByText(/describe_groups\(dataset, k=5\)/)).toBeInTheDocument()
-  const fields = within(screen.getByRole('group', { name: '群を作る列' }))
+  const fields = within(screen.getByRole('group', { name: 'グループを作る列' }))
   fireEvent.click(fields.getByRole('checkbox', { name: /region/ }))
   expect(screen.queryByText(/書き出しました/)).not.toBeInTheDocument()
 })
@@ -243,7 +247,7 @@ const LINKED = { ...SOURCE, problem: '/problems/group/problem.yaml' } as Source
 
 /** 群分けのタブが読む, 問題の設定の答えと書き出し先 */
 const GROUP_PROBLEM: GroupProblem = {
-  name: '顧客の群',
+  name: '顧客のグループ',
   path: '/problems/group/problem.yaml',
   group: {
     columns: ['region', 'spend', 'income'],
@@ -265,10 +269,10 @@ const GROUP_PROBLEM: GroupProblem = {
 
 /** 試しの書き戻しの結果 */
 const CHECKED = {
-  name: '顧客の群',
+  name: '顧客のグループ',
   path: '/problems/group/problem.yaml',
   version: 'v1',
-  changes: ['群を作る列を spend, region に書き戻した'],
+  changes: ['グループを作る列を spend, region に書き戻した'],
 }
 
 function renderLinked(shell: Partial<StageValue> = {}) {
@@ -292,14 +296,14 @@ test('問題から始めたデータは, 答えで欄を埋め, 違う選び方�
   renderLinked()
 
   // 表に無い列 (income) は外し, 表の順で埋める. 群の数も答えのまま
-  const fields = within(await screen.findByRole('group', { name: '群を作る列' }))
+  const fields = within(await screen.findByRole('group', { name: 'グループを作る列' }))
   expect(fields.getByRole('checkbox', { name: /spend/ })).toBeChecked()
   expect(fields.getByRole('checkbox', { name: /region/ })).toBeChecked()
-  expect(screen.getByLabelText('群の数')).toHaveValue(4)
+  expect(screen.getByLabelText('グループの数')).toHaveValue(4)
   expect(screen.getByText('標本を変えて作り直す')).toBeInTheDocument()
-  expect(screen.getByText(/ここの調整ランド指数も骨組みと同じく標本を変えて/)).toBeInTheDocument()
+  expect(screen.getByText(/ここの調整ランド指数も雛形と同じく標本を変えて/)).toBeInTheDocument()
   expect(screen.getByText(/ここは全ての行から引きます/)).toBeInTheDocument()
-  fireEvent.click(screen.getByRole('button', { name: '群を作る' }))
+  fireEvent.click(screen.getByRole('button', { name: 'グループを作る' }))
   // 安定性は答えの数え方 (標本を変える) で数える
   await waitFor(() =>
     expect(groups).toHaveBeenCalledWith('s1', {
@@ -311,17 +315,17 @@ test('問題から始めたデータは, 答えで欄を埋め, 違う選び方�
   )
   // 説明の文は返した数え方と割合に合わせる
   expect(
-    await screen.findByText(/全ての行から 80% の行を引き直し, 引いた行で群を 5 回作り直した/),
+    await screen.findByText(/全ての行から 80% の行を引き直し, 引いた行でグループを 5 回作り直した/),
   ).toBeInTheDocument()
 
   // 答えの列が表に無い (income) ので, 答えと違う選び方として知らせる.
   // 群の数を変えても知らせる
   expect(screen.getByText(/問題の答えと違います/)).toBeInTheDocument()
-  fireEvent.change(screen.getByLabelText('群の数'), { target: { value: '3' } })
+  fireEvent.change(screen.getByLabelText('グループの数'), { target: { value: '3' } })
   expect(screen.getByText(/問題に書き戻してください/)).toBeInTheDocument()
 })
 
-test('答えと同じ選び方なら知らせず, 受け持ちが変わったら答えで埋めず書き出さない', async () => {
+test('答えと同じ選び方なら知らせず, 役割が変わったら答えで埋めず書き出さない', async () => {
   vi.spyOn(api, 'groupProblem').mockResolvedValueOnce({
     ...GROUP_PROBLEM,
     group: { ...GROUP_PROBLEM.group!, columns: ['spend', 'region'], stability: 'seed' },
@@ -333,10 +337,10 @@ test('答えと同じ選び方なら知らせず, 受け持ちが変わったら
     await within(exportCard).findByRole('button', { name: '学習のプロジェクトへ書き出す' }),
   ).toBeEnabled()
   expect(screen.queryByText(/問題の答えと違います/)).not.toBeInTheDocument()
-  expect(screen.queryByText(/ここの調整ランド指数も骨組みと同じく/)).not.toBeInTheDocument()
+  expect(screen.queryByText(/ここの調整ランド指数も雛形と同じく/)).not.toBeInTheDocument()
   // 種を変えるの答えなら, 種を変えて数える
   const groups = vi.spyOn(api, 'groups').mockResolvedValue(SUMMARY)
-  fireEvent.click(screen.getByRole('button', { name: '群を作る' }))
+  fireEvent.click(screen.getByRole('button', { name: 'グループを作る' }))
   await waitFor(() =>
     expect(groups).toHaveBeenCalledWith('s1', expect.objectContaining({ stability: 'seed' })),
   )
@@ -345,15 +349,15 @@ test('答えと同じ選び方なら知らせず, 受け持ちが変わったら
   vi.spyOn(api, 'groupProblem').mockResolvedValue({ ...GROUP_PROBLEM, group: null, project: null })
   renderLinked()
   expect(
-    await screen.findByText(/まとめるで学習する受け持ちではなくなりました/),
+    await screen.findByText(/クラスタリングで学習する役割ではなくなりました/),
   ).toBeInTheDocument()
-  expect(screen.getByLabelText('群の数')).toHaveValue(3)
+  expect(screen.getByLabelText('グループの数')).toHaveValue(3)
   expect(
     screen.queryByRole('button', { name: '学習のプロジェクトへ書き出す' }),
   ).not.toBeInTheDocument()
 })
 
-test('前に置いた表は確かめてから置き換え, 写した場所と骨組みが読む列を出す', async () => {
+test('前に置いた表は確かめてから置き換え, 写した場所と雛形が読む列を出す', async () => {
   vi.spyOn(api, 'groupProblem').mockResolvedValue(GROUP_PROBLEM)
   const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValue(true)
   const exporter = vi.spyOn(api, 'exportGroupProject').mockResolvedValue({
@@ -378,27 +382,27 @@ test('前に置いた表は確かめてから置き換え, 写した場所と骨
     await screen.findByText(
       /学習のプロジェクトへ書き出しました: \/projects\/group\/data\/customers.csv/,
     ),
-  ).toHaveTextContent('120 行. 骨組みが群を作る列 region, spend, 行を見分ける列 member')
+  ).toHaveTextContent('120 行. 雛形がグループを作る列 region, spend, 行を見分ける列 member')
 })
 
-test('問題を読めなくても群分けを続けられる', async () => {
+test('問題を読めなくてもグループ分けを続けられる', async () => {
   vi.spyOn(api, 'groupProblem').mockRejectedValue(
     new ApiError(422, '/problems/group/problem.yaml が始めたときと別の問題に替わっています'),
   )
   renderLinked()
   expect(await screen.findByRole('alert')).toHaveTextContent('別の問題に替わっています')
-  expect(screen.getByRole('button', { name: '群を作る' })).toBeEnabled()
+  expect(screen.getByRole('button', { name: 'グループを作る' })).toBeEnabled()
   expect(screen.queryByText('学習のプロジェクトへ書き出す')).not.toBeInTheDocument()
 
   // 読めない答えの数え方は使わず, 種を変えて数える
   const groups = vi.spyOn(api, 'groups').mockResolvedValue(SUMMARY)
-  fireEvent.click(screen.getByRole('button', { name: '群を作る' }))
+  fireEvent.click(screen.getByRole('button', { name: 'グループを作る' }))
   await waitFor(() =>
     expect(groups).toHaveBeenCalledWith('s1', expect.objectContaining({ stability: 'seed' })),
   )
 })
 
-test('読み直しが失敗したら前の答えの数え方を使わず, 読み直し中は群を作れない', async () => {
+test('読み直しが失敗したら前の答えの算出方法を使わず, 読み直し中はグループを作れない', async () => {
   let fail: (error: Error) => void = () => {}
   vi.spyOn(api, 'groupProblem')
     .mockResolvedValueOnce(GROUP_PROBLEM)
@@ -420,19 +424,19 @@ test('読み直しが失敗したら前の答えの数え方を使わず, 読み
   // 読み直している間は押せず, 理由を出す
   void client.invalidateQueries({ queryKey: ['group_problem', 's1'] })
   expect(await screen.findByText('問題を読み込み直しています')).toBeInTheDocument()
-  expect(screen.getByRole('button', { name: '群を作る' })).toBeDisabled()
+  expect(screen.getByRole('button', { name: 'グループを作る' })).toBeDisabled()
 
   // 失敗すると前の答え (標本を変える) を使わず, 種を変えて数える
   fail(new ApiError(422, '問題を読めません'))
   expect(await screen.findByText(/問題を読めません/)).toBeInTheDocument()
   expect(screen.queryByText('標本を変えて作り直す')).not.toBeInTheDocument()
-  fireEvent.click(screen.getByRole('button', { name: '群を作る' }))
+  fireEvent.click(screen.getByRole('button', { name: 'グループを作る' }))
   await waitFor(() =>
     expect(groups).toHaveBeenCalledWith('s1', expect.objectContaining({ stability: 'seed' })),
   )
 })
 
-test('まとめるでなくなった問題と, 数え方を答えていない問題は種を変えて数える', async () => {
+test('まとめるでなくなった問題と, 算出方法を答えていない問題は種を変えて数える', async () => {
   const groups = vi.spyOn(api, 'groups').mockResolvedValue(SUMMARY)
   vi.spyOn(api, 'groupProblem').mockResolvedValueOnce({
     ...GROUP_PROBLEM,
@@ -440,8 +444,8 @@ test('まとめるでなくなった問題と, 数え方を答えていない問
     project: null,
   })
   const view = renderLinked()
-  await screen.findByText(/まとめるで学習する受け持ちではなくなりました/)
-  fireEvent.click(screen.getByRole('button', { name: '群を作る' }))
+  await screen.findByText(/クラスタリングで学習する役割ではなくなりました/)
+  fireEvent.click(screen.getByRole('button', { name: 'グループを作る' }))
   await waitFor(() =>
     expect(groups).toHaveBeenLastCalledWith('s1', expect.objectContaining({ stability: 'seed' })),
   )
@@ -453,25 +457,25 @@ test('まとめるでなくなった問題と, 数え方を答えていない問
   })
   renderLinked()
   expect(await screen.findByText('未回答')).toBeInTheDocument()
-  fireEvent.click(screen.getByRole('button', { name: '群を作る' }))
+  fireEvent.click(screen.getByRole('button', { name: 'グループを作る' }))
   await waitFor(() => expect(groups).toHaveBeenCalledTimes(2))
   expect(groups).toHaveBeenLastCalledWith('s1', expect.objectContaining({ stability: 'seed' }))
 })
 
-test('群の数を答えていない問題は, 開いただけでは答えと違うと知らせない', async () => {
+test('グループの数を答えていない問題は, 開いただけでは答えと違うと知らせない', async () => {
   vi.spyOn(api, 'groupProblem').mockResolvedValue({
     ...GROUP_PROBLEM,
     group: { ...GROUP_PROBLEM.group!, columns: ['spend', 'region'], k: null },
   })
   renderLinked()
-  expect(await screen.findByLabelText('群の数')).toHaveValue(3)
+  expect(await screen.findByLabelText('グループの数')).toHaveValue(3)
   expect(screen.getByText('未回答')).toBeInTheDocument()
   expect(screen.queryByText(/問題の答えと違います/)).not.toBeInTheDocument()
 
   // 群の数は答えていないので変えても知らせず, 列を変えると知らせる
-  fireEvent.change(screen.getByLabelText('群の数'), { target: { value: '5' } })
+  fireEvent.change(screen.getByLabelText('グループの数'), { target: { value: '5' } })
   expect(screen.queryByText(/問題の答えと違います/)).not.toBeInTheDocument()
-  const fields = within(screen.getByRole('group', { name: '群を作る列' }))
+  const fields = within(screen.getByRole('group', { name: 'グループを作る列' }))
   fireEvent.click(fields.getByRole('checkbox', { name: /region/ }))
   expect(screen.getByText(/問題の答えと違います/)).toBeInTheDocument()
 })
@@ -487,14 +491,14 @@ test('答えと違う選び方は, 変わる点を確かめてから書き戻し
   const check = vi.spyOn(api, 'checkGroupProblem').mockResolvedValue({
     ...CHECKED,
     changes: [
-      '群を作る列を spend, region に書き戻した',
+      'グループを作る列を spend, region に書き戻した',
       '行を見分ける列を外した',
-      '群の数を 5 に書き戻した',
-      '書き出した学習のプロジェクトの config の group は変わらないので, 骨組みを書き出し直してください',
+      'グループの数を 5 に書き戻した',
+      '書き出した学習のプロジェクトの config の group は変わらないので, 雛形を書き出し直してください',
     ],
   })
   const write = vi.spyOn(api, 'writeGroupProblem').mockResolvedValue({
-    changes: ['群の数を 5 に書き戻した'],
+    changes: ['グループの数を 5 に書き戻した'],
     group: { columns: ['spend', 'region'], id: null, k: 5, stability: 'sample' },
     path: '/problems/group/problem.yaml',
     version: 'v2',
@@ -505,10 +509,10 @@ test('答えと違う選び方は, 変わる点を確かめてから書き戻し
   // 行を見分ける列も答えで埋める. 群を作ってから, 群の数と行を見分ける列を変える
   const id = await screen.findByLabelText('行を見分ける列')
   expect(id).toHaveValue('member')
-  fireEvent.change(screen.getByLabelText('群の数'), { target: { value: '5' } })
+  fireEvent.change(screen.getByLabelText('グループの数'), { target: { value: '5' } })
   fireEvent.change(id, { target: { value: '' } })
-  fireEvent.click(screen.getByRole('button', { name: '群を作る' }))
-  expect(await screen.findByText('群の要約')).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'グループを作る' }))
+  expect(await screen.findByText('グループの要約')).toBeInTheDocument()
 
   // 少し待った選び方で確かめ, 変わる点 (書き出し直しの案内も) を出す
   await waitFor(() =>
@@ -520,8 +524,8 @@ test('答えと違う選び方は, 変わる点を確かめてから書き戻し
     expect(status.className).not.toContain('empty:hidden')
   }
   const changes = await screen.findByRole('region', { name: '書き戻すと変わる点' })
-  expect(changes).toHaveTextContent('群の数を 5 に書き戻した')
-  expect(changes).toHaveTextContent('骨組みを書き出し直してください')
+  expect(changes).toHaveTextContent('グループの数を 5 に書き戻した')
+  expect(changes).toHaveTextContent('雛形を書き出し直してください')
 
   // 確かめたときの印とともに書き戻し, 読み直すと答えが欄と同じになる
   const button = screen.getByRole('button', { name: '問題に書き戻す' })
@@ -539,8 +543,8 @@ test('答えと違う選び方は, 変わる点を確かめてから書き戻し
   await waitFor(() => expect(screen.queryByText(/問題の答えと違います/)).not.toBeInTheDocument())
   expect(screen.queryByRole('button', { name: '問題に書き戻す' })).not.toBeInTheDocument()
   // 自分の書き戻しでは欄を埋め直さないので, 群の要約も残る
-  expect(screen.getByText('群の要約')).toBeInTheDocument()
-  expect(screen.getByLabelText('群の数')).toHaveValue(5)
+  expect(screen.getByText('グループの要約')).toBeInTheDocument()
+  expect(screen.getByLabelText('グループの数')).toHaveValue(5)
 })
 
 test('書き戻せない選び方は理由を出して押せず, 他で変わったら確かめ直す', async () => {
@@ -548,7 +552,10 @@ test('書き戻せない選び方は理由を出して押せず, 他で変わっ
   const check = vi
     .spyOn(api, 'checkGroupProblem')
     .mockRejectedValueOnce(
-      new ApiError(422, '群の選び方を書き戻せません: 群を作る列と行を見分ける列が重なります.'),
+      new ApiError(
+        422,
+        'グループの選び方を書き戻せません: グループを作る列と行を見分ける列が重なります.',
+      ),
     )
     .mockResolvedValue(CHECKED)
   const write = vi
@@ -559,7 +566,7 @@ test('書き戻せない選び方は理由を出して押せず, 他で変わっ
   expect(screen.getByRole('button', { name: '問題に書き戻す' })).toBeDisabled()
 
   // 欄を変えると確かめ直し, 409 なら確かめ直す
-  fireEvent.change(screen.getByLabelText('群の数'), { target: { value: '6' } })
+  fireEvent.change(screen.getByLabelText('グループの数'), { target: { value: '6' } })
   const button = screen.getByRole('button', { name: '問題に書き戻す' })
   await waitFor(() => expect(button).toBeEnabled())
   const calls = check.mock.calls.length

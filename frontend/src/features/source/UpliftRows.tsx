@@ -4,7 +4,7 @@ import { OUTCOME_TEXT, splitLabel } from '../../lib/recipe'
 
 /** 結果の欠けた行の扱いの言葉 */
 const UNLABELED_TEXT: Record<UpliftSplits['unlabeled'], string> = {
-  drop: '落とす',
+  drop: '削除する',
   keep: 'unlabeled の分割に残す',
 }
 
@@ -17,16 +17,16 @@ export function UpliftRows({ summary }: { summary: UpliftSplits }) {
     <div className="space-y-1 text-sm">
       <p className="text-xs text-ink-3">
         処置の列: <span className="font-mono">{summary.treatment}</span>. 結果の種類:{' '}
-        {OUTCOME_TEXT[summary.outcome] ?? summary.outcome}. 結果の欠けた行:{' '}
+        {OUTCOME_TEXT[summary.outcome] ?? summary.outcome}. 結果の無い行:{' '}
         {UNLABELED_TEXT[summary.unlabeled] ?? summary.unlabeled}. 行の id の列:{' '}
-        <span className="font-mono">{summary.id}</span>. 処置の群は処置の列が 1 の行 (配った行),
-        対照の群は 0 の行 (配らなかった行) です. 差は処置の群の平均 − 対照の群の平均です (unlabeled
+        <span className="font-mono">{summary.id}</span>. 処置群は処置の列が 1 の行 (配った行),
+        対照群は 0 の行 (配らなかった行) です. 差は処置群の平均 − 対照群の平均です (unlabeled
         の分割は行の数だけ).
       </p>
       <div className="overflow-x-auto">
         <table className="text-xs">
           <caption className="sr-only">
-            分割ごとの処置の群と対照の群の行の数, 群ごとの結果の平均と差
+            分割ごとの処置群と対照群の行の数, 群ごとの結果の平均と差
           </caption>
           <thead className="text-ink-3">
             <tr>
@@ -34,16 +34,16 @@ export function UpliftRows({ summary }: { summary: UpliftSplits }) {
                 分割
               </th>
               <th scope="col" className="pr-3 text-right font-normal">
-                処置の群
+                処置群
               </th>
               <th scope="col" className="pr-3 text-right font-normal">
-                対照の群
+                対照群
               </th>
               <th scope="col" className="pr-3 text-right font-normal">
-                処置の群の平均
+                処置群の平均
               </th>
               <th scope="col" className="pr-3 text-right font-normal">
-                対照の群の平均
+                対照群の平均
               </th>
               <th scope="col" className="pr-3 text-right font-normal">
                 差

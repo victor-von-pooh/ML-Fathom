@@ -478,7 +478,7 @@ def start_with(
     path.write_text(yaml.safe_dump(problem, allow_unicode=True), "utf-8")
     monkeypatch.setattr(ml_quest, "recipe_from", lambda _: {
         "load": {"path": str(data), "loader": None, "options": {}},
-        "recipe": recipe, "notes": ["骨組みは数の列だけを読みます"],
+        "recipe": recipe, "notes": ["雛形は数の列だけを読みます"],
     })
     response = client.post("/api/problems/start", json={"path": str(path)})
 
@@ -647,7 +647,7 @@ def test_start_old_quest(
     assert started.status_code == 422
     detail = started.json()["detail"]
     assert "問題を渡せません" in detail
-    assert "時間をまたぐ量の判断を受けない版" in detail
+    assert "時間をまたぐ量の判断に対応していない版" in detail
     assert client.get("/api/sources").json() == []
 
     # 一覧でも始められず, 同じ理由がある

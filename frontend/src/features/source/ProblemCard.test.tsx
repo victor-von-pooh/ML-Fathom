@@ -66,7 +66,7 @@ test('知らせが無ければ知らせの欄を出さない', async () => {
 
 /** まとめるの問題の設定 (群分けのタブが読むもの) */
 const GROUPED: GroupProblem = {
-  name: '客の群',
+  name: '客のグループ',
   path: '/work/group/problem.yaml',
   group: {
     columns: ['spend', 'visits'],
@@ -78,18 +78,18 @@ const GROUPED: GroupProblem = {
   project: null,
 }
 
-test('まとめるの問題は, 誤りでなく案内を出して群分けのタブへ導く', () => {
+test('クラスタリングの問題は, 誤りでなく案内を出してグループ分けのタブへ導く', () => {
   const call = vi.spyOn(api, 'checkProblem')
   render(
     <MemoryRouter initialEntries={['/sources/s1?tab=recipe']}>
       <GroupProblemNote problem={GROUPED} />
     </MemoryRouter>,
   )
-  expect(screen.getByText('問題: 客の群')).toBeTruthy()
+  expect(screen.getByText('問題: 客のグループ')).toBeTruthy()
   expect(screen.getByText(/レシピを持ちません/)).toBeTruthy()
   expect(screen.queryByRole('alert')).toBeNull()
   expect(screen.queryByRole('button', { name: '問題に書き戻す' })).toBeNull()
-  const link = screen.getByRole('link', { name: '群分けのタブへ移る' })
+  const link = screen.getByRole('link', { name: 'グループ分けのタブへ移る' })
   expect(link.getAttribute('href')).toBe('/sources/s1?tab=groups')
   // レシピの確かめ (まとめるでは 422) を呼ばない
   expect(call).not.toHaveBeenCalled()

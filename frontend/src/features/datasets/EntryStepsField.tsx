@@ -36,7 +36,7 @@ export function EntryStepsField({
       {drafts.length === 0 && (
         <p className="text-xs text-ink-3">手順なし (ファイルをそのままコピーする)</p>
       )}
-      <ol className="space-y-2" aria-label={`${label}の中身の手順`}>
+      <ol className="space-y-2" aria-label={`${label}の 1 件ごとの前処理`}>
         {drafts.map((draft, index) => {
           const info = infos.find((item) => item.op === draft.op)
           return (
@@ -83,7 +83,7 @@ export function EntryStepsField({
       </ol>
       <div className="flex gap-2">
         <label className="sr-only" htmlFor={`${id}-add`}>
-          {`${label}に足す中身の手順`}
+          {`${label}に追加する 1 件ごとの前処理`}
         </label>
         <select
           id={`${id}-add`}

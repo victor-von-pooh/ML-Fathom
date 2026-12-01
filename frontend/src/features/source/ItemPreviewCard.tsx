@@ -80,7 +80,7 @@ function TextPair({ item }: { item: ItemPreviewItem }) {
         {end > TOKENS && <li className="text-[11px] text-ink-3">… 他 {end - TOKENS}</li>}
         {pads > 0 && (
           <li
-            title="長さをそろえる詰め物 (番号 0)"
+            title="長さをそろえるパディング (番号 0)"
             className="rounded bg-surface-2 px-1 font-mono text-[11px] text-ink-3"
           >
             {'<pad>'} × {pads}
@@ -198,7 +198,7 @@ export function ItemPreviewCard({
     run.variables !== undefined && JSON.stringify(run.variables) !== JSON.stringify(recipe)
   return (
     <Card
-      title="中身の手順の前と後"
+      title="1 件ごとの前処理の前と後"
       actions={
         <Button
           icon={Eye}
@@ -212,8 +212,8 @@ export function ItemPreviewCard({
     >
       {!data && !run.isPending && !run.error && (
         <p className="text-sm text-ink-3">
-          「数件で試す」で, 学習用から選んだ数件に中身の手順をかけた前と後を見られます. 値を学ぶ手順
-          (正規化, 語彙) は学習用の少ない見本で当てはめます.
+          「数件で試す」で, 学習用から選んだ数件に 1 件ごとの前処理をかけた前と後を見られます.
+          値を学ぶ手順 (正規化, 語彙) は学習用の少ない見本で当てはめます.
         </p>
       )}
       {run.isPending && <Spinner label="中身を読んで試しています" />}

@@ -618,7 +618,7 @@ def test_items_model(tmp_path: Path) -> None:
     # 群分けの表は ML-EDA を呼ばずに理由を返す (dataset.yaml が無くても)
     model = items_model(tmp_path / "none", "group")
     assert model["model"] is None
-    assert "群分けの表" in model["model_error"]
+    assert "クラスタリングの表" in model["model_error"]
 
 
 def test_pair_steps_in_entry_steps() -> None:

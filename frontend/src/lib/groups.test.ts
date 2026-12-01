@@ -18,7 +18,7 @@ function info(type: string): ColumnInfo {
   return { type } as ColumnInfo
 }
 
-test('群を作る列の初めは, 数, 種類, 2 値の列で, 目的の列と見分ける列は外す', () => {
+test('群を作る列の初めは, 数, 種類, 2 値の列で, 目的変数と見分ける列は外す', () => {
   const columns = {
     member: info('id'),
     spend: info('numeric'),
@@ -43,7 +43,7 @@ test('群の要約の行から, 群を作った列を表の順に取り出す', 
 })
 
 test('群の名前と値の文', () => {
-  expect(groupLabel(0)).toBe('群 0')
+  expect(groupLabel(0)).toBe('グループ 0')
   expect(groupLabel('全体')).toBe('全体')
   expect(cellText(1.23456)).toBe('1.2346')
   expect(cellText('east (100 %)')).toBe('east (100 %)')
@@ -108,7 +108,7 @@ test('行を見分ける列は, 表にあって群を作る列でない答えだ
   expect(differsFromAnswers({ ...answers, id: null }, ['spend'], 4, 'member')).toBe(true)
 })
 
-test('欄を埋め直す鍵は, 列の順と数え方の言葉を問わない', () => {
+test('欄を埋め直す鍵は, 列の順と算出方法の言葉を問わない', () => {
   const answers: GroupAnswers = {
     columns: ['spend', 'region'],
     id: null,

@@ -16,8 +16,8 @@ export const ORIGIN_LABELS: Record<string, string> = {
 export const ROLE_LABELS: Record<string, string> = {
   predict: '予測する',
   generate: '作る',
-  rank: '並べる',
-  group: 'まとめる',
+  rank: 'ランキング',
+  group: 'クラスタリング',
   effect: '効果を見積もる',
 }
 
@@ -177,7 +177,7 @@ export function itemsSnippet(
       ? '# 推論のときは normalize_capture で同じ正規化をかけて read_capture で読み, 出力から shift を引いて元の座標に戻す'
       : null,
     stepped
-      ? '# 推論のときは transform_entry(dataset, 項目の名前, 中身) で書き出しと同じ中身の手順をかける (撮影は normalize_capture の steps に項目の steps を渡す)'
+      ? '# 推論のときは transform_entry(dataset, 項目の名前, 中身) で書き出しと同じ 1 件ごとの前処理をかける (撮影は normalize_capture の steps に項目の steps を渡す)'
       : null,
   ]
   const snippet = lines.filter((line) => line !== null).join('\n')

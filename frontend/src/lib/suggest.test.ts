@@ -31,7 +31,7 @@ const findings: Finding[] = [
   { severity: 'info', code: 'skewed', message: '', columns: ['income'] },
 ]
 
-test('気付きから, 列を落とす手順と型に合う補完の手順を作る', () => {
+test('気付きから, 列を削除する手順と型に合う補完の手順を作る', () => {
   const steps = suggestSteps(findings, 'label', columns)
   expect(steps[0]).toEqual({ op: 'drop_columns', columns: ['id'] })
   expect(steps).toContainEqual(
@@ -53,7 +53,7 @@ test('列の型から, 全て数値で欠損の無い形にする手順を作る
   expect(used).not.toContain('label')
 })
 
-test('処置の後に決まる列の気付きの列を落とし, 他の気付きだけなら手順を変えない', () => {
+test('処置の後に決まる列の気付きの列を削除し, 他の気付きだけなら手順を変えない', () => {
   const uplift = {
     used: { type: 'numeric', dtype: 'int64', count: 10, missing: 0, unique: 2 },
     age: { type: 'numeric', dtype: 'float64', count: 10, missing: 0, unique: 9 },
@@ -185,7 +185,7 @@ test('時系列は過去の値と移動平均の列を足し, 始めの行を落
   expect(steps[0]).toEqual({ op: 'lag', columns: ['y'], lags: [1, 24], windows: [24] })
 })
 
-test('文の重複, 空の文, 目的の列の表記のゆれから手順を作る', () => {
+test('文の重複, 空の文, 目的変数の表記のゆれから手順を作る', () => {
   const found: Finding[] = [
     { severity: 'warning', code: 'duplicate_items', message: '', columns: ['review'] },
     { severity: 'info', code: 'empty_items', message: '', columns: ['review'] },
@@ -203,7 +203,7 @@ test('文の重複, 空の文, 目的の列の表記のゆれから手順を作�
   ])
 })
 
-test('店ごとの系列は, 重複と表記をそろえてから系列ごとにずらし, その後に符号化する', () => {
+test('店ごとの系列は, 重複と表記をそろえてから系列ごとにずらし, その後にエンコードする', () => {
   const panel = {
     date: column('datetime'),
     store: column('categorical'),
@@ -258,7 +258,7 @@ test('系列が多ければ, 系列を分ける列は番号付けにする', () 
   expect(steps.find((step) => step.op === 'lag')).toMatchObject({ by: ['item'] })
 })
 
-test('異常の検知では, 目的の列の欠けた行を落とす手順を作らない', () => {
+test('異常の検知では, 目的変数の無い行を削除する手順を作らない', () => {
   const missing = { ...columns, label: column('boolean', { missing: 90, missing_ratio: 0.9 }) }
   const found: Finding[] = [
     { severity: 'warning', code: 'target_missing', message: '', columns: ['label'] },

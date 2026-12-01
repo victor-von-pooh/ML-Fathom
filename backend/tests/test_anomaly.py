@@ -348,7 +348,7 @@ def start_with(
     path.write_text(yaml.safe_dump(problem, allow_unicode=True), "utf-8")
     monkeypatch.setattr(ml_quest, "recipe_from", lambda _: {
         "load": {"path": str(data), "loader": None, "options": {}},
-        "recipe": recipe, "notes": ["骨組みは数の列だけを読みます"],
+        "recipe": recipe, "notes": ["雛形は数の列だけを読みます"],
     })
     response = client.post("/api/problems/start", json={"path": str(path)})
 

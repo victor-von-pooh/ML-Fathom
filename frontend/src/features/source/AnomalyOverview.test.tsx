@@ -119,11 +119,11 @@ test('保存したレシピのタスクが異常の検知なら, 概要に異常
   expect(
     within(card as HTMLElement).getByText('異常の割合 (0 か 1 の正解の行のうち)').parentElement,
   ).toHaveTextContent('100.0%')
-  expect(within(card as HTMLElement).getByText('正解の欠けた行').parentElement).toHaveTextContent(
+  expect(within(card as HTMLElement).getByText('正解の無い行').parentElement).toHaveTextContent(
     '90',
   )
   expect(
-    within(card as HTMLElement).getByText('欠けた行も正常と見なした異常の割合').parentElement,
+    within(card as HTMLElement).getByText('正解の無い行も正常と見なした異常の割合').parentElement,
   ).toHaveTextContent('10.0%')
 })
 
@@ -138,7 +138,7 @@ test('編集中のレシピのタスクが異常の検知でなければ, 異常
   expect(screen.queryByText('異常の正解の数')).not.toBeInTheDocument()
 })
 
-test('目的の列の無い異常の検知は, 全ての行を正常と見なすと出す', async () => {
+test('目的変数の無い異常の検知は, 全ての行を正常と見なすと出す', async () => {
   vi.spyOn(api, 'listSources').mockResolvedValue([{ ...SOURCE, target: null }])
   vi.spyOn(api, 'info').mockResolvedValue({ loaders: [] } as unknown as Info)
   vi.spyOn(api, 'recipe').mockResolvedValue({ ...RECIPE, target: null })

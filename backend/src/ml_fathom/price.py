@@ -20,7 +20,7 @@ class PriceRequest(BaseModel):
     # 知らない欄の拒否 (取り違えた欄を黙って捨てないため)
     model_config = ConfigDict(extra="forbid")
     price: str = Field(min_length=1, description="値段の列")
-    units: str = Field(min_length=1, description="売れた数の列")
+    units: str = Field(min_length=1, description="販売数の列")
     cost: Optional[str] = Field(None, description="原価の列")
     product: Optional[str] = Field(None, description="商品の id の列")
     id: Optional[str] = Field(None, description="行の id の列")

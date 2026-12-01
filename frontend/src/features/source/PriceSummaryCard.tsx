@@ -73,8 +73,8 @@ export function PriceSummaryCard({ sourceId, recipe }: { sourceId: string; recip
       {body === null && (
         <p className="text-sm text-ink-3">
           {recipe.target
-            ? '値段の列を選ぶと, 値段の幅と数, 値段と売れた数の関わり, 商品ごとの試した値段と気付きを出します.'
-            : '上で売れた数の列 (目的の列) を選び, 値段の列を選ぶと, 値段の幅と数, 値段と売れた数の関わり, 商品ごとの試した値段と気付きを出します.'}
+            ? '値段の列を選ぶと, 値段の幅と数, 値段と販売数の関わり, 商品ごとの試した値段と気付きを出します.'
+            : '上で販売数の列 (目的変数) を選び, 値段の列を選ぶと, 値段の幅と数, 値段と販売数の関わり, 商品ごとの試した値段と気付きを出します.'}
         </p>
       )}
       {summary.isFetching && <Spinner label="値段を変えた記録を要約しています" />}
@@ -92,28 +92,29 @@ export function PriceSummaryCard({ sourceId, recipe }: { sourceId: string; recip
           </div>
           <div className="flex flex-wrap gap-x-4">
             <span>
-              売れた数 {formatNumber(data.unit_stats.min)} 〜 {formatNumber(data.unit_stats.max)}{' '}
+              販売数 {formatNumber(data.unit_stats.min)} 〜 {formatNumber(data.unit_stats.max)}{' '}
               (平均 {formatNumber(data.unit_stats.mean)})
             </span>
-            <span>売れた数が 0 の行 {formatPercent(data.unit_stats.zero_rate)}</span>
+            <span>販売数が 0 の行 {formatPercent(data.unit_stats.zero_rate)}</span>
           </div>
           <div className="flex flex-wrap gap-x-4">
             <span className="font-semibold">弾力性の目安 {formatNumber(elasticity)}</span>
-            <span>値段と売れた数の順位の相関 {formatNumber(data.relation.correlation)}</span>
+            <span>値段と販売数の順位の相関 {formatNumber(data.relation.correlation)}</span>
           </div>
           <p className="text-xs text-ink-3">
-            弾力性は値段を 1 % 上げたときに売れた数が何 % 変わるかの目安です
+            弾力性は値段を 1 % 上げたときに販売数が何 % 変わるかの目安です
             {elasticity !== null &&
               (elasticity < 0
-                ? ` (この記録では, 値段を 1 % 上げると売れた数がおよそ ${formatNumber(Math.abs(elasticity))} % 減ります)`
-                : ' (この記録では, 値段を上げても売れた数が減っていません. 値段の変え方を確認してください)')}
-            . 負なら値段を上げると売れた数が減ります. 順位の相関は -1 から 1 で,
-            負なら値段の高い行ほど売れた数が少なめです. 値段の幅は (最大 − 最小) / 中央値で
+                ? ` (この記録では, 値段を 1 % 上げると販売数がおよそ ${formatNumber(Math.abs(elasticity))} % 減ります)`
+                : ' (この記録では, 値段を上げても販売数が減っていません. 値段の変え方を確認してください)')}
+            . 負なら値段を上げると販売数が減ります. 順位の相関は -1 から 1 で,
+            負なら値段の高い行ほど販売数が少なめです. 値段の幅は (最大 − 最小) / 中央値で
             {data.products ? ', 商品ごとの幅の中央値です' : ''}. 使う行は値段 (0 より大きい数)
-            と売れた数 (0 以上の数){data.products ? 'と商品の id ' : ''}が分かる行で,
-            前処理の手順をかける前の表で数えます. 欠けた行: 値段 {formatNumber(data.missing.price)}{' '}
-            行, 売れた数 {formatNumber(data.missing.units)} 行. 値の誤り: 値段{' '}
-            {formatNumber(data.invalid.price)} 行, 売れた数 {formatNumber(data.invalid.units)} 行.
+            と販売数 (0 以上の数){data.products ? 'と商品の id ' : ''}が分かる行で,
+            前処理の手順をかける前の表で数えます. 欠損のある行: 値段{' '}
+            {formatNumber(data.missing.price)} 行, 販売数 {formatNumber(data.missing.units)} 行.
+            値の誤り: 値段 {formatNumber(data.invalid.price)} 行, 販売数{' '}
+            {formatNumber(data.invalid.units)} 行.
           </p>
           {data.cost_stats && (
             <div className="flex flex-wrap gap-x-4">
@@ -124,8 +125,7 @@ export function PriceSummaryCard({ sourceId, recipe }: { sourceId: string; recip
           )}
           {data.cost_stats && (
             <p className="text-xs text-ink-3">
-              利幅は値段に対する (値段 − 原価) の割合です. 利益は (値段 − 原価) ×
-              売れた数で数えます.
+              利幅は値段に対する (値段 − 原価) の割合です. 利益は (値段 − 原価) × 販売数で数えます.
             </p>
           )}
           <Findings findings={data.findings} />
@@ -134,12 +134,12 @@ export function PriceSummaryCard({ sourceId, recipe }: { sourceId: string; recip
               <table className="text-xs">
                 <caption className="mb-1 text-left text-ink-3">
                   {
-                    '値段の段ごとの売れた数. 段は行を値段の安い順に 5 つに等しく分けたもの (書き出しの分割の層と同じ) です. 段ごとに売れた数の平均が違えば, 値段で売れ行きが変わることが見えます. 値段の高い段ほど平均が下がるのが, 値段を上げると売れにくくなる記録です'
+                    '値段の段ごとの販売数. 段は行を値段の安い順に 5 つに等しく分けたもの (書き出しの分割の層と同じ) です. 段ごとに販売数の平均が違えば, 値段で売れ行きが変わることが見えます. 値段の高い段ほど平均が下がるのが, 値段を上げると売れにくくなる記録です'
                   }
                 </caption>
                 <Head
-                  names={['段', '行', '値段の範囲', '値段の平均', '売れた数の平均']}
-                  right={['行', '値段の平均', '売れた数の平均']}
+                  names={['段', '行', '値段の範囲', '値段の平均', '販売数の平均']}
+                  right={['行', '値段の平均', '販売数の平均']}
                 />
                 <tbody>
                   {data.relation.bins.map((item) => (
@@ -173,8 +173,8 @@ export function PriceSummaryCard({ sourceId, recipe }: { sourceId: string; recip
                   つの商品は, 値段を変えたときの売れ行きを他の商品からしか学べません
                 </caption>
                 <Head
-                  names={['商品', '行', '試した値段', '値段の範囲', '売れた数の平均']}
-                  right={['行', '試した値段', '売れた数の平均']}
+                  names={['商品', '行', '試した値段', '値段の範囲', '販売数の平均']}
+                  right={['行', '試した値段', '販売数の平均']}
                 />
                 <tbody>
                   {products.map((item) => (

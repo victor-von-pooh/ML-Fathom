@@ -77,7 +77,7 @@ function TableCard({ item }: { item: TableDataset }) {
         <dd>
           {KIND_LABELS[item.kind] ?? item.kind} · {TASK_LABELS[item.task] ?? item.task}
         </dd>
-        <dt className="text-ink-3">目的の列</dt>
+        <dt className="text-ink-3">目的変数</dt>
         <dd className="font-mono">{item.target ?? '-'}</dd>
         <dt className="text-ink-3">学習に使う列</dt>
         <dd>{item.features}</dd>
@@ -101,7 +101,7 @@ function TableCard({ item }: { item: TableDataset }) {
         )}
         {item.price && (
           <>
-            <dt className="text-ink-3">値段の範囲と売れた数</dt>
+            <dt className="text-ink-3">値段の範囲と販売数</dt>
             <dd>
               <PriceRows summary={item.price} />
             </dd>
@@ -115,7 +115,7 @@ function TableCard({ item }: { item: TableDataset }) {
             </dd>
           </>
         )}
-        <dt className="text-ink-3">モデルに要るもの</dt>
+        <dt className="text-ink-3">モデルに必要なもの</dt>
         <dd>
           <ModelNeeds model={item.model} />
         </dd>
@@ -141,12 +141,12 @@ function ItemsCard({ item }: { item: ItemsDataset }) {
       actions={
         <span className="flex gap-1">
           {item.project !== undefined && <Badge>学習のプロジェクト</Badge>}
-          <Badge>{`版 ${String(item.format_version)} · ${grouped ? '群分けの表' : 'ファイルの組'}`}</Badge>
+          <Badge>{`版 ${String(item.format_version)} · ${grouped ? 'クラスタリングの表' : 'ファイルの組'}`}</Badge>
         </span>
       }
     >
       <dl className="grid grid-cols-[7rem_1fr] gap-1 text-sm">
-        <dt className="text-ink-3">受け持ちと正解</dt>
+        <dt className="text-ink-3">役割と正解</dt>
         <dd>
           {item.role ? (ROLE_LABELS[item.role] ?? item.role) : '-'} ·{' '}
           {grouped
@@ -164,7 +164,7 @@ function ItemsCard({ item }: { item: ItemsDataset }) {
                 <th className="pr-2 font-normal">種類</th>
                 <th className="pr-2 font-normal">単位</th>
                 <th className={stepped ? 'pr-2 font-normal' : 'font-normal'}>座標の決まり</th>
-                {stepped && <th className="font-normal">中身の手順</th>}
+                {stepped && <th className="font-normal">1 件ごとの前処理</th>}
               </tr>
             </thead>
             <tbody>
@@ -235,7 +235,7 @@ function ItemsCard({ item }: { item: ItemsDataset }) {
             </dd>
           </>
         )}
-        <dt className="text-ink-3">モデルに要るもの</dt>
+        <dt className="text-ink-3">モデルに必要なもの</dt>
         <dd>
           <ModelNeeds model={item.model} error={item.model_error} />
         </dd>

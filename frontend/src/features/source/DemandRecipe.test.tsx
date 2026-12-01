@@ -185,7 +185,7 @@ const SUMMARY: DemandSummary = {
     {
       severity: 'warning',
       code: 'short_history',
-      message: '記録の日数が 28 日 (先の期間の 4 倍) 未満の商品が 1 件あります (p4)',
+      message: '記録の日数が 28 日 (予測期間の 4 倍) 未満の商品が 1 件あります (p4)',
       columns: ['product_id'],
     },
   ],
@@ -194,7 +194,7 @@ const SUMMARY: DemandSummary = {
 /** 手順の説明 (列の欄を出す手順. 標準化は値を学ぶ) */
 const STEPS: StepInfo[] = ['lag', 'standardize', 'drop_columns', 'impute'].map((op) => ({
   op,
-  params: { columns: op === 'drop_columns' ? '落とす列' : '列 (auto も)' },
+  params: { columns: op === 'drop_columns' ? '削除する列' : '列 (auto も)' },
   description: op,
   fits: op === 'standardize' || op === 'impute',
 }))
@@ -240,24 +240,24 @@ test('時間をまたぐ量の判断では, 商品の id, 日付, 在庫の数, 
   expect(optionsOf('日付の列')).toEqual(['', 'record_id', 'product_id', 'date', 'category'])
   expect(optionsOf('在庫の数の列')).toEqual(['', 'stock'])
   expect(optionsOf('行の id の列')).toEqual(['', 'record_id'])
-  expect(optionsOf('正解の欠けた行')).toEqual(['drop', 'keep'])
-  expect((screen.getByLabelText('先の期間の日数') as HTMLInputElement).value).toBe('7')
+  expect(optionsOf('正解の無い行')).toEqual(['drop', 'keep'])
+  expect((screen.getByLabelText('予測期間の日数') as HTMLInputElement).value).toBe('7')
   const split = screen.getByLabelText('分割') as HTMLSelectElement
   const enabled = Array.from(split.options)
     .filter((option) => !option.disabled)
     .map((option) => option.value)
   expect(enabled).toEqual(['time'])
   // 先の期間を変えるとレシピに入り, 空にすると既定に戻る
-  fireEvent.change(screen.getByLabelText('先の期間の日数'), { target: { value: '14' } })
+  fireEvent.change(screen.getByLabelText('予測期間の日数'), { target: { value: '14' } })
   expect(screen.getByText(/format_version/).textContent).toContain('horizon: 14')
-  fireEvent.change(screen.getByLabelText('先の期間の日数'), { target: { value: '' } })
+  fireEvent.change(screen.getByLabelText('予測期間の日数'), { target: { value: '' } })
   expect(screen.getByText(/format_version/).textContent).not.toContain('horizon')
 })
 
-test('需要の記録の要約に, 商品ごとの記録の日数と抜けの日, 曜日ごとの売れた数と在庫が 0 の日を出す', async () => {
+test('需要の記録の要約に, 商品ごとの記録の日数と欠損日, 曜日ごとの販売数と在庫が 0 の日を出す', async () => {
   const demand = renderTab()
   expect(await screen.findByText('記録の短い商品 1')).toBeTruthy()
-  expect(screen.getByText(/抜けの日のある商品 1 \(抜けの日は計 3 日\)/)).toBeTruthy()
+  expect(screen.getByText(/欠損日のある商品 1 \(欠損日は計 3 日\)/)).toBeTruthy()
   expect(screen.getByText(/在庫が 0 の日 4/)).toBeTruthy()
   expect(demand).toHaveBeenCalledWith('s1', {
     product: 'product_id',
@@ -266,7 +266,7 @@ test('需要の記録の要約に, 商品ごとの記録の日数と抜けの日
     stock: 'stock',
     horizon: 7,
   })
-  const weekdays = screen.getByRole('table', { name: /曜日ごとの売れた数/ })
+  const weekdays = screen.getByRole('table', { name: /曜日ごとの販売数/ })
   expect(weekdays.textContent).toContain('土')
   expect(weekdays.textContent).toContain('14.8')
   const products = screen.getByRole('table', { name: /商品ごとの記録/ })
@@ -279,7 +279,7 @@ test('学習用のデータに, 分割ごとの発注を決める日の範囲と
   const table = await screen.findByRole('table', { name: /分割ごとの行と商品の数, 発注を決める日/ })
   expect(table.textContent).toContain('2025-02-24')
   expect(table.textContent).toContain('79.25')
-  expect(screen.getByText(/前の期間が揃わない 8 行/)).toBeTruthy()
+  expect(screen.getByText(/直前の期間が揃わない 8 行/)).toBeTruthy()
 })
 
 test('lag の位置と書き方, 商品の id と在庫の数の列を書いた手順は誤りを出す', async () => {
@@ -308,13 +308,13 @@ test('lag の位置と書き方, 商品の id と在庫の数の列を書いた�
   expect(select('step-3-columns')).toContain('stock')
 })
 
-test('lag が無ければ, 過去の売れた数と曜日の手順を先頭に足せる', async () => {
+test('lag が無ければ, 過去の販売数と曜日の手順を先頭に足せる', async () => {
   renderTab({ ...RECIPE, steps: [{ op: 'standardize', columns: 'auto' }] })
-  fireEvent.click(await screen.findByRole('button', { name: '過去の売れた数と曜日の手順を足す' }))
+  fireEvent.click(await screen.findByRole('button', { name: '過去の販売数と曜日の手順を足す' }))
   const yaml = screen.getByText(/format_version/).textContent ?? ''
   expect(yaml.indexOf('op: lag')).toBeLessThan(yaml.indexOf('op: standardize'))
   expect(yaml).toContain('freq: 1D')
-  expect(screen.queryByRole('button', { name: '過去の売れた数と曜日の手順を足す' })).toBeNull()
+  expect(screen.queryByRole('button', { name: '過去の販売数と曜日の手順を足す' })).toBeNull()
 })
 
 test('他のタスクに変えると, 日付, 在庫の数, 期間と商品の id の列を消す', async () => {

@@ -12,7 +12,7 @@ const COLUMNS: [keyof AnomalySplitRows, string][] = [
 
 /** 正解の欠けた行の扱いの言葉 */
 const UNLABELED_TEXT: Record<AnomalySummary['unlabeled'], string> = {
-  drop: '落とす',
+  drop: '削除する',
   keep: 'unlabeled の分割に残す',
   normal: '正常と見なす',
 }
@@ -33,7 +33,7 @@ export function AnomalyRows({ summary }: { summary: AnomalySummary }) {
       </div>
       <p className="text-xs text-ink-3">
         {summary.labeled
-          ? `正解の欠けた行: ${UNLABELED_TEXT[summary.unlabeled]}. `
+          ? `正解の無い行: ${UNLABELED_TEXT[summary.unlabeled]}. `
           : '正解の列が無いので, 全ての行を正常と見なします. '}
         異常の割合は正常の行 (正解が正常の行と, 見なしで正常にした行)
         と異常の行を合わせた数に対する異常の行の割合です (正解の列が空のまま unlabeled

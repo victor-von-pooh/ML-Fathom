@@ -77,7 +77,7 @@ function summaryOf(overrides: Partial<ReactionsSummary> = {}): ReactionsSummary 
     time: { kind: 'datetime', min: '2025-01-01T00:00:00', max: '2025-01-05T12:00:00', distinct: 6 },
     reaction: { min: 1, max: 2, mean: 1.5, std: 0.5, median: 1.5 },
     shown: null,
-    notes: ['利用者, 品物か時刻の欠けた 3 行を除きました'],
+    notes: ['利用者, アイテムか時刻の欠けた 3 行を除きました'],
     ...overrides,
   }
 }
@@ -135,7 +135,9 @@ function card(title: string): HTMLElement {
 
 test('概要に数, 気付き, 読んだ列, 除いた行, 時刻の範囲を出す', async () => {
   renderView(summaryOf())
-  expect(await screen.findByText('利用者, 品物か時刻の欠けた 3 行を除きました')).toBeInTheDocument()
+  expect(
+    await screen.findByText('利用者, アイテムか時刻の欠けた 3 行を除きました'),
+  ).toBeInTheDocument()
   expect(screen.getByText('並べる件数 (K)').parentElement).toHaveTextContent('10')
   expect(screen.getByText('除いた行', { selector: 'div' }).parentElement).toHaveTextContent('4')
   const columns = card('読んだ列 (問題の答え)')
@@ -205,22 +207,22 @@ test('表示だけのフラグの列があれば, 表示だけの記録の要約
   const columns = (await screen.findByText('読んだ列 (問題の答え)')).closest('section')!
   expect(within(columns).getByText('表示だけのフラグ').nextSibling).toHaveTextContent('shown_only')
   expect(within(columns).getByText('提示').nextSibling).toHaveTextContent('impression_id')
-  expect(within(columns).getByText(/学習の負の例/)).toBeInTheDocument()
+  expect(within(columns).getByText(/学習の負例/)).toBeInTheDocument()
   const dropped = card('除いた行')
-  expect(within(dropped).getByText('利用者, 品物, 時刻か提示の欠け').nextSibling).toHaveTextContent(
-    '1',
-  )
+  expect(
+    within(dropped).getByText('利用者, アイテム, 時刻, 提示のどれかの欠損').nextSibling,
+  ).toHaveTextContent('1')
   expect(within(dropped).getByText('表示だけのフラグが読めない').nextSibling).toHaveTextContent('1')
   expect(
-    within(dropped).getByText('選んだ行と同じ提示の同じ品物の表示だけの行').nextSibling,
+    within(dropped).getByText('選んだ行と同じ提示の同じアイテムの表示だけの行').nextSibling,
   ).toHaveTextContent('1')
   expect(
-    within(dropped).getByText('同じ提示の同じ品物の表示だけの行の 2 行目から').nextSibling,
+    within(dropped).getByText('同じ提示の同じアイテムの表示だけの行の 2 行目から').nextSibling,
   ).toHaveTextContent('1')
   const shown = card('表示だけの記録')
-  expect(within(shown).getByText('残した表示だけの行 (負の例)').nextSibling).toHaveTextContent('12')
+  expect(within(shown).getByText('残した表示だけの行 (負例)').nextSibling).toHaveTextContent('12')
   expect(within(shown).getByText('選んだ反応のある提示').nextSibling).toHaveTextContent('4')
-  expect(within(shown).getByText('反応の表に無い品物の行').nextSibling).toHaveTextContent('2')
+  expect(within(shown).getByText('反応の表に無いアイテムの行').nextSibling).toHaveTextContent('2')
   expect(within(shown).getByText(/同じ利用者と提示の行を 1 回の提示/)).toBeInTheDocument()
 })
 
@@ -232,20 +234,20 @@ test('表示だけのフラグの列が無ければ, 表示だけの記録と内
   expect(screen.queryByText('提示')).not.toBeInTheDocument()
 })
 
-test('偏りに人気の偏りと多い品物, 利用者ごとと品物ごとの分布を出す', async () => {
+test('偏りに人気の偏りと多いアイテム, 利用者ごととアイテムごとの分布を出す', async () => {
   renderView(summaryOf(), 'bias')
-  const popularity = (await screen.findByText('品物の人気の偏り')).closest('section')!
+  const popularity = (await screen.findByText('アイテムの人気の偏り')).closest('section')!
   expect(within(popularity).getByText('ジニ係数').nextSibling).toHaveTextContent('0.25')
-  expect(within(popularity).getByText('その品物の反応の割合').nextSibling).toHaveTextContent(
+  expect(within(popularity).getByText('そのアイテムの反応の割合').nextSibling).toHaveTextContent(
     '50.0%',
   )
-  const table = within(popularity).getByRole('table', { name: '反応の多い品物' })
+  const table = within(popularity).getByRole('table', { name: '反応の多いアイテム' })
   expect(within(table).getAllByRole('row')).toHaveLength(3)
   expect(
     screen.getByRole('img', { name: '利用者ごとの反応の数の区切りごとの数' }),
   ).toBeInTheDocument()
   expect(
-    screen.getByRole('img', { name: '品物ごとの反応の数の区切りごとの数' }),
+    screen.getByRole('img', { name: 'アイテムごとの反応の数の区切りごとの数' }),
   ).toBeInTheDocument()
 })
 
@@ -264,7 +266,7 @@ test('前に置いたファイルは確かめてから置き換えて書き出�
   expect(confirm).toHaveBeenCalledTimes(1)
   await waitFor(() => expect(exporter).toHaveBeenCalledWith('s1', true))
   expect(await screen.findByRole('status')).toHaveTextContent(
-    `学習のプロジェクトへ書き出しました: ${PLACE.dataset} (骨組みが反応とみなす行 6, 除く行 4)`,
+    `学習のプロジェクトへ書き出しました: ${PLACE.dataset} (雛形が反応とみなす行 6, 除く行 4)`,
   )
 })
 
@@ -328,7 +330,7 @@ test('書き出す前と nextStage が null のときは次の段階へのボタ
   fireEvent.click(await screen.findByRole('button', { name: '学習のプロジェクトへ書き出す' }))
   expect(await screen.findByRole('status')).toBeInTheDocument()
   // 文は残し, ボタンだけを出さない
-  expect(screen.getByText('次にすること: 後ろに要る段階はありません.')).toBeInTheDocument()
+  expect(screen.getByText('次にすること: 必要な後続の段階はありません.')).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: /の段階へ/ })).not.toBeInTheDocument()
 })
 

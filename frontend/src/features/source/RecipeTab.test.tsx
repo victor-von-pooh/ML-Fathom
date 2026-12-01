@@ -117,7 +117,7 @@ function renderTab(
   return check
 }
 
-test('受け持ちを読み込む間は, 確かめのカードも学習のプロジェクトへの書き出しも出さず確かめない', async () => {
+test('役割を読み込む間は, 確かめのカードも学習のプロジェクトへの書き出しも出さず確かめない', async () => {
   vi.spyOn(api, 'groupProblem').mockReturnValue(new Promise(() => undefined))
   const check = renderTab()
   expect(await screen.findByText('問題を読んでいます')).toBeTruthy()
@@ -138,7 +138,7 @@ test('まとめるなら, 確かめずに案内を出し, 学習のプロジェ�
     }),
   )
   const check = renderTab()
-  expect(await screen.findByRole('link', { name: '群分けのタブへ移る' })).toBeTruthy()
+  expect(await screen.findByRole('link', { name: 'グループ分けのタブへ移る' })).toBeTruthy()
   expect(screen.queryByRole('button', { name: '問題に書き戻す' })).toBeNull()
   expect(screen.queryByText('学習のプロジェクトへ書き出す')).toBeNull()
   expect(check).not.toHaveBeenCalled()
@@ -151,10 +151,10 @@ test('まとめるでなければ, 今までどおり確かめのカードと学
   expect(check).toHaveBeenCalled()
   expect(screen.getByRole('button', { name: '問題に書き戻す' })).toBeTruthy()
   expect(await screen.findByRole('button', { name: '学習のプロジェクトへ書き出す' })).toBeTruthy()
-  expect(screen.queryByRole('link', { name: '群分けのタブへ移る' })).toBeNull()
+  expect(screen.queryByRole('link', { name: 'グループ分けのタブへ移る' })).toBeNull()
 })
 
-test('受け持ちを読めなければ, 今までどおり確かめのカードが理由を出す', async () => {
+test('役割を読めなければ, 今までどおり確かめのカードが理由を出す', async () => {
   vi.spyOn(api, 'groupProblem').mockRejectedValue(new ApiError(422, '問題を読めません'))
   const check = renderTab()
   // 確かめも同じ理由で断る (カードが理由を出す)
@@ -162,7 +162,7 @@ test('受け持ちを読めなければ, 今までどおり確かめのカード
   expect(await screen.findByRole('alert')).toBeTruthy()
   expect(screen.getByRole('alert').textContent).toContain('問題を読めません')
   expect(check).toHaveBeenCalled()
-  expect(screen.queryByRole('link', { name: '群分けのタブへ移る' })).toBeNull()
+  expect(screen.queryByRole('link', { name: 'グループ分けのタブへ移る' })).toBeNull()
 })
 
 test('学習のプロジェクトへ書き出した後に, 次の段階へのボタンを出し, 進みを知らせ, 失敗では知らせない', async () => {
@@ -320,22 +320,23 @@ test('音声で分析から手順を作れないときは, 手で足す逃げ道
   const project = await screen.findByRole('button', { name: '学習のプロジェクトへ書き出す' })
   const notes = await screen.findAllByText(/分析から手順を作れませんでした/, {}, { timeout: 4000 })
   expect(notes).toHaveLength(2)
-  for (const note of notes) expect(note).toHaveTextContent('「足す中身の手順を選ぶ」から手で足して')
+  for (const note of notes)
+    expect(note).toHaveTextContent('「追加する 1 件ごとの前処理を選ぶ」から手で足して')
   expect(project).toBeDisabled()
   // 作れないので押しても 0 個のまま. 手で足すための選びは出ている
   fireEvent.click(screen.getByRole('button', { name: '学習用の配列にする手順を作る' }))
   expect(project).toBeDisabled()
-  expect(screen.getByRole('combobox', { name: /足す中身の手順/ })).toBeInTheDocument()
+  expect(screen.getByRole('combobox', { name: /追加する 1 件ごとの前処理/ })).toBeInTheDocument()
 })
 
-test('表なら, 中身の手順の理由を出さず書き出せる', async () => {
+test('表なら, 1 件ごとの前処理の理由を出さず書き出せる', async () => {
   vi.spyOn(api, 'groupProblem').mockResolvedValue(linked(null))
   renderTab()
   expect(await screen.findByRole('button', { name: '学習のプロジェクトへ書き出す' })).toBeEnabled()
   expect(screen.queryByText(/を学習用の配列にする手順がありません/)).toBeNull()
 })
 
-test('画像の中身の手順が 0 個なら, 2 つの書き出しを押せず, 理由を出し, 手順を足すと押せる', async () => {
+test('画像の 1 件ごとの前処理が 0 個なら, 2 つの書き出しを押せず, 理由を出し, 手順を足すと押せる', async () => {
   vi.spyOn(api, 'groupProblem').mockResolvedValue(linked(null))
   const media = { ...RECIPE, item_steps: [] }
   renderTab({}, PLACE, '/work/problem/problem.yaml', 'image', media)
@@ -366,7 +367,7 @@ function previewWith(textColumns: string[]): PreviewResult {
     added: [],
     removed: [],
     features: ['spend', ...textColumns],
-    notes: textColumns.map((name) => `${name} は数値ではありません (str). 学習の前に符号化…`),
+    notes: textColumns.map((name) => `${name} は数値ではありません (str). 学習の前にエンコード…`),
     text_columns: textColumns,
   }
 }

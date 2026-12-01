@@ -49,7 +49,7 @@ export function TimeSeriesTab({ series }: { series: TimeSeriesInfo }) {
     <div className="space-y-4">
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <StatTile label="時刻の間隔" value={formatInterval(series.interval_seconds)} />
-        <StatTile label="抜け" value={series.gaps} hint="間隔の 1.5 倍より長く空いた所" />
+        <StatTile label="欠損" value={series.gaps} hint="間隔の 1.5 倍より長く空いた所" />
         <StatTile label="同じ時刻" value={series.duplicates} />
         <StatTile
           label="期間"

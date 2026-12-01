@@ -126,7 +126,7 @@ function renderPage() {
 
 const steps = () => readDraft('s1')?.steps ?? []
 
-test('異常の検知に変えた直後は, 前の分析で手順を作らず, 求め直した後も正解の欠けた行を落とさない', async () => {
+test('異常の検知に変えた直後は, 前の分析で手順を作らず, 求め直した後も正解の無い行を落とさない', async () => {
   const { resolve } = renderPage()
   // 前の分析 (分類) では, 正解の欠けた行を落とす気付きの手順が出る
   expect(await screen.findByRole('button', { name: /気付きから 2 手順を足す/ })).toBeTruthy()

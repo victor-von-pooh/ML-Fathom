@@ -412,7 +412,7 @@ def start_with(
     monkeypatch.setattr(problems, "price_supported", lambda: True)
     monkeypatch.setattr(ml_quest, "recipe_from", lambda _: {
         "load": {"path": str(data), "loader": None, "options": {}},
-        "recipe": recipe, "notes": ["骨組みは数の列だけを読みます"],
+        "recipe": recipe, "notes": ["雛形は数の列だけを読みます"],
     })
     response = client.post("/api/problems/start", json={"path": str(path)})
 
@@ -634,7 +634,7 @@ def test_start_old_quest(
     assert started.status_code == 422
     detail = started.json()["detail"]
     assert "問題を渡せません" in detail
-    assert "値段を変える判断を受けない版" in detail
+    assert "値段を変える判断に対応していない版" in detail
     assert client.get("/api/sources").json() == []
 
     # 一覧でも始められず, 同じ理由がある
@@ -709,14 +709,14 @@ def quest_problem(tmp_path: Path, data: Path) -> tuple[Path, Path]:
         ("role", "effect"), ("unit", "row"), ("output", "effect"),
         ("target.source", "intervention"), ("method", "scratch"),
         ("autonomous", False), ("collect", "log"), ("varied", "price"),
-        ("what", "値段を変えたときの売れた数"),
+        ("what", "値段を変えたときの販売数"),
         ("item", "商品と日ごとの 1 行"), ("baseline", "今の値段のまま"),
         ("price.price", "price"), ("price.units", "units"),
         ("price.cost", "unit_cost"), ("price.product", "product_id"),
         ("price.id", "record_id"),
         ("price.columns", ["category", "weekday"]),
         ("evaluation.metric", "mae"),
-        ("evaluation.link", "売れた数の外れが小さいほど選ぶ値段の利益の"
+        ("evaluation.link", "販売数の外れが小さいほど選ぶ値段の利益の"
          "見込みが当たる"),
     ]:
         problem = ml_quest.answer(problem, f"{PART}.{key}", value)

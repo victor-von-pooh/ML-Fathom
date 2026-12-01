@@ -189,7 +189,7 @@ def test_describe_groups_errors(client: TestClient, tmp_path: Path) -> None:
     # 無い列, 同じ列を 2 回, 群の要約の鍵と同じ名前は ML-EDA の理由
     missing = client.post(url, json={"columns": ["nope"], "k": 2})
     assert missing.status_code == 422
-    assert "群を作れません" in missing.json()["detail"]
+    assert "グループを作れません" in missing.json()["detail"]
     twice = client.post(url, json={"columns": ["spend", "spend"], "k": 2})
     assert twice.status_code == 422
 

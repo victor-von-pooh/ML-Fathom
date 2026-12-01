@@ -9,8 +9,8 @@ export interface Binned extends Histogram {
 export const END_LABELS: Record<TrajectoryEnd, string> = {
   terminated: '終了',
   truncated: '打ち切り',
-  stop: '守りで停止',
-  handover: '守りで引き継ぎ',
+  stop: '安全上の制約で停止',
+  handover: '安全上の制約で引き継ぎ',
   open: '終わりの記録なし',
 }
 
@@ -30,7 +30,7 @@ export const GUARD_LABELS: Record<string, string> = {
 /** 軌跡の出どころの日本語の名前 (ML-Found の説明の source) */
 export const SOURCE_LABELS: Record<string, string> = {
   evaluation_loader: '評価の loader (学習中の検証)',
-  evaluate_policy: '守り付きの評価',
+  evaluate_policy: '安全上の制約付きの評価',
 }
 
 /** 守りの結果を日本語にする (知らない結果は「その他」を添える) */

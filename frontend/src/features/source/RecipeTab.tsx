@@ -450,7 +450,7 @@ export function RecipeTab({
   const upliftWait =
     recipe?.task === 'uplift' && recipe.target && recipe.treatment
       ? upliftSummary.error
-        ? '要約を読めないので処置の後に決まる列を落とせません'
+        ? '要約を読めないので処置の後に決まる列を削除できません'
         : upliftSummary.data
           ? null
           : '介入の記録の要約を読んでいます'
@@ -524,7 +524,7 @@ export function RecipeTab({
   const emptyItemsReason = emptyItems
     ? autoItemSteps(kind, profile).length > 0
       ? '中身を配列にする手順がありません. 「学習用の配列にする手順を作る」を押してから書き出してください'
-      : '中身を配列にする手順がありません. 分析から手順を作れませんでした. 「足す中身の手順を選ぶ」から手で足してから書き出してください'
+      : '中身を配列にする手順がありません. 分析から手順を作れませんでした. 「追加する 1 件ごとの前処理を選ぶ」から手で足してから書き出してください'
     : undefined
   // 選んでいる手順は, 動かした先でも選んだままにする
   const move = (index: number, delta: number) => {
@@ -701,7 +701,7 @@ export function RecipeTab({
         <Card title="目的と分割">
           {/* 長い選択肢の文で欄がカードの外へ広がらないように, 右の列は幅を超えない */}
           <div className="grid grid-cols-[7rem_minmax(0,1fr)] items-center gap-2 text-sm">
-            <span className="text-ink-3">目的の列</span>
+            <span className="text-ink-3">目的変数</span>
             <span>
               <span className="font-mono">{target ?? '-'}</span>
               {!target && <span className="text-xs text-ink-3"> (上の欄で選びます)</span>}
@@ -764,7 +764,7 @@ export function RecipeTab({
                     uplift
                       ? '層化 (処置で層を作る)'
                       : priced
-                        ? '層化 (値段の段で層を作る)'
+                        ? '層化 (値段の区分で層を作る)'
                         : '層化 (クラスの割合を保つ)',
                   ],
                   [
@@ -824,18 +824,18 @@ export function RecipeTab({
               <div className="col-start-2">
                 <FieldError id="split-error-uplift">
                   {
-                    '効果を見積もるの分割は層化だけです (処置で層を作り, 全ての分割に処置の群と対照の群を置くため). 分割を層化にしてください'
+                    '「効果を見積もる」の分割は層化だけです (処置で層を作り, 全ての分割に処置群と対照群を置くため). 分割を層化にしてください'
                   }
                 </FieldError>
               </div>
             )}
-            {/* 値段を変える判断は値段の段で層を作り, 値段の高い行と低い行を全ての分割に置く (ML-EDA
+            {/* 値段を変える判断は値段の区分で層を作り, 値段の高い行と低い行を全ての分割に置く (ML-EDA
                 は他の分け方を load_recipe で止める) */}
             {splitErrors.price && (
               <div className="col-start-2">
                 <FieldError id="split-error-price">
                   {
-                    '値段を変える判断の分割は層化だけです (値段の段で層を作り, 値段の高い行と低い行を全ての分割に置くため). 分割を層化にしてください'
+                    '値段を変える判断の分割は層化だけです (値段の区分で層を作り, 値段の高い行と低い行を全ての分割に置くため). 分割を層化にしてください'
                   }
                 </FieldError>
               </div>
@@ -846,7 +846,7 @@ export function RecipeTab({
               <div className="col-start-2">
                 <FieldError id="split-error-demand">
                   {
-                    '時間をまたぐ量の判断の分割は時刻の順だけです (発注を決める日の順に分け, 学習用の正解に検証用の日の売れた数が入らないようにするため). 分割を時刻の順にしてください'
+                    '時間をまたぐ量の判断の分割は時刻の順だけです (発注を決める日の順に分け, 学習用の正解に検証用の日の販売数が入らないようにするため). 分割を時刻の順にしてください'
                   }
                 </FieldError>
               </div>
@@ -863,7 +863,7 @@ export function RecipeTab({
             {/* 表として読むと日時の列を時刻に使わないので, 時刻で分けるなら読み方を案内する */}
             {timeSplit && datetimes.length > 0 && (
               <p className="col-start-2 text-xs text-warning-text">
-                時刻で分けるには日時の列が要ります. 日時に見える列 ({datetimes.join(', ')})
+                時刻で分けるには日時の列が必要です. 日時に見える列 ({datetimes.join(', ')})
                 があるので, 上の「読み方」を「時系列 (時刻: {datetimes[0]})」にすると使えます
               </p>
             )}
@@ -929,7 +929,7 @@ export function RecipeTab({
             {target && (
               <>
                 <label htmlFor="split-unlabeled" className="text-ink-3">
-                  正解の欠けた行
+                  正解の無い行
                 </label>
                 <select
                   id="split-unlabeled"
@@ -943,7 +943,7 @@ export function RecipeTab({
                   }
                   className="h-8 rounded border border-line bg-surface px-2 disabled:opacity-60"
                 >
-                  <option value="drop">落とす</option>
+                  <option value="drop">削除する</option>
                   <option value="keep">unlabeled の分割に残す</option>
                   {/* 正常と見なすは異常の検知だけ (ML-EDA が他のタスクで誤りにする) */}
                   {(anomaly || recipe.split.unlabeled === 'normal') && (
@@ -952,13 +952,13 @@ export function RecipeTab({
                 </select>
                 <p id="split-unlabeled-help" className="col-span-2 text-xs text-ink-3">
                   {profile.columns[target] &&
-                    `目的の列の欠けた行: ${formatNumber(profile.columns[target].missing)} 行${
+                    `目的変数の無い行: ${formatNumber(profile.columns[target].missing)} 行${
                       profile.overview.sampled ? ' (間引いて分析した行で)' : ''
                     }. `}
                   {demanded
-                    ? '先の期間の合計の分からない発注を決める日の行 (記録の終わりの近くの日と, 先の期間に抜けの日のある日) を, 落とすか unlabeled の分割に残すかを選びます. 残した行は学習・評価に使わず, 推論と同じ前処理をかけて取っておきます (記録の最後の日の近くは推論の段階で発注の数を決める行と同じ形です).'
+                    ? '予測期間の合計の分からない発注を決める日の行 (記録の終わりの近くの日と, 予測期間に欠損日のある日) を, 削除するか unlabeled の分割に残すかを選びます. 残した行は学習・評価に使わず, 推論と同じ前処理をかけて取っておきます (記録の最後の日の近くは推論の段階で発注の数を決める行と同じ形です).'
                     : uplift || priced
-                      ? `${uplift ? '結果' : '売れた数'}の欠けた行を, 落とすか unlabeled の分割に残すかを選びます. 残した行は学習・評価に使わず, 推論と同じ前処理をかけて取っておきます.`
+                      ? `${uplift ? '結果' : '販売数'}に欠損のある行を, 削除するか unlabeled の分割に残すかを選びます. 残した行は学習・評価に使わず, 推論と同じ前処理をかけて取っておきます.`
                       : anomaly
                         ? '「正常と見なす」は正解の列が空の行を正常 (正解 0) として扱い, 正常の行と同じく学習用, 検証用, テスト用に分けます. 異常の行にだけ 1 を入れた表で選びます. 空の行を学習に使わずに別に取っておく場合は「unlabeled の分割に残す」を選びます.'
                         : '半教師あり学習や異常の検知のように, 正解の無い行も学習に使う場合は残します. train, valid, test の中身は変わらず, 残した行には学習用で当てはめた前処理をかけます.'}
@@ -1004,11 +1004,11 @@ export function RecipeTab({
                 </select>
                 <p id="treatment-help" className="col-span-2 text-xs text-ink-3">
                   処置の列は行動した (クーポンを配った) 行が 1 か真, しなかった行が 0 か偽の列です.
-                  1 の行を処置の群, 0 の行を対照の群と呼びます. 学習に使う列から除き, 全ての分割に 0
-                  と 1 で残します. 処置は無作為に配った記録を前提にします.{' '}
+                  1 の行を処置群, 0 の行を対照群と呼びます. 学習に使う列から除き, 全ての分割に 0 と
+                  1 で残します. 処置は無作為に配った記録を前提にします.{' '}
                   {target
-                    ? '目的の列は結果の列 (買ったか, または買った額) です.'
-                    : '上で結果の列 (買ったか, または買った額) を目的の列に選んでください.'}
+                    ? '目的変数は結果の列 (買ったか, または買った額) です.'
+                    : '上で結果の列 (買ったか, または買った額) を目的変数に選んでください.'}
                 </p>
               </>
             )}
@@ -1036,11 +1036,11 @@ export function RecipeTab({
                 </select>
                 <p id="price-help" className="col-span-2 text-xs text-ink-3">
                   {
-                    '値段の列は売ったときの値段 (0 より大きい数) の列です. 学習に使う列の最後に残し, 候補の値段に変えて売れた数を予測します. 値段は試しに変えた記録 (無作為に近い) を前提にします. '
+                    '値段の列は売ったときの値段 (0 より大きい数) の列です. 学習に使う列の最後に残し, 候補の値段に変えて販売数を予測します. 値段は試しに変えた記録 (無作為に近い) を前提にします. '
                   }
                   {target
-                    ? '目的の列は売れた数の列 (その値段で売れた数. 0 以上の数) です.'
-                    : '上で売れた数の列 (その値段で売れた数. 0 以上の数) を目的の列に選んでください.'}
+                    ? '目的変数は販売数の列 (その値段での販売数. 0 以上の数) です.'
+                    : '上で販売数の列 (その値段での販売数. 0 以上の数) を目的変数に選んでください.'}
                 </p>
                 <label htmlFor="price-cost" className="text-ink-3">
                   原価の列
@@ -1063,7 +1063,7 @@ export function RecipeTab({
                 </select>
                 <p id="cost-help" className="col-span-2 text-xs text-ink-3">
                   {
-                    '原価は商品 1 つを仕入れるか作るのにかかる値段 (0 以上の数) です. 利益は (値段 − 原価) × 売れた数で, 原価の列が「-」なら売上で数えます. 学習に使う列から除き, 全ての分割に元の値で残します.'
+                    '原価は商品 1 つを仕入れるか作るのにかかる値段 (0 以上の数) です. 利益は (値段 − 原価) × 販売数で, 原価の列が「-」なら売上で数えます. 学習に使う列から除き, 全ての分割に元の値で残します.'
                   }
                 </p>
                 <label htmlFor="price-product" className="text-ink-3">
@@ -1140,12 +1140,13 @@ export function RecipeTab({
                       : demanded
                         ? '発注の数を元の表の行 (商品と発注を決める日) と突き合わせられます. '
                         : '異常らしいと出た行を元の表の行と突き合わせられます. '}
-                  候補は欠けも同じ値も無い列だけです. 「-」なら行の順番の番号 row_id を付けます.{' '}
+                  候補は, 欠損も重複した値も無い列だけです. 「-」なら行の順番の番号 row_id
+                  を付けます.{' '}
                   {uplift || priced || demanded
                     ? ''
                     : target
-                      ? '目的の列は異常の正解の列 (異常は 1 か真, 正常は 0 か偽) です.'
-                      : '目的の列が無いので, 全ての行を正常と見なします.'}
+                      ? '目的変数は異常の正解の列 (異常は 1 か真, 正常は 0 か偽) です.'
+                      : '目的変数が無いので, 全ての行を正常と見なします.'}
                 </p>
               </>
             )}
@@ -1182,7 +1183,7 @@ export function RecipeTab({
                         : undefined
                 }
                 onClick={() => makeTrainable(false)}
-                title="文や ID の列を落とし, カテゴリを符号化し, 欠損を埋め, 標準化する手順を列の型から作ります (時系列は過去の値の列も足します)"
+                title="文や ID の列を削除し, カテゴリをエンコードし, 欠損を埋め, 標準化する手順を列の型から作ります (時系列は過去の値の列も足します)"
               >
                 列の型から手順を作る (下書き)
               </Button>
@@ -1204,7 +1205,7 @@ export function RecipeTab({
           <div role="status">
             {stale && (
               <p id="recipe-stale-help" className="mb-2 text-xs text-ink-2">
-                タスクか目的の列を変えたので, 分析を求め直しています. 終わるまで手順を作れません
+                タスクか目的変数を変えたので, 分析を求め直しています. 終わるまで手順を作れません
               </p>
             )}
             {!stale && upliftWait && (
@@ -1270,7 +1271,7 @@ export function RecipeTab({
           )}
           {demanded && (
             <p className="mt-2 text-xs text-ink-3">
-              {`過去の売れた数は lag で列にします (by に商品の id の列 (${recipe.product ?? '未選択'}), time に日付の列 (${recipe.date ?? '未選択'}), freq に 1D を書き, 値を学ぶ手順より前に置きます). 手順は日ごとの行にかけ, その後で発注を決める日の行に絞ります. 商品の id と在庫の数の列は, 落とす drop_columns と行を絞る手順の他の候補に出しません.`}
+              {`過去の販売数は lag で列にします (by に商品の id の列 (${recipe.product ?? '未選択'}), time に日付の列 (${recipe.date ?? '未選択'}), freq に 1D を書き, 値を学ぶ手順より前に置きます). 手順は日ごとの行にかけ, その後で発注を決める日の行に絞ります. 商品の id と在庫の数の列は, 削除する drop_columns と行を絞る手順の他の候補に出しません.`}
             </p>
           )}
           {recipe.steps.length === 0 && (
@@ -1309,15 +1310,15 @@ export function RecipeTab({
         </Card>
         {media && (
           <Card
-            name="中身の手順"
-            title={`中身の手順 (${items.length})`}
+            name="1 件ごとの前処理"
+            title={`1 件ごとの前処理 (${items.length})`}
             actions={
               <Button
                 icon={Wand2}
                 onClick={() => {
                   if (
                     items.length === 0 ||
-                    window.confirm('今の中身の手順を, 分析から作った手順に置き換えますか')
+                    window.confirm('今の 1 件ごとの前処理を, 分析から作った手順に置き換えますか')
                   ) {
                     // 読めない件があれば, 書き出しで止まらないように表の手順で除く
                     update(withAutoItems(recipe, kind, profile))
@@ -1386,7 +1387,7 @@ export function RecipeTab({
             )}
             <div className="mt-3 flex gap-2">
               <label className="sr-only" htmlFor="add-item-step">
-                足す中身の手順
+                追加する 1 件ごとの前処理
               </label>
               <select
                 id="add-item-step"
@@ -1394,7 +1395,7 @@ export function RecipeTab({
                 onChange={(event) => setAddingItem(event.target.value)}
                 className="h-8 w-0 min-w-0 flex-1 rounded border border-line bg-surface px-2 text-sm"
               >
-                <option value="">足す中身の手順を選ぶ…</option>
+                <option value="">追加する 1 件ごとの前処理を選ぶ…</option>
                 {kindSteps.map((item) => (
                   <option key={item.op} value={item.op}>
                     {item.op} — {item.description}

@@ -15,7 +15,7 @@ function AnomalyCounts({ anomaly }: { anomaly: AnomalyProfile }) {
   if (!anomaly.labeled) {
     return (
       <p className="text-sm text-ink-2">
-        目的の列 (異常の正解の列) を選んでいないので, 全ての {formatNumber(anomaly.rows)}{' '}
+        目的変数 (異常の正解の列) を選んでいないので, 全ての {formatNumber(anomaly.rows)}{' '}
         行を正常と見なします.
       </p>
     )
@@ -29,9 +29,9 @@ function AnomalyCounts({ anomaly }: { anomaly: AnomalyProfile }) {
           label="異常の割合 (0 か 1 の正解の行のうち)"
           value={formatPercent(anomaly.ratio)}
         />
-        <StatTile label="正解の欠けた行" value={formatNumber(anomaly.missing)} />
+        <StatTile label="正解の無い行" value={formatNumber(anomaly.missing)} />
         <StatTile
-          label="欠けた行も正常と見なした異常の割合"
+          label="正解の無い行も正常と見なした異常の割合"
           value={formatPercent(anomaly.presumed_ratio)}
         />
       </div>
@@ -39,7 +39,7 @@ function AnomalyCounts({ anomaly }: { anomaly: AnomalyProfile }) {
         正解の列 <span className="font-mono">{anomaly.column}</span> (異常は 1 か真, 正常は 0 か偽)
         を見本ではなく全ての {formatNumber(anomaly.rows)} 行で数えました. 正解が正常の行は{' '}
         {formatNumber(anomaly.normal)} 行です. 異常の行にだけラベルを付けた表は,
-        前処理で正解の欠けた行を「正常と見なす」と, 欠けた行も正常と見なした割合で書き出します.
+        前処理で正解の無い行を「正常と見なす」と, 正解の無い行も正常と見なした割合で書き出します.
       </p>
       {!anomaly.valid && (
         <p className="text-sm text-warning-text">

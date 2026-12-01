@@ -117,7 +117,7 @@ function renderView(summary: TrajectorySummary, tab = 'overview') {
   )
 }
 
-test('概要に数と分布と終わり方と説明を出し, 守りのタブを出す', async () => {
+test('概要に数と分布と終わり方と説明を出し, 安全上の制約のタブを出す', async () => {
   renderView(summaryOf({ notes: ['番号が 0 から続きません'] }))
   expect(await screen.findByText('番号が 0 から続きません')).toBeInTheDocument()
   expect(screen.getByRole('img', { name: 'エピソードの長さのヒストグラム' })).toBeInTheDocument()
@@ -125,17 +125,17 @@ test('概要に数と分布と終わり方と説明を出し, 守りのタブを
   expect(screen.getByRole('img', { name: '終わり方ごとのエピソードの数' })).toBeInTheDocument()
   expect(screen.getByText('prob')).toBeInTheDocument()
   // 出どころは関数の名前でなく日本語の言い換え
-  expect(screen.getByText('守り付きの評価')).toBeInTheDocument()
+  expect(screen.getByText('安全上の制約付きの評価')).toBeInTheDocument()
   expect(screen.queryByText('evaluate_policy')).not.toBeInTheDocument()
-  expect(screen.getByRole('tab', { name: '守り' })).toBeInTheDocument()
+  expect(screen.getByRole('tab', { name: '安全上の制約' })).toBeInTheDocument()
   // 切っていなければ, 先頭だけで描いた知らせは出さない
   expect(screen.queryByText(/先頭の .* 件のエピソードで描いています/)).not.toBeInTheDocument()
 })
 
-test('守りの無い表には守りのタブを出さない', async () => {
+test('安全上の制約の無い表には安全上の制約のタブを出さない', async () => {
   renderView(summaryOf({ guarded: false, guard: null }))
   expect(await screen.findByText('エピソードの長さ')).toBeInTheDocument()
-  expect(screen.queryByRole('tab', { name: '守り' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('tab', { name: '安全上の制約' })).not.toBeInTheDocument()
 })
 
 test('観測と行動に要素ごとの欠けと nan を分けて出し, 整数の行動は値ごとの数を描く', async () => {
@@ -153,11 +153,11 @@ test('観測と行動に要素ごとの欠けと nan を分けて出し, 整数�
   expect(within(observations).getByRole('row', { name: /obs_0/ })).toHaveTextContent('number01')
 })
 
-test('守りの理由の型ごとの数を並べ, 値を含む例も出す', async () => {
+test('安全上の制約の理由の型ごとの数を並べ, 値を含む例も出す', async () => {
   renderView(summaryOf(), 'guard')
   expect(await screen.findByText('観測の要素 0 が範囲の外')).toBeInTheDocument()
   expect(screen.getByText('例: 観測の要素 0 が範囲の外 (3)')).toBeInTheDocument()
-  expect(screen.getByRole('img', { name: '守りの結果ごとの行の数' })).toBeInTheDocument()
+  expect(screen.getByRole('img', { name: '安全上の制約の結果ごとの行の数' })).toBeInTheDocument()
 })
 
 test('エピソードを切った場合は一覧で知らせる', async () => {
@@ -166,7 +166,7 @@ test('エピソードを切った場合は一覧で知らせる', async () => {
     'エピソードが 1,500 件あるので, 先頭の 2 件だけを並べています.',
   )
   const table = screen.getByRole('table', { name: /エピソードごと/ })
-  expect(within(table).getAllByText('守りで停止')).toHaveLength(2)
+  expect(within(table).getAllByText('安全上の制約で停止')).toHaveLength(2)
 })
 
 test('分析を書き出すと要約の JSON を保存させる', async () => {
@@ -205,7 +205,7 @@ test('確率の列の有無を概要に出し, 観測と行動に欠けと範囲
   expect(tile).toHaveTextContent('あり')
   fireEvent.click(screen.getByRole('tab', { name: '観測と行動' }))
   const card = (await screen.findByText('行動を選んだ確率', { selector: 'h2' })).closest('section')!
-  expect(within(card).getByText('欠け').nextSibling).toHaveTextContent('2')
+  expect(within(card).getByText('欠損').nextSibling).toHaveTextContent('2')
   expect(
     within(card).getByText('範囲の外 (0 より大きく 1 以下でない値)').nextSibling,
   ).toHaveTextContent('1')

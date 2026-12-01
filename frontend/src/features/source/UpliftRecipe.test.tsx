@@ -152,7 +152,7 @@ test('効果を見積もるでは, 処置の列と結果の種類と行の id �
   expect((screen.getByLabelText('結果の種類') as HTMLSelectElement).value).toBe('binary')
   const rowId = screen.getByLabelText('行の id の列') as HTMLSelectElement
   expect(Array.from(rowId.options).map((option) => option.value)).toEqual(['', 'customer_id'])
-  const unlabeled = screen.getByLabelText('正解の欠けた行') as HTMLSelectElement
+  const unlabeled = screen.getByLabelText('正解の無い行') as HTMLSelectElement
   expect(Array.from(unlabeled.options).map((option) => option.value)).toEqual(['drop', 'keep'])
   const split = screen.getByLabelText('分割') as HTMLSelectElement
   const enabled = Array.from(split.options)
@@ -161,9 +161,9 @@ test('効果を見積もるでは, 処置の列と結果の種類と行の id �
   expect(enabled).toEqual(['stratified'])
 })
 
-test('介入の記録の要約に群の数と結果の差と釣り合いを出し, 処置の後に決まる列を落とせる', async () => {
+test('介入の記録の要約に群の数と結果の差とバランスを出し, 処置の後に決まる列を落とせる', async () => {
   const uplift = renderTab()
-  expect(await screen.findByText('処置の群 102')).toBeTruthy()
+  expect(await screen.findByText('処置群 102')).toBeTruthy()
   expect(screen.getByText('処置の割合 51.0%')).toBeTruthy()
   expect(screen.getByText('差 (全体の効果) 0.22')).toBeTruthy()
   expect(uplift).toHaveBeenCalledWith('s1', {
@@ -172,21 +172,21 @@ test('介入の記録の要約に群の数と結果の差と釣り合いを出�
     outcome_kind: 'binary',
     id: 'customer_id',
   })
-  const balance = screen.getByRole('table', { name: /群どうしの釣り合い/ })
-  expect(balance.textContent).toContain('1.2 (釣り合いが崩れ)')
-  fireEvent.click(screen.getByRole('button', { name: /used\) を落とす手順を足す/ }))
+  const balance = screen.getByRole('table', { name: /群どうしのバランス/ })
+  expect(balance.textContent).toContain('1.2 (バランスが崩れ)')
+  fireEvent.click(screen.getByRole('button', { name: /used\) を削除する手順を足す/ }))
   const yaml = screen.getByText(/format_version/).textContent ?? ''
   expect(yaml).toContain('drop_columns')
   // 落とした後は押しボタンを出さない
   await waitFor(() =>
-    expect(screen.queryByRole('button', { name: /を落とす手順を足す/ })).toBeNull(),
+    expect(screen.queryByRole('button', { name: /を削除する手順を足す/ })).toBeNull(),
   )
 })
 
 test('学習用のデータに, 分割ごとの群の数と結果の差を出す', async () => {
   renderTab()
   const table = await screen.findByRole('table', {
-    name: '分割ごとの処置の群と対照の群の行の数, 群ごとの結果の平均と差',
+    name: '分割ごとの処置群と対照群の行の数, 群ごとの結果の平均と差',
   })
   expect(table.textContent).toContain('valid')
   expect(table.textContent).toContain('0.17')
@@ -211,7 +211,7 @@ test('分割が層化でなければ誤りを出し, 処置の列が無ければ
   // 欄の下の誤りは分割の欄から結び, 欄を正しくない値にする
   const split = await screen.findByLabelText('分割')
   expect(split).toHaveAttribute('aria-invalid', 'true')
-  expect(split).toHaveAccessibleDescription(new RegExp('効果を見積もるの分割は層化だけ'))
+  expect(split).toHaveAccessibleDescription(new RegExp('「効果を見積もる」の分割は層化だけ'))
   expect(screen.getByText(/処置の列を選ぶと/)).toBeTruthy()
   expect(uplift).not.toHaveBeenCalled()
 })
@@ -220,7 +220,7 @@ const MAKE = '列の型から手順を作る (下書き)'
 const makeButton = () => screen.getByRole('button', { name: MAKE }) as HTMLButtonElement
 const yamlText = () => screen.getByText(/format_version/).textContent ?? ''
 
-test('要約が届くまで手順を作れず理由を出し, 届いたら処置の後に決まる列を落とす', async () => {
+test('要約が届くまで手順を作れず理由を出し, 届いたら処置の後に決まる列を削除する', async () => {
   vi.spyOn(window, 'confirm').mockReturnValue(true)
   let arrive: (value: UpliftSummary) => void = () => {}
   renderTab(RECIPE, () => new Promise((resolve) => (arrive = resolve)))
@@ -236,21 +236,23 @@ test('要約が届くまで手順を作れず理由を出し, 届いたら処置
   await waitFor(() => expect(yamlText()).toMatch(/drop_columns[\s\S]*- used/))
   expect(yamlText().match(/- used/g)).toHaveLength(1)
   await waitFor(() =>
-    expect(screen.queryByRole('button', { name: /を落とす手順を足す/ })).toBeNull(),
+    expect(screen.queryByRole('button', { name: /を削除する手順を足す/ })).toBeNull(),
   )
 })
 
 test('要約を読めないときは手順を作れず理由を出す', async () => {
   renderTab(RECIPE, () => Promise.reject(new Error('失敗')))
   await screen.findByLabelText('処置の列')
-  expect(await screen.findByText('要約を読めないので処置の後に決まる列を落とせません')).toBeTruthy()
+  expect(
+    await screen.findByText('要約を読めないので処置の後に決まる列を削除できません'),
+  ).toBeTruthy()
   expect(makeButton().disabled).toBe(true)
 })
 
-test('押しボタンで落とした後に別の手順を足してから作っても, 落とす手順は 1 つだけ', async () => {
+test('押しボタンで削除した後に別の手順を足してから作っても, 削除する手順は 1 つだけ', async () => {
   vi.spyOn(window, 'confirm').mockReturnValue(true)
   renderTab()
-  fireEvent.click(await screen.findByRole('button', { name: /used\) を落とす手順を足す/ }))
+  fireEvent.click(await screen.findByRole('button', { name: /used\) を削除する手順を足す/ }))
   await waitFor(() => expect(yamlText()).toContain('drop_columns'))
   // 別の手順を足す (今の手順は drop_columns と standardize の 2 つ)
   fireEvent.change(screen.getByLabelText('足す手順'), { target: { value: 'impute' } })
