@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
@@ -334,6 +334,21 @@ test('表なら, 1 件ごとの前処理の理由を出さず書き出せる', a
   renderTab()
   expect(await screen.findByRole('button', { name: '学習のプロジェクトへ書き出す' })).toBeEnabled()
   expect(screen.queryByText(/を学習用の配列にする手順がありません/)).toBeNull()
+})
+
+test('手順は日本語の名前と中身の 1 行で出し, 関数名を title に, YAML を閉じた中に置く', async () => {
+  vi.spyOn(api, 'groupProblem').mockResolvedValue(linked(null))
+  renderTab({}, PLACE, '/work/problem/problem.yaml', 'table', {
+    ...RECIPE,
+    steps: [{ op: 'one_hot', columns: ['plan'] }, { op: 'my_step' }],
+  })
+  const summary = await screen.findByRole('list', { name: 'レシピの手順' })
+  expect(within(summary).getByTitle('one_hot')).toHaveTextContent('ワンホットエンコード')
+  expect(within(summary).getByText('plan')).toBeInTheDocument()
+  // 表に無い手順は関数名のまま
+  expect(within(summary).getByText('my_step')).toBeInTheDocument()
+  const yaml = screen.getByText(/format_version/)
+  expect(yaml.closest('details')).not.toHaveAttribute('open')
 })
 
 test('画像の 1 件ごとの前処理が 0 個なら, 2 つの書き出しを押せず, 理由を出し, 手順を足すと押せる', async () => {

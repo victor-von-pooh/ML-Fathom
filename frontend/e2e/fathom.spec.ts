@@ -242,6 +242,8 @@ test('正解の無い行を unlabeled の分割に残し, 保存して読み直�
   await unlabeled.selectOption('keep')
   await expect(page.getByText(/unlabeled \(正解なし\) 40 行/)).toBeVisible({ timeout: 20_000 })
   await expect(page.getByText(/train 48 行, valid 12 行/)).toBeVisible()
+  // レシピの YAML は閉じた「YAML を見る」の中にある
+  await page.getByText('YAML を見る', { exact: true }).click()
   await expect(page.getByText(/unlabeled: keep/)).toBeVisible()
 
   // 保存して読み込み直しても残すのまま
@@ -459,7 +461,10 @@ test('音声で 1 件ごとの前処理を分析から作り, 数件で試して
   await page.getByRole('button', { name: '学習用の配列にする手順を作る' }).click()
   const steps = page.getByRole('region', { name: '1 件ごとの前処理', exact: true })
   await expect(steps.getByRole('heading', { level: 2 })).toHaveText('1 件ごとの前処理 (3)')
-  await expect(steps.locator('ol > li code')).toHaveText(['resample', 'mix_channels', 'fix_length'])
+  // 手順は日本語の名前で出し, 関数名は title に置く
+  const names = steps.locator('ol > li button > span[title]')
+  await expect(names).toHaveText(['リサンプリング', 'チャンネル数の統一', '長さの統一'])
+  await expect(names.first()).toHaveAttribute('title', /^resample: /)
   await expect(steps.getByLabel('rate', { exact: true })).toHaveValue('8000')
   await expect(steps.getByLabel('channels', { exact: true })).toHaveValue('1')
   await expect(steps.getByLabel('seconds', { exact: true })).toHaveValue('18')

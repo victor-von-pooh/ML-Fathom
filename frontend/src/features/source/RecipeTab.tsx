@@ -61,6 +61,7 @@ import {
   suggestSteps,
 } from '../../lib/suggest'
 import { useStage } from '../../lib/stage'
+import { stepName, stepSummary } from '../../lib/stepNames'
 import { useDecided } from '../../lib/useDecided'
 import { DecisionsCard } from './DecisionsCard'
 import { Findings } from './Findings'
@@ -196,8 +197,15 @@ function StepEditor({
           aria-label={`手順 ${index + 1} の前と後を見る`}
         >
           <span className="tabular-nums rounded-full bg-surface-2 px-2 text-xs">{index + 1}</span>
-          <code className="text-sm font-semibold">{step.op}</code>
-          <span className="truncate text-xs text-ink-3">{info?.description}</span>
+          <span
+            className="shrink-0 text-sm font-semibold"
+            title={info?.description ? `${step.op}: ${info.description}` : step.op}
+          >
+            {stepName(step.op)}
+          </span>
+          <span className="truncate text-xs text-ink-3">
+            {stepSummary(step) || info?.description}
+          </span>
           {info?.fits && (
             <span className="shrink-0 rounded bg-surface-2 px-1 text-[10px] text-ink-3">
               学習用で当てはめ
@@ -316,6 +324,46 @@ function FramePreview({ view, highlight }: { view: FrameView; highlight: string[
           ))}
         </tbody>
       </table>
+    </div>
+  )
+}
+
+/** レシピの手順の一覧 (日本語の名前と中身の 1 行). ML-EDA のレシピの形 (YAML) は閉じた中に置く */
+function RecipeSummary({ recipe }: { recipe: Recipe }) {
+  const items = recipe.item_steps ?? []
+  const list = (steps: RecipeStep[], label: string) => (
+    <ol aria-label={label} className="space-y-0.5 text-sm">
+      {steps.map((step, index) => {
+        const summary = stepSummary(step)
+        return (
+          <li key={index} className="flex min-w-0 gap-2">
+            <span className="tabular-nums text-ink-3">{index + 1}.</span>
+            <span className="shrink-0" title={step.op}>
+              {stepName(step.op)}
+            </span>
+            {summary && <span className="truncate text-ink-3">{summary}</span>}
+          </li>
+        )
+      })}
+    </ol>
+  )
+  return (
+    <div className="space-y-2">
+      {recipe.steps.length === 0 ? (
+        <p className="text-sm text-ink-3">まだ手順がありません.</p>
+      ) : (
+        list(recipe.steps, 'レシピの手順')
+      )}
+      {items.length > 0 && (
+        <>
+          <p className="text-xs font-semibold text-ink-2">1 件ごとの前処理</p>
+          {list(items, 'レシピの 1 件ごとの前処理')}
+        </>
+      )}
+      <details>
+        <summary className="cursor-pointer text-xs font-semibold text-ink-2">YAML を見る</summary>
+        <pre className="mt-1 max-h-72 overflow-auto text-xs">{YAML.stringify(recipe)}</pre>
+      </details>
     </div>
   )
 }
@@ -1376,7 +1424,7 @@ export function RecipeTab({
               <option value="">足す手順を選ぶ…</option>
               {steps.map((item) => (
                 <option key={item.op} value={item.op}>
-                  {item.op} — {item.description}
+                  {stepName(item.op)} — {item.description}
                 </option>
               ))}
             </select>
@@ -1482,7 +1530,7 @@ export function RecipeTab({
                 <option value="">追加する 1 件ごとの前処理を選ぶ…</option>
                 {kindSteps.map((item) => (
                   <option key={item.op} value={item.op}>
-                    {item.op} — {item.description}
+                    {stepName(item.op)} — {item.description}
                   </option>
                 ))}
               </select>
@@ -1506,7 +1554,7 @@ export function RecipeTab({
           title={
             selected === null
               ? `全ての手順の後 (${recipe.steps.length} 手順)`
-              : `手順 ${selected + 1} (${recipe.steps[selected]?.op}) の前と後`
+              : `手順 ${selected + 1} (${stepName(recipe.steps[selected]?.op ?? '')}) の前と後`
           }
         >
           {preview.isFetching && <Spinner label="前処理を試しています" />}
@@ -1724,8 +1772,8 @@ export function RecipeTab({
             )}
           </NamedExportFold>
         </Card>
-        <Card title="レシピ (YAML)" padded>
-          <pre className="max-h-72 overflow-auto text-xs">{YAML.stringify(recipe)}</pre>
+        <Card title="レシピ" padded>
+          <RecipeSummary recipe={recipe} />
         </Card>
       </div>
     </div>
