@@ -177,9 +177,9 @@ test('グループと時刻の組とグループの層化で分け, 使えない
   // 時刻の順に分けるので, 時刻の順を勧めない
   await expect(page.getByText('時系列の分割が時刻の順ではありません')).toHaveCount(0)
 
-  // グループの層化: 目的の列が無ければ ML-EDA の誤りが出る
+  // グループの層化: 目的変数が無ければ ML-EDA の誤りが出る
   await split.selectOption('stratified_group')
-  await expect(page.getByText(/目的の列が要ります/)).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByText(/目的変数が必要です/)).toBeVisible({ timeout: 20_000 })
 
   // 分類なら分けられる
   await page.getByRole('combobox', { name: '目的変数' }).selectOption('returned')
@@ -971,7 +971,7 @@ test('作るものが表の問題から始め, 書き戻して学習のプロジ
   await expect(page.getByRole('heading', { name: '合成の表の問題' })).toBeVisible()
   await page.getByRole('tab', { name: '前処理と書き出し' }).click()
   const notes = page.getByRole('region', { name: '始めたときのお知らせ' })
-  await expect(notes.getByText(/drop_columns で落とし/)).toBeVisible({ timeout: 20_000 })
+  await expect(notes.getByText(/drop_columns で削除/)).toBeVisible({ timeout: 20_000 })
   await expect(page.getByText('問題との食い違いはありません.')).toBeVisible()
 
   // 書き戻してから, 骨組みの読む場所 (outputs/dataset) へ書き出す
@@ -1002,7 +1002,7 @@ test('ランキングの問題から始め, 反応の表の偏りを見て学習
   await expect(page.getByRole('tab', { name: '前処理と書き出し' })).toHaveCount(0)
 
   // 概要に除いた行の気付き, 読んだ列, 日時の時刻の範囲が出る
-  await expect(page.getByText('利用者, 品物か時刻の欠けた 2 行を除きました')).toBeVisible({
+  await expect(page.getByText('利用者, アイテムか時刻の欠損した 2 行を除きました')).toBeVisible({
     timeout: 20_000,
   })
   await expect(
@@ -1140,8 +1140,8 @@ test('クラスタリングの問題から始め, 答えの列で群を作って
   await page.getByLabel('グループの数', { exact: true }).fill('4')
   await expect(page.getByText(/問題の答えと違います/)).toBeVisible()
   const changes = page.getByRole('region', { name: '書き戻すと変わる点' })
-  await expect(changes).toContainText('群の数を 4 に書き戻した', { timeout: 20_000 })
-  await expect(changes).toContainText('骨組みを書き出し直してください')
+  await expect(changes).toContainText('グループの数を 4 に書き戻した', { timeout: 20_000 })
+  await expect(changes).toContainText('雛形を書き出し直してください')
   await page.getByRole('button', { name: '問題に書き戻す' }).click()
   await expect(page.getByText('問題に書き戻しました.')).toBeVisible({ timeout: 20_000 })
   await expect(page.getByText(/問題の答えと違います/)).toHaveCount(0)

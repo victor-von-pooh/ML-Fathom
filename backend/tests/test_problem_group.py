@@ -1159,7 +1159,7 @@ def test_group_write_back_same_read(
         f"{url}/group_problem/check", json={"group": {"k": 5}}
     ).json()
     assert checked["version"] == hashlib.sha256(before).hexdigest()
-    assert checked["changes"][0] == "群の数を 5 に書き戻した"
+    assert checked["changes"][0] == "グループの数を 5 に書き戻した"
 
     # 書き戻しは, 読んだ後の外の保存を上書きしない
     file.write_bytes(before)

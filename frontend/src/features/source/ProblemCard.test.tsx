@@ -48,7 +48,7 @@ function renderCard(notes?: string[]) {
 
 test('始めたときの知らせを並べ, 食い違いが無ければ書き戻せる', async () => {
   const call = vi.spyOn(api, 'checkProblem').mockResolvedValue(CHECKED)
-  renderCard(['書き出した列を全て作ります. ID のような列は drop_columns で落としてください'])
+  renderCard(['書き出した列を全て作ります. ID のような列は drop_columns で削除してください'])
   const notes = screen.getByRole('region', { name: '始めたときのお知らせ' })
   expect(within(notes).getByText(/ID のような列は drop_columns/)).toBeTruthy()
   expect(await screen.findByText('問題との食い違いはありません.')).toBeTruthy()
