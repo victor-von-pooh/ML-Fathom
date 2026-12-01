@@ -532,13 +532,13 @@ def check_step_limits(item_steps: Any) -> None:
     """
     # 項目ごとの手順の数の引数 (版 1 のレシピの並びは 1 つの項目として)
     if isinstance(item_steps, list):
-        item_steps = {"中身の": item_steps}
+        item_steps = {"1 件ごとの前処理の": item_steps}
     if not isinstance(item_steps, dict):
         return
     for entry, steps in item_steps.items():
         if not isinstance(steps, list):
             continue
-        label = entry if entry == "中身の" else f"{entry} の"
+        label = entry if entry == "1 件ごとの前処理の" else f"{entry} の"
         for number, spec in enumerate(steps, 1):
             if not isinstance(spec, dict):
                 continue
