@@ -22,4 +22,6 @@ test('中身の 1 行は列を先に, 他の引数を括弧に入れ, 当ては�
   )
   expect(stepSummary({ op: 'resize', width: 20, height: 16 })).toBe('width 20, height 16')
   expect(stepSummary({ op: 'normalize' })).toBe('')
+  expect(stepSummary({ op: 'drop_missing' })).toBe('全ての列')
+  expect(stepSummary({ op: 'drop_duplicates', columns: ['id'] })).toBe('id')
 })

@@ -4,6 +4,7 @@ import { useState } from 'react'
 import type { PairStepInfo } from '../../api/types'
 import { Button } from '../../components/common'
 import type { StepDraft } from '../../lib/entrySteps'
+import { stepName } from '../../lib/stepNames'
 
 /**
  * 1 つの項目にかける中身の手順の欄. 選べる手順は ML-EDA の登録簿を項目の種類で絞ったもの.
@@ -45,7 +46,12 @@ export function EntryStepsField({
                 <span className="tabular-nums rounded-full bg-surface-2 px-2 text-xs">
                   {index + 1}
                 </span>
-                <code className="text-sm font-semibold">{draft.op}</code>
+                <span
+                  className="text-sm font-semibold"
+                  title={info?.description ? `${draft.op}: ${info.description}` : draft.op}
+                >
+                  {stepName(draft.op)}
+                </span>
                 <span className="min-w-0 flex-1 truncate text-xs text-ink-3">
                   {info?.description}
                 </span>
@@ -94,7 +100,7 @@ export function EntryStepsField({
           <option value="">足す手順を選ぶ…</option>
           {infos.map((item) => (
             <option key={item.op} value={item.op}>
-              {item.op} — {item.description}
+              {stepName(item.op)} — {item.description}
             </option>
           ))}
         </select>

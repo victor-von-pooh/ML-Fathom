@@ -43,6 +43,9 @@ export function stepName(op: string): string {
   return Object.hasOwn(STEP_NAMES, op) ? STEP_NAMES[op]! : op
 }
 
+/** 列を省くと全ての列を見る手順 */
+const ROW_DROPS = new Set(['drop_missing', 'drop_duplicates'])
+
 /** 引数の値を 1 行の文字にする */
 function valueText(value: unknown): string {
   if (Array.isArray(value)) return value.map(valueText).join(', ')
@@ -59,7 +62,15 @@ function valueText(value: unknown): string {
 export function stepSummary(step: RecipeStep): string {
   const { op: _op, state: _state, columns, column, ...rest } = step as Record<string, unknown>
   const target = columns ?? column
-  const head = target === undefined ? '' : target === 'auto' ? '型から選んだ列' : valueText(target)
+  const head =
+    target === undefined
+      ? // 列を省いた行の削除は全ての列を見る
+        ROW_DROPS.has(step.op)
+        ? '全ての列'
+        : ''
+      : target === 'auto'
+        ? '型から選んだ列'
+        : valueText(target)
   const others = Object.entries(rest)
     .filter(([, value]) => value !== undefined && value !== null)
     .map(([name, value]) => `${name} ${valueText(value)}`)

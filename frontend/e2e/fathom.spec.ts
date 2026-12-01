@@ -665,13 +665,13 @@ test('大きさの混ざった画像を 1 件ごとの前処理でそろえて�
   await form.getByLabel('データセットの名前').fill('resized')
   await form.getByLabel('同じ名前があれば上書きする').check()
 
-  // 画像に選べる手順は resize, grayscale, rgb だけで, 領域の欄は無い
+  // 画像に選べる手順は resize, grayscale, rgb だけ (日本語の名前で出る) で, 領域の欄は無い
   const adding = form.getByLabel('画像に追加する 1 件ごとの前処理')
   await expect(adding.locator('option')).toHaveText([
     '足す手順を選ぶ…',
-    /^resize — /,
-    /^grayscale — /,
-    /^rgb — /,
+    /^画像のリサイズ — /,
+    /^グレースケール化 — /,
+    /^RGB への変換 — /,
   ])
   await expect(form.getByLabel('領域に追加する 1 件ごとの前処理')).toHaveCount(0)
 
@@ -680,7 +680,9 @@ test('大きさの混ざった画像を 1 件ごとの前処理でそろえて�
   await form.getByRole('button', { name: '画像に手順を足す' }).click()
   const button = page.getByRole('button', { name: 'ファイルの組を書き出す' })
   await expect(button).toBeDisabled()
-  await expect(form.getByText('画像の手順 1 (resize) の width を入れてください')).toBeVisible()
+  await expect(
+    form.getByText('画像の手順 1 (画像のリサイズ) の width を入れてください'),
+  ).toBeVisible()
   await form.getByLabel('画像の手順 1 の width').fill('20')
   await form.getByLabel('画像の手順 1 の height').fill('16')
   await button.click()
@@ -722,7 +724,7 @@ test('撮影と点群の組を 1 件ごとの前処理でそろえ, グループ
   await form.getByLabel('撮影の手順 1 の width').fill('4097')
   await form.getByLabel('撮影の手順 1 の height').fill('24')
   await expect(
-    form.getByText('撮影の手順 1 (resize) の width は 4096 以下にしてください'),
+    form.getByText('撮影の手順 1 (画像のリサイズ) の width は 4096 以下にしてください'),
   ).toBeVisible()
   await form.getByLabel('撮影の手順 1 の width').fill('32')
   await form.getByLabel('点群に追加する 1 件ごとの前処理').selectOption('sample_points')
@@ -823,7 +825,7 @@ test('領域の問題から始め, 下書きのまま学習のプロジェクト
   await expect(
     page
       .getByRole('list', { name: '画像の 1 件ごとの前処理' })
-      .getByText('grayscale', { exact: true }),
+      .getByText('グレースケール化', { exact: true }),
   ).toBeVisible()
   await page
     .getByRole('navigation', { name: '移動' })
