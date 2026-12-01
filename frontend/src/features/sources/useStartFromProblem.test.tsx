@@ -46,7 +46,8 @@ test('始められたら onProgressChange を呼び, 失敗したら呼ばない
   act(() => result.current.mutate('/work/problem/problem.yaml'))
   await waitFor(() => expect(onProgressChange).toHaveBeenCalledTimes(1))
   expect(start).toHaveBeenCalledTimes(2)
-  expect(onAdded).toHaveBeenCalledWith(started.source, null)
+  // 開くタブが無ければ, 進捗の次にすることが指す前処理と書き出しのタブを開く
+  expect(onAdded).toHaveBeenCalledWith(started.source, 'recipe')
 })
 
 test('データの画面へ移るまで (onAdded が解けるまで) isPending のままにする', async () => {

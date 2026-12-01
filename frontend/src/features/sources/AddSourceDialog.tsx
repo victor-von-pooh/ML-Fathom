@@ -98,7 +98,7 @@ export function AddSourceDialog({
    * 登録したデータと, 開くタブ (まとめるの問題の設定から始めた群分けなど). 返す Promise が
    * 解けるまで登録のボタンを読み込み中のままにする
    */
-  onAdded: (source: Source, tab?: ProblemStarted['tab']) => Promise<void>
+  onAdded: (source: Source, tab?: ProblemStarted['tab'] | 'recipe') => Promise<void>
   mode?: 'data' | 'problem'
 }) {
   const api = useApi()

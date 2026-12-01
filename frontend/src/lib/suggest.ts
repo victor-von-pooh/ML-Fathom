@@ -288,3 +288,26 @@ function typical(
   const top = Number(column.top?.[0]?.value)
   return Number.isFinite(top) ? top : fallback
 }
+
+/**
+ * 今の手順を, 列の型から作った手順に置き換えても失うものが無いか
+ *
+ * 今の手順が列を削除する手順だけで, 削除する列が全て作った手順でも削除されるときに限る
+ * (問題から始めたときの雛形の, 予測の時点で分からない列などの削除を失わないため)
+ *
+ * @param current - 今の手順
+ * @param made - 列の型から作った手順
+ */
+export function replacesSafely(current: RecipeStep[], made: RecipeStep[]): boolean {
+  const dropped = new Set(
+    made.flatMap((step) =>
+      step.op === 'drop_columns' && Array.isArray(step.columns) ? (step.columns as string[]) : [],
+    ),
+  )
+  return current.every(
+    (step) =>
+      step.op === 'drop_columns' &&
+      Array.isArray(step.columns) &&
+      (step.columns as string[]).every((name) => dropped.has(name)),
+  )
+}

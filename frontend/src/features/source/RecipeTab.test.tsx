@@ -15,7 +15,7 @@ import type {
 import type { StageValue } from '../../lib/stage'
 import { Shell } from '../../test/stage'
 import { clearDraft } from '../../lib/drafts'
-import { autoRecipe } from '../../lib/suggest'
+import { autoRecipe, replacesSafely } from '../../lib/suggest'
 import { RecipeTab } from './RecipeTab'
 
 beforeEach(() => {
@@ -520,4 +520,82 @@ test('レシピを保存したときと, 名前を付けて書き出したとき
   await waitFor(() => expect(onProgressChange).toHaveBeenCalledTimes(1))
   fireEvent.click(screen.getByRole('button', { name: '学習用に書き出す' }))
   await waitFor(() => expect(onProgressChange).toHaveBeenCalledTimes(2))
+})
+
+/** 次にすることが, このデータの「学習できる形にする手順を作る」の進捗 */
+function trainableProgress(label = '学習できる形にする手順を作る') {
+  return vi.spyOn(api, 'progress').mockResolvedValue({
+    state: 'none',
+    summary: 'まだ書き出していません',
+    back: null,
+    next: {
+      label,
+      detail: 'plan が数値でないので, 学習できる形にして保存します',
+      path: '/sources/s1?tab=recipe',
+    },
+  })
+}
+
+test('ML-Studio で開き, 次にすることが学習できる形にする手順なら, 確かめずに一度だけ作って保存する', async () => {
+  vi.spyOn(api, 'groupProblem').mockResolvedValue(linked(null))
+  trainableProgress()
+  const saved = vi
+    .spyOn(api, 'saveRecipe')
+    .mockImplementation((_, recipe) => Promise.resolve(recipe))
+  const confirm = vi.spyOn(window, 'confirm')
+  const onProgressChange = vi.fn()
+  renderTab(
+    { project: 'p1', onProgressChange },
+    PLACE,
+    '/work/problem/problem.yaml',
+    'table',
+    RECIPE,
+    previewWith(['plan']),
+  )
+  expect(await screen.findByText(/学習できる形にする手順を作って保存しました/)).toBeInTheDocument()
+  const made = autoRecipe(PROFILE.columns, null, [], {}, null, null, null, 'none')
+  expect(saved).toHaveBeenCalledTimes(1)
+  expect(saved).toHaveBeenCalledWith('s1', { ...RECIPE, steps: made })
+  expect(confirm).not.toHaveBeenCalled()
+  await waitFor(() => expect(onProgressChange).toHaveBeenCalledTimes(1))
+})
+
+test('置き換えると失う手順があるときと, 次にすることが別のときは自動で作らない', async () => {
+  vi.spyOn(api, 'groupProblem').mockResolvedValue(linked(null))
+  trainableProgress()
+  const saved = vi.spyOn(api, 'saveRecipe').mockResolvedValue(RECIPE)
+  // 列の型から作った手順は visits を削除しないので, 雛形の削除を失う
+  const steps = [{ op: 'drop_columns', columns: ['visits'] }]
+  renderTab(
+    { project: 'p1' },
+    PLACE,
+    '/work/problem/problem.yaml',
+    'table',
+    { ...RECIPE, steps },
+    previewWith(['plan']),
+  )
+  await screen.findByRole('button', { name: '学習できる形にする手順を作る' })
+  await new Promise((resolve) => setTimeout(resolve, 50))
+  expect(saved).not.toHaveBeenCalled()
+  cleanup()
+  trainableProgress('学習のプロジェクトへ書き出す')
+  renderTab(
+    { project: 'p1' },
+    PLACE,
+    '/work/problem/problem.yaml',
+    'table',
+    RECIPE,
+    previewWith(['plan']),
+  )
+  await screen.findByRole('button', { name: '学習できる形にする手順を作る' })
+  await new Promise((resolve) => setTimeout(resolve, 50))
+  expect(saved).not.toHaveBeenCalled()
+})
+
+test('置き換えて失うものが無いのは, 今の手順が作った手順でも削除する列の削除だけのとき', () => {
+  const made = [{ op: 'drop_columns', columns: ['id', 'note'] }, { op: 'standardize' }]
+  expect(replacesSafely([], made)).toBe(true)
+  expect(replacesSafely([{ op: 'drop_columns', columns: ['id'] }], made)).toBe(true)
+  expect(replacesSafely([{ op: 'drop_columns', columns: ['customers'] }], made)).toBe(false)
+  expect(replacesSafely([{ op: 'one_hot', columns: ['plan'] }], made)).toBe(false)
 })
