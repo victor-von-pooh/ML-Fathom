@@ -45,7 +45,7 @@ export function ModelHintsView({
       '出力の幅',
       String(hints.outputs),
       anomaly
-        ? '最後の nn.Linear の out_features (自己エンコード器のモデルが入力を作り直す値の数. 学習に使う列の数と同じ)'
+        ? '最後の nn.Linear の out_features (オートエンコーダーのモデルが入力を作り直す値の数. 学習に使う列の数と同じ)'
         : uplift
           ? '最後の nn.Linear の out_features (処置したときの予測と, しないときの予測で, それぞれ 1 つの値を出す)'
           : price

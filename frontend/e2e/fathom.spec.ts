@@ -233,7 +233,7 @@ test('正解の無い行を unlabeled の分割に残し, 保存して読み直�
   await page.getByRole('combobox', { name: '目的変数' }).selectOption('status')
   await expect(unlabeled).toHaveValue('drop')
   await expect(unlabeled).toBeEnabled()
-  await expect(page.getByText(/目的変数の欠損した行: 40 行/)).toBeVisible()
+  await expect(page.getByText(/目的変数の無い行: 40 行/)).toBeVisible()
   await expect(page.getByText(/分割: train 48 行, valid 12 行$/)).toBeVisible({
     timeout: 20_000,
   })
@@ -280,7 +280,7 @@ test('正解の無い行を unlabeled の分割に残し, 保存して読み直�
   await expect(page.getByText(/unlabeled:/)).toHaveCount(0)
 })
 
-test('目的変数の欠損した行が無いデータでは, 正解の無い行を残す欄を選べない', async ({ page }) => {
+test('目的変数の無い行が無いデータでは, 正解の無い行を残す欄を選べない', async ({ page }) => {
   // 他のテストに頼らないように, 別の名前で登録して目的の列を決める
   const created = await page.request.post('/api/sources', {
     data: { path: TABLE, name: 'people-labeled' },

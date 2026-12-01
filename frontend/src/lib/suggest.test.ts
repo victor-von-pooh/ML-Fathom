@@ -258,7 +258,7 @@ test('系列が多ければ, 系列を分ける列は番号付けにする', () 
   expect(steps.find((step) => step.op === 'lag')).toMatchObject({ by: ['item'] })
 })
 
-test('異常の検知では, 目的変数の欠損した行を削除する手順を作らない', () => {
+test('異常の検知では, 目的変数の無い行を削除する手順を作らない', () => {
   const missing = { ...columns, label: column('boolean', { missing: 90, missing_ratio: 0.9 }) }
   const found: Finding[] = [
     { severity: 'warning', code: 'target_missing', message: '', columns: ['label'] },

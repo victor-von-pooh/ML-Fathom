@@ -330,7 +330,7 @@ test('書き出す前と nextStage が null のときは次の段階へのボタ
   fireEvent.click(await screen.findByRole('button', { name: '学習のプロジェクトへ書き出す' }))
   expect(await screen.findByRole('status')).toBeInTheDocument()
   // 文は残し, ボタンだけを出さない
-  expect(screen.getByText('次にすること: 後続の段階はありません.')).toBeInTheDocument()
+  expect(screen.getByText('次にすること: 必要な後続の段階はありません.')).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: /の段階へ/ })).not.toBeInTheDocument()
 })
 

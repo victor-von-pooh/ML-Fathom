@@ -952,13 +952,13 @@ export function RecipeTab({
                 </select>
                 <p id="split-unlabeled-help" className="col-span-2 text-xs text-ink-3">
                   {profile.columns[target] &&
-                    `目的変数の欠損した行: ${formatNumber(profile.columns[target].missing)} 行${
+                    `目的変数の無い行: ${formatNumber(profile.columns[target].missing)} 行${
                       profile.overview.sampled ? ' (間引いて分析した行で)' : ''
                     }. `}
                   {demanded
                     ? '予測期間の合計の分からない発注を決める日の行 (記録の終わりの近くの日と, 予測期間に欠損日のある日) を, 削除するか unlabeled の分割に残すかを選びます. 残した行は学習・評価に使わず, 推論と同じ前処理をかけて取っておきます (記録の最後の日の近くは推論の段階で発注の数を決める行と同じ形です).'
                     : uplift || priced
-                      ? `${uplift ? '結果' : '販売数'}の欠損した行を, 削除するか unlabeled の分割に残すかを選びます. 残した行は学習・評価に使わず, 推論と同じ前処理をかけて取っておきます.`
+                      ? `${uplift ? '結果' : '販売数'}の欠損のある行を, 削除するか unlabeled の分割に残すかを選びます. 残した行は学習・評価に使わず, 推論と同じ前処理をかけて取っておきます.`
                       : anomaly
                         ? '「正常と見なす」は正解の列が空の行を正常 (正解 0) として扱い, 正常の行と同じく学習用, 検証用, テスト用に分けます. 異常の行にだけ 1 を入れた表で選びます. 空の行を学習に使わずに別に取っておく場合は「unlabeled の分割に残す」を選びます.'
                         : '半教師あり学習や異常の検知のように, 正解の無い行も学習に使う場合は残します. train, valid, test の中身は変わらず, 残した行には学習用で当てはめた前処理をかけます.'}

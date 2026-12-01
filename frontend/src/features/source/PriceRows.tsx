@@ -23,7 +23,7 @@ export function PriceRows({ summary }: { summary: PriceSplits }) {
         {!summary.cost && ' (利益は売上で数えます)'}. 商品の id の列:{' '}
         <span className="font-mono">{summary.product ?? '-'}</span>
         {!summary.product && ' (行ごとに値段を選びます)'}. 行の id の列:{' '}
-        <span className="font-mono">{summary.id}</span>. 販売数の欠損した行:{' '}
+        <span className="font-mono">{summary.id}</span>. 販売数の無い行:{' '}
         {UNLABELED_TEXT[summary.unlabeled] ?? summary.unlabeled}. 値段は手順をかける前の元の値段です
         (unlabeled の分割は販売数の平均を出しません).
       </p>
