@@ -599,3 +599,37 @@ test('置き換えて失うものが無いのは, 今の手順が作った手順
   expect(replacesSafely([{ op: 'drop_columns', columns: ['customers'] }], made)).toBe(false)
   expect(replacesSafely([{ op: 'one_hot', columns: ['plan'] }], made)).toBe(false)
 })
+
+test('自動で作った手順の保存が失敗したら, 理由を出し, 保存したとは出さない', async () => {
+  vi.spyOn(api, 'groupProblem').mockResolvedValue(linked(null))
+  trainableProgress()
+  const saved = vi.spyOn(api, 'saveRecipe').mockRejectedValue(new ApiError(500, '書けません'))
+  renderTab(
+    { project: 'p1' },
+    PLACE,
+    '/work/problem/problem.yaml',
+    'table',
+    RECIPE,
+    previewWith(['plan']),
+  )
+  expect(await screen.findByText(/書けません/)).toBeInTheDocument()
+  expect(saved).toHaveBeenCalledTimes(1)
+  expect(screen.queryByText(/学習できる形にする手順を作って保存しました/)).toBeNull()
+})
+
+test('自動で作った手順を保存している間は, 保存したとは出さない', async () => {
+  vi.spyOn(api, 'groupProblem').mockResolvedValue(linked(null))
+  trainableProgress()
+  const saved = vi.spyOn(api, 'saveRecipe').mockReturnValue(new Promise(() => undefined))
+  renderTab(
+    { project: 'p1' },
+    PLACE,
+    '/work/problem/problem.yaml',
+    'table',
+    RECIPE,
+    previewWith(['plan']),
+  )
+  await waitFor(() => expect(saved).toHaveBeenCalledTimes(1))
+  await new Promise((resolve) => setTimeout(resolve, 50))
+  expect(screen.queryByText(/学習できる形にする手順を作って保存しました/)).toBeNull()
+})

@@ -329,8 +329,9 @@ const autoTrainable = new WeakMap<QueryClient, Set<string>>()
 /**
  * ML-Studio で開いたときに, 学習できる形にする手順を一度だけ自動で作って保存する部品
  *
- * ready が真になったら run を呼ぶ. run は作って保存したら真を返す (置き換えると失うものが
- * あれば作らずに偽を返し, 利用者がボタンで作る). 作ったら確かめてほしいことを出す
+ * ready が真になったら run を呼ぶ. run は作って保存を始め, 保存できたら渡した onSaved を呼ぶ
+ * (置き換えると失うものがあれば作らず, 利用者がボタンで作る). 保存できたら確かめてほしいことを
+ * 出す (保存の途中と失敗したときは出さない)
  */
 function AutoTrainable({
   sourceId,
@@ -339,7 +340,7 @@ function AutoTrainable({
 }: {
   sourceId: string
   ready: boolean
-  run: () => boolean
+  run: (onSaved: () => void) => void
 }) {
   const queryClient = useQueryClient()
   const [made, setMade] = useState(false)
@@ -357,7 +358,7 @@ function AutoTrainable({
     }
     if (done.has(sourceId)) return
     done.add(sourceId)
-    if (latest.current()) setMade(true)
+    latest.current(() => setMade(true))
   }, [ready, sourceId, queryClient])
   if (!made) return null
   return (
@@ -740,13 +741,12 @@ export function RecipeTab({
     nextStep?.label === TRAINABLE_LABEL &&
     (nextStep.path ?? '').startsWith(`/sources/${sourceId}?`)
   // 置き換えても失うものが無いときだけ, 確かめずに作って保存する
-  const autoMake = () => {
+  const autoMake = (onSaved: () => void) => {
     const made = trainableSteps()
-    if (!replacesSafely(recipe.steps, made)) return false
+    if (!replacesSafely(recipe.steps, made)) return
     setSelected(null)
     setSteps(made)
-    save.mutate({ ...recipe, steps: made })
-    return true
+    save.mutate({ ...recipe, steps: made }, { onSuccess: onSaved })
   }
   return (
     <div className="grid gap-4 xl:grid-cols-[minmax(0,34rem)_minmax(0,1fr)]">
