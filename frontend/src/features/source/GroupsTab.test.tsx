@@ -47,7 +47,7 @@ const SUMMARY: GroupSummary = {
   stability: { method: 'seed', repeats: 5, fraction: null, ari: 0.9, ari_min: 0.75 },
   silhouette: 0.62,
   source: { path: 'customers.csv' },
-  notes: ['グループを作る列に欠けた値のある行が 1 行あります'],
+  notes: ['グループを作る列に欠損値のある行が 1 行あります'],
 }
 
 function renderTab() {
@@ -87,7 +87,7 @@ test('初めは数と種類の列を選び, 選んだ列とグループの数で
   expect(screen.getByText(/1 で全く同じ分かれ方, 0 で偶然と同じ程度/)).toBeInTheDocument()
   expect(screen.getByText(/乱数の種を変えてグループを 5 回作り直した/)).toBeInTheDocument()
   expect(screen.queryByText(/の行を引き直し/)).not.toBeInTheDocument()
-  expect(screen.getByText('グループを作る列に欠けた値のある行が 1 行あります')).toBeInTheDocument()
+  expect(screen.getByText('グループを作る列に欠損値のある行が 1 行あります')).toBeInTheDocument()
 
   // 群ごとの行と全体の行, 列の要約
   const table = screen.getByRole('table', { name: 'グループごとの行の数, 割合, 安定性と列の特徴' })

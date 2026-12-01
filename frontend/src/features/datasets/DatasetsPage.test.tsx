@@ -309,7 +309,7 @@ test('クラスタリングの表は正解なしと列の項目を出し, 正解
       splits: { train: 72, valid: 18 },
       items: 90,
       normalization: null,
-      notes: ['グループを作る列に欠けた値のある行が 5 行あります'],
+      notes: ['グループを作る列に欠損値のある行が 5 行あります'],
       model: null,
       model_error: 'クラスタリングの表は学習に使わないので, モデルの入力はありません',
     },
@@ -323,7 +323,7 @@ test('クラスタリングの表は正解なしと列の項目を出し, 正解
   expect(card.getByText('その他の値')).toBeInTheDocument()
   expect(card.queryByText('future_kind')).not.toBeInTheDocument()
   expect(card.queryByText('正解の出どころ')).not.toBeInTheDocument()
-  expect(card.getByText(/欠けた値のある行が 5 行/)).toBeInTheDocument()
+  expect(card.getByText(/欠損値のある行が 5 行/)).toBeInTheDocument()
   // モデルの入力は無く, 理由を出す
   expect(card.getByText(/^- \(クラスタリングの表は学習に使わないので/)).toBeInTheDocument()
 })
