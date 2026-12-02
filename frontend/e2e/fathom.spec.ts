@@ -1008,7 +1008,10 @@ test('ランキングの問題から始め, 反応の表の偏りを見て学習
   await expect(page.getByRole('heading', { name: '推薦の問題' })).toBeVisible()
   await expect(page.getByRole('tab', { name: '前処理と書き出し' })).toHaveCount(0)
 
+  // 他の問題と同じく, 書き出しの役目のタブが最初に開く
+  await expect(page.getByRole('tab', { name: '書き出し' })).toHaveAttribute('aria-selected', 'true')
   // 概要に除いた行の気付き, 読んだ列, 日時の時刻の範囲が出る
+  await page.getByRole('tab', { name: '概要と気付き' }).click()
   await expect(page.getByText('利用者, アイテムか時刻の欠損した 2 行を除きました')).toBeVisible({
     timeout: 20_000,
   })

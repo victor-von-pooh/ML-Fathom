@@ -30,7 +30,7 @@ export function useOpenAdded(onBeforeOpen?: () => void) {
       mounted.current = false
     }
   }, [])
-  return async (source: Source, tab?: ProblemStarted['tab'] | 'recipe') => {
+  return async (source: Source, tab?: ProblemStarted['tab'] | 'recipe' | 'export') => {
     const pressed = current.current
     // 失敗しても投げない (throwOnError を付けない invalidateQueries は失敗を握る)
     await queryClient.invalidateQueries({ queryKey: ['sources'] })
