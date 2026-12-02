@@ -137,6 +137,9 @@ test('グループを作れない理由を出す', async () => {
 })
 
 test('グループを作る列と行を見分ける列で, クラスタリングの表を分析用に書き出す', async () => {
+  vi.spyOn(api, 'info').mockResolvedValue({ home: '/Users/alice' } as Awaited<
+    ReturnType<typeof api.info>
+  >)
   const exporter = vi.spyOn(api, 'exportGroups').mockResolvedValue({
     path: '/Users/alice/datasets/customers_groups',
     info: {},

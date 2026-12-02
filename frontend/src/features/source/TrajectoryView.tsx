@@ -24,7 +24,7 @@ import {
 } from '../../components/common'
 import { Chart } from '../../lib/chart'
 import { countsOption, histogramOption } from '../../lib/charts'
-import { formatCount, formatNumber, KIND_LABELS, shortPath } from '../../lib/format'
+import { formatCount, formatNumber, KIND_LABELS } from '../../lib/format'
 import {
   binValues,
   downloadAnalysis,
@@ -34,6 +34,7 @@ import {
   SOURCE_LABELS,
 } from '../../lib/trajectory'
 import { Stat } from './ColumnsTab'
+import { useShortPath } from '../../lib/useShortPath'
 
 type TabId = 'overview' | 'elements' | 'guard' | 'episodes'
 
@@ -417,6 +418,7 @@ function EpisodesPanel({ summary }: { summary: TrajectorySummary }) {
 
 /** 記録した軌跡の分析 (ML-EDA の describe_trajectory) */
 export function TrajectoryView({ source }: { source: Source }) {
+  const short = useShortPath()
   const api = useApi()
   const [search, setSearch] = useSearchParams()
   const summary = useQuery({
@@ -439,7 +441,7 @@ export function TrajectoryView({ source }: { source: Source }) {
         title={source.name}
         subtitle={
           <span className="font-mono" title={source.path}>
-            {KIND_LABELS[source.kind] ?? source.kind} · {shortPath(source.path)}
+            {KIND_LABELS[source.kind] ?? source.kind} · {short(source.path)}
           </span>
         }
         actions={

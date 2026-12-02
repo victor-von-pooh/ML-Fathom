@@ -154,6 +154,8 @@ export interface Info {
   pair_steps: PairSteps
   kinds: string[]
   version: string
+  /** このアプリを動かしている利用者のホーム (場所を ~ から書くため) */
+  home: string
 }
 
 export interface Candidate {

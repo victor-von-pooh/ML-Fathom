@@ -19,7 +19,7 @@ import type {
 } from '../../api/types'
 import { describedBy } from '../../components/common-utils'
 import { Button, Card, ErrorBox, FieldError, Spinner } from '../../components/common'
-import { defaultDatasetName, formatNumber, TASK_LABELS, shortPath } from '../../lib/format'
+import { defaultDatasetName, formatNumber, TASK_LABELS } from '../../lib/format'
 import { findDecisions, withAutoItems } from '../../lib/decisions'
 import {
   ANOMALY_KINDS,
@@ -79,6 +79,7 @@ import { TokenizerTable } from './TokenizerTable'
 import { UpliftRows } from './UpliftRows'
 import { UpliftSummaryCard } from './UpliftSummaryCard'
 import { useUpliftSummary } from './useUpliftSummary'
+import { useShortPath } from '../../lib/useShortPath'
 
 /** 手順の引数の値を, 入力の文字にする */
 function toText(value: unknown): string {
@@ -457,6 +458,7 @@ export function RecipeTab({
    */
   stale?: boolean
 }) {
+  const short = useShortPath()
   const api = useApi()
   const media = ITEM_KINDS.includes(kind)
   const [addingItem, setAddingItem] = useState('')
@@ -1745,7 +1747,7 @@ export function RecipeTab({
               <div className="mt-3 space-y-2 text-sm">
                 <p className="text-good-text">
                   書き出しました:{' '}
-                  <span title={exporter.data.path}>{shortPath(exporter.data.path)}</span>
+                  <span title={exporter.data.path}>{short(exporter.data.path)}</span>
                 </p>
                 {exportedAnomaly && <AnomalyRows summary={exportedAnomaly} />}
                 {exportedUplift && <UpliftRows summary={exportedUplift} />}

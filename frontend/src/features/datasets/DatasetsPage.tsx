@@ -6,7 +6,7 @@ import { useApi } from '../../api/client'
 import type { ItemsDataset, TableDataset, UnreadableDataset, DatasetSummary } from '../../api/types'
 import { Card, EmptyState, ErrorBox, PageHeader, Spinner } from '../../components/common'
 import { stepText } from '../../lib/entrySteps'
-import { formatNumber, KIND_LABELS, TASK_LABELS, shortPath } from '../../lib/format'
+import { formatNumber, KIND_LABELS, TASK_LABELS } from '../../lib/format'
 import { AnomalyRows } from '../source/AnomalyRows'
 import { DemandRows } from '../source/DemandRows'
 import { PriceRows } from '../source/PriceRows'
@@ -21,6 +21,7 @@ import {
 } from '../../lib/pairs'
 import { splitLabel } from '../../lib/recipe'
 import { ModelNeeds } from './ModelNeeds'
+import { useShortPath } from '../../lib/useShortPath'
 
 /** 分割ごとの数を 1 行にする */
 function splitText(splits: Record<string, number>, unit: string): string {
@@ -31,11 +32,12 @@ function splitText(splits: Record<string, number>, unit: string): string {
 
 /** 場所と作った時刻 (どの版にも共通) */
 function Footer({ item }: { item: DatasetSummary }) {
+  const short = useShortPath()
   return (
     <>
       <dt className="text-ink-3">場所</dt>
       <dd className="truncate font-mono text-xs" title={item.path}>
-        {shortPath(item.path)}
+        {short(item.path)}
       </dd>
       <dt className="text-ink-3">作った時刻</dt>
       <dd>{item.created_at?.slice(0, 19).replace('T', ' ') ?? '-'}</dd>

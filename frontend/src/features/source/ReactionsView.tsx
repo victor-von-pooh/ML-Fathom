@@ -18,11 +18,12 @@ import {
 } from '../../components/common'
 import { Chart } from '../../lib/chart'
 import { countsOption } from '../../lib/charts'
-import { formatCount, formatNumber, formatPercent, KIND_LABELS, shortPath } from '../../lib/format'
+import { formatCount, formatNumber, formatPercent, KIND_LABELS } from '../../lib/format'
 import { binCounts, TIME_KIND_LABELS, timeText } from '../../lib/reactions'
 import { Stat } from './ColumnsTab'
 import { DataTab } from './DataTab'
 import { Notes } from './TrajectoryView'
+import { useShortPath } from '../../lib/useShortPath'
 
 type TabId = 'overview' | 'bias' | 'data' | 'export'
 
@@ -219,6 +220,7 @@ function BiasPanel({ summary }: { summary: ReactionsSummary }) {
  * 前に置いたファイルは確かめてから置き換え, ファイルでないものは置き換えない
  */
 function ExportPanel({ sourceId }: { sourceId: string }) {
+  const short = useShortPath()
   const api = useApi()
   const stage = useStage()
   const { onStageChange, nextStage, onProgressChange } = stage
@@ -297,7 +299,7 @@ function ExportPanel({ sourceId }: { sourceId: string }) {
           {done.copied
             ? '学習のプロジェクトへ書き出しました: '
             : '書き出し先は登録した反応の表そのものなので, コピーせずにそのまま使います: '}
-          <span title={done.path}>{shortPath(done.path)}</span> (雛形が反応とみなす行{' '}
+          <span title={done.path}>{short(done.path)}</span> (雛形が反応とみなす行{' '}
           {formatNumber(done.reactions)}, 除く行 {formatNumber(done.dropped)})
         </p>
       )}
@@ -319,6 +321,7 @@ function ExportPanel({ sourceId }: { sourceId: string }) {
 
 /** 並べるの反応の表の分析 (ML-EDA の describe_reactions) と, プロジェクトへの書き出し */
 export function ReactionsView({ source }: { source: Source }) {
+  const short = useShortPath()
   const api = useApi()
   const [search, setSearch] = useSearchParams()
   const result = useQuery({
@@ -341,7 +344,7 @@ export function ReactionsView({ source }: { source: Source }) {
         title={source.name}
         subtitle={
           <span className="font-mono" title={source.path}>
-            {KIND_LABELS[source.kind] ?? source.kind} · {source.loader} · {shortPath(source.path)}
+            {KIND_LABELS[source.kind] ?? source.kind} · {source.loader} · {short(source.path)}
           </span>
         }
       />

@@ -26,7 +26,7 @@ import {
   type TabItem,
 } from '../../components/common'
 import { itemStepsBody, itemStepsDrafts, stepText, type EntryDrafts } from '../../lib/entrySteps'
-import { formatNumber, shortPath } from '../../lib/format'
+import { formatNumber } from '../../lib/format'
 import {
   classesText,
   groupsText,
@@ -49,6 +49,7 @@ import {
 import { splitLabel } from '../../lib/recipe'
 import { EntryStepsField } from './EntryStepsField'
 import { ModelNeeds } from './ModelNeeds'
+import { useShortPath } from '../../lib/useShortPath'
 
 type FormId = PairForm
 
@@ -560,6 +561,7 @@ function ExportCard({
   }
   linked?: Linked
 }) {
+  const short = useShortPath()
   const stage = useStage()
   const { onStageChange, nextStage } = stage
   const result = mutation.data
@@ -662,7 +664,7 @@ function ExportCard({
         {result && (
           <>
             <p className="text-good-text">
-              書き出しました: <span title={result.path}>{shortPath(result.path)}</span>
+              書き出しました: <span title={result.path}>{short(result.path)}</span>
             </p>
             {written && (
               <>
@@ -1039,6 +1041,7 @@ function CaptureCloudsForm({ linked }: { linked?: Linked }) {
  * 問題の設定から始めた書き出し. 問題の設定を読み直し, 正解の種類の欄だけを下書きで埋めて出す
  */
 function ProblemPairsView({ path }: { path: string }) {
+  const short = useShortPath()
   const api = useApi()
   const client = useQueryClient()
   const { onProgressChange } = useStage()
@@ -1067,7 +1070,7 @@ function ProblemPairsView({ path }: { path: string }) {
     <>
       <Card name="問題" title={`問題: ${data.name ?? ''}`} className="mb-4">
         <p className="truncate font-mono text-xs text-ink-3" title={data.path}>
-          {shortPath(data.path)}
+          {short(data.path)}
         </p>
         <p className="mt-2 text-sm text-ink-2">
           問題の答えで欄を埋めました. 書き出すと, 学習のプロジェクトの書き出し先に書き出し,
