@@ -195,7 +195,7 @@ def config_dataset(project: Path) -> Path:
 
 def test_generate_table(client: TestClient, tmp_path: Path) -> None:
     """
-    作るものが表の問題の設定から, 目的の列の無いレシピで始めて書き戻し,
+    作るものが表の問題の設定から, 目的の列の無いレシピで始めて反映,
     表の生成の骨組みが読む形でプロジェクトに書き出すことを確かめる関数
 
     Parameters
@@ -237,7 +237,7 @@ def test_generate_table(client: TestClient, tmp_path: Path) -> None:
     result = checked.json()
     assert result["choices"] == [] and result["conflicts"] == []
 
-    # 目的の列を書いたレシピは誤りの食い違いで, 書き戻さない
+    # 目的の列を書いたレシピは誤りの食い違いで, 反映しない
     wrong = {**recipe, "target": "city", "task": "classification"}
     conflicts = client.post(
         f"{url}/problem/check", json={"recipe": wrong}
@@ -247,7 +247,7 @@ def test_generate_table(client: TestClient, tmp_path: Path) -> None:
         "recipe": wrong, "version": result["version"]
     }).status_code == 409
 
-    # 書き戻すとレシピを問題の設定の data.recipe に持ち, 受け渡せる
+    # 反映するとレシピを問題の設定の data.recipe に持ち, 受け渡せる
     written = client.post(f"{url}/problem/write", json={
         "recipe": recipe, "version": result["version"]
     })
@@ -284,7 +284,7 @@ def test_generate_table(client: TestClient, tmp_path: Path) -> None:
     for frame in dataset.frames.values():
         assert not frame[list(dataset.features)].isna().any().any()
 
-    # 書き出し先に問題の場所と答えの版が残り, この段階のレシピの書き戻しでは
+    # 書き出し先に問題の場所と答えの版が残り, この段階のレシピの反映では
     # 版は替わらない
     store = SourceStore(tmp_path / "home")
     file = path / "problem.yaml"
@@ -309,7 +309,7 @@ def test_generate_table(client: TestClient, tmp_path: Path) -> None:
 def test_generate_image(client: TestClient, tmp_path: Path) -> None:
     """
     作るものが画像の問題の設定から, 目的の列の無いレシピと中身の手順で
-    始めて書き戻し, 画像の生成の骨組みが読む形でプロジェクトに書き出す
+    始めて反映, 画像の生成の骨組みが読む形でプロジェクトに書き出す
     ことを確かめる関数
 
     Parameters
@@ -336,7 +336,7 @@ def test_generate_image(client: TestClient, tmp_path: Path) -> None:
         "/api/problems/pairs", params={"path": str(path)}
     ).status_code == 422
 
-    # 大きさをそろえる中身の手順を足して書き戻す
+    # 大きさをそろえる中身の手順を足して反映する
     url = f"/api/sources/{body['source']['id']}"
     recipe = client.get(f"{url}/recipe").json()
     assert recipe["task"] == "none" and recipe.get("target") is None

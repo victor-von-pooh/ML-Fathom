@@ -102,7 +102,7 @@ test('load_items の使い方の例は, ある分割と正規化だけを書く'
   expect(stepped).toContain('transform_entry(dataset, 項目の名前, 中身)')
 })
 
-test('書き戻した辞書を欄の文に戻し, 読み直すと同じになる', () => {
+test('反映した辞書を欄の文に戻し, 読み直すと同じになる', () => {
   const groups = { a: 'site_1', b: 'site_2' }
   expect(groupsText(groups)).toBe('a,site_1\nb,site_2')
   expect(parseGroups(groupsText(groups)).value).toEqual(groups)

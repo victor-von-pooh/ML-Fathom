@@ -201,7 +201,7 @@ def test_start_from_problem(client: TestClient, tmp_path: Path) -> None:
 
 def test_check_and_write(client: TestClient, tmp_path: Path) -> None:
     """
-    食い違いを試しに書き戻して出し, 選んだ答えとともに書き戻すことを
+    食い違いを試しに反映して出し, 選んだ答えとともに反映することを
     確かめる関数
 
     Parameters
@@ -235,7 +235,7 @@ def test_check_and_write(client: TestClient, tmp_path: Path) -> None:
     )
     assert ml_quest.load_problem(path)["data"].get("recipe") is None
 
-    # 選ばずに書き戻すと誤り. 落とすと選ぶと, 両方のレシピに入る
+    # 選ばずに反映すると誤り. 落とすと選ぶと, 両方のレシピに入る
     assert client.post(
         f"{url}/write", json={"recipe": recipe, "version": current(path)}
     ).status_code == 409
@@ -263,7 +263,7 @@ def test_check_and_write(client: TestClient, tmp_path: Path) -> None:
 
 def test_forbidden_and_unlinked(client: TestClient, tmp_path: Path) -> None:
     """
-    使ってはいけない列を使うレシピは書き戻せず, 問題の設定から始めて
+    使ってはいけない列を使うレシピは反映できず, 問題の設定から始めて
     いないデータと消えた問題の設定は理由を返すことを確かめる関数
 
     Parameters
@@ -349,7 +349,7 @@ def test_review_cases(client: TestClient, tmp_path: Path) -> None:
     })
     assert preview.status_code == 200
 
-    # 確かめた後に変わった問題の設定には書き戻さない
+    # 確かめた後に変わった問題の設定には反映しない
     stale = client.post(f"{url}/write", json={
         "recipe": recipe, "choices": {"customers": "drop"},
         "version": checked["version"],
@@ -379,7 +379,7 @@ def test_review_cases(client: TestClient, tmp_path: Path) -> None:
 
 def test_version1_file(client: TestClient, tmp_path: Path) -> None:
     """
-    版 1 の問題の設定から始め, 書き戻すと版 2 で保存することを確かめる
+    版 1 の問題の設定から始め, 反映すると版 2 で保存することを確かめる
     関数
 
     Parameters
@@ -406,7 +406,7 @@ def test_version1_file(client: TestClient, tmp_path: Path) -> None:
     recipe = client.get(f"/api/sources/{source['id']}/recipe").json()
     assert recipe["split"]["method"] == "time"
 
-    # 食い違いの場所は版 2 の名前. 書き戻すと版 2 のファイルになる
+    # 食い違いの場所は版 2 の名前. 反映すると版 2 のファイルになる
     url = f"/api/sources/{source['id']}/problem"
     changed = without_drop(recipe)
     checked = client.post(f"{url}/check", json={"recipe": changed}).json()
@@ -428,7 +428,7 @@ def test_not_column_role(client: TestClient, tmp_path: Path) -> None:
     """
     列の予測, ファイルの組, 画像か表の生成のどれでもない受け持ちの問題の
     設定は, 始めるのと
-    書き戻しで理由を返すことを確かめる関数
+    反映で理由を返すことを確かめる関数
 
     Parameters
     ----------
@@ -455,7 +455,7 @@ def test_not_column_role(client: TestClient, tmp_path: Path) -> None:
     )
     ml_quest.save_problem(problem, path)
 
-    # 始めるのも, 確かめと書き戻しも 422 で, 受け持ちと正解の種類を出す
+    # 始めるのも, 確かめと反映も 422 で, 受け持ちと正解の種類を出す
     response = client.post("/api/problems/start", json={"path": str(path)})
     assert response.status_code == 422
     detail = response.json()["detail"]
@@ -970,7 +970,7 @@ def test_export_project_while_writing(
 
 def test_write_keeps_project(client: TestClient, tmp_path: Path) -> None:
     """
-    問題の設定に書き戻しても, プロジェクトの記録が残ることを確かめる関数
+    問題の設定に反映しても, プロジェクトの記録が残ることを確かめる関数
 
     Parameters
     ----------
@@ -983,7 +983,7 @@ def test_write_keeps_project(client: TestClient, tmp_path: Path) -> None:
     ----------
     None
     """
-    # 記録を足してから始め, そのまま書き戻す
+    # 記録を足してから始め, そのまま反映する
     path = write_problem(tmp_path)
     with_project(path, tmp_path / "proj", tmp_path / "proj" / "data")
     source = client.post(
@@ -1004,7 +1004,7 @@ def test_answer_version_follows_choices(
     client: TestClient, tmp_path: Path
 ) -> None:
     """
-    選ぶ問いの答え (分かる列に移す) で答えが変わる書き戻しの後に, 書き出し先
+    選ぶ問いの答え (分かる列に移す) で答えが変わる反映の後に, 書き出し先
     の答えの版を残し直すことを確かめる関数
 
     Parameters
@@ -1018,7 +1018,7 @@ def test_answer_version_follows_choices(
     ----------
     None
     """
-    # 落とすと選んで書き戻し, 書き出して版を残す
+    # 落とすと選んで反映, 書き出して版を残す
     path = write_problem(tmp_path)
     project = tmp_path / "proj"
     project.mkdir()
@@ -1086,7 +1086,7 @@ def test_answer_records(
     other = tmp_path / "other" / "problem.yaml"
     mine = tmp_path / "mine" / "problem.yaml"
 
-    # 別の問題の記録のある書き出し先は, 書き戻しでは残し直さない
+    # 別の問題の記録のある書き出し先は, 反映では残し直さない
     store.write_answer(key, str(other), "a" * 64)
     problems.remember_answers(store, problem, mine, only_existing=True)
     assert store.get_answer(key) == {

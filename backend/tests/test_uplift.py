@@ -575,7 +575,7 @@ def test_quest_uplift(
     client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """
-    ML-Quest の効果の見積もりの問題の設定から始め, 書き戻して, 約束の
+    ML-Quest の効果の見積もりの問題の設定から始め, 反映して, 約束の
     とおりのデータセットをプロジェクトへ書き出すことを確かめる関数
 
     Parameters
@@ -609,7 +609,7 @@ def test_quest_uplift(
     assert recipe["outcome"] == "binary" and recipe["id"] == "customer_id"
     assert recipe["split"]["method"] == passed["data"]["split"]
 
-    # 食い違いの誤りが無く書き戻せ, 分割を変えると誤り
+    # 食い違いの誤りが無く反映でき, 分割を変えると誤り
     result = client.post(f"{url}/problem/check", json={
         "recipe": recipe
     }).json()

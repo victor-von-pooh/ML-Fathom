@@ -62,7 +62,7 @@ export function DecisionsCard({
       tone="warning"
     >
       <p className="mb-3 text-xs text-ink-3">
-        自動では決めきれないことです. 選ぶとそのまま反映します.
+        自動では決めきれないことです. 選ぶとそのまま読み方, 目的変数, レシピに入ります.
       </p>
       <ul className="space-y-3">
         {decisions.map((decision) => (

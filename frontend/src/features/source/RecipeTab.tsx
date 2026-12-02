@@ -813,7 +813,7 @@ export function RecipeTab({
               latest={recipe}
               paused={waiting}
               onWritten={() => {
-                // 書き戻したレシピはここにも保存したので, 編集中の印を外す
+                // 反映したレシピはここにも保存したので, 編集中の印を外す
                 setSelected(null)
                 setDraft(null)
                 save.reset()

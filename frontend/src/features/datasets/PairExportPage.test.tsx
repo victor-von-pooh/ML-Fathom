@@ -138,7 +138,7 @@ test('問題から始めた書き出しは印なしで始め, 印を書き出し
   expect(links).not.toBeChecked()
   fireEvent.click(links)
   fireEvent.click(screen.getByRole('button', { name: '学習のプロジェクトへ書き出す' }))
-  expect(await screen.findByText('問題に書き戻しました.')).toBeInTheDocument()
+  expect(await screen.findByText('問題の設定に反映しました.')).toBeInTheDocument()
   const body = exporter.mock.calls[0]![0]
   expect(body.follow_links).toBe(true)
   expect(body.export.options).not.toHaveProperty('follow_links')

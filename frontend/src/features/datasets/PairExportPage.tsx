@@ -72,7 +72,7 @@ interface CommonFields {
   method: '' | 'random' | 'group' | 'none'
   /** 正解の無い件を除くか, unlabeled の分割に書くか (ML-EDA の split.unlabeled) */
   unlabeled: 'drop' | 'keep'
-  /** 外を指すリンクの先も写すか (ML-EDA の follow_links. 問題の設定には書き戻さない) */
+  /** 外を指すリンクの先も写すか (ML-EDA の follow_links. 問題の設定には反映さない) */
   followLinks: boolean
   valid: string
   test: string
@@ -100,11 +100,11 @@ const INITIAL: CommonFields = {
 
 /**
  * 問題の設定から始めた場合の, 書き出しの設定の下書きと書き出し先.
- * 名前の代わりにプロジェクトの書き出し先へ書き出し, 設定を問題の設定に書き戻す
+ * 名前の代わりにプロジェクトの書き出し先へ書き出し, 設定を問題の設定に反映する
  */
 interface Linked {
   pairs: ProblemPairs
-  /** 書き出すときに送り返す中身の印 (書き戻すたびに変わる) */
+  /** 書き出すときに送り返す中身の印 (反映するたびに変わる) */
   version: string
   /** 書き出し先の様子を読み直している間 (古い読みの古さの文を出さない) */
   fetching: boolean
@@ -128,7 +128,7 @@ function linkedFields(settings: PairSettings): CommonFields {
   }
 }
 
-/** 共通の欄の要求と書き出しごとの値を, 問題の設定に書き戻す設定にする */
+/** 共通の欄の要求と書き出しごとの値を, 問題の設定に反映する設定にする */
 function linkedSettings(
   name: PairSettings['function'],
   body: PairExportBase,
@@ -405,7 +405,7 @@ const ENTRY_LABELS: Record<keyof PairSteps, Record<string, string>> = {
 }
 
 /**
- * 組み立て中の手順の初め. 問題の設定から始めた場合は書き戻した手順 (下書きの
+ * 組み立て中の手順の初め. 問題の設定から始めた場合は反映した手順 (下書きの
  * options.item_steps), 手で始めた場合はブラウザに残した手順, 無ければ項目ごとに空
  */
 function initialDrafts(
@@ -668,7 +668,7 @@ function ExportCard({
             </p>
             {written && (
               <>
-                <p className="text-good-text">問題に書き戻しました.</p>
+                <p className="text-good-text">問題の設定に反映しました.</p>
                 <ul className="list-disc pl-5 text-xs">
                   {written.changes.map((change) => (
                     <li key={change}>{change}</li>
@@ -1074,7 +1074,7 @@ function ProblemPairsView({ path }: { path: string }) {
         </p>
         <p className="mt-2 text-sm text-ink-2">
           問題の答えで欄を埋めました. 書き出すと, 学習のプロジェクトの書き出し先に書き出し,
-          欄の値を問題に書き戻します.
+          欄の値を問題の設定に反映します.
         </p>
         {data.notes.length > 0 && (
           <ul className="mt-2 list-disc pl-5 text-xs text-warning-text">
@@ -1112,7 +1112,7 @@ export function PairExportPage() {
       <>
         <PageHeader
           title="ファイルの組を書き出す"
-          subtitle="問題から始めた書き出し. 問題の答えで埋め, 書き出した設定を問題に書き戻します"
+          subtitle="問題から始めた書き出し. 問題の答えで埋め, 書き出した設定を問題の設定に反映します"
           breadcrumb={<DatasetsCrumb />}
         />
         <ProblemPairsView key={problem} path={problem} />

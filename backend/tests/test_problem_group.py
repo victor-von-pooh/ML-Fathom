@@ -401,7 +401,7 @@ def test_group_refusals(client: TestClient, tmp_path: Path) -> None:
     ----------
     None
     """
-    # レシピを持たないので, 確かめ, 書き戻し, レシピの書き出しは 422
+    # レシピを持たないので, 確かめ, 反映, レシピの書き出しは 422
     path, project = saved_problem(tmp_path, group_problem())
     source = client.post(
         "/api/problems/start", json={"path": str(path)}
@@ -850,8 +850,8 @@ def test_group_export_reanswered(
 
 def test_group_write_back(client: TestClient, tmp_path: Path) -> None:
     """
-    群分けのタブの選び方を試しに書き戻して変わる点を返し, 中身の印ととも
-    に ml.parts.<n>.group に書き戻して保存することを確かめる関数
+    群分けのタブの選び方を試しに反映して変わる点を返し, 中身の印ととも
+    に ml.parts.<n>.group に反映して保存することを確かめる関数
 
     Parameters
     ----------
@@ -864,7 +864,7 @@ def test_group_write_back(client: TestClient, tmp_path: Path) -> None:
     ----------
     None
     """
-    # 試しの書き戻しは保存しない (プロジェクトがあるので書き出し直す案内)
+    # 試しの反映は保存しない (プロジェクトがあるので書き出し直す案内)
     path, project = saved_problem(tmp_path, group_problem())
     source = client.post(
         "/api/problems/start", json={"path": str(path)}
@@ -885,7 +885,7 @@ def test_group_write_back(client: TestClient, tmp_path: Path) -> None:
     assert "書き出し直してください" in changes[3]
     assert file.read_bytes() == before
 
-    # 書き戻すと, 答えが選び方と同じになり, 安定性の数え方は残る
+    # 反映すると, 答えが選び方と同じになり, 安定性の数え方は残る
     written = client.post(f"{url}/group_problem/write", json={
         "group": chosen, "version": result["version"],
     })
@@ -904,7 +904,7 @@ def test_group_write_back(client: TestClient, tmp_path: Path) -> None:
     assert ml_quest.active_value(problem, f"{PART}.group.k") == 4
     assert done["version"] != result["version"]
 
-    # 同じ選び方は変わる点が無く, 書いた欄だけを書き戻す
+    # 同じ選び方は変わる点が無く, 書いた欄だけを反映する
     again = client.post(f"{url}/group_problem/check", json={"group": chosen})
     assert again.json()["changes"] == []
     written = client.post(f"{url}/group_problem/write", json={
@@ -914,7 +914,7 @@ def test_group_write_back(client: TestClient, tmp_path: Path) -> None:
     assert written.json()["group"]["id"] == "customer"
     assert written.json()["group"]["k"] == 4
 
-    # 書き出し直した骨組みの config の group は書き戻した値と同じ
+    # 書き出し直した骨組みの config の group は反映した値と同じ
     ml_quest.make_project(
         ml_quest.load_problem(file), project, overwrite=True
     )
@@ -926,7 +926,7 @@ def test_group_write_back(client: TestClient, tmp_path: Path) -> None:
 def test_group_answer_version(client: TestClient, tmp_path: Path) -> None:
     """
     群分けの表を書き出すと書き出し先に問題の場所と答えの版が残り, 答えを変える
-    書き戻しの後に残し直すことと, 古い置き場でも書き出せることを確かめる関数
+    反映の後に残し直すことと, 古い置き場でも書き出せることを確かめる関数
 
     Parameters
     ----------
@@ -939,7 +939,7 @@ def test_group_answer_version(client: TestClient, tmp_path: Path) -> None:
     ----------
     None
     """
-    # 書き出す前は残っておらず, 書き戻しだけでは版を付けない
+    # 書き出す前は残っておらず, 反映だけでは版を付けない
     path, project = saved_problem(tmp_path, group_problem())
     file = path / "problem.yaml"
     source = client.post(
@@ -973,7 +973,7 @@ def test_group_answer_version(client: TestClient, tmp_path: Path) -> None:
         "problem": str(file), "answer_version": first,
     }
 
-    # 名前を変えても版は替わらず, 答えを変える書き戻しの後は残し直す
+    # 名前を変えても版は替わらず, 答えを変える反映の後は残し直す
     renamed = ml_quest.load_problem(file)
     renamed["name"] = "別の名前"
     assert ml_quest.answer_version(renamed) == first
@@ -1008,7 +1008,7 @@ def test_group_write_back_refusals(
 ) -> None:
     """
     骨組みを組めない選び方, 確かめた後の問題の設定の変更, まとめるでなく
-    なった問題の設定は, 書き戻さずに断ることを確かめる関数
+    なった問題の設定は, 反映せずに断ることを確かめる関数
 
     Parameters
     ----------
@@ -1039,7 +1039,7 @@ def test_group_write_back_refusals(
         )
         assert response.status_code == 422
         # 理由の文は全て ML-Quest の文がそのまま返る (check の経路にこのアプリが頭に
-        # 付ける文は無い. 頭に「問題に書き戻せません」と付けるのは, 書き込みの
+        # 付ける文は無い. 頭に「問題の設定に保存できません」と付けるのは, 書き込みの
         # OSError の経路). 文は写さず, 理由があることと, 列の名前を含む場合はその名前を
         # 確かめる
         detail = response.json()["detail"]
@@ -1060,7 +1060,7 @@ def test_group_write_back_refusals(
         f"{url}/group_problem/check", json={"group": {"seed": 1}}
     ).status_code == 422
 
-    # 確かめた後に他で変わっていれば 409 で, 書き戻さない
+    # 確かめた後に他で変わっていれば 409 で, 反映しない
     problem = ml_quest.load_problem(file)
     problem = ml_quest.answer(problem, f"{PART}.group.k", 6)
     ml_quest.save_problem(problem, path)
@@ -1071,7 +1071,7 @@ def test_group_write_back_refusals(
     assert response.status_code == 409
     assert file.read_bytes() == changed
 
-    # まとめるでなくなれば, 確かめも書き戻しも断る
+    # まとめるでなくなれば, 確かめも反映も断る
     problem["ml"]["parts"][0]["role"] = "predict"
     ml_quest.save_problem(problem, path)
     response = client.post(
@@ -1087,7 +1087,7 @@ def test_group_write_back_k_range(
 ) -> None:
     """
     範囲の外の群の数 (画面と群の要約と同じ 2 から 50 の外) は, 確かめも
-    書き戻しも断って保存しないことを確かめる関数
+    反映も断って保存しないことを確かめる関数
 
     Parameters
     ----------
@@ -1127,7 +1127,7 @@ def test_group_write_back_same_read(
 ) -> None:
     """
     読んだ直後に外で保存されても, 変わる点と中身の印は同じ読みから作り,
-    書き戻しは外の変更を上書きせずに 409 で断ることを確かめる関数
+    反映は外の変更を上書きせずに 409 で断ることを確かめる関数
 
     Parameters
     ----------
@@ -1167,9 +1167,10 @@ def test_group_write_back_same_read(
         f"{url}/group_problem/check", json={"group": {"k": 5}}
     ).json()
     assert checked["version"] == hashlib.sha256(before).hexdigest()
-    assert checked["changes"][0] == "グループの数を 5 に書き戻した"
+    # 変わる点の文は ML-Quest が返すので写さず, 書き戻す値 (5) が出ていることを確かめる
+    assert "5" in checked["changes"][0]
 
-    # 書き戻しは, 読んだ後の外の保存を上書きしない
+    # 反映は, 読んだ後の外の保存を上書きしない
     file.write_bytes(before)
     response = client.post(f"{url}/group_problem/write", json={
         "group": {"k": 5}, "version": checked["version"],
@@ -1184,7 +1185,7 @@ def test_group_write_back_linked_refusals(
 ) -> None:
     """
     問題の設定から始めていないデータ (404), 作った時刻が変わった問題の設定,
-    まとめるでなくなった問題の設定, 保存できない場合 (422) の書き戻しを
+    まとめるでなくなった問題の設定, 保存できない場合 (422) の反映を
     確かめる関数
 
     Parameters
@@ -1200,7 +1201,7 @@ def test_group_write_back_linked_refusals(
     ----------
     None
     """
-    # 問題の設定から始めていないデータは, 確かめも書き戻しも 404
+    # 問題の設定から始めていないデータは, 確かめも反映も 404
     plain = client.post("/api/sources", json={
         "path": str(write_rows(tmp_path / "plain"))
     }).json()
@@ -1231,7 +1232,7 @@ def test_group_write_back_linked_refusals(
             "group": {"k": 5}, "version": version,
         })
     assert response.status_code == 422
-    assert "書き戻せません" in response.json()["detail"]
+    assert "保存できません" in response.json()["detail"]
     assert file.read_bytes() == before
 
     # 作った時刻が変われば (別の問題の設定に置き換わった) 422
@@ -1246,7 +1247,7 @@ def test_group_write_back_linked_refusals(
     assert "別の問題に替わっています" in response.json()["detail"]
     file.write_bytes(before)
 
-    # まとめるでなくなれば, 中身の印が正しくても書き戻さない
+    # まとめるでなくなれば, 中身の印が正しくても反映しない
     problem = ml_quest.load_problem(file)
     problem["ml"]["parts"][0]["role"] = "predict"
     ml_quest.save_problem(problem, path)
