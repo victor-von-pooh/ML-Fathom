@@ -44,12 +44,16 @@ test('フォルダをたどって表を登録し, 気付きと列を見る', asy
   await page.getByRole('button', { name: 'データを登録' }).first().click()
   await page.getByLabel('フォルダのパス').fill(path.dirname(TABLE))
   await page.getByRole('button', { name: '移動' }).click()
-  await page.getByRole('button', { name: /people\.csv/ }).click()
+  // 前の回の登録が残っていても 1 つに絞れるよう, フォルダの中身の中で探す
+  await page
+    .getByRole('list', { name: 'フォルダの中身' })
+    .getByRole('button', { name: /people\.csv/ })
+    .click()
   await expect(page.getByLabel('読み込み', { exact: true })).toHaveValue('csv')
   await page.getByRole('button', { name: '登録', exact: true }).click()
 
   // 概要に気付き (ID らしい列, 欠損の多い列) が出る
-  await expect(page.getByRole('heading', { name: 'people.csv' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'people.csv', exact: true })).toBeVisible()
   await expect(page.getByText('id_like')).toBeVisible({ timeout: 20_000 })
   await expect(page.getByText('high_missing')).toBeVisible()
 
@@ -114,7 +118,7 @@ test('無作為の分割でもグループの列を選ぶと, 分割をまたぐ
   await page.getByRole('button', { name: '移動' }).click()
   await page.getByRole('button', { name: /visits\.csv/ }).click()
   await page.getByRole('button', { name: '登録', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'visits.csv' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'visits.csv', exact: true })).toBeVisible()
 
   // 無作為の分割に, 同じ会員が複数の行にいる列をグループの列として選ぶ
   await page.getByRole('tab', { name: '前処理と書き出し' }).click()
@@ -159,7 +163,7 @@ test('グループと時刻の組とグループの層化で分け, 使えない
   await page.getByRole('button', { name: '移動' }).click()
   await page.getByRole('button', { name: /orders\.csv/ }).click()
   await page.getByRole('button', { name: '登録', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'orders.csv' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'orders.csv', exact: true })).toBeVisible()
   // 日付の列を時刻にして時系列として読む
   await page
     .getByRole('combobox', { name: '読み方' })
@@ -237,7 +241,7 @@ test('正解の無い行を unlabeled の分割に残し, 保存して読み直�
   await page.getByRole('button', { name: '移動' }).click()
   await page.getByRole('button', { name: /sensors\.csv/ }).click()
   await page.getByRole('button', { name: '登録', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'sensors.csv' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'sensors.csv', exact: true })).toBeVisible()
 
   // 目的の列が無ければ欄を出さない
   await page.getByRole('tab', { name: '前処理と書き出し' }).click()
@@ -323,7 +327,7 @@ test('問題から始め, 分からない列を使うと選んで反映する', 
   await page.getByRole('button', { name: '移動' }).click()
   await page.getByRole('button', { name: 'このフォルダを選ぶ' }).click()
   await page.getByRole('button', { name: 'この問題から始める' }).click()
-  await expect(page.getByRole('heading', { name: '総菜を作る量' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '総菜を作る量', exact: true })).toBeVisible()
   await page.getByRole('tab', { name: '前処理と書き出し' }).click()
   const card = page.getByText(/^問題: 総菜を作る量/)
   await expect(card).toBeVisible({ timeout: 20_000 })
@@ -357,7 +361,7 @@ test('保存した問題を一覧から開き, 学習のプロジェクトへ書
   const stored = page.getByRole('list', { name: '保存した問題' })
   await stored.getByRole('button', { name: /総菜の問題/ }).click()
   await page.getByRole('button', { name: 'この問題から始める' }).click()
-  await expect(page.getByRole('heading', { name: '総菜の問題' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '総菜の問題', exact: true })).toBeVisible()
 
   // 記録した書き出し先へ書き出すと, モデルを組むときの数が出る
   await page.getByRole('tab', { name: '前処理と書き出し' }).click()
@@ -894,7 +898,7 @@ test('記録した軌跡を登録し, 分布と行動の偏りと守りとエピ
   // 軌跡の表は普通の表としても読めるが, 軌跡の読み込みが先に出る
   await expect(page.getByLabel('読み込み', { exact: true })).toHaveValue('trajectory')
   await page.getByRole('button', { name: '登録', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'guarded.csv' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'guarded.csv', exact: true })).toBeVisible()
   await expect(page.getByText(/^記録した軌跡 · /)).toBeVisible()
 
   // 概要: 数, 長さと報酬の和の分布, 終わり方, 説明
@@ -954,7 +958,7 @@ test('Box の行動の軌跡では要素ごとの統計を出し, 安全上の�
   await page.getByRole('button', { name: /box\.json/ }).click()
   await expect(page.getByLabel('読み込み', { exact: true })).toHaveValue('trajectory')
   await page.getByRole('button', { name: '登録', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'box.json' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'box.json', exact: true })).toBeVisible()
   await page.getByRole('tab', { name: '観測と行動' }).click()
   const actions = page.getByRole('table', { name: '行動の要素ごとの統計' })
   await expect(actions.getByRole('row', { name: /action_0/ })).toContainText('number')
@@ -972,7 +976,7 @@ test('行動を選んだ確率のある軌跡で, 確率の列の欠けと範囲
   await page.getByRole('button', { name: /prob\.csv/ }).click()
   await expect(page.getByLabel('読み込み', { exact: true })).toHaveValue('trajectory')
   await page.getByRole('button', { name: '登録', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'prob.csv' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'prob.csv', exact: true })).toBeVisible()
 
   // 確率の列: 守りで停止の 2 行は欠け, 範囲の外は無い
   await page.getByRole('tab', { name: '観測と行動' }).click()
@@ -991,7 +995,7 @@ test('作るものが表の問題から始め, 反映して学習のプロジェ
   const stored = page.getByRole('list', { name: '保存した問題' })
   await stored.getByRole('button', { name: /合成の表の問題/ }).click()
   await page.getByRole('button', { name: 'この問題から始める' }).click()
-  await expect(page.getByRole('heading', { name: '合成の表の問題' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '合成の表の問題', exact: true })).toBeVisible()
   await page.getByRole('tab', { name: '前処理と書き出し' }).click()
   const notes = page.getByRole('region', { name: '始めたときのお知らせ' })
   await expect(notes.getByText(/drop_columns で削除/)).toBeVisible({ timeout: 20_000 })
@@ -1021,7 +1025,7 @@ test('ランキングの問題から始め, 反応の表の偏りを見て学習
   const stored = page.getByRole('list', { name: '保存した問題' })
   await stored.getByRole('button', { name: /推薦の問題/ }).click()
   await page.getByRole('button', { name: 'この問題から始める' }).click()
-  await expect(page.getByRole('heading', { name: '推薦の問題' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '推薦の問題', exact: true })).toBeVisible()
   await expect(page.getByRole('tab', { name: '前処理と書き出し' })).toHaveCount(0)
 
   // 他の問題と同じく, 書き出しの役目のタブが最初に開く
@@ -1064,7 +1068,7 @@ test('正解の無い表で群を作る列と群の数を選び, 群の要約を
   await page.getByRole('button', { name: '移動' }).click()
   await page.getByRole('button', { name: /segments\.csv/ }).click()
   await page.getByRole('button', { name: '登録', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'segments.csv' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'segments.csv', exact: true })).toBeVisible()
 
   // 群分けのタブで, 初めは数と種類の列を選び, 会員の番号は外している
   await page.getByRole('tab', { name: 'グループ分け' }).click({ timeout: 20_000 })
@@ -1107,7 +1111,7 @@ test('クラスタリングの問題から始め, 答えの列で群を作って
   const stored = page.getByRole('list', { name: '保存した問題' })
   await stored.getByRole('button', { name: /客の群の問題/ }).click()
   await page.getByRole('button', { name: 'この問題から始める' }).click()
-  await expect(page.getByRole('heading', { name: '客の群の問題' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '客の群の問題', exact: true })).toBeVisible()
   await expect(page.getByRole('tab', { name: 'グループ分け' })).toHaveAttribute(
     'aria-selected',
     'true',
@@ -1191,7 +1195,7 @@ test('値段を変えた売れ行きの記録で値段と原価と商品を選�
   await page.getByRole('button', { name: '移動' }).click()
   await page.getByRole('button', { name: /sales\.csv/ }).click()
   await page.getByRole('button', { name: '登録', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'sales.csv' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'sales.csv', exact: true })).toBeVisible()
   await page.getByRole('combobox', { name: '目的変数' }).selectOption('units')
 
   // タスクを値段を変える判断にし, 値段, 原価, 商品の id, 行の id の列を選ぶ
@@ -1243,7 +1247,7 @@ test('日ごとの販売数の記録で商品と日付と在庫の数を選び, 
   await page.getByRole('button', { name: '移動' }).click()
   await page.getByRole('button', { name: /daily\.csv/ }).click()
   await page.getByRole('button', { name: '登録', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'daily.csv' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'daily.csv', exact: true })).toBeVisible()
   await page.getByRole('combobox', { name: '目的変数' }).selectOption('units')
 
   // タスクを時間をまたぐ量の判断にし, 分割を時刻の順に, 商品の id, 日付, 在庫の数の列を選ぶ
@@ -1299,7 +1303,7 @@ test('時間をまたぐ量の判断の問題から始め, 反映して学習の
   const stored = page.getByRole('list', { name: '保存した問題' })
   await stored.getByRole('button', { name: /発注の問題/ }).click()
   await page.getByRole('button', { name: 'この問題から始める' }).click()
-  await expect(page.getByRole('heading', { name: '発注の問題' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '発注の問題', exact: true })).toBeVisible()
   await page.getByRole('tab', { name: '前処理と書き出し' }).click()
   const notes = page.getByRole('region', { name: '始めたときのお知らせ' })
   await expect(notes.getByText(/one_hot で数の列にして/)).toBeVisible({ timeout: 20_000 })
