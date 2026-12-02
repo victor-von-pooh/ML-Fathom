@@ -14,6 +14,7 @@ import yaml
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
 from ml_quest import example_problem
+from samples import CLASSIFICATION_SAMPLE
 
 from ml_fathom import problems
 from ml_fathom.api import STAMPS
@@ -78,7 +79,7 @@ def group_problem() -> dict[str, Any]:
         入れていない)
     """
     # 1 から 4 と 9, 10 は見本のまま, 受け持ちは作り直し
-    problem = example_problem("解約の引き止め")
+    problem = example_problem(CLASSIFICATION_SAMPLE)
     problem["ml"]["parts"] = [{}]
     for key in ("decision", "basis", "current"):
         problem["action"].pop(key, None)
@@ -1029,15 +1030,19 @@ def test_group_write_back_refusals(
     file = path / "problem.yaml"
     before = file.read_bytes()
     for chosen, part in [
-        ({"columns": ["spend"], "id": "spend"}, "書き戻せません"),
+        ({"columns": ["spend"], "id": "spend"}, None),
         ({"columns": ["spend", "income"]}, "income"),
-        ({"columns": []}, "空にはできません"),
+        ({"columns": []}, None),
     ]:
         response = client.post(
             f"{url}/group_problem/check", json={"group": chosen}
         )
         assert response.status_code == 422
-        assert part in response.json()["detail"]
+        # 理由の文は ML-Quest が返す (文は写さず, 理由があること, 列の名前を含む
+        # 場合はその名前を確かめる)
+        assert response.json()["detail"]
+        if part is not None:
+            assert part in response.json()["detail"]
     version = client.post(
         f"{url}/group_problem/check", json={"group": {"k": 5}}
     ).json()["version"]

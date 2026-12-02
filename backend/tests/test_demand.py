@@ -8,6 +8,7 @@ import pandas as pd
 import pytest
 import yaml
 from fastapi.testclient import TestClient
+from samples import CLASSIFICATION_SAMPLE
 
 from ml_fathom import problems
 from ml_fathom.app import create_app
@@ -405,16 +406,16 @@ def test_is_demand() -> None:
     None
     """
     # 予測するで正解の種類が先の期間の需要なら時間をまたぐ量の判断
-    problem = demand_part(ml_quest.example_problem("解約の引き止め"))
+    problem = demand_part(ml_quest.example_problem(CLASSIFICATION_SAMPLE))
     assert problems.demand_supported()
     assert ml_quest.skeleton_type(problem) == "demand"
     assert problems.is_demand(problem)
     assert not problems.is_anomaly(problem)
     assert not ml_quest.is_column_part(problem)
-    ready = demand_part(ml_quest.example_problem("解約の引き止め"))
+    ready = demand_part(ml_quest.example_problem(CLASSIFICATION_SAMPLE))
     ready["ml"]["parts"][0]["method"] = "pretrained"
     assert not problems.is_demand(ready)
-    assert not problems.is_demand(ml_quest.example_problem("解約の引き止め"))
+    assert not problems.is_demand(ml_quest.example_problem(CLASSIFICATION_SAMPLE))
 
 
 def test_is_demand_old_quest(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -434,7 +435,7 @@ def test_is_demand_old_quest(monkeypatch: pytest.MonkeyPatch) -> None:
     # 骨組みの型に demand の無い版
     monkeypatch.setattr(ml_quest, "SKELETON_TYPES", ("column",))
     assert not problems.demand_supported()
-    problem = demand_part(ml_quest.example_problem("解約の引き止め"))
+    problem = demand_part(ml_quest.example_problem(CLASSIFICATION_SAMPLE))
     assert problems.is_demand(problem)
     problem["ml"]["parts"][0]["method"] = "pretrained"
     assert not problems.is_demand(problem)
@@ -471,7 +472,7 @@ def start_with(
         POST /api/problems/start の応答
     """
     # 名前と作った時刻を持つ問題の設定
-    problem = demand_part(ml_quest.example_problem("解約の引き止め"))
+    problem = demand_part(ml_quest.example_problem(CLASSIFICATION_SAMPLE))
     problem.update(name="発注の数", created_at="2000-01-01T00:00:00")
     path = tmp_path / "problem" / "problem.yaml"
     path.parent.mkdir(parents=True)
@@ -635,7 +636,7 @@ def test_start_old_quest(
     """
     # 表を入れた時間をまたぐ量の判断の問題の設定と, 受けない版の ML-Quest
     data = write_daily(tmp_path / "raw")
-    problem = demand_part(ml_quest.example_problem("解約の引き止め"))
+    problem = demand_part(ml_quest.example_problem(CLASSIFICATION_SAMPLE))
     problem.update(name="発注の数", created_at="2000-01-01T00:00:00")
     problem["data"] = {"source": str(data), "loader": "csv", "options": {}}
     path = save_problem(tmp_path, problem)
@@ -678,7 +679,7 @@ def test_start_refused(
     """
     # 表を入れ, 商品の id の列などの問いに答えていない問題の設定
     data = write_daily(tmp_path / "raw")
-    problem = demand_part(ml_quest.example_problem("解約の引き止め"))
+    problem = demand_part(ml_quest.example_problem(CLASSIFICATION_SAMPLE))
     problem.update(name="発注の数", created_at="2000-01-01T00:00:00")
     problem["data"] = {"source": str(data), "loader": "csv", "options": {}}
     path = save_problem(tmp_path, problem)
@@ -714,7 +715,7 @@ def quest_problem(tmp_path: Path, data: Path) -> tuple[Path, Path]:
         problem.yaml を持つディレクトリと, プロジェクトのディレクトリ
     """
     # 1 から 4 と 9, 10 は見本のまま, 受け持ちは作り直し
-    problem = ml_quest.example_problem("解約の引き止め")
+    problem = ml_quest.example_problem(CLASSIFICATION_SAMPLE)
     problem["ml"]["parts"] = [{}]
     for key in ("decision", "basis", "current"):
         problem["action"].pop(key, None)

@@ -1122,8 +1122,9 @@ test('クラスタリングの問題から始め, 答えの列で群を作って
   await expect(page.getByLabel('グループの数', { exact: true })).toHaveValue('3')
 
   // 安定性の数え方は答えの「標本を変えて作り直す」で, 骨組みと同じ数え方と添える
-  await expect(page.getByText('標本を変えて作り直す')).toBeVisible()
-  await expect(page.getByText(/ここの調整ランド指数も雛形と同じく標本を変えて/)).toBeVisible()
+  // (答えの文は ML-Quest が返すので写さず, 欄の名前と, ここの数え方の添えの文で確かめる)
+  await expect(page.getByText('安定性の算出方法')).toBeVisible()
+  await expect(page.getByText(/ここの調整ランド指数も雛形と同じく/)).toBeVisible()
 
   // 答えの列で群を作ると, 40 行ずつの 3 つの群になり, 行の 8 割を引き直して数える.
   // はっきりした群なので, 引き直しても同じ群になる
@@ -1166,8 +1167,9 @@ test('クラスタリングの問題から始め, 答えの列で群を作って
   await page.getByLabel('グループの数', { exact: true }).fill('4')
   await expect(page.getByText(/問題の答えと違います/)).toBeVisible()
   const changes = page.getByRole('region', { name: '書き戻すと変わる点' })
-  await expect(changes).toContainText('グループの数を 4 に書き戻した', { timeout: 20_000 })
-  await expect(changes).toContainText('雛形を書き出し直してください')
+  // (変わる点の文は ML-Quest が返すので写さず, 書き戻す値と, 点が出ていることで確かめる)
+  await expect(changes).toContainText('4', { timeout: 20_000 })
+  await expect(changes.getByRole('listitem').first()).toBeVisible()
   await page.getByRole('button', { name: '問題に書き戻す' }).click()
   await expect(page.getByText('問題に書き戻しました.')).toBeVisible({ timeout: 20_000 })
   await expect(page.getByText(/問題の答えと違います/)).toHaveCount(0)

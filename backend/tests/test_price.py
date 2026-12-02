@@ -8,6 +8,7 @@ import pandas as pd
 import pytest
 import yaml
 from fastapi.testclient import TestClient
+from samples import CLASSIFICATION_SAMPLE
 
 from ml_fathom import problems
 from ml_fathom.app import create_app
@@ -359,15 +360,15 @@ def test_is_price() -> None:
     None
     """
     # 記録で変えたものが値段なら値段を変える判断で, 効果の見積もりではない
-    problem = price_part(ml_quest.example_problem("解約の引き止め"))
+    problem = price_part(ml_quest.example_problem(CLASSIFICATION_SAMPLE))
     assert problems.is_price(problem)
     assert not problems.is_uplift(problem)
-    treat = price_part(ml_quest.example_problem("解約の引き止め"))
+    treat = price_part(ml_quest.example_problem(CLASSIFICATION_SAMPLE))
     treat["ml"]["parts"][0]["varied"] = "treat"
     assert problems.is_uplift(treat) and not problems.is_price(treat)
     for key, value in (("autonomous", True), ("collect", "online"),
                        ("method", "pretrained")):
-        other = price_part(ml_quest.example_problem("解約の引き止め"))
+        other = price_part(ml_quest.example_problem(CLASSIFICATION_SAMPLE))
         other["ml"]["parts"][0][key] = value
         assert not problems.is_price(other)
 
@@ -404,7 +405,7 @@ def start_with(
         POST /api/problems/start の応答
     """
     # 名前と作った時刻を持つ問題の設定
-    problem = price_part(ml_quest.example_problem("解約の引き止め"))
+    problem = price_part(ml_quest.example_problem(CLASSIFICATION_SAMPLE))
     problem.update(name="値段の見直し", created_at="2000-01-01T00:00:00")
     path = tmp_path / "problem" / "problem.yaml"
     path.parent.mkdir(parents=True)
@@ -622,7 +623,7 @@ def test_start_old_quest(
     """
     # 表を入れた値段を変える判断の問題の設定と, 受けない版の ML-Quest
     data = write_sales(tmp_path / "raw")
-    problem = price_part(ml_quest.example_problem("解約の引き止め"))
+    problem = price_part(ml_quest.example_problem(CLASSIFICATION_SAMPLE))
     problem.update(name="値段の見直し", created_at="2000-01-01T00:00:00")
     problem["data"] = {"source": str(data), "loader": "csv", "options": {}}
     path = save_problem(tmp_path, problem)
@@ -665,7 +666,7 @@ def test_start_refused(
     """
     # 表を入れ, 値段の列の問いに答えていない問題の設定
     data = write_sales(tmp_path / "raw")
-    problem = price_part(ml_quest.example_problem("解約の引き止め"))
+    problem = price_part(ml_quest.example_problem(CLASSIFICATION_SAMPLE))
     problem.update(name="値段の見直し", created_at="2000-01-01T00:00:00")
     problem["data"] = {"source": str(data), "loader": "csv", "options": {}}
     path = save_problem(tmp_path, problem)
@@ -700,7 +701,7 @@ def quest_problem(tmp_path: Path, data: Path) -> tuple[Path, Path]:
         problem.yaml を持つディレクトリと, プロジェクトのディレクトリ
     """
     # 1 から 4 と 9, 10 は見本のまま, 受け持ちは作り直し
-    problem = ml_quest.example_problem("解約の引き止め")
+    problem = ml_quest.example_problem(CLASSIFICATION_SAMPLE)
     problem["ml"]["parts"] = [{}]
     for key in ("decision", "basis", "current"):
         problem["action"].pop(key, None)

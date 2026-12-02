@@ -8,6 +8,7 @@ import pandas as pd
 import pytest
 import yaml
 from fastapi.testclient import TestClient
+from samples import CLASSIFICATION_SAMPLE
 
 from ml_fathom import problems
 from ml_fathom.app import create_app
@@ -310,14 +311,14 @@ def test_is_uplift() -> None:
     None
     """
     # 方策, 試して集めるもの, 既製のモデルをそのまま使うものは違う
-    problem = uplift_part(ml_quest.example_problem("解約の引き止め"))
+    problem = uplift_part(ml_quest.example_problem(CLASSIFICATION_SAMPLE))
     assert problems.is_uplift(problem)
     for key, value in (("autonomous", True), ("collect", "online"),
                        ("method", "pretrained")):
-        other = uplift_part(ml_quest.example_problem("解約の引き止め"))
+        other = uplift_part(ml_quest.example_problem(CLASSIFICATION_SAMPLE))
         other["ml"]["parts"][0][key] = value
         assert not problems.is_uplift(other)
-    assert not problems.is_uplift(ml_quest.example_problem("解約の引き止め"))
+    assert not problems.is_uplift(ml_quest.example_problem(CLASSIFICATION_SAMPLE))
 
 
 def start_with(
@@ -351,7 +352,7 @@ def start_with(
         POST /api/problems/start の応答
     """
     # 名前と作った時刻を持つ問題の設定
-    problem = uplift_part(ml_quest.example_problem("解約の引き止め"))
+    problem = uplift_part(ml_quest.example_problem(CLASSIFICATION_SAMPLE))
     problem.update(name="クーポンの効果", created_at="2000-01-01T00:00:00")
     path = tmp_path / "problem" / "problem.yaml"
     path.parent.mkdir(parents=True)
@@ -491,7 +492,7 @@ def test_start_refused(
     # 表を入れ, 効果の見積もりの問いに答えていない問題の設定 (ML-Quest の
     # 答えの確かめを通さずに書いたもの)
     data = write_coupons(tmp_path / "raw")
-    problem = uplift_part(ml_quest.example_problem("解約の引き止め"))
+    problem = uplift_part(ml_quest.example_problem(CLASSIFICATION_SAMPLE))
     problem.update(name="クーポンの効果", created_at="2000-01-01T00:00:00")
     problem["data"] = {"source": str(data), "loader": "csv", "options": {}}
     path = tmp_path / "pathfinder" / "problems" / "coupon" / "problem.yaml"
@@ -530,7 +531,7 @@ def quest_problem(tmp_path: Path, data: Path) -> tuple[Path, Path]:
         problem.yaml を持つディレクトリと, プロジェクトのディレクトリ
     """
     # 1 から 4 と 9, 10 は見本のまま, 受け持ちは作り直し
-    problem = ml_quest.example_problem("解約の引き止め")
+    problem = ml_quest.example_problem(CLASSIFICATION_SAMPLE)
     problem["ml"]["parts"] = [{}]
     for key in ("decision", "basis", "current"):
         problem["action"].pop(key, None)
