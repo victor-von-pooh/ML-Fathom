@@ -27,7 +27,7 @@ def sample_name(task: str) -> str:
         if (value(problem, f"{ml_quest.PART}.method") == "scratch"
                 and value(problem, f"{ml_quest.PART}.target.kind") == "column"
                 and value(problem, f"{ml_quest.PART}.task") == task):
-            return name
+            return str(name)
     raise LookupError(f"タスク {task} の見本がありません")
 
 
