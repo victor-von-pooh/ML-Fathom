@@ -172,10 +172,22 @@ test('グループと時刻の組とグループの層化で分け, 使えない
   await split.selectOption('group_time')
   const group = page.getByRole('combobox', { name: 'グループの列', exact: true })
   await expect(group).toBeVisible()
+  // 列を選んだ後のプレビューの応答を待ってから確かめる (前の分割の気付きが消えるのと競らないように)
+  const grouped = page.waitForResponse((response) => {
+    const body = response.request().postData() ?? ''
+    return (
+      response.url().includes('/preview') &&
+      body.includes('group_time') &&
+      body.includes('customer')
+    )
+  })
   await group.selectOption('customer')
+  await grouped
   await expect(page.getByText(/分割: train \d+ 行, valid \d+ 行/)).toBeVisible({ timeout: 20_000 })
   // 時刻の順に分けるので, 時刻の順を勧めない
-  await expect(page.getByText('時系列の分割が時刻の順ではありません')).toHaveCount(0)
+  await expect(page.getByText('時系列の分割が時刻の順ではありません')).toHaveCount(0, {
+    timeout: 20_000,
+  })
 
   // グループの層化: 目的変数が無ければ ML-EDA の誤りが出る
   await split.selectOption('stratified_group')
