@@ -1030,18 +1030,22 @@ def test_group_write_back_refusals(
     file = path / "problem.yaml"
     before = file.read_bytes()
     for chosen, part in [
-        ({"columns": ["spend"], "id": "spend"}, "書き戻せません"),
+        ({"columns": ["spend"], "id": "spend"}, None),
         ({"columns": ["spend", "income"]}, "income"),
-        ({"columns": []}, "書き戻せません"),
+        ({"columns": []}, None),
     ]:
         response = client.post(
             f"{url}/group_problem/check", json={"group": chosen}
         )
         assert response.status_code == 422
-        # 頭の「問題に書き戻せません」はこのアプリの文 (1 つ目と 3 つ目). 続く理由の文は
-        # ML-Quest が返すので写さない. 2 つ目は ML-Quest の文がそのまま返るので,
-        # 列の名前だけ確かめる
-        assert part in response.json()["detail"]
+        # 理由の文は全て ML-Quest の文がそのまま返る (check の経路にこのアプリが頭に
+        # 付ける文は無い. 頭に「問題に書き戻せません」と付けるのは, 書き込みの
+        # OSError の経路). 文は写さず, 理由があることと, 列の名前を含む場合はその名前を
+        # 確かめる
+        detail = response.json()["detail"]
+        assert detail
+        if part is not None:
+            assert part in detail
     version = client.post(
         f"{url}/group_problem/check", json={"group": {"k": 5}}
     ).json()["version"]
