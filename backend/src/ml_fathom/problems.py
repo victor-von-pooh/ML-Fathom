@@ -1,6 +1,8 @@
 import datetime as dt
+import errno
 import hashlib
 import logging
+import os
 import re
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -1976,6 +1978,39 @@ def place_state(path: Path) -> str:
     return state
 
 
+def resolve_loop_checked(path: Path) -> Path:
+    """
+    循環したリンクを見つけて場所を解決する関数
+
+    Python 3.12 以前の `Path.resolve()` は循環したリンクで RuntimeError になるが,
+    3.13 以降は例外にならず場所を返す. 版によらず同じ扱い (RuntimeError) にするため,
+    解決の前に調べる
+
+    Parameters
+    ----------
+    path: Path
+        解決する場所 (無くてもよい)
+
+    Returns
+    ----------
+    resolved: Path
+        解決した場所
+
+    Raises
+    ----------
+    RuntimeError
+        途中に循環したリンクがある場合
+    """
+    try:
+        os.stat(path)
+    except OSError as error:
+        if error.errno == errno.ELOOP:
+            raise RuntimeError(f"Symlink loop from {path}") from error
+    resolved = path.resolve()
+
+    return resolved
+
+
 def export_place(record: Optional[dict[str, str]]) -> Path:
     """
     プロジェクトの記録から, 書き出し先を決めて確かめる関数
@@ -2031,8 +2066,8 @@ def export_place(record: Optional[dict[str, str]]) -> Path:
     # そのものが中を指すリンクはここでは通し, 置き換えないかは呼び出し側の
     # place_state か file_state が決める
     base = root.resolve()
-    place = target.parent.resolve() / target.name
-    places = (place, target.resolve())
+    place = resolve_loop_checked(target.parent) / target.name
+    places = (place, resolve_loop_checked(target))
     if target.name in ("", "..") or base in places or not all(
         item.is_relative_to(base) for item in places
     ):

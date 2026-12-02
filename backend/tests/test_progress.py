@@ -1,5 +1,4 @@
 import os
-import sys
 from pathlib import Path
 from typing import Any, Optional
 
@@ -800,17 +799,13 @@ def test_unreadable_places(client: TestClient, tmp_path: Path) -> None:
     save(tmp_path, project, link)
     assert progress(client)["state"] == "none"
 
-    # 循環したリンク. Python 3.13 以降は解決が RuntimeError にならず占有扱い (none).
-    # それより前の Python は解決が RuntimeError になり 422 (文に場所を出さない)
+    # 循環したリンクは Python の版によらず 422 (文に場所を出さない)
     loop = project / "loop"
     loop.symlink_to(loop)
     save(tmp_path, project, loop)
-    if sys.version_info >= (3, 13):
-        assert progress(client)["state"] == "none"
-    else:
-        response = client.get("/api/progress", params={"problem": NAME})
-        assert response.status_code == 422
-        assert str(loop) not in response.json()["detail"]
+    response = client.get("/api/progress", params={"problem": NAME})
+    assert response.status_code == 422
+    assert str(loop) not in response.json()["detail"]
 
     def circular(*_: Any, **__: Any) -> Any:
         raise RuntimeError(f"Symlink loop from {loop}")
