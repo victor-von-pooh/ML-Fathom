@@ -110,7 +110,7 @@ export function DemandFields({
       />
       <p id="demand-date-help" className="col-span-2 text-xs text-ink-3">
         {
-          '1 行が 1 日の記録の日付の列です (同じ商品の同じ日は 1 行. 時刻は 0 時だけ). 学習に使う列から除き, 全ての分割に発注を決める日で残します. 曜日や月は datetime_parts で列にします.'
+          '1 行が 1 日の記録の日付の列です (同じ商品の同じ日は 1 行. 時刻は 0 時だけ). 学習に使う列から除き, 全ての分割に発注を決める日で残します. 曜日や月は「日時の分解」で列にします.'
         }
       </p>
       <label htmlFor="demand-stock" className="text-ink-3">
@@ -165,7 +165,7 @@ export function DemandFields({
           <Button
             icon={Plus}
             onClick={() => onChange({ ...recipe, steps: [...made, ...recipe.steps] })}
-            title="過去の販売数 (1 日前と 7 日前, 前の 7 日と 28 日の平均) を商品ごとに日付でずらす lag と, 曜日と月の datetime_parts を手順の先頭に足す"
+            title="過去の販売数 (1 日前と 7 日前, 前の 7 日と 28 日の平均) を商品ごとに日付でずらす「ラグと移動平均」と, 曜日と月の「日時の分解」を手順の先頭に足す"
           >
             過去の販売数と曜日の手順を足す
           </Button>

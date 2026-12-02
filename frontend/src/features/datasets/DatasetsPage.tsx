@@ -285,7 +285,12 @@ export function DatasetsPage() {
       <PageHeader
         breadcrumb={<Link to="/">データの分析</Link>}
         title="書き出したデータセット"
-        subtitle="表は load_dataset, ファイルの組 (版 2, 3) は load_items で読み込めます"
+        subtitle={
+          <span title="表は load_dataset, ファイルの組 (版 2, 3) は load_items で読み込めます">
+            表とファイルの組は, 学習のプロジェクトの学習スクリプトで読み込めます
+            (クラスタリングの表は分析用)
+          </span>
+        }
         actions={
           <Link
             to="/datasets/export"

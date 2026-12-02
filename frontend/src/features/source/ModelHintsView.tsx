@@ -37,7 +37,7 @@ export function ModelHintsView({
     rows.push([
       '語彙の大きさ',
       String(hints.vocabulary),
-      'nn.Embedding の num_embeddings. 0 は埋め草, 1 は語彙に無い語. [CLS] などの特殊トークンを足す場合はその数も足す',
+      '埋め込み層の num_embeddings. 0 は埋め草, 1 は語彙に無い語. [CLS] などの特殊トークンを足す場合はその数も足す',
     ])
   }
   if (hints.outputs !== null) {
@@ -45,16 +45,16 @@ export function ModelHintsView({
       '出力の幅',
       String(hints.outputs),
       anomaly
-        ? '最後の nn.Linear の out_features (オートエンコーダーのモデルが入力を作り直す値の数. 学習に使う列の数と同じ)'
+        ? '最後の全結合の out_features (オートエンコーダーのモデルが入力を作り直す値の数. 学習に使う列の数と同じ)'
         : uplift
-          ? '最後の nn.Linear の out_features (処置したときの予測と, しないときの予測で, それぞれ 1 つの値を出す)'
+          ? '最後の全結合の out_features (処置したときの予測と, しないときの予測で, それぞれ 1 つの値を出す)'
           : price
-            ? '最後の nn.Linear の out_features (販売数の予測を 1 つ. 値段の列は入力の最後)'
+            ? '最後の全結合の out_features (販売数の予測を 1 つ. 値段の列は入力の最後)'
             : demand
-              ? '分位点の水準 1 つあたりの値の数. 最後の nn.Linear の out_features はこれに学ぶ水準の数 (問題の設定の段階で決める) をかけた数'
+              ? '分位点の水準 1 つあたりの値の数. 最後の全結合の out_features はこれに学ぶ水準の数 (問題の設定の段階で決める) をかけた数'
               : hints.outputs === 1
-                ? '最後の nn.Linear の out_features (値を 1 つ)'
-                : '最後の nn.Linear の out_features (クラスの数)',
+                ? '最後の全結合の out_features (値を 1 つ)'
+                : '最後の全結合の out_features (クラスの数)',
     ])
   }
   return (

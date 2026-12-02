@@ -136,7 +136,7 @@ export function DemandSummaryCard({ sourceId, recipe }: { sourceId: string; reci
               <table className="text-xs">
                 <caption className="mb-1 text-left text-ink-3">
                   {
-                    '曜日ごとの販売数. 曜日で平均が違えば, 曜日の列 (datetime_parts の weekday) が手がかりになります'
+                    '曜日ごとの販売数. 曜日で平均が違えば, 曜日の列 (「日時の分解」の weekday) が手がかりになります'
                   }
                 </caption>
                 <Head names={['曜日', '行', '販売数の平均']} right={['行', '販売数の平均']} />

@@ -511,7 +511,7 @@ function StepsCard({
         1 件ずつのファイルにかける手順 (足した順にかけます). 足すと版 3 で書き出し,
         かけた手順をデータセットに残す (推論で新しい 1 件に同じ手順をかけるため).
         {form === 'image_masks' &&
-          ' 領域には, 画像の resize と同じ大きさの resize_mask (最も近い画素) を書き出すときに自動でかけます.'}
+          ' 領域には, 「画像のリサイズ」と同じ大きさの「マスクのリサイズ」(最も近い画素) を書き出すときに自動でかけます.'}
       </p>
       {pairSteps ? (
         <div className="space-y-3">
@@ -1120,7 +1120,7 @@ export function PairExportPage() {
     <>
       <PageHeader
         title="ファイルの組を書き出す"
-        subtitle="正解が列でなくファイルのデータを, load_items で読める形 (dataset.yaml の版 2. 1 件ごとの前処理を足すと版 3) に書き出します"
+        subtitle="正解が列でなくファイルのデータを, 学習のプロジェクトで読める形 (dataset.yaml の版 2. 1 件ごとの前処理を足すと版 3) に書き出します"
         breadcrumb={<DatasetsCrumb />}
       />
       <div className="mb-4">

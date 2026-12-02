@@ -50,6 +50,21 @@ test('始められたら onProgressChange を呼び, 失敗したら呼ばない
   expect(onAdded).toHaveBeenCalledWith(started.source, 'recipe')
 })
 
+test('ランキングの反応の表は, 前処理と書き出しの代わりに書き出しのタブを開く', async () => {
+  vi.spyOn(api, 'startFromProblem').mockResolvedValue({
+    source: { id: 's2', kind: 'reactions' } as Source,
+    problem: '/work/problem/problem.yaml',
+    form: null,
+    notes: [],
+    tab: null,
+  })
+  const onAdded = vi.fn(() => Promise.resolve())
+  const { result } = renderStart(() => {}, onAdded)
+  act(() => result.current.mutate('/work/problem/problem.yaml'))
+  await waitFor(() => expect(onAdded).toHaveBeenCalledTimes(1))
+  expect(onAdded).toHaveBeenCalledWith({ id: 's2', kind: 'reactions' }, 'export')
+})
+
 test('データの画面へ移るまで (onAdded が解けるまで) isPending のままにする', async () => {
   vi.spyOn(api, 'startFromProblem').mockResolvedValue({
     source: { id: 's1' } as Source,

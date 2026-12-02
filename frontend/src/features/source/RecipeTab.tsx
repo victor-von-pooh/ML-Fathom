@@ -1390,7 +1390,7 @@ export function RecipeTab({
           )}
           {priced && (
             <p className="mt-2 text-xs text-ink-3">
-              {`値段の列 (${recipe.price ?? '未選択'}) の値を変えられる手順は clip, log, standardize, minmax だけです (候補の値段にも同じ手順をかけ直すため). 行を絞る filter_rows, drop_missing, drop_duplicates は値段の列を見てかまいません. 他の手順の列の候補には値段の列を出しません.`}
+              {`値段の列 (${recipe.price ?? '未選択'}) の値を変えられる手順は「外れ値の切り詰め」「対数変換」「標準化」「最小最大正規化」だけです (候補の値段にも同じ手順をかけ直すため). 行を絞る「行の絞り込み」「欠損のある行の削除」「重複した行の削除」は値段の列を見てかまいません. 他の手順の列の候補には値段の列を出しません.`}
             </p>
           )}
           {/* 時間をまたぐ量の判断の lag の書き方と位置, 商品の id と在庫の数の列 (ML-EDA は
@@ -1404,7 +1404,7 @@ export function RecipeTab({
           )}
           {demanded && (
             <p className="mt-2 text-xs text-ink-3">
-              {`過去の販売数は lag で列にします (by に商品の id の列 (${recipe.product ?? '未選択'}), time に日付の列 (${recipe.date ?? '未選択'}), freq に 1D を書き, 値を学ぶ手順より前に置きます). 手順は日ごとの行にかけ, その後で発注を決める日の行に絞ります. 商品の id と在庫の数の列は, 削除する drop_columns と行を絞る手順の他の候補に出しません.`}
+              {`過去の販売数は「ラグと移動平均」で列にします (by に商品の id の列 (${recipe.product ?? '未選択'}), time に日付の列 (${recipe.date ?? '未選択'}), freq に 1D を書き, 値を学ぶ手順より前に置きます). 手順は日ごとの行にかけ, その後で発注を決める日の行に絞ります. 商品の id と在庫の数の列は, 「列の削除」と行を絞る手順の他の候補に出しません.`}
             </p>
           )}
           {recipe.steps.length === 0 && (

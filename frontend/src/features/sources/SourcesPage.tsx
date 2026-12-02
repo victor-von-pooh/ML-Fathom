@@ -43,7 +43,7 @@ function ProjectProblem({
   project: string
   /** この問題から始めたデータがあるか (一覧を読み終えるまでと, 読めないときは undefined) */
   hasData: boolean | undefined
-  onAdded: (source: Source, tab?: ProblemStarted['tab'] | 'recipe') => Promise<void>
+  onAdded: (source: Source, tab?: ProblemStarted['tab'] | 'recipe' | 'export') => Promise<void>
   /** 始めている間かが変わったときに呼ぶ (一覧の空の案内を隠すため) */
   onStartingChange: (starting: boolean) => void
 }) {
