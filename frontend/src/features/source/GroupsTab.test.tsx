@@ -485,7 +485,7 @@ test('グループの数を答えていない問題は, 開いただけでは答
   expect(screen.getByText(/問題の答えと違います/)).toBeInTheDocument()
 })
 
-test('答えと違う選び方は, 変わる点を確かめてから反映, 読み直すと知らせが消える', async () => {
+test('答えと違う選び方は, 変わる点を確かめてから反映し, 読み直すと知らせが消える', async () => {
   const answers = vi
     .spyOn(api, 'groupProblem')
     .mockResolvedValueOnce(GROUP_PROBLEM)
@@ -532,7 +532,7 @@ test('答えと違う選び方は, 変わる点を確かめてから反映, 読�
   expect(changes).toHaveTextContent('グループの数を 5 に反映した')
   expect(changes).toHaveTextContent('雛形を書き出し直してください')
 
-  // 確かめたときの印とともに反映, 読み直すと答えが欄と同じになる
+  // 確かめたときの印とともに反映し, 読み直すと答えが欄と同じになる
   const button = screen.getByRole('button', { name: '問題の設定に反映する' })
   await waitFor(() => expect(button).toBeEnabled())
   fireEvent.click(button)
