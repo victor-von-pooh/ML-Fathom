@@ -961,3 +961,35 @@ def test_numeric_column() -> None:
     assert not api.numeric_column(pd.Series(["a", "b"], dtype="category"))
     assert api.numeric_column(pd.Series([1.0, 2.0]))
     assert not api.numeric_column(pd.Series(["a", "b"]))
+
+
+def test_loop_link_is_422_in_place_apis(
+    client: TestClient, tmp_path: Path
+) -> None:
+    """
+    書き出し先が循環したリンクのとき, 進捗以外の書き出し先の様子の API
+    (データの書き出し先, グループ分けの問題) も 500 にならず 422 になり,
+    文に場所を出さないことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    project = tmp_path / "proj"
+    project.mkdir()
+    loop = project / "loop"
+    loop.symlink_to(loop)
+    file = save(tmp_path, project, loop) / "problem.yaml"
+    source = started(SourceStore(tmp_path / "home"), file)
+    response = client.get(f"/api/sources/{source}/project")
+    assert response.status_code == 422
+    assert str(loop) not in response.json()["detail"]
+    response = client.get("/api/progress", params={"problem": NAME})
+    assert response.status_code == 422

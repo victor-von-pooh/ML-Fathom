@@ -1442,7 +1442,7 @@ def get_problem_pairs(request: Request, path: str) -> dict[str, Any]:
         "form": PAIR_FORMS[draft["export"]["function"]],
         "export": draft["export"], "notes": draft["notes"],
         "project": with_stale(
-            request, project_place(project_record(problem)), problem, found,
+            request, project_place_checked(project_record(problem)), problem, found,
             False
         ),
     }
@@ -1760,7 +1760,7 @@ def answer_key(record: Optional[dict[str, str]]) -> str:
     """
     # 書き出し先そのものがリンクでも, 名前は解決しない (書き出しと同じ場所)
     target = export_place(record)
-    key = str(target.parent.resolve() / target.name)
+    key = str(resolve_loop_checked(target.parent) / target.name)
 
     return key
 
@@ -2167,11 +2167,49 @@ def get_project(request: Request, source_id: str) -> dict[str, Any]:
     _, path, problem = linked_problem(request, source_id)
     single = is_rank(problem) or is_group(problem)
     result = with_stale(
-        request, project_place(project_record(problem), single=single),
+        request, project_place_checked(project_record(problem), single=single),
         problem, path, single
     )
 
     return result
+
+
+def project_place_checked(
+    record: Optional[dict[str, str]], single: bool = False
+) -> dict[str, Any]:
+    """
+    project_place を, 読めない場所 (権限, 循環したリンク) を 422 にして呼ぶ関数
+
+    進捗以外の API で書き出し先の様子を返すときに使う (進捗は呼び出しの外で
+    同じ 422 にする). 文には場所と例外の文を出さない
+
+    Parameters
+    ----------
+    record: Optional[dict[str, str]]
+        project_record の結果
+    single: bool = False
+        書き出し先がファイル 1 つか
+
+    Returns
+    ----------
+    place: dict[str, Any]
+        project_place の結果
+
+    Raises
+    ----------
+    HTTPException
+        project_place の誤りと, 読めない場所 (422)
+    """
+    try:
+        place = project_place(record, single=single)
+    except (OSError, RuntimeError) as error:
+        LOGGER.warning("書き出し先を調べられません", exc_info=error)
+        raise HTTPException(
+            422, "書き出し先を調べられません (権限と, 循環したリンクが無い"
+            "ことを確認してください)"
+        ) from error
+
+    return place
 
 
 def project_place(
@@ -3145,7 +3183,7 @@ def get_group_problem(request: Request, source_id: str) -> dict[str, Any]:
     answers["stability_label"] = label[0] if label else answers["stability"]
     result["group"] = answers
     result["project"] = with_stale(
-        request, project_place(project_record(problem), single=True),
+        request, project_place_checked(project_record(problem), single=True),
         problem, path, True
     )
 
