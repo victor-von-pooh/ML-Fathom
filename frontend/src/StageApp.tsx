@@ -26,7 +26,7 @@ export interface StageAppProps {
   onStageChange?: (stage: StageKey) => void
   /** 次の段階の行き先. null は後ろに要る段階が無い (ボタンを出さない). 単独では渡さない */
   nextStage?: StageKey | null
-  /** 書き出す, 答えを書き戻すときに呼ぶ. 単独では渡さない */
+  /** 書き出す, 答えを反映するときに呼ぶ. 単独では渡さない */
   onProgressChange?: () => void
 }
 

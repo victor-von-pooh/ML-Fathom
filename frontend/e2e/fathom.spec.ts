@@ -313,7 +313,7 @@ test('目的変数の欠損が無いデータでは, 正解の無い行を残す
   })
 })
 
-test('問題から始め, 分からない列を使うと選んで書き戻す', async ({ page }) => {
+test('問題から始め, 分からない列を使うと選んで反映する', async ({ page }) => {
   // 問題の設定のディレクトリを選ぶと, 決めた状態で始まる
   await page.goto('/')
   await page.getByRole('button', { name: '問題から始める' }).click()
@@ -329,14 +329,14 @@ test('問題から始め, 分からない列を使うと選んで書き戻す', 
   await expect(card).toBeVisible({ timeout: 20_000 })
   await expect(page.getByText('問題との食い違いはありません.')).toBeVisible()
 
-  // 客数を落とす手順を消すと, どう扱うかを選ぶまで書き戻せない
+  // 客数を落とす手順を消すと, どう扱うかを選ぶまで反映できない
   await page.getByRole('button', { name: '手順 1 を消す' }).click()
   await expect(page.getByText(/customers は予測の時点で分からない列/)).toBeVisible()
-  const write = page.getByRole('button', { name: '問題に書き戻す' })
+  const write = page.getByRole('button', { name: '問題の設定に反映する' })
   await expect(write).toBeDisabled()
   await page.getByRole('button', { name: 'レシピで削除する' }).click()
   await write.click()
-  await expect(page.getByText(/書き戻しました/)).toBeVisible()
+  await expect(page.getByText(/反映しました/)).toBeVisible()
   await expect(page.getByText('customers をレシピで削除した')).toBeVisible()
 })
 
@@ -784,7 +784,7 @@ test('撮影と点群の組を 1 件ごとの前処理でそろえ, グループ
   ).toBeVisible()
 })
 
-test('領域の問題から始め, 下書きのまま学習のプロジェクトへ書き出して書き戻す', async ({ page }) => {
+test('領域の問題から始め, 下書きのまま学習のプロジェクトへ書き出して反映する', async ({ page }) => {
   // 一覧から選ぶと, データを登録せずにファイルの組の書き出しへ移る
   await page.goto('/')
   await page.getByRole('button', { name: '問題から始める' }).click()
@@ -805,20 +805,20 @@ test('領域の問題から始め, 下書きのまま学習のプロジェクト
   await expect(page.getByLabel('作った処理の名前')).toHaveValue('塗り分け')
   await expect(page.getByText(/mask_project\/outputs\/dataset$/)).toBeVisible()
 
-  // 中身の手順も選べ, 書き出しにかけて問題の設定に書き戻す (手順が無ければ空)
+  // 中身の手順も選べ, 書き出しにかけて問題の設定に反映する (手順が無ければ空)
   await expect(page.getByText('手順なし (ファイルをそのままコピーする)')).toBeVisible()
   await page.getByLabel('画像に追加する 1 件ごとの前処理').selectOption('grayscale')
   await page.getByRole('button', { name: '画像に手順を足す' }).click()
 
-  // 書き出すとプロジェクトに入り, 問題の設定に書き戻る
+  // 書き出すとプロジェクトに入り, 問題の設定に反映される
   await page.getByLabel('前に書き出したデータセットを上書きする').check()
   await page.getByRole('button', { name: '学習のプロジェクトへ書き出す' }).click()
   await expect(page.getByText(/書き出しました: .*mask_project/)).toBeVisible({ timeout: 20_000 })
-  await expect(page.getByText('問題に書き戻しました.')).toBeVisible()
+  await expect(page.getByText('問題の設定に反映しました.')).toBeVisible()
   await expect(page.getByText(/orphan/)).toBeVisible()
   await expect(page.getByText('image: grayscale')).toBeVisible()
 
-  // 開き直すと書き戻した設定で, データセットの一覧にプロジェクトとして並ぶ
+  // 開き直すと反映した設定で, データセットの一覧にプロジェクトとして並ぶ
   const problem = path.resolve(
     import.meta.dirname,
     '.work',
@@ -836,7 +836,7 @@ test('領域の問題から始め, 下書きのまま学習のプロジェクト
   expect(draft.export.options.item_steps).toEqual({ image: [{ op: 'grayscale' }] })
   expect(draft.notes).toEqual([])
 
-  // 画面を開き直すと, 中身の手順の欄も書き戻した手順で埋まる
+  // 画面を開き直すと, 中身の手順の欄も反映した手順で埋まる
   await page.reload()
   await expect(
     page
@@ -981,7 +981,7 @@ test('行動を選んだ確率のある軌跡で, 確率の列の欠けと範囲
   await expect(card.getByText(/^範囲の外/).locator('..')).toContainText('0')
 })
 
-test('作るものが表の問題から始め, 書き戻して学習のプロジェクトへ書き出す', async ({ page }) => {
+test('作るものが表の問題から始め, 反映して学習のプロジェクトへ書き出す', async ({ page }) => {
   // 置き換えの確かめは既定で受ける (やり直しで前の書き出しが残っていても進めるように)
   page.on('dialog', (dialog) => void dialog.accept())
 
@@ -997,9 +997,9 @@ test('作るものが表の問題から始め, 書き戻して学習のプロジ
   await expect(notes.getByText(/drop_columns で削除/)).toBeVisible({ timeout: 20_000 })
   await expect(page.getByText('問題との食い違いはありません.')).toBeVisible()
 
-  // 書き戻してから, 骨組みの読む場所 (outputs/dataset) へ書き出す
-  await page.getByRole('button', { name: '問題に書き戻す' }).click()
-  await expect(page.getByText(/書き戻しました/)).toBeVisible()
+  // 反映してから, 骨組みの読む場所 (outputs/dataset) へ書き出す
+  await page.getByRole('button', { name: '問題の設定に反映する' }).click()
+  await expect(page.getByText(/反映しました/)).toBeVisible()
   const button = page.getByRole('button', { name: '学習のプロジェクトへ書き出す' })
   await expect(page.getByText(/table_project\/outputs\/dataset$/)).toBeVisible()
   // 文字の列 (city) は骨組みが種類の列として受けるので, 残したまま書き出せる
@@ -1159,26 +1159,26 @@ test('クラスタリングの問題から始め, 答えの列で群を作って
     timeout: 20_000,
   })
   await expect(page.getByText(/レシピを持ちません \(表をファイル/)).toHaveCount(0)
-  await expect(page.getByRole('button', { name: '問題に書き戻す' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: '問題の設定に反映する' })).toHaveCount(0)
   await page.getByRole('link', { name: 'グループ分けのタブへ移る' }).click()
   await expect(page.getByRole('tab', { name: 'グループ分け' })).toHaveAttribute(
     'aria-selected',
     'true',
   )
 
-  // 群の数を答えと違う値にすると, 変わる点を確かめてから問題の設定に書き戻せる.
-  // 書き戻すと答えが欄と同じになり, 知らせが消える
+  // 群の数を答えと違う値にすると, 変わる点を確かめてから問題の設定に反映できる.
+  // 反映すると答えが欄と同じになり, 知らせが消える
   await page.getByLabel('グループの数', { exact: true }).fill('4')
   await expect(page.getByText(/問題の答えと違います/)).toBeVisible()
-  const changes = page.getByRole('region', { name: '書き戻すと変わる点' })
-  // (変わる点の文は ML-Quest が返すので写さず, 書き戻す値と, 点が出ていることで確かめる)
+  const changes = page.getByRole('region', { name: '反映すると変わる点' })
+  // (変わる点の文は ML-Quest が返すので写さず, 反映する値と, 点が出ていることで確かめる)
   await expect(changes.getByRole('listitem').filter({ hasText: /\b4\b/ }).first()).toBeVisible({
     timeout: 20_000,
   })
-  await page.getByRole('button', { name: '問題に書き戻す' }).click()
-  await expect(page.getByText('問題に書き戻しました.')).toBeVisible({ timeout: 20_000 })
+  await page.getByRole('button', { name: '問題の設定に反映する' }).click()
+  await expect(page.getByText('問題の設定に反映しました.')).toBeVisible({ timeout: 20_000 })
   await expect(page.getByText(/問題の答えと違います/)).toHaveCount(0)
-  await expect(page.getByRole('button', { name: '問題に書き戻す' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: '問題の設定に反映する' })).toHaveCount(0)
   await expect(page.getByLabel('グループの数', { exact: true })).toHaveValue('4')
 })
 
@@ -1287,7 +1287,7 @@ test('日ごとの販売数の記録で商品と日付と在庫の数を選び, 
   await expect(card.getByText(/在庫の数の列:/)).toContainText('stock')
 })
 
-test('時間をまたぐ量の判断の問題から始め, 書き戻して学習のプロジェクトへ書き出す', async ({
+test('時間をまたぐ量の判断の問題から始め, 反映して学習のプロジェクトへ書き出す', async ({
   page,
 }) => {
   // 置き換えの確かめは既定で受ける (やり直しで前の書き出しが残っていても進めるように)
@@ -1310,14 +1310,14 @@ test('時間をまたぐ量の判断の問題から始め, 書き戻して学習
   await expect(page.getByLabel('分割', { exact: true })).toHaveValue('time')
   await expect(page.getByText('問題との食い違いはありません.')).toBeVisible()
 
-  // 種類の列を数にする手順を足し, 書き戻してから骨組みの読む場所 (outputs/dataset) へ書き出す
+  // 種類の列を数にする手順を足し, 反映してから骨組みの読む場所 (outputs/dataset) へ書き出す
   await page.getByLabel('足す手順').selectOption('one_hot')
   await page.getByRole('button', { name: '足す', exact: true }).click()
   await page.getByRole('checkbox', { name: 'auto (型から選ぶ)' }).last().uncheck()
   await page.locator('#step-3-columns').selectOption('category')
   await expect(page.getByText('問題との食い違いはありません.')).toBeVisible()
-  await page.getByRole('button', { name: '問題に書き戻す' }).click()
-  await expect(page.getByText(/書き戻しました/)).toBeVisible()
+  await page.getByRole('button', { name: '問題の設定に反映する' }).click()
+  await expect(page.getByText(/反映しました/)).toBeVisible()
   const splits = page.getByRole('table', { name: /分割ごとの行と商品の数, 発注を決める日/ })
   await expect(splits).toContainText('valid', { timeout: 20_000 })
   await expect(page.getByText(/demand_project\/outputs\/dataset$/)).toBeVisible()

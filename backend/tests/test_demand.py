@@ -749,7 +749,7 @@ def test_quest_demand(
     client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """
-    ML-Quest の時間をまたぐ量の判断の問題の設定から始め, 書き戻して, 約束
+    ML-Quest の時間をまたぐ量の判断の問題の設定から始め, 反映して, 約束
     のとおりのデータセットをプロジェクトへ書き出すことを確かめる関数
 
     Parameters
@@ -784,7 +784,7 @@ def test_quest_demand(
         "lag", "datetime_parts", "standardize"
     ]
 
-    # 種類の列を数にしたレシピは食い違いの誤りが無く書き戻せる. 時刻の順で
+    # 種類の列を数にしたレシピは食い違いの誤りが無く反映できる. 時刻の順で
     # ない分割は ML-EDA の誤り, 答えと違う先の期間の日数は食い違いの誤り
     recipe["steps"].insert(2, {"op": "one_hot", "columns": ["category"]})
     result = client.post(f"{url}/problem/check", json={

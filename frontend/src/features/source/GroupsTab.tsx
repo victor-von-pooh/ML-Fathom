@@ -151,7 +151,7 @@ function UsedColumns({ summary }: { summary: GroupSummary }) {
 
 /**
  * 始めた問題の設定の名前と場所と, まとめるの答え. 欄を答えと違う選び方にすると,
- * 骨組みは問題の設定の答えで群を作ることを知らせ, 書き戻す所 (children) を出す
+ * 骨組みは問題の設定の答えで群を作ることを知らせ, 反映する所 (children) を出す
  */
 function ProblemAnswersCard({
   problem,
@@ -196,7 +196,7 @@ function ProblemAnswersCard({
           {/* 読み上げに知らせるため, 枠は常に置いて中身だけ変える (空の間は見た目だけ隠し, 読み上げの木に残す) */}
           <p role="status" className="mt-2 text-xs text-warning-text empty:sr-only">
             {differs &&
-              'グループを作る列, 行を見分ける列かグループの数が問題の答えと違います. 学習のプロジェクトの雛形は問題の答えでグループを作ります. この選び方にするなら, 問題に書き戻してください.'}
+              'グループを作る列, 行を見分ける列かグループの数が問題の答えと違います. 学習のプロジェクトの雛形は問題の答えでグループを作ります. この選び方にするなら, 問題の設定に反映してください.'}
           </p>
           {children}
         </>
@@ -211,9 +211,9 @@ function ProblemAnswersCard({
 }
 
 /**
- * 欄の選び方を問題の設定に試しに書き戻して変わる点を出し (保存はしない),
- * 「問題の設定に書き戻す」で確かめたときの中身の印とともに保存する.
- * 書き戻した後は問題の設定を読み直す (前処理のタブのレシピの書き戻しと同じ流れ)
+ * 欄の選び方を問題の設定に試しに反映して変わる点を出し (保存はしない),
+ * 「問題の設定に反映する」で確かめたときの中身の印とともに保存する.
+ * 反映した後は問題の設定を読み直す (前処理のタブのレシピの反映と同じ流れ)
  */
 function GroupWriteBack({
   sourceId,
@@ -247,7 +247,7 @@ function GroupWriteBack({
       onWritten(result)
       // 答えで後ろの段階が要らないかも替わるので, 殻に進みを読み直してもらう
       onProgressChange()
-      // 答えを読み直す (欄と同じになるので知らせと書き戻しが消える)
+      // 答えを読み直す (欄と同じになるので知らせと反映が消える)
       void queryClient.invalidateQueries({ queryKey: ['group_problem', sourceId] })
       void queryClient.invalidateQueries({ queryKey: ['group-check', sourceId] })
     },
@@ -259,24 +259,26 @@ function GroupWriteBack({
     },
   })
   const data = check.data
-  // 確かめが最新の欄に追いついていない間は書き戻さない
+  // 確かめが最新の欄に追いついていない間は反映さない
   const settling = check.isFetching || JSON.stringify(pending) !== latest
   const blocked =
     !data || !choice || settling || check.isError || data.changes.length === 0 || write.isPending
-  // 書き戻した後に欄を変えたら, 書き戻しましたの表示を消す
+  // 反映した後に欄を変えたら, 反映しましたの表示を消す
   const written = write.data && JSON.stringify(write.variables?.sent) === latest ? write.data : null
   return (
     <div className="mt-3 space-y-2 text-sm">
       {differs && (
         <>
-          {!choice && <p className="text-xs text-ink-3">欄の誤りを直すと, 問題に書き戻せます</p>}
+          {!choice && (
+            <p className="text-xs text-ink-3">欄の誤りを直すと, 問題の設定に反映できます</p>
+          )}
           {check.isPending && check.fetchStatus !== 'idle' && (
             <Spinner label="問題と比べています" />
           )}
           {check.error && <ErrorBox error={check.error} />}
           {data && !check.isError && data.changes.length > 0 && (
-            <section aria-label="書き戻すと変わる点">
-              <h3 className="text-xs font-semibold text-ink-2">書き戻すと変わる点</h3>
+            <section aria-label="反映すると変わる点">
+              <h3 className="text-xs font-semibold text-ink-2">反映すると変わる点</h3>
               <ul className="mt-1 list-disc pl-5 text-xs">
                 {data.changes.map((text) => (
                   <li key={text}>{text}</li>
@@ -292,7 +294,7 @@ function GroupWriteBack({
               if (data && choice) write.mutate({ sent: choice, version: data.version })
             }}
           >
-            {write.isPending ? '書き戻しています…' : '問題に書き戻す'}
+            {write.isPending ? '反映しています…' : '問題の設定に反映する'}
           </Button>
         </>
       )}
@@ -301,7 +303,7 @@ function GroupWriteBack({
       <div role="status" className="text-xs text-good-text empty:sr-only">
         {written && (
           <>
-            問題に書き戻しました.
+            問題の設定に反映しました.
             {written.changes.length > 0 && (
               <ul className="mt-1 list-disc pl-5">
                 {written.changes.map((text) => (
@@ -442,7 +444,7 @@ function ExportCard({
   columns: string[]
   /** 行を見分ける列の候補 (群を作る列の他) */
   ids: string[]
-  /** 選んだ行を見分ける列 (候補に無ければ空の文字. 問題の設定への書き戻しと同じ欄) */
+  /** 選んだ行を見分ける列 (候補に無ければ空の文字. 問題の設定への反映と同じ欄) */
   chosenId: string
   onIdChange: (id: string) => void
   k: number
@@ -631,8 +633,8 @@ export function GroupsTab({ source, profile }: { source: Source; profile: Profil
     enabled: linked,
     retry: false,
   })
-  // 自分で書き戻した答えでは欄を埋め直さない (欄と群の要約を残す). from は書き戻した
-  // ときの欄の鍵, to は書き戻した後の答えの鍵
+  // 自分で反映した答えでは欄を埋め直さない (欄と群の要約を残す). from は反映した
+  // ときの欄の鍵, to は反映した後の答えの鍵
   const [own, setOwn] = useState<{ from: string; to: string } | null>(null)
   if (linked && problem.isPending) return <Spinner label="問題を読んでいます" />
   // 読み直しが失敗したら前の答えを使わない (react-query は前の data を残すので,

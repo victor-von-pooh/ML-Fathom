@@ -182,7 +182,7 @@ def test_start_and_export(
 ) -> None:
     """
     ファイルの組の受け持ちの問題の設定から始め, プロジェクトへ書き出して
-    書き戻すことを確かめる関数
+    反映することを確かめる関数
 
     Parameters
     ----------
@@ -223,7 +223,7 @@ def test_start_and_export(
     assert draft["project"]["state"] == "missing"
 
     # 書き出すと, プロジェクトの書き出し先に版 2 のデータセットができ,
-    # 問題の設定に設定が書き戻る
+    # 問題の設定に設定が反映される
     body = export_body(path, draft)
     response = client.post("/api/problems/pairs/export", json=body)
     assert response.status_code == 200, response.text
@@ -241,7 +241,7 @@ def test_start_and_export(
     assert saved["data"]["export"]["split"]["valid"] == 0.25
     assert ml_quest.handoff(saved)["data"]["split"] == "random"
 
-    # 書き出し先に, 書き戻した後の答えの版が残る
+    # 書き出し先に, 反映した後の答えの版が残る
     store = SourceStore(tmp_path / "home")
     assert store.get_answer(
         str(target.parent.resolve() / target.name)
@@ -250,7 +250,7 @@ def test_start_and_export(
         "answer_version": ml_quest.answer_version(saved),
     }
 
-    # 書き戻した問題の設定から ML-Quest が書き出す骨組みは, このデータ
+    # 反映した問題の設定から ML-Quest が書き出す骨組みは, このデータ
     # セットを読む
     project = tmp_path / "project"
     ml_quest.make_project(saved, project, overwrite=True)
@@ -261,7 +261,7 @@ def test_start_and_export(
         target.resolve()
     )
 
-    # 開き直すと書き戻した設定で, データセットの一覧にプロジェクトとして
+    # 開き直すと反映した設定で, データセットの一覧にプロジェクトとして
     # 並ぶ
     again = client.get(
         "/api/problems/pairs", params={"path": str(path)}
@@ -286,7 +286,7 @@ def test_start_and_export(
     ).status_code == 200
 
     # 中身の手順は書き出しの設定の他の引数に入れ, 書き出しにかけ (版 3),
-    # 問題の設定にも書き戻す
+    # 問題の設定にも反映する
     body["version"] = current(path)
     body["export"]["options"]["item_steps"] = KIND_STEPS[kind]
     response = client.post("/api/problems/pairs/export", json=body)
@@ -305,7 +305,7 @@ def test_start_and_export(
     options = saved["data"]["export"]["options"]
     assert options["item_steps"] == KIND_STEPS[kind]
 
-    # 開き直すと下書きに書き戻した手順が入り, そのまま書き出し直せる
+    # 開き直すと下書きに反映した手順が入り, そのまま書き出し直せる
     again = client.get(
         "/api/problems/pairs", params={"path": str(path)}
     ).json()
@@ -442,7 +442,7 @@ def test_export_follow_links(client: TestClient, tmp_path: Path) -> None:
     """
     プロジェクトへの書き出しで, 外を指すリンクの先を既定では写さず,
     follow_links が真ならプロジェクトの書き出し先に写し, 問題の設定には
-    書き戻さないことを確かめる関数
+    反映しないことを確かめる関数
 
     Parameters
     ----------
@@ -476,7 +476,7 @@ def test_export_follow_links(client: TestClient, tmp_path: Path) -> None:
     assert sum(split["items"] for split in result["info"]["splits"].values()
                ) == 7
 
-    # 選べば写す. 書き出し先はプロジェクトの中のまま, 印は書き戻さない
+    # 選べば写す. 書き出し先はプロジェクトの中のまま, 印は反映しない
     body = export_body(path, draft)
     body.update(version=current(path), overwrite=True, follow_links=True)
     response = client.post(url, json=body)
@@ -501,7 +501,7 @@ def test_export_follow_links(client: TestClient, tmp_path: Path) -> None:
 
 def test_export_refusals(client: TestClient, tmp_path: Path) -> None:
     """
-    書き出せない場合に, 書き出さず書き戻さないことを確かめる関数
+    書き出せない場合に, 書き出さず反映しないことを確かめる関数
 
     Parameters
     ----------
@@ -543,7 +543,7 @@ def test_export_refusals(client: TestClient, tmp_path: Path) -> None:
     body["export"]["targets"] = str(tmp_path / "nowhere")
     assert client.post(url, json=body).status_code == 422
 
-    # 上限を超えた手順の引数は, 書き戻しも書き出しもせずに 422
+    # 上限を超えた手順の引数は, 反映も書き出しもせずに 422
     body = export_body(path, draft)
     body["export"]["options"]["item_steps"] = {
         "image": [{"op": "resize", "width": 4097, "height": 8}],
@@ -581,7 +581,7 @@ def test_export_swapped(
 ) -> None:
     """
     確かめの後に書き出し先の途中が外を指すリンクに替わっても, 理由付きの
-    422 で断り, 外にも書きかけにも何も残さず, 書き戻さないことを確かめる
+    422 で断り, 外にも書きかけにも何も残さず, 反映しないことを確かめる
     関数
 
     Parameters
@@ -720,7 +720,7 @@ def test_export_remembers_answers_when_not_saved(
     failure: str
 ) -> None:
     """
-    書き出した後に問題へ書き戻せなくても (他で変わった 409, 保存できない
+    書き出した後に問題へ反映できなくても (他で変わった 409, 保存できない
     422), 書き出し先に答えの版を残すことを確かめる関数
 
     Parameters
@@ -730,7 +730,7 @@ def test_export_remembers_answers_when_not_saved(
     tmp_path: Path
         一時ディレクトリ
     monkeypatch: pytest.MonkeyPatch
-        書き戻しの失敗の差し替え
+        反映の失敗の差し替え
     failure: str
         失敗の形 (保存の直前に変わった, 保存できない)
 

@@ -93,25 +93,25 @@ export interface ProblemFinding {
   message: string
 }
 
-/** 書き戻しで利用者が選ぶ問い (分からない列をレシピで使った) */
+/** 反映で利用者が選ぶ問い (分からない列をレシピで使った) */
 export interface ProblemChoice {
   column: string
   options: ('known' | 'drop')[]
   message: string
 }
 
-/** 編集中のレシピを問題の設定に試しに書き戻した結果 */
+/** 編集中のレシピを問題の設定に試しに反映した結果 */
 export interface ProblemCheck {
   name: string | null
   path: string
-  /** 書き戻すときに送り返す, 問題の設定のファイルの中身の印 */
+  /** 反映するときに送り返す, 問題の設定のファイルの中身の印 */
   version: string
   changes: string[]
   conflicts: ProblemFinding[]
   choices: ProblemChoice[]
 }
 
-/** 問題の設定に書き戻した結果 */
+/** 問題の設定に反映した結果 */
 export interface ProblemWritten {
   changes: string[]
   recipe: Recipe
@@ -935,7 +935,7 @@ export interface ProblemPairs {
   project: ProjectPlace
 }
 
-/** 問題の設定のプロジェクトへ書き出して書き戻した結果 */
+/** 問題の設定のプロジェクトへ書き出して反映した結果 */
 export interface ProblemPairsResult extends PairExportResult {
   changes: string[]
   conflicts: ProblemFinding[]
@@ -1286,7 +1286,7 @@ export interface GroupProblem {
   project: ProjectPlace | null
 }
 
-/** 群分けのタブから問題の設定に書き戻す選び方 (書いた欄だけを書き戻す) */
+/** 群分けのタブから問題の設定に反映する選び方 (書いた欄だけを反映する) */
 export interface GroupChoice {
   columns: string[]
   /** 行を見分ける列 (null は外す) */
@@ -1294,20 +1294,20 @@ export interface GroupChoice {
   k: number
 }
 
-/** 群分けのタブの選び方を問題の設定に試しに書き戻した結果 */
+/** 群分けのタブの選び方を問題の設定に試しに反映した結果 */
 export interface GroupCheck {
   name: string | null
   path: string
-  /** 書き戻すときに送り返す, 問題の設定のファイルの中身の印 */
+  /** 反映するときに送り返す, 問題の設定のファイルの中身の印 */
   version: string
-  /** 書き戻すと変わる点 (同じ値は出さない) */
+  /** 反映すると変わる点 (同じ値は出さない) */
   changes: string[]
 }
 
-/** 群分けのタブの選び方を問題の設定に書き戻した結果 */
+/** 群分けのタブの選び方を問題の設定に反映した結果 */
 export interface GroupWritten {
   changes: string[]
-  /** 書き戻した後の答え */
+  /** 反映した後の答え */
   group: Omit<GroupAnswers, 'stability_label'>
   path: string
   version: string

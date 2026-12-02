@@ -272,12 +272,12 @@ const GROUP_PROBLEM: GroupProblem = {
   },
 }
 
-/** 試しの書き戻しの結果 */
+/** 試しの反映の結果 */
 const CHECKED = {
   name: '顧客のグループ',
   path: '/problems/group/problem.yaml',
   version: 'v1',
-  changes: ['グループを作る列を spend, region に書き戻した'],
+  changes: ['グループを作る列を spend, region に反映した'],
 }
 
 function renderLinked(shell: Partial<StageValue> = {}) {
@@ -327,7 +327,7 @@ test('問題から始めたデータは, 答えで欄を埋め, 違う選び方�
   // 群の数を変えても知らせる
   expect(screen.getByText(/問題の答えと違います/)).toBeInTheDocument()
   fireEvent.change(screen.getByLabelText('グループの数'), { target: { value: '3' } })
-  expect(screen.getByText(/問題に書き戻してください/)).toBeInTheDocument()
+  expect(screen.getByText(/問題の設定に反映してください/)).toBeInTheDocument()
 })
 
 test('答えと同じ選び方なら知らせず, 役割が変わったら答えで埋めず書き出さない', async () => {
@@ -485,7 +485,7 @@ test('グループの数を答えていない問題は, 開いただけでは答
   expect(screen.getByText(/問題の答えと違います/)).toBeInTheDocument()
 })
 
-test('答えと違う選び方は, 変わる点を確かめてから書き戻し, 読み直すと知らせが消える', async () => {
+test('答えと違う選び方は, 変わる点を確かめてから反映, 読み直すと知らせが消える', async () => {
   const answers = vi
     .spyOn(api, 'groupProblem')
     .mockResolvedValueOnce(GROUP_PROBLEM)
@@ -496,14 +496,14 @@ test('答えと違う選び方は, 変わる点を確かめてから書き戻し
   const check = vi.spyOn(api, 'checkGroupProblem').mockResolvedValue({
     ...CHECKED,
     changes: [
-      'グループを作る列を spend, region に書き戻した',
+      'グループを作る列を spend, region に反映した',
       '行を見分ける列を外した',
-      'グループの数を 5 に書き戻した',
+      'グループの数を 5 に反映した',
       '書き出した学習のプロジェクトの config の group は変わらないので, 雛形を書き出し直してください',
     ],
   })
   const write = vi.spyOn(api, 'writeGroupProblem').mockResolvedValue({
-    changes: ['グループの数を 5 に書き戻した'],
+    changes: ['グループの数を 5 に反映した'],
     group: { columns: ['spend', 'region'], id: null, k: 5, stability: 'sample' },
     path: '/problems/group/problem.yaml',
     version: 'v2',
@@ -528,12 +528,12 @@ test('答えと違う選び方は, 変わる点を確かめてから書き戻し
     expect(status.className).toContain('empty:sr-only')
     expect(status.className).not.toContain('empty:hidden')
   }
-  const changes = await screen.findByRole('region', { name: '書き戻すと変わる点' })
-  expect(changes).toHaveTextContent('グループの数を 5 に書き戻した')
+  const changes = await screen.findByRole('region', { name: '反映すると変わる点' })
+  expect(changes).toHaveTextContent('グループの数を 5 に反映した')
   expect(changes).toHaveTextContent('雛形を書き出し直してください')
 
-  // 確かめたときの印とともに書き戻し, 読み直すと答えが欄と同じになる
-  const button = screen.getByRole('button', { name: '問題に書き戻す' })
+  // 確かめたときの印とともに反映, 読み直すと答えが欄と同じになる
+  const button = screen.getByRole('button', { name: '問題の設定に反映する' })
   await waitFor(() => expect(button).toBeEnabled())
   fireEvent.click(button)
   await waitFor(() =>
@@ -543,23 +543,23 @@ test('答えと違う選び方は, 変わる点を確かめてから書き戻し
       'v1',
     ),
   )
-  expect(await screen.findByText('問題に書き戻しました.')).toBeInTheDocument()
+  expect(await screen.findByText('問題の設定に反映しました.')).toBeInTheDocument()
   await waitFor(() => expect(answers).toHaveBeenCalledTimes(2))
   await waitFor(() => expect(screen.queryByText(/問題の答えと違います/)).not.toBeInTheDocument())
-  expect(screen.queryByRole('button', { name: '問題に書き戻す' })).not.toBeInTheDocument()
-  // 自分の書き戻しでは欄を埋め直さないので, 群の要約も残る
+  expect(screen.queryByRole('button', { name: '問題の設定に反映する' })).not.toBeInTheDocument()
+  // 自分の反映では欄を埋め直さないので, 群の要約も残る
   expect(screen.getByText('グループの要約')).toBeInTheDocument()
   expect(screen.getByLabelText('グループの数')).toHaveValue(5)
 })
 
-test('書き戻せない選び方は理由を出して押せず, 他で変わったら確かめ直す', async () => {
+test('反映できない選び方は理由を出して押せず, 他で変わったら確かめ直す', async () => {
   vi.spyOn(api, 'groupProblem').mockResolvedValue(GROUP_PROBLEM)
   const check = vi
     .spyOn(api, 'checkGroupProblem')
     .mockRejectedValueOnce(
       new ApiError(
         422,
-        'グループの選び方を書き戻せません: グループを作る列と行を見分ける列が重なります.',
+        'グループの選び方を反映できません: グループを作る列と行を見分ける列が重なります.',
       ),
     )
     .mockResolvedValue(CHECKED)
@@ -568,11 +568,11 @@ test('書き戻せない選び方は理由を出して押せず, 他で変わっ
     .mockRejectedValue(new ApiError(409, '問題が他で変わりました'))
   renderLinked()
   expect(await screen.findByRole('alert')).toHaveTextContent('重なります')
-  expect(screen.getByRole('button', { name: '問題に書き戻す' })).toBeDisabled()
+  expect(screen.getByRole('button', { name: '問題の設定に反映する' })).toBeDisabled()
 
   // 欄を変えると確かめ直し, 409 なら確かめ直す
   fireEvent.change(screen.getByLabelText('グループの数'), { target: { value: '6' } })
-  const button = screen.getByRole('button', { name: '問題に書き戻す' })
+  const button = screen.getByRole('button', { name: '問題の設定に反映する' })
   await waitFor(() => expect(button).toBeEnabled())
   const calls = check.mock.calls.length
   fireEvent.click(button)

@@ -25,7 +25,7 @@ const OPTIONS = {
 
 /**
  * 問題の設定から始めたデータで, 編集中のレシピと問題の設定の食い違いを出し,
- * 選んだ答えとともに問題の設定に書き戻す
+ * 選んだ答えとともに問題の設定に反映する
  */
 export function ProblemCard({
   sourceId,
@@ -40,7 +40,7 @@ export function ProblemCard({
   notes?: string[]
   /** 編集中のレシピ (打つたびに試さないよう, 少し待ったもの) */
   recipe: Recipe | null
-  /** 待つ前の最新の編集中のレシピ (書き戻すのはこれ) */
+  /** 待つ前の最新の編集中のレシピ (反映するのはこれ) */
   latest: Recipe | null
   /** 問題の設定の受け持ちを読み直している間は確かめない (読み直した後に確かめ直す) */
   paused?: boolean
@@ -93,11 +93,11 @@ export function ProblemCard({
   })
   const errors = data?.conflicts.filter((item) => item.level === 'error') ?? []
   const unanswered = choices.filter((choice) => !picked[choice.column])
-  // 確かめが最新の編集に追いついていない間は書き戻さない
+  // 確かめが最新の編集に追いついていない間は反映さない
   const settling =
     check.isPlaceholderData || check.isFetching || JSON.stringify(latest) !== JSON.stringify(recipe)
   const blocked = !data || settling || errors.length > 0 || unanswered.length > 0 || write.isPending
-  // 書き戻した後に編集したら, 書き戻しましたの表示を消す
+  // 反映した後に編集したら, 反映しましたの表示を消す
   // (タスクは保存した後に推定で埋まることがあるので比べない)
   const withoutTask = (value: Recipe | null | undefined) =>
     JSON.stringify(value ? { ...value, task: null } : null)
@@ -116,7 +116,7 @@ export function ProblemCard({
     >
       <p className="mb-3 text-xs text-ink-3">
         問題の設定の段階で決めた状態から始めたデータです. ここで変えた選び方を,
-        問題と比べて書き戻せます. 列の使い方は自動では変えません.
+        問題と比べて反映できます. 列の使い方は自動では変えません.
       </p>
       {notes.length > 0 && (
         <section aria-label="始めたときのお知らせ" className="mb-3">
@@ -133,8 +133,8 @@ export function ProblemCard({
       {data && (
         <div className="space-y-3 text-sm">
           {data.changes.length > 0 && (
-            <section aria-label="書き戻すと変わる点">
-              <h3 className="text-xs font-semibold text-ink-2">書き戻すと変わる点</h3>
+            <section aria-label="反映すると変わる点">
+              <h3 className="text-xs font-semibold text-ink-2">反映すると変わる点</h3>
               <ul className="mt-1 list-disc pl-5 text-xs">
                 {data.changes.map((text) => (
                   <li key={text}>{text}</li>
@@ -185,11 +185,11 @@ export function ProblemCard({
           )}
           <div className="flex flex-wrap items-center gap-2">
             <Button variant="primary" disabled={blocked} onClick={() => write.mutate()}>
-              {write.isPending ? '書き戻しています…' : '問題に書き戻す'}
+              {write.isPending ? '反映しています…' : '問題の設定に反映する'}
             </Button>
             <span role="status" className="text-xs text-ink-3">
               {errors.length > 0
-                ? '誤りの食い違いを直すと書き戻せます'
+                ? '誤りの食い違いを直すと反映できます'
                 : unanswered.length > 0
                   ? `${unanswered.map((choice) => choice.column).join(', ')} の扱いを選んでください`
                   : ''}
@@ -204,7 +204,7 @@ export function ProblemCard({
       <div role="status" className="mt-3 text-xs text-good-text empty:hidden">
         {written && (
           <>
-            書き戻しました (レシピもここに保存しました).
+            反映しました (レシピもここに保存しました).
             {written.changes.length > 0 && (
               <ul className="mt-1 list-disc pl-5">
                 {written.changes.map((text) => (
@@ -221,7 +221,7 @@ export function ProblemCard({
 
 /**
  * まとめるで学習する問題の設定から始めたデータの「問題の設定」のカード.
- * まとめるはレシピを持たないので, 確かめと書き戻しをせず, 理由を案内として出して
+ * まとめるはレシピを持たないので, 確かめと反映をせず, 理由を案内として出して
  * 群分けのタブ (プロジェクトへ書き出す所) へ導く
  */
 export function GroupProblemNote({ problem }: { problem: GroupProblem }) {
@@ -240,7 +240,7 @@ export function GroupProblemNote({ problem }: { problem: GroupProblem }) {
       <div className="space-y-3 text-sm">
         <p className="text-ink-2">
           クラスタリングの問題から始めたデータはレシピを持ちません. 学習のプロジェクトは表をファイル
-          1 つのまま読み, 分割も学習のプロジェクトが行うため, ここでの前処理は問題に書き戻さず,
+          1 つのまま読み, 分割も学習のプロジェクトが行うため, ここでの前処理は問題の設定に反映さず,
           学習のプロジェクトへも書き出しません.
         </p>
         <p>

@@ -84,7 +84,7 @@ test('上限を超えた大きさと点の数を誤りにし, 上限ちょうど
   ).toEqual([])
 })
 
-test('書き戻した手順を欄の値に戻し, 組み立て直すと同じ手順になる', () => {
+test('反映した手順を欄の値に戻し, 組み立て直すと同じ手順になる', () => {
   const steps = {
     capture: [{ op: 'resize', width: 32, height: 24 }],
     cloud: [{ op: 'sample_points', points: 50, seed: 1 }],

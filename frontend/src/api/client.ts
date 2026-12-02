@@ -195,7 +195,7 @@ export function createApi(base: string) {
       version: string
       export: PairSettings
       overwrite: boolean
-      /** 外を指すリンクの先も写すか (問題の設定には書き戻さない) */
+      /** 外を指すリンクの先も写すか (問題の設定には反映さない) */
       follow_links: boolean
     }) => request<ProblemPairsResult>(`${base}/problems/pairs/export`, json('POST', body)),
     checkProblem: (id: string, recipe: Recipe) =>

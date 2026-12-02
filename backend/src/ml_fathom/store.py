@@ -419,7 +419,7 @@ class SourceStore:
         version: Optional[str]
             答えの版 (求められなければ None. 残していた記録を消す)
         only_existing: bool = False
-            True なら, 同じ問題の記録が既にあるときだけ残し直す (書き戻し
+            True なら, 同じ問題の記録が既にあるときだけ残し直す (反映
             で, 書き出していないデータセットに版を付けないため)
 
         Returns

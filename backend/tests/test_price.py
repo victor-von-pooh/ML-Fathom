@@ -745,7 +745,7 @@ def test_quest_price(
     client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """
-    ML-Quest の値段を変える判断の問題の設定から始め, 書き戻して, 約束の
+    ML-Quest の値段を変える判断の問題の設定から始め, 反映して, 約束の
     とおりのデータセットをプロジェクトへ書き出すことを確かめる関数
 
     Parameters
@@ -785,7 +785,7 @@ def test_quest_price(
     assert recipe["id"] == "record_id"
     assert recipe["split"]["method"] == passed["data"]["split"]
 
-    # 食い違いの誤りが無く書き戻せ, 分割を変えると誤り
+    # 食い違いの誤りが無く反映でき, 分割を変えると誤り
     result = client.post(f"{url}/problem/check", json={
         "recipe": recipe
     }).json()

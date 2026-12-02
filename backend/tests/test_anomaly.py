@@ -628,7 +628,7 @@ def test_quest_anomaly(
     client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """
-    ML-Quest の異常の検知の問題の設定から始め, 書き戻して, 約束のとおりの
+    ML-Quest の異常の検知の問題の設定から始め, 反映して, 約束のとおりの
     データセットをプロジェクトへ書き出すことを確かめる関数
 
     Parameters
@@ -658,7 +658,7 @@ def test_quest_anomaly(
     assert recipe["task"] == "anomaly" and recipe["id"] == "reading_id"
     assert recipe["split"]["unlabeled"] == "normal"
 
-    # 食い違いの誤りが無く書き戻せ, 分割を変えると誤り
+    # 食い違いの誤りが無く反映でき, 分割を変えると誤り
     result = client.post(f"{url}/problem/check", json={
         "recipe": recipe
     }).json()

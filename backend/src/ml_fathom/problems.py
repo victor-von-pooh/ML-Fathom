@@ -81,7 +81,7 @@ READ_ERRORS = (OSError, ValueError, yaml.YAMLError)
 # 確かめた後に問題の設定が他で変わったときの断りの文
 CHANGED = (
     "問題が他で変わりました. 読み込み直したので, 見直してからもう一度"
-    "書き戻してください"
+    "反映してください"
 )
 
 # 問題の設定の形が崩れているときに ML-Quest から出る例外
@@ -137,7 +137,7 @@ class GroupProjectExport(BaseModel):
 
 
 class GroupChoice(BaseModel):
-    # 知らない欄は断り, 書いた欄だけを書き戻す (安定性の数え方はタブで選ば
+    # 知らない欄は断り, 書いた欄だけを反映する (安定性の数え方はタブで選ば
     # ないので送らない)
     model_config = ConfigDict(extra="forbid")
     columns: Optional[list[str]] = Field(
@@ -182,7 +182,7 @@ class PairsExport(BaseModel):
     overwrite: bool = Field(
         False, description="前に書き出したデータセットを上書きするか"
     )
-    # 問題の設定に書き戻さない欄 (外を写すかは書き出しのたびに選ぶもの)
+    # 問題の設定に反映しない欄 (外を写すかは書き出しのたびに選ぶもの)
     follow_links: bool = Field(
         False, description="入力と正解のディレクトリの外を指すリンクの先も"
         "コピーするか"
@@ -560,7 +560,7 @@ def require_recipe(problem: dict[str, Any]) -> None:
     量の判断) でなければ止める関数
 
     ML-Quest の版 2 の問題の設定は, 受け持ち (作る, 並べるなど) と正解の
-    種類 (領域, 点群など) を持つ. 登録したデータのレシピの下書きと書き戻し
+    種類 (領域, 点群など) を持つ. 登録したデータのレシピの下書きと反映
     は列の予測, 画像か表の生成, 異常の検知, 効果の見積もり, 値段を変える
     判断と時間をまたぐ量の判断だけ (ファイルの組の受け持ちは require_items)
 
@@ -636,7 +636,7 @@ def require_recipe(problem: dict[str, Any]) -> None:
         422,
         f"この問題の役割 {choice_text(ml_quest.ROLES, role)} "
         f"(正解の種類 {choice_text(ml_quest.TARGET_KINDS, kind)}) は"
-        f"問題から始めることと書き戻しに使えません ({why}). 使えるのは"
+        f"問題から始めることと反映に使えません ({why}). 使えるのは"
         "次の場合です: 「予測する」の役割で, 正解の種類が表の列, 画像の領域, "
         "点群, 異常, 予測期間の需要のどれか. 「作る」の役割で, 正解の種類が"
         "画像か表. "
@@ -813,7 +813,7 @@ def trial_of(
     problem: dict[str, Any], recipe: dict[str, Any]
 ) -> dict[str, Any]:
     """
-    レシピを問題の設定に試しに書き戻す関数 (保存はしない)
+    レシピを問題の設定に試しに反映する関数 (保存はしない)
 
     Parameters
     ----------
@@ -830,7 +830,7 @@ def trial_of(
     Raises
     ----------
     HTTPException
-        レシピの形の誤りと, 書き戻せない答えは 422
+        レシピの形の誤りと, 反映できない答えは 422
     """
     # レシピで書き出す受け持ちであることと, レシピの形を確かめてから
     require_recipe(problem)
@@ -1422,7 +1422,7 @@ def get_problem_pairs(request: Request, path: str) -> dict[str, Any]:
     ----------
     result: dict[str, Any]
         name, path, version (書き出すときに送り返す中身の印), form (画面の
-        欄), export (書き出しの設定. 書き戻した設定があればそれ), notes,
+        欄), export (書き出しの設定. 反映した設定があればそれ), notes,
         project (書き出し先とその様子と古さ. get_project と同じ形)
 
     Raises
@@ -1498,7 +1498,7 @@ def export_problem_pairs(
 ) -> dict[str, Any]:
     """
     ファイルの組を問題の設定のプロジェクトの書き出し先に書き出し, 書き出し
-    の設定を問題の設定に書き戻す関数
+    の設定を問題の設定に反映する関数
 
     Parameters
     ----------
@@ -1512,7 +1512,7 @@ def export_problem_pairs(
     ----------
     result: dict[str, Any]
         書き出した場所, dataset.yaml の中身, 注意 (pair_result と同じ) と,
-        changes (書き戻した点), conflicts (注意の食い違い), version (書き
+        changes (反映した点), conflicts (注意の食い違い), version (書き
         戻した後の中身の印)
 
     Raises
@@ -1523,7 +1523,7 @@ def export_problem_pairs(
         404, 問題の設定が変わった, 食い違いの誤り,
         置き換えられない書き出し先は 409
     """
-    # 確かめたときから変わっていない問題の設定に, 試しに書き戻す
+    # 確かめたときから変わっていない問題の設定に, 試しに反映する
     path = problem_file(body.path)
     unchanged(path, body.version)
     problem = read_problem(path)
@@ -1573,20 +1573,20 @@ def export_problem_pairs(
     except Exception as error:  # noqa: BLE001 (壊れたファイルも理由を返す)
         raise HTTPException(422, export_message(error)) from error
 
-    # 書き出した答えの版は, 書き戻せなくても残す (データセットは書き出し済み)
+    # 書き出した答えの版は, 反映できなくても残す (データセットは書き出し済み)
     remember_answers(get_store(request), updated, path)
 
-    # 保存の直前にも変わっていないこと (変わっていれば書き戻さない)
+    # 保存の直前にも変わっていないこと (変わっていれば反映しない)
     if version_of(path) != body.version:
         raise HTTPException(
             409, f"{target} に書き出しましたが, 問題が他で変わったので"
-            "書き戻していません. 開き直して書き出し直してください"
+            "反映していません. 開き直して書き出し直してください"
         )
     try:
         ml_quest.save_problem(updated, path)
     except OSError as error:
         raise HTTPException(
-            422, f"問題に書き戻せません: {error}"
+            422, f"問題の設定に保存できません: {error}"
         ) from error
     result = {
         **pair_result(target, info, model), "changes": trial["changes"],
@@ -1601,7 +1601,7 @@ def check_problem(
     request: Request, source_id: str, body: ProblemCheck
 ) -> dict[str, Any]:
     """
-    編集中のレシピを問題の設定に試しに書き戻した結果を返す関数
+    編集中のレシピを問題の設定に試しに反映した結果を返す関数
 
     Parameters
     ----------
@@ -1615,7 +1615,7 @@ def check_problem(
     Returns
     ----------
     result: dict[str, Any]
-        name (問題の設定の名前), path, version (書き戻すときに送り返す
+        name (問題の設定の名前), path, version (反映するときに送り返す
         中身の印), changes, conflicts, choices
     """
     # 保存はしない
@@ -1636,7 +1636,7 @@ def write_problem(
     request: Request, source_id: str, body: ProblemWrite
 ) -> dict[str, Any]:
     """
-    選んだ答えとともに, レシピを問題の設定に書き戻す関数
+    選んだ答えとともに, レシピを問題の設定に反映する関数
 
     Parameters
     ----------
@@ -1657,7 +1657,7 @@ def write_problem(
     ----------
     HTTPException
         確かめた後に問題の設定が変わった場合, 答えていない選ぶ問いと誤りの
-        食い違いがある場合, 書き戻した後に渡せないか前処理にかけられない
+        食い違いがある場合, 反映した後に渡せないか前処理にかけられない
         場合は 409
     """
     # 確かめた後に変わっていないこと (読む前と後の中身の印も同じ)
@@ -1695,14 +1695,14 @@ def write_problem(
         ml_eda.prepare(load_source(source), recipe, read_items=False)
     except SHAPE_ERRORS as error:
         raise HTTPException(
-            409, f"書き戻すと使えなくなります: {error}"
+            409, f"反映すると使えなくなります: {error}"
         ) from error
     unchanged(path, body.version)
     try:
         ml_quest.save_problem(updated, path)
     except OSError as error:
         raise HTTPException(
-            422, f"問題に書き戻せません: {error}"
+            422, f"問題の設定に保存できません: {error}"
         ) from error
     store = get_store(request)
     remember_answers(store, updated, path, only_existing=True)
@@ -1780,11 +1780,11 @@ def remember_answers(
     store: SourceStore
         アプリの置き場
     problem: dict[str, Any]
-        書き出しに使った (書き戻した後の) 問題の設定
+        書き出しに使った (反映した後の) 問題の設定
     path: Path
         問題の設定 (problem.yaml) の場所
     only_existing: bool = False
-        書き戻しの後の残し直し (記録がある書き出し先だけ)
+        反映の後の残し直し (記録がある書き出し先だけ)
 
     Returns
     ----------
@@ -3194,14 +3194,14 @@ def group_trial(
     problem: dict[str, Any], group: GroupChoice
 ) -> dict[str, Any]:
     """
-    群分けのタブの選び方を問題の設定に試しに書き戻す関数 (保存はしない)
+    群分けのタブの選び方を問題の設定に試しに反映する関数 (保存はしない)
 
     Parameters
     ----------
     problem: dict[str, Any]
         問題の設定 (まとめるで学習する受け持ち)
     group: GroupChoice
-        選び方 (書いた欄だけを書き戻す)
+        選び方 (書いた欄だけを反映する)
 
     Returns
     ----------
@@ -3230,7 +3230,7 @@ def check_group_problem(
     request: Request, source_id: str, body: GroupCheck
 ) -> dict[str, Any]:
     """
-    群分けのタブの選び方を, 始めた問題の設定に試しに書き戻した結果を返す
+    群分けのタブの選び方を, 始めた問題の設定に試しに反映した結果を返す
     関数
 
     Parameters
@@ -3245,14 +3245,14 @@ def check_group_problem(
     Returns
     ----------
     result: dict[str, Any]
-        name (問題の設定の名前), path, version (書き戻すときに送り返す
-        中身の印), changes (書き戻すと変わる点の文)
+        name (問題の設定の名前), path, version (反映するときに送り返す
+        中身の印), changes (反映すると変わる点の文)
 
     Raises
     ----------
     HTTPException
         問題の設定から始めていなければ 404, まとめるでなくなっているか,
-        書き戻せない選び方は 422
+        反映できない選び方は 422
     """
     # 保存はしない. 変わる点と印は同じ中身から
     _, path, problem, version = linked_versioned(request, source_id)
@@ -3286,17 +3286,17 @@ def write_group_problem(
     Returns
     ----------
     result: dict[str, Any]
-        changes (変えた点の文), group (書き戻した後の答え. group_answers
-        の結果), path, version (書き戻した後の中身の印)
+        changes (変えた点の文), group (反映した後の答え. group_answers
+        の結果), path, version (反映した後の中身の印)
 
     Raises
     ----------
     HTTPException
         問題の設定から始めていなければ 404, まとめるでなくなっているか,
-        書き戻せない選び方か, 保存できなければ 422, 確かめた後に問題の
+        反映できない選び方か, 保存できなければ 422, 確かめた後に問題の
         設定が変わった場合は 409
     """
-    # 確かめた後に変わっていないこと (書き戻す中身と印は同じ読みから.
+    # 確かめた後に変わっていないこと (反映する中身と印は同じ読みから.
     # 保存の直前にも見る)
     _, path, problem, version = linked_versioned(request, source_id)
     if version != body.version:
@@ -3309,7 +3309,7 @@ def write_group_problem(
         ml_quest.save_problem(updated, path)
     except OSError as error:
         raise HTTPException(
-            422, f"問題に書き戻せません: {error}"
+            422, f"問題の設定に保存できません: {error}"
         ) from error
     remember_answers(get_store(request), updated, path, only_existing=True)
     result = {
