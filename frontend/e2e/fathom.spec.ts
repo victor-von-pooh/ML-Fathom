@@ -173,13 +173,17 @@ test('グループと時刻の組とグループの層化で分け, 使えない
   const group = page.getByRole('combobox', { name: 'グループの列', exact: true })
   await expect(group).toBeVisible()
   // 列を選んだ後のプレビューの応答を待ってから確かめる (前の分割の気付きが消えるのと競らないように)
+  // (要求の本文を JSON として読み, 分割の方法とグループの列そのもので比べる)
   const grouped = page.waitForResponse((response) => {
-    const body = response.request().postData() ?? ''
-    return (
-      response.url().includes('/preview') &&
-      body.includes('group_time') &&
-      body.includes('customer')
-    )
+    if (!response.url().includes('/preview')) return false
+    let body: { recipe?: { split?: { method?: string; column?: string } } } | null = null
+    try {
+      body = response.request().postDataJSON() as typeof body
+    } catch {
+      return false
+    }
+    const split = body?.recipe?.split
+    return split?.method === 'group_time' && split.column === 'customer'
   })
   await group.selectOption('customer')
   await grouped
