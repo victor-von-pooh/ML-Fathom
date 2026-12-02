@@ -449,7 +449,7 @@ export function untargetedDraft(draft: Recipe | null, saved: Recipe | null): Rec
  * 書き出したデータセットを ML-Found の学習スクリプトで読む例.
  * 検証用と unlabeled の行は, その分割がある場合だけ. 異常の検知は, 学習用が
  * 正常の行だけで, 検証用とテスト用の正解で度合いを確かめることを添える. 効果を見積もるは,
- * 処置を入力と別に読むことと, 分割ごとの群の数と結果の差の場所を添える. 値段を変える判断は,
+ * 処置を入力と別に読むことと, 分割ごとの処置群と対照群の数と結果の差の場所を添える. 値段を変える判断は,
  * 値段の列が入力の最後にあることと, 候補の値段での入力, 元の値段, 原価の読み方を添える.
  * 時間をまたぐ量の判断は, 目的の値が先の期間の合計であることと, 前の期間の合計, 在庫の数の読み方を
  * 添える
@@ -474,7 +474,7 @@ export function usageSnippet(
     : price
       ? '# 入力の次元: len(dataset.features). 値段の列は入力の最後. 候補の値段での入力: dataset.price_inputs("valid", 候補の値段)\n# 元の値段: dataset.price("train"), 原価: dataset.cost("train"), 分割ごとの値段の範囲: dataset.info["price"]["splits"]'
       : uplift
-        ? '# 入力の次元: len(dataset.features). 処置の列は入力に入らず, 処置 (1 か 0) は dataset.treatment("train") で読む\n# 分割ごとの群の数と結果の差: dataset.info["uplift"]["splits"]'
+        ? '# 入力の次元: len(dataset.features). 処置の列は入力に入らず, 処置 (1 か 0) は dataset.treatment("train") で読む\n# 分割ごとの処置群と対照群の数と結果の差: dataset.info["uplift"]["splits"]'
         : anomaly
           ? '# 入力の次元: len(dataset.features). train は正常の行だけ. valid と test の正解 (異常は 1) で異常スコアを確認する\n# 分割ごとの行の数: dataset.info["anomaly"]["rows"]'
           : media
