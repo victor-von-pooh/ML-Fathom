@@ -9,6 +9,7 @@ import pytest
 import yaml
 from fastapi.testclient import TestClient
 from ml_quest import example_problem
+from samples import FORECAST_SAMPLE
 
 from ml_fathom import problems
 from ml_fathom.app import create_app
@@ -66,7 +67,7 @@ def write_problem(tmp_path: Path) -> Path:
     ]
     data = tmp_path / "sozai.csv"
     pd.DataFrame(rows).to_csv(data, index=False)
-    problem = ml_quest.attach_data(example_problem("総菜を作る量"), data)
+    problem = ml_quest.attach_data(example_problem(FORECAST_SAMPLE), data)
     path = tmp_path / "problem"
     ml_quest.save_problem(problem, path)
 
@@ -192,7 +193,7 @@ def test_start_from_problem(client: TestClient, tmp_path: Path) -> None:
             "path": broken
         }).status_code == 422
     empty = tmp_path / "empty"
-    ml_quest.save_problem(example_problem("総菜を作る量"), empty)
+    ml_quest.save_problem(example_problem(FORECAST_SAMPLE), empty)
     response = client.post("/api/problems/start", json={"path": str(empty)})
     assert response.status_code == 422
     assert "データが入っていません" in response.json()["detail"]
@@ -541,7 +542,7 @@ def test_list_problems(
         problems / "ready", tmp_path / "proj", tmp_path / "proj" / "data"
     )
     ml_quest.save_problem(
-        example_problem("総菜を作る量"), problems / "empty"
+        example_problem(FORECAST_SAMPLE), problems / "empty"
     )
     (problems / "other").mkdir()
     (problems / "other" / "problem.yaml").write_text(
@@ -554,7 +555,7 @@ def test_list_problems(
     }
     assert set(entries) == {"ready", "empty", "other"}
     assert entries["ready"]["startable"] is True
-    assert entries["ready"]["name"] == "総菜を作る量"
+    assert entries["ready"]["name"] == FORECAST_SAMPLE
     assert entries["ready"]["project"]["dataset"] == str(
         tmp_path / "proj" / "data"
     )

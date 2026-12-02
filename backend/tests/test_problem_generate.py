@@ -10,6 +10,7 @@ import yaml
 from fastapi.testclient import TestClient
 from ml_quest import example_problem
 from PIL import Image
+from samples import FORECAST_SAMPLE
 
 from ml_fathom.app import create_app
 from ml_fathom.store import SourceStore
@@ -60,7 +61,7 @@ def generate_problem(kind: str) -> dict[str, Any]:
         は入れていない)
     """
     # 1 から 4 と 9, 10 は見本のまま, 受け持ちは作り直し
-    problem = example_problem("総菜を作る量")
+    problem = example_problem(FORECAST_SAMPLE)
     problem["ml"]["parts"] = [{}]
     for key in ("decision", "basis", "current"):
         problem["action"].pop(key, None)
@@ -463,7 +464,7 @@ def test_other_roles(client: TestClient, tmp_path: Path) -> None:
     """
     # 効果を見積もるの方策
     policy = ml_quest.answer(
-        example_problem("総菜を作る量"), f"{PART}.role", "effect"
+        example_problem(FORECAST_SAMPLE), f"{PART}.role", "effect"
     )
     policy = ml_quest.answer(policy, f"{PART}.autonomous", True)
     ml_quest.save_problem(policy, tmp_path / "policy")
@@ -477,7 +478,7 @@ def test_other_roles(client: TestClient, tmp_path: Path) -> None:
 
     # 既製のモデルをそのまま使う並べる
     rank = ml_quest.answer(
-        example_problem("総菜を作る量"), f"{PART}.role", "rank"
+        example_problem(FORECAST_SAMPLE), f"{PART}.role", "rank"
     )
     rank = ml_quest.answer(rank, f"{PART}.method", "pretrained")
     ml_quest.save_problem(rank, tmp_path / "rank")

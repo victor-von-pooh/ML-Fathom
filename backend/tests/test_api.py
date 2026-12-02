@@ -7,6 +7,7 @@ import pytest
 import yaml
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from samples import CLASSIFICATION_SAMPLE
 
 from ml_fathom.app import cookie_name, create_api, create_app
 from ml_fathom.items import item_view
@@ -242,7 +243,7 @@ def test_create_api_mounted(tmp_path: Path) -> None:
     """
     # 渡した問題の設定の置き場に 1 つ置く (環境変数の置き場とは別)
     problems_dir = tmp_path / "shared" / "problems"
-    problem = ml_quest.example_problem("解約の引き止め")
+    problem = ml_quest.example_problem(CLASSIFICATION_SAMPLE)
     problem["name"] = "試し"
     place = problems_dir / "churn" / "problem.yaml"
     place.parent.mkdir(parents=True)

@@ -282,7 +282,8 @@ def test_image_masks_errors(client: TestClient, tmp_path: Path) -> None:
         json={**body, "images": str(tmp_path / "none")}
     )
     assert missing.status_code == 422
-    assert "ディレクトリではありません" in missing.json()["detail"]
+    # 理由の文は ML-EDA が返す (文は写さず, 理由があることを確かめる)
+    assert missing.json()["detail"]
     assert client.post(
         "/api/datasets/image_masks", json={**body, "origin": {"type": "x"}}
     ).status_code == 422

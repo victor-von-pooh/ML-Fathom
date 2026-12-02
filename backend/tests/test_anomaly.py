@@ -8,6 +8,7 @@ import pandas as pd
 import pytest
 import yaml
 from fastapi.testclient import TestClient
+from samples import CLASSIFICATION_SAMPLE
 
 from ml_fathom import problems
 from ml_fathom.app import create_app
@@ -300,7 +301,7 @@ def test_is_anomaly() -> None:
     None
     """
     # 既製のモデルをそのまま使うものと, 他の正解の種類は異常の検知でない
-    problem = anomaly_part(ml_quest.example_problem("解約の引き止め"))
+    problem = anomaly_part(ml_quest.example_problem(CLASSIFICATION_SAMPLE))
     assert problems.is_anomaly(problem)
     problem["ml"]["parts"][0]["method"] = "pretrained"
     assert not problems.is_anomaly(problem)
@@ -341,7 +342,7 @@ def start_with(
         POST /api/problems/start の応答
     """
     # 名前と作った時刻を持つ問題の設定
-    problem = anomaly_part(ml_quest.example_problem("解約の引き止め"))
+    problem = anomaly_part(ml_quest.example_problem(CLASSIFICATION_SAMPLE))
     problem.update(name="センサの異常", created_at="2000-01-01T00:00:00")
     path = tmp_path / "problem" / "problem.yaml"
     path.parent.mkdir(parents=True)
@@ -549,7 +550,7 @@ def test_start_refused(
     # 表を入れ, 異常の検知の問いに答えていない問題の設定 (ML-Quest の答え
     # の確かめを通さずに書いたもの)
     data = write_readings(tmp_path / "raw")
-    problem = anomaly_part(ml_quest.example_problem("解約の引き止め"))
+    problem = anomaly_part(ml_quest.example_problem(CLASSIFICATION_SAMPLE))
     problem.update(name="センサの異常", created_at="2000-01-01T00:00:00")
     problem["data"] = {"source": str(data), "loader": "csv", "options": {}}
     path = tmp_path / "pathfinder" / "problems" / "sensor" / "problem.yaml"
@@ -592,7 +593,7 @@ def quest_problem(tmp_path: Path, data: Path) -> tuple[Path, Path]:
         problem.yaml を持つディレクトリと, プロジェクトのディレクトリ
     """
     # 1 から 4 と 9, 10 は見本のまま, 受け持ちは作り直し
-    problem = ml_quest.example_problem("解約の引き止め")
+    problem = ml_quest.example_problem(CLASSIFICATION_SAMPLE)
     problem["ml"]["parts"] = [{}]
     for key in ("decision", "basis", "current"):
         problem["action"].pop(key, None)

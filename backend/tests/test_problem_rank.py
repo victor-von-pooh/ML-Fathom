@@ -12,6 +12,7 @@ import pytest
 import yaml
 from fastapi.testclient import TestClient
 from ml_quest import example_problem
+from samples import FORECAST_SAMPLE
 
 from ml_fathom.app import create_app
 from ml_fathom.store import SourceStore
@@ -74,7 +75,7 @@ def rank_problem() -> dict[str, Any]:
         問題の設定 (データは入れていない)
     """
     # 1 から 4 と 9, 10 は見本のまま, 受け持ちは作り直し
-    problem = example_problem("総菜を作る量")
+    problem = example_problem(FORECAST_SAMPLE)
     problem["ml"]["parts"] = [{}]
     for key in ("decision", "basis", "current"):
         problem["action"].pop(key, None)
