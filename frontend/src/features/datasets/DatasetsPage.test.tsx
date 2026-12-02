@@ -372,7 +372,7 @@ test('異常の検知のデータセットは, 正解の数と異常の割合と
   expect(card.getByRole('table').textContent).toContain('14')
 })
 
-test('「効果を見積もる」のデータセットは, 分割ごとのグループの数と結果の差を出す', async () => {
+test('「効果を見積もる」のデータセットは, 分割ごとの処置群と対照群の数と結果の差を出す', async () => {
   vi.spyOn(api, 'datasets').mockResolvedValue([
     {
       form: 'table',
@@ -411,7 +411,7 @@ test('「効果を見積もる」のデータセットは, 分割ごとのグル
   expect(card.getByText(/効果を見積もる/)).toBeInTheDocument()
   expect(card.getByText(/1 \(処置したときの予測と, しないときの予測で/)).toBeInTheDocument()
   const table = card.getByRole('table', {
-    name: '分割ごとの処置群と対照群の行の数, グループごとの結果の平均と差',
+    name: '分割ごとの処置群と対照群の行の数, 処置群と対照群それぞれの結果の平均と差',
   })
   expect(table.textContent).toContain('0.17')
   expect(card.getByText(/処置の列:/).textContent).toContain('coupon')

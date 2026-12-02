@@ -81,10 +81,10 @@ export function UpliftSummaryCard({
             <div className="overflow-x-auto">
               <table className="text-xs">
                 <caption className="mb-1 text-left text-ink-3">
-                  グループどうしのバランス. 標準化した平均の差は 2
-                  つのグループの平均の差を値の散らばりで 割った数で, 0 に近いほど 2
-                  つのグループがそろっています (目安: 絶対値が 0.1 未満なら よくそろい, {IMBALANCE}{' '}
-                  以上ならバランスが崩れています). 差の大きい順に {BALANCE_ROWS} 列まで
+                  処置群と対照群のバランス. 標準化した平均の差は 処置群と対照群の平均の差を値の
+                  散らばりで 割った数で, 0 に近いほど 処置群と対照群がそろっています (目安: 絶対値が
+                  0.1 未満なら よくそろい, {IMBALANCE} 以上ならバランスが崩れています).
+                  差の大きい順に {BALANCE_ROWS} 列まで
                 </caption>
                 <thead className="text-ink-3">
                   <tr>

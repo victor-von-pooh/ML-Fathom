@@ -59,7 +59,7 @@ const PROFILE = {
 
 const VIEW = { rows: 200, columns: [], head: [] }
 
-/** 全ての手順の後の様子 (全ての分割に両方のグループ) */
+/** 全ての手順の後の様子 (全ての分割に処置群と対照群の両方) */
 const PREVIEW: PreviewResult = {
   before: VIEW,
   after: VIEW,
@@ -102,7 +102,7 @@ const SUMMARY: UpliftSummary = {
     {
       severity: 'warning',
       code: 'post_treatment',
-      message: 'used は片方のグループでだけ値が変わります',
+      message: 'used は処置群か対照群の片方でだけ値が変わります',
       columns: ['used'],
     },
   ],
@@ -161,7 +161,7 @@ test('効果を見積もるでは, 処置の列と結果の種類と行の id �
   expect(enabled).toEqual(['stratified'])
 })
 
-test('介入の記録の要約にグループの数と結果の差とバランスを出し, 処置の後に決まる列を落とせる', async () => {
+test('介入の記録の要約に処置群と対照群の数と結果の差とバランスを出し, 処置の後に決まる列を落とせる', async () => {
   const uplift = renderTab()
   expect(await screen.findByText('処置群 102')).toBeTruthy()
   expect(screen.getByText('処置の割合 51.0%')).toBeTruthy()
@@ -172,7 +172,7 @@ test('介入の記録の要約にグループの数と結果の差とバラン�
     outcome_kind: 'binary',
     id: 'customer_id',
   })
-  const balance = screen.getByRole('table', { name: /グループどうしのバランス/ })
+  const balance = screen.getByRole('table', { name: /処置群と対照群のバランス/ })
   expect(balance.textContent).toContain('1.2 (バランスが崩れ)')
   fireEvent.click(screen.getByRole('button', { name: /used\) を削除する手順を足す/ }))
   const yaml = screen.getByText(/format_version/).textContent ?? ''
@@ -183,10 +183,10 @@ test('介入の記録の要約にグループの数と結果の差とバラン�
   )
 })
 
-test('学習用のデータに, 分割ごとのグループの数と結果の差を出す', async () => {
+test('学習用のデータに, 分割ごとの処置群と対照群の数と結果の差を出す', async () => {
   renderTab()
   const table = await screen.findByRole('table', {
-    name: '分割ごとの処置群と対照群の行の数, グループごとの結果の平均と差',
+    name: '分割ごとの処置群と対照群の行の数, 処置群と対照群それぞれの結果の平均と差',
   })
   expect(table.textContent).toContain('valid')
   expect(table.textContent).toContain('0.17')
