@@ -1,6 +1,8 @@
 import datetime as dt
+import errno
 import hashlib
 import logging
+import os
 import re
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -1440,7 +1442,7 @@ def get_problem_pairs(request: Request, path: str) -> dict[str, Any]:
         "form": PAIR_FORMS[draft["export"]["function"]],
         "export": draft["export"], "notes": draft["notes"],
         "project": with_stale(
-            request, project_place(project_record(problem)), problem, found,
+            request, project_place_checked(project_record(problem)), problem, found,
             False
         ),
     }
@@ -1758,7 +1760,7 @@ def answer_key(record: Optional[dict[str, str]]) -> str:
     """
     # 書き出し先そのものがリンクでも, 名前は解決しない (書き出しと同じ場所)
     target = export_place(record)
-    key = str(target.parent.resolve() / target.name)
+    key = str(resolve_loop_checked(target.parent) / target.name)
 
     return key
 
@@ -1976,6 +1978,39 @@ def place_state(path: Path) -> str:
     return state
 
 
+def resolve_loop_checked(path: Path) -> Path:
+    """
+    循環したリンクを見つけて場所を解決する関数
+
+    Python 3.12 以前の `Path.resolve()` は循環したリンクで RuntimeError になるが,
+    3.13 以降は例外にならず場所を返す. 版によらず同じ扱い (RuntimeError) にするため,
+    解決の前に調べる
+
+    Parameters
+    ----------
+    path: Path
+        解決する場所 (無くてもよい)
+
+    Returns
+    ----------
+    resolved: Path
+        解決した場所
+
+    Raises
+    ----------
+    RuntimeError
+        途中に循環したリンクがある場合
+    """
+    try:
+        os.stat(path)
+    except OSError as error:
+        if error.errno == errno.ELOOP:
+            raise RuntimeError(f"Symlink loop from {path}") from error
+    resolved = path.resolve()
+
+    return resolved
+
+
 def export_place(record: Optional[dict[str, str]]) -> Path:
     """
     プロジェクトの記録から, 書き出し先を決めて確かめる関数
@@ -2031,8 +2066,8 @@ def export_place(record: Optional[dict[str, str]]) -> Path:
     # そのものが中を指すリンクはここでは通し, 置き換えないかは呼び出し側の
     # place_state か file_state が決める
     base = root.resolve()
-    place = target.parent.resolve() / target.name
-    places = (place, target.resolve())
+    place = resolve_loop_checked(target.parent) / target.name
+    places = (place, resolve_loop_checked(target))
     if target.name in ("", "..") or base in places or not all(
         item.is_relative_to(base) for item in places
     ):
@@ -2132,11 +2167,49 @@ def get_project(request: Request, source_id: str) -> dict[str, Any]:
     _, path, problem = linked_problem(request, source_id)
     single = is_rank(problem) or is_group(problem)
     result = with_stale(
-        request, project_place(project_record(problem), single=single),
+        request, project_place_checked(project_record(problem), single=single),
         problem, path, single
     )
 
     return result
+
+
+def project_place_checked(
+    record: Optional[dict[str, str]], single: bool = False
+) -> dict[str, Any]:
+    """
+    project_place を, 読めない場所 (権限, 循環したリンク) を 422 にして呼ぶ関数
+
+    進捗以外の API で書き出し先の様子を返すときに使う (進捗は呼び出しの外で
+    同じ 422 にする). 文には場所と例外の文を出さない
+
+    Parameters
+    ----------
+    record: Optional[dict[str, str]]
+        project_record の結果
+    single: bool = False
+        書き出し先がファイル 1 つか
+
+    Returns
+    ----------
+    place: dict[str, Any]
+        project_place の結果
+
+    Raises
+    ----------
+    HTTPException
+        project_place の誤りと, 読めない場所 (422)
+    """
+    try:
+        place = project_place(record, single=single)
+    except (OSError, RuntimeError) as error:
+        LOGGER.warning("書き出し先を調べられません", exc_info=error)
+        raise HTTPException(
+            422, "書き出し先を調べられません (権限と, 循環したリンクが無い"
+            "ことを確認してください)"
+        ) from error
+
+    return place
 
 
 def project_place(
@@ -3110,7 +3183,7 @@ def get_group_problem(request: Request, source_id: str) -> dict[str, Any]:
     answers["stability_label"] = label[0] if label else answers["stability"]
     result["group"] = answers
     result["project"] = with_stale(
-        request, project_place(project_record(problem), single=True),
+        request, project_place_checked(project_record(problem), single=True),
         problem, path, True
     )
 
