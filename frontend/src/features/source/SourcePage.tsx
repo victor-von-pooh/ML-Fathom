@@ -5,7 +5,7 @@ import { useApi } from '../../api/client'
 import { tabPanelProps } from '../../components/common-utils'
 import { Button, ErrorBox, PageHeader, Spinner, Tabs, type TabItem } from '../../components/common'
 import { readDraft, useRecipeDraft, writeDraft } from '../../lib/drafts'
-import { KIND_LABELS, shortPath } from '../../lib/format'
+import { KIND_LABELS } from '../../lib/format'
 import { ANOMALY_KINDS, untargetedDraft } from '../../lib/recipe'
 import { belongsToProject, useStage } from '../../lib/stage'
 import { ColumnsTab } from './ColumnsTab'
@@ -20,6 +20,7 @@ import { SamplesTab } from './SamplesTab'
 import { TimeSeriesTab } from './TimeSeriesTab'
 import { ReactionsView } from './ReactionsView'
 import { TrajectoryView } from './TrajectoryView'
+import { useShortPath } from '../../lib/useShortPath'
 
 type TabId =
   'overview' | 'columns' | 'relations' | 'timeseries' | 'samples' | 'groups' | 'data' | 'recipe'
@@ -29,6 +30,7 @@ const GROUP_KINDS = new Set(['table', 'timeseries'])
 
 /** 1 つのデータの分析と前処理 */
 export function SourcePage() {
+  const short = useShortPath()
   const api = useApi()
   const { id = '' } = useParams()
   const [search, setSearch] = useSearchParams()
@@ -156,7 +158,7 @@ export function SourcePage() {
         title={source.name}
         subtitle={
           <span className="font-mono" title={source.path}>
-            {KIND_LABELS[source.kind] ?? source.kind} · {source.loader} · {shortPath(source.path)}
+            {KIND_LABELS[source.kind] ?? source.kind} · {source.loader} · {short(source.path)}
           </span>
         }
         actions={

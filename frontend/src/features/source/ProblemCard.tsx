@@ -7,8 +7,8 @@ import { Link } from 'react-router'
 import { ApiError, useApi } from '../../api/client'
 import type { GroupProblem, ProblemFinding, Recipe } from '../../api/types'
 import { Button, Card, ErrorBox, Spinner } from '../../components/common'
-import { shortPath } from '../../lib/format'
 import { useStage } from '../../lib/stage'
+import { useShortPath } from '../../lib/useShortPath'
 
 /** 食い違いの重さの名前と色 */
 const LEVELS: Record<ProblemFinding['level'], { label: string; className: string }> = {
@@ -46,6 +46,7 @@ export function ProblemCard({
   paused?: boolean
   onWritten: (recipe: Recipe) => void
 }) {
+  const short = useShortPath()
   const api = useApi()
   const queryClient = useQueryClient()
   const { onProgressChange } = useStage()
@@ -195,7 +196,7 @@ export function ProblemCard({
             </span>
           </div>
           <p className="truncate font-mono text-xs text-ink-3" title={data.path}>
-            {shortPath(data.path)}
+            {short(data.path)}
           </p>
         </div>
       )}
@@ -224,6 +225,7 @@ export function ProblemCard({
  * 群分けのタブ (プロジェクトへ書き出す所) へ導く
  */
 export function GroupProblemNote({ problem }: { problem: GroupProblem }) {
+  const short = useShortPath()
   return (
     <Card
       title={
@@ -250,7 +252,7 @@ export function GroupProblemNote({ problem }: { problem: GroupProblem }) {
           </span>
         </p>
         <p className="truncate font-mono text-xs text-ink-3" title={problem.path}>
-          {shortPath(problem.path)}
+          {short(problem.path)}
         </p>
       </div>
     </Card>

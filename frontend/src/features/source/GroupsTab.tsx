@@ -14,13 +14,7 @@ import type {
 } from '../../api/types'
 import { Button, Card, ErrorBox, Spinner, StatTile } from '../../components/common'
 import { nextStepText, STAGE_NAMES, useStage } from '../../lib/stage'
-import {
-  defaultDatasetName,
-  formatNumber,
-  formatPercent,
-  TYPE_LABELS,
-  shortPath,
-} from '../../lib/format'
+import { defaultDatasetName, formatNumber, formatPercent, TYPE_LABELS } from '../../lib/format'
 import {
   answerColumns,
   answerId,
@@ -38,6 +32,7 @@ import {
 import { useDebounced } from '../../lib/useDebounced'
 import { Stat } from './ColumnsTab'
 import { Notes } from './TrajectoryView'
+import { useShortPath } from '../../lib/useShortPath'
 
 /** 返した数え方での作り直し方 (標本を変えるなら, 引く行の割合も) */
 function remade(stability: GroupSummary['stability']): string {
@@ -167,11 +162,12 @@ function ProblemAnswersCard({
   differs: boolean
   children?: ReactNode
 }) {
+  const short = useShortPath()
   const answers = problem.group
   return (
     <Card title="問題">
       <p className="truncate text-xs text-ink-3" title={problem.path}>
-        {problem.name ?? '名前なし'} · <span className="font-mono">{shortPath(problem.path)}</span>
+        {problem.name ?? '名前なし'} · <span className="font-mono">{short(problem.path)}</span>
       </p>
       {answers ? (
         <>
@@ -333,6 +329,7 @@ function ProjectExportCard({
   problem: GroupProblem
   fetching: boolean
 }) {
+  const short = useShortPath()
   const api = useApi()
   const queryClient = useQueryClient()
   const stage = useStage()
@@ -406,7 +403,7 @@ function ProjectExportCard({
             {done.copied
               ? '学習のプロジェクトへ書き出しました: '
               : '書き出し先は登録した表そのものなので, コピーせずにそのまま使います: '}
-            <span title={done.path}>{shortPath(done.path)}</span>
+            <span title={done.path}>{short(done.path)}</span>
             {` (${formatNumber(done.rows)} 行. 雛形がグループを作る列 ${done.columns.join(', ')}${
               done.id ? `, 行を見分ける列 ${done.id}` : ''
             })`}
@@ -450,6 +447,7 @@ function ExportCard({
   onIdChange: (id: string) => void
   k: number
 }) {
+  const short = useShortPath()
   const api = useApi()
   const [name, setName] = useState(() => `${defaultDatasetName(source.name, source.path)}_groups`)
   const [overwrite, setOverwrite] = useState(false)
@@ -596,7 +594,7 @@ function ExportCard({
       <p role="status" className="mt-3 text-sm text-good-text empty:sr-only">
         {done && (
           <>
-            書き出しました: <span title={done.path}>{shortPath(done.path)}</span>
+            書き出しました: <span title={done.path}>{short(done.path)}</span>
           </>
         )}
       </p>

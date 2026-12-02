@@ -594,7 +594,7 @@ def get_info() -> dict[str, Any]:
     ----------
     info: dict[str, Any]
         loaders, steps, item_steps (引数の上限付き), pair_steps (ファイルの
-        組の書き出しの項目ごとの中身の手順), kinds, 版
+        組の書き出しの項目ごとの中身の手順), kinds, 版, home (動かしている利用者のホーム)
     """
     info = {
         "loaders": ml_eda.describe_loaders(),
@@ -603,6 +603,9 @@ def get_info() -> dict[str, Any]:
         "pair_steps": pair_steps(),
         "kinds": list(ml_eda.KINDS),
         "version": ml_eda.__version__,
+        # このアプリを動かしている利用者のホームの実パス (画面が場所を ~ から書くため. 記録や表示の
+        # 場所は expanduser().resolve() なので, リンクを通るホームでも合うように解決する)
+        "home": str(Path.home().resolve()),
     }
 
     return info

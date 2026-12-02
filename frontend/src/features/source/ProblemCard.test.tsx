@@ -81,9 +81,11 @@ const GROUPED: GroupProblem = {
 test('クラスタリングの問題は, 誤りでなく案内を出してグループ分けのタブへ導く', () => {
   const call = vi.spyOn(api, 'checkProblem')
   render(
-    <MemoryRouter initialEntries={['/sources/s1?tab=recipe']}>
-      <GroupProblemNote problem={GROUPED} />
-    </MemoryRouter>,
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter initialEntries={['/sources/s1?tab=recipe']}>
+        <GroupProblemNote problem={GROUPED} />
+      </MemoryRouter>
+    </QueryClientProvider>,
   )
   expect(screen.getByText('問題: 客のグループ')).toBeTruthy()
   expect(screen.getByText(/レシピを持ちません/)).toBeTruthy()

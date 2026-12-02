@@ -7,11 +7,12 @@ import { useApi } from '../../api/client'
 import type { ProblemStarted, Source } from '../../api/types'
 import { clearDraft } from '../../lib/drafts'
 import { Button, Card, EmptyState, ErrorBox, PageHeader, Spinner } from '../../components/common'
-import { KIND_LABELS, shortPath } from '../../lib/format'
+import { KIND_LABELS } from '../../lib/format'
 import { belongsToProject, problemIdOf, isStageKey, STAGE_NAMES, useStage } from '../../lib/stage'
 import { AddSourceDialog } from './AddSourceDialog'
 import { useOpenAdded } from './useOpenAdded'
 import { useStartFromProblem } from './useStartFromProblem'
+import { useShortPath } from '../../lib/useShortPath'
 
 /** 始めるボタンの文 (進捗の API の next.label と同じ) */
 const START_LABEL = 'この問題から始める'
@@ -47,6 +48,7 @@ function ProjectProblem({
   /** 始めている間かが変わったときに呼ぶ (一覧の空の案内を隠すため) */
   onStartingChange: (starting: boolean) => void
 }) {
+  const short = useShortPath()
   const api = useApi()
   const queryClient = useQueryClient()
   const problems = useQuery({ queryKey: ['problems'], queryFn: api.problems })
@@ -103,7 +105,7 @@ function ProjectProblem({
           <div className="min-w-0 flex-1">
             <div className="truncate font-semibold">{item.name}</div>
             <div className="truncate font-mono text-xs text-ink-3" title={item.path}>
-              {shortPath(item.path)}
+              {short(item.path)}
             </div>
             {item.reason && !blocked && <p className="text-sm text-warning-text">{item.reason}</p>}
           </div>
@@ -150,6 +152,7 @@ function ProjectProblem({
 
 /** 登録したデータの一覧 */
 export function SourcesPage() {
+  const short = useShortPath()
   const api = useApi()
   const sources = useQuery({ queryKey: ['sources'], queryFn: api.listSources })
   const [adding, setAdding] = useState<'data' | 'problem' | null>(null)
@@ -277,7 +280,7 @@ export function SourcesPage() {
                   {source.name}
                 </Link>
                 <div className="truncate font-mono text-xs text-ink-3" title={source.path}>
-                  {shortPath(source.path)}
+                  {short(source.path)}
                 </div>
               </div>
               <span className="shrink-0 rounded-full bg-surface-2 px-2 py-0.5 text-xs">
