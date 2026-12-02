@@ -26,7 +26,7 @@ export function UpliftRows({ summary }: { summary: UpliftSplits }) {
       <div className="overflow-x-auto">
         <table className="text-xs">
           <caption className="sr-only">
-            分割ごとの処置群と対照群の行の数, 群ごとの結果の平均と差
+            分割ごとの処置群と対照群の行の数, グループごとの結果の平均と差
           </caption>
           <thead className="text-ink-3">
             <tr>

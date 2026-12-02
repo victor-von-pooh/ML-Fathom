@@ -95,7 +95,7 @@ function TableCard({ item }: { item: TableDataset }) {
         )}
         {item.uplift && (
           <>
-            <dt className="text-ink-3">群と結果の差</dt>
+            <dt className="text-ink-3">グループと結果の差</dt>
             <dd>
               <UpliftRows summary={item.uplift} />
             </dd>
