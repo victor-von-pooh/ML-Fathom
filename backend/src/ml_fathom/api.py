@@ -1425,7 +1425,7 @@ def prepared_text(prepared: ml_eda.Prepared) -> list[str]:
 
     ml_eda.prepare の注意 (「… は数値ではありません」) と同じ判定. ただし
     中身が数の category 型は数とみなし, 表の生成のレシピ (task: none) は
-    判定しない (骨組みが数でない列を種類の列として受けるため)
+    判定しない (骨組みが数でない列を種類の列として扱うため)
 
     Parameters
     ----------

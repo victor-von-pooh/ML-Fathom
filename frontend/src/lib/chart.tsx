@@ -6,7 +6,7 @@ import { useTheme } from './themeContext'
 
 /**
  * 共通の設定とグラフの設定を合わせる. 軸は 1 段深く合わせる (グラフの軸の
- * 設定で, 暗い表示の軸の色を消さないように)
+ * 設定で, ダークモードの軸の色を消さないように)
  */
 function mergeOption(
   base: echarts.EChartsOption,

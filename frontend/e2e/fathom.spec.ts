@@ -347,7 +347,7 @@ test('問題から始め, 分からない列を使うと選んで反映する', 
 test('保存した問題を一覧から開き, 学習のプロジェクトへ書き出して一覧で確かめる', async ({
   page,
 }) => {
-  // 置き換えの確認は既定で受ける (やり直しで前の書き出しが残っていても進めるように)
+  // 置き換えの確認は既定で受け入れる (やり直しで前の書き出しが残っていても進めるように)
   page.on('dialog', (dialog) => void dialog.accept())
   const exported = () =>
     page.waitForResponse(
@@ -647,7 +647,7 @@ test('画像と領域の組をバージョン 2 で書き出し, 注意と使い
   await expect(button).toBeDisabled()
   await form.getByLabel('設定 (YAML)').fill('level: 0.5')
   await form.getByLabel('データセットの名前').fill('shapes')
-  // CI の再試行でも書けるように置き換えの印を付ける
+  // CI の再試行でも書けるように置き換えの目印を付ける
   await form.getByLabel('同じ名前があれば上書きする').check()
   await button.click()
 
@@ -988,7 +988,7 @@ test('行動を選んだ確率のある軌跡で, 確率の列の欠けと範囲
 })
 
 test('作るものが表の問題から始め, 反映して学習のプロジェクトへ書き出す', async ({ page }) => {
-  // 置き換えの確認は既定で受ける (やり直しで前の書き出しが残っていても進めるように)
+  // 置き換えの確認は既定で受け入れる (やり直しで前の書き出しが残っていても進めるように)
   page.on('dialog', (dialog) => void dialog.accept())
 
   // 一覧から始めると, 目的の列の無いレシピで始まり, 始めたときの知らせが出る
@@ -1008,7 +1008,7 @@ test('作るものが表の問題から始め, 反映して学習のプロジェ
   await expect(page.getByText(/反映しました/)).toBeVisible()
   const button = page.getByRole('button', { name: '学習のプロジェクトへ書き出す' })
   await expect(page.getByText(/table_project\/outputs\/dataset$/)).toBeVisible()
-  // 文字の列 (city) は骨組みが種類の列として受けるので, 残したまま書き出せる
+  // 文字の列 (city) は骨組みが種類の列として扱うので, 残したまま書き出せる
   await expect(button).toBeEnabled({ timeout: 20_000 })
   await expect(page.getByText(/数値でない列 .* が残っているので書き出せません/)).toHaveCount(0)
   await button.click()
@@ -1018,7 +1018,7 @@ test('作るものが表の問題から始め, 反映して学習のプロジェ
 })
 
 test('ランキングの問題から始め, 反応の表の偏りを見て学習のプロジェクトへ写す', async ({ page }) => {
-  // 骨組みが入れたデータを写しているので, 置き換えの確認を受ける
+  // 骨組みが入れたデータを写しているので, 置き換えの確認を受け入れる
   page.on('dialog', (dialog) => void dialog.accept())
 
   // 一覧から始めると, レシピを持たない反応の表の分析の画面が開く
@@ -1104,7 +1104,7 @@ test('正解の無い表で群を作る列と群の数を選び, 群の要約を
 test('クラスタリングの問題から始め, 答えの列で群を作って学習のプロジェクトへ写す', async ({
   page,
 }) => {
-  // 骨組みが入れたデータを写しているので, 置き換えの確認を受ける
+  // 骨組みが入れたデータを写しているので, 置き換えの確認を受け入れる
   page.on('dialog', (dialog) => void dialog.accept())
 
   // 一覧から始めると, 群分けのタブが開き, 問題の設定の答えで欄を埋める
@@ -1294,7 +1294,7 @@ test('日ごとの販売数の記録で商品と日付と在庫の数を選び, 
 })
 
 test('需要の予測と発注の問題から始め, 反映して学習のプロジェクトへ書き出す', async ({ page }) => {
-  // 置き換えの確認は既定で受ける (やり直しで前の書き出しが残っていても進めるように)
+  // 置き換えの確認は既定で受け入れる (やり直しで前の書き出しが残っていても進めるように)
   page.on('dialog', (dialog) => void dialog.accept())
 
   // 一覧から始めると, 答えた列と先の期間の日数を入れたレシピで始まる

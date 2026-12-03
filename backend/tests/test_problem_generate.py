@@ -258,7 +258,7 @@ def test_generate_table(client: TestClient, tmp_path: Path) -> None:
     assert ml_quest.handoff(problem)["data"]["target"] is None
     assert problem["project"]["path"] == str(project)
 
-    # 文字の列 (city) は骨組みが種類の列として受けるので, 数値でない列の
+    # 文字の列 (city) は骨組みが種類の列として扱うので, 数値でない列の
     # 判定の外 (前と後の様子の text_columns と進みの案内は出ない)
     preview = client.post(f"{url}/preview", json={
         "recipe": recipe, "upto": len(recipe["steps"])

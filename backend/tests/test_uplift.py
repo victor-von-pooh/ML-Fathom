@@ -472,7 +472,7 @@ def test_start_refused(
     client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """
-    ML-Quest が効果の見積もりの問題の設定を受けない場合 (効果の見積もりの
+    ML-Quest が効果の見積もりの問題の設定を受け付けない場合 (効果の見積もりの
     問いに答えていない場合), 理由を付けて 422 で止まり, 一覧でも始められ
     ないことを確かめる関数
 

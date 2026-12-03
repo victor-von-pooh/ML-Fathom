@@ -156,7 +156,7 @@ def test_preview_and_export(client: TestClient, tmp_path: Path) -> None:
     ----------
     None
     """
-    # 異常の行にだけ印を付けた表 (正常は正常と見なした行)
+    # 異常の行にだけ目印を付けた表 (正常は正常と見なした行)
     file = write_readings(tmp_path / "raw")
     sid = client.post("/api/sources", json={"path": str(file)}).json()["id"]
     url = f"/api/sources/{sid}"
@@ -212,7 +212,7 @@ def test_profile_anomaly(client: TestClient, tmp_path: Path) -> None:
     assert anomaly["labeled"] is False and anomaly["column"] is None
     assert anomaly["presumed"] == NORMAL + ANOMALIES
 
-    # 異常の行にだけ印を付けた表 (正常の行は欠けた行に数える)
+    # 異常の行にだけ目印を付けた表 (正常の行は欠けた行に数える)
     client.patch(url, json={"target": "is_anomaly"})
     body = client.get(f"{url}/profile", params={"task": "anomaly"}).json()
     anomaly = body["anomaly"]
@@ -511,7 +511,7 @@ def old_handoff(_: dict[str, Any]) -> NoReturn:
     Returns
     ----------
     never: NoReturn
-        返らない (常に ValueError を上げる)
+        返らない (常に ValueError を出す)
 
     Raises
     ----------
@@ -528,7 +528,7 @@ def test_start_refused(
     old: bool
 ) -> None:
     """
-    ML-Quest が異常の検知の問題の設定を受けない場合 (異常の検知の問いに
+    ML-Quest が異常の検知の問題の設定を受け付けない場合 (異常の検知の問いに
     答えていない場合と, 異常の検知を知らないバージョンの場合), 理由を付けて 422
     で止まり, 一覧でも始められないことを確かめる関数
 

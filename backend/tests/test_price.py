@@ -383,7 +383,7 @@ def start_with(
 
     ML-Quest が作らない形のレシピ (表に無い列, 表でないデータなど) でも
     始める流れを確かめるため, 受け渡しの形 (recipe_from のレシピと load)
-    のまま recipe_from を差し替え, 組の ML-Quest が価格の最適化を受ける
+    のまま recipe_from を差し替え, 組の ML-Quest が価格の最適化を受け付ける
     ことにする
 
     Parameters
@@ -604,7 +604,7 @@ def test_start_old_quest(
     client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """
-    組の ML-Quest が価格の最適化を受けないバージョンなら, 価格の最適化の
+    組の ML-Quest が価格の最適化を受け付けないバージョンなら, 価格の最適化の
     問題の設定は効果の見積もりと取り違えずに理由を付けて 422 で止まり,
     一覧でも始められないことを確かめる関数
 
@@ -621,7 +621,7 @@ def test_start_old_quest(
     ----------
     None
     """
-    # 表を入れた価格の最適化の問題の設定と, 受けないバージョンの ML-Quest
+    # 表を入れた価格の最適化の問題の設定と, 受け付けないバージョンの ML-Quest
     data = write_sales(tmp_path / "raw")
     problem = price_part(ml_quest.example_problem(CLASSIFICATION_SAMPLE))
     problem.update(name="値段の見直し", created_at="2000-01-01T00:00:00")

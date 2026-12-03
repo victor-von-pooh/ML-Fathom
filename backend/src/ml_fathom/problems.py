@@ -451,7 +451,7 @@ def is_price(problem: dict[str, Any]) -> bool:
 
 def price_supported() -> bool:
     """
-    組の ML-Quest が価格の最適化の問題の設定を受けるかを返す関数
+    組の ML-Quest が価格の最適化の問題の設定を受け付けるかを返す関数
 
     Parameters
     ----------
@@ -462,7 +462,7 @@ def price_supported() -> bool:
     supported: bool
         値段の列の問い (ml.parts.0.price.price) を持つバージョンか
     """
-    # 公開の問いの並びで見分ける (受けないバージョンは効果の見積もりと
+    # 公開の問いの並びで見分ける (受け付けないバージョンは効果の見積もりと
     # 取り違える)
     key = f"{ml_quest.PART}.price.price"
     supported = any(item.get("id") == key for item in ml_quest.QUESTIONS)
@@ -472,7 +472,7 @@ def price_supported() -> bool:
 
 def demand_supported() -> bool:
     """
-    組の ML-Quest が需要の予測と発注の問題の設定を受けるかを返す関数
+    組の ML-Quest が需要の予測と発注の問題の設定を受け付けるかを返す関数
 
     Parameters
     ----------
@@ -483,7 +483,7 @@ def demand_supported() -> bool:
     supported: bool
         書き出す骨組みの型 (SKELETON_TYPES) に demand を持つバージョンか
     """
-    # 骨組みの型の並び (受けないバージョンは持たないか, demand を含まない)
+    # 骨組みの型の並び (受け付けないバージョンは持たないか, demand を含まない)
     supported = "demand" in getattr(ml_quest, "SKELETON_TYPES", ())
 
     return supported
@@ -494,8 +494,8 @@ def is_demand(problem: dict[str, Any]) -> bool:
     役割が需要の予測と発注 (予測するで, 正解の種類が先の期間の
     需要. 作り方が既製のモデルをそのままでない) かを返す関数
 
-    受けるバージョンの ML-Quest では, 書き出す骨組みの型 (skeleton_type) で
-    見分ける (決まりを写して持たないため). 受けないバージョンでは理由を
+    受け付けるバージョンの ML-Quest では, 書き出す骨組みの型 (skeleton_type) で
+    見分ける (決まりを写して持たないため). 受け付けないバージョンでは理由を
     出して止めるために, 答えのまま見分ける
 
     Parameters
@@ -508,8 +508,8 @@ def is_demand(problem: dict[str, Any]) -> bool:
     demand: bool
         需要の予測と発注の役割か
     """
-    # 受けるバージョンは ML-Quest の骨組みの型 (形の崩れた問題の設定は違う役割
-    # とし, 他の確認がエラーを返す)
+    # 受け付けるバージョンは ML-Quest の骨組みの型 (形の崩れた問題の設定は
+    # 違う役割とし, 他の確認がエラーを返す)
     if demand_supported():
         try:
             demand = bool(ml_quest.skeleton_type(problem) == "demand")
@@ -517,7 +517,7 @@ def is_demand(problem: dict[str, Any]) -> bool:
             demand = False
         return demand
 
-    # 受けないバージョンは役割, 正解の種類と作り方の答え
+    # 受け付けないバージョンは役割, 正解の種類と作り方の答え
     part = ml_quest.PART
     demand = bool(
         ml_quest.active_value(problem, f"{part}.role") == "predict"
@@ -579,11 +579,11 @@ def require_recipe(problem: dict[str, Any]) -> None:
     ----------
     HTTPException
         他の役割は 422 (使えない役割と正解の種類, 理由, 使える
-        役割の文). 価格の最適化か需要の予測と発注を受けないバージョン
+        役割の文). 価格の最適化か需要の予測と発注を受け付けないバージョン
         の ML-Quest でのそれぞれの問題の設定も 422
     """
-    # 価格の最適化は, 受けるバージョンの ML-Quest でだけ (受けないバージョンは
-    # 効果の見積もりとしてレシピを作るため)
+    # 価格の最適化は, 受け付けるバージョンの ML-Quest でだけ (受け付けないバー
+    # ジョンは効果の見積もりとしてレシピを作るため)
     if is_price(problem):
         if price_supported():
             return
@@ -592,7 +592,7 @@ def require_recipe(problem: dict[str, Any]) -> None:
             "が, 同梱の ML-Quest は価格の最適化に対応していないバージョンです. ML-Quest "
             "を価格の最適化に対応するバージョンに更新してください"
         )
-    # 需要の予測と発注も, 受けるバージョンの ML-Quest でだけ
+    # 需要の予測と発注も, 受け付けるバージョンの ML-Quest でだけ
     if is_demand(problem):
         if demand_supported():
             return
@@ -1168,12 +1168,12 @@ def project_reason(problem: dict[str, Any]) -> Optional[str]:
 
 def skeleton_reason(problem: dict[str, Any]) -> Optional[str]:
     """
-    並べるかクラスタリングの問題の設定から始められない理由を返す関数
+    ランキングかクラスタリングの問題の設定から始められない理由を返す関数
 
     Parameters
     ----------
     problem: dict[str, Any]
-        問題の設定 (並べるかまとめるで学習する役割)
+        問題の設定 (ランキングかクラスタリングで学習する役割)
 
     Returns
     ----------
@@ -1196,7 +1196,7 @@ def load_place(
     problem: dict[str, Any], what: str
 ) -> tuple[Path, str, dict[str, Any], ml_eda.Data]:
     """
-    並べるかクラスタリングの問題の設定に入れた表を, 問題の設定の読み方で
+    ランキングかクラスタリングの問題の設定に入れた表を, 問題の設定の読み方で
     読む関数
 
     読み方が無ければ, 骨組みの load_data と同じく読み込みの候補の先頭
@@ -1204,7 +1204,7 @@ def load_place(
     Parameters
     ----------
     problem: dict[str, Any]
-        問題の設定 (並べるかまとめるで学習する役割)
+        問題の設定 (ランキングかクラスタリングで学習する役割)
     what: str
         理由の文の表の呼び方 (ランキングの反応の表など)
 
@@ -2505,7 +2505,7 @@ def text_next(
         保存場所の場所を解決できない
     """
     # 並べる, まとめる, ファイルの組は前処理と書き出しのタブを使わない.
-    # 作るは骨組みが数でない列を種類の列として受ける
+    # 生成では骨組みが数でない列を種類の列として扱う
     if is_items_part(problem) or is_rank(problem) or is_group(problem) or (
         is_generate(problem)
     ):
@@ -2850,7 +2850,7 @@ def export_project(
 
     # 学習に使う列に数値でない列が残れば, 学習が失敗するので書き出さない
     # (前処理と書き出しのタブの注意と同じ判定. 前処理の失敗は書き出しの
-    # エラーで返す). 作るは骨組みが数でない列を種類の列として受けるので
+    # エラーで返す). 生成では骨組みが数でない列を種類の列として扱うので
     # 確かめない
     names = None if is_generate(problem) else text_features(
         source, body.recipe, (data, data_key)

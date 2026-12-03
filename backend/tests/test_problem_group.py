@@ -401,7 +401,7 @@ def test_group_refusals(client: TestClient, tmp_path: Path) -> None:
     ----------
     None
     """
-    # レシピを持たないので, 確かめ, 反映し, レシピの書き出しは 422
+    # レシピを持たないので, 確認, 反映, レシピの書き出しは 422
     path, project = saved_problem(tmp_path, group_problem())
     source = client.post(
         "/api/problems/start", json={"path": str(path)}

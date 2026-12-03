@@ -18,7 +18,7 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-/** 異常の行にだけ印を付けた表の, 異常の検知のレシピ (ML-Quest の雛形と同じ形) */
+/** 異常の行にだけ目印を付けた表の, 異常の検知のレシピ (ML-Quest の雛形と同じ形) */
 const RECIPE: Recipe = {
   format_version: 1,
   target: 'is_anomaly',

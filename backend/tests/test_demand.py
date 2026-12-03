@@ -395,7 +395,7 @@ def demand_part(problem: dict[str, Any]) -> dict[str, Any]:
 def test_is_demand() -> None:
     """
     需要の予測と発注の役割の見分けが ML-Quest の骨組みの型と同じで,
-    受けないバージョンの ML-Quest では答えで見分けることを確かめる関数
+    受け付けないバージョンの ML-Quest では答えで見分けることを確かめる関数
 
     Parameters
     ----------
@@ -420,8 +420,8 @@ def test_is_demand() -> None:
 
 def test_is_demand_old_quest(monkeypatch: pytest.MonkeyPatch) -> None:
     """
-    需要の予測と発注を受けないバージョンの ML-Quest でも, 答えのまま見分けるこ
-    とを確かめる関数
+    需要の予測と発注を受け付けないバージョンの ML-Quest でも, 答えのまま見分け
+    ることを確かめる関数
 
     Parameters
     ----------
@@ -617,7 +617,7 @@ def test_start_old_quest(
     client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """
-    組の ML-Quest が需要の予測と発注を受けないバージョンなら, 需要の予測と
+    組の ML-Quest が需要の予測と発注を受け付けないバージョンなら, 需要の予測と
     発注の問題の設定は理由を付けて 422 で止まり, 一覧でも始められないこと
     を確かめる関数
 
@@ -634,7 +634,8 @@ def test_start_old_quest(
     ----------
     None
     """
-    # 表を入れた需要の予測と発注の問題の設定と, 受けないバージョンの ML-Quest
+    # 表を入れた需要の予測と発注の問題の設定と, 受け付けないバージョンの
+    # ML-Quest
     data = write_daily(tmp_path / "raw")
     problem = demand_part(ml_quest.example_problem(CLASSIFICATION_SAMPLE))
     problem.update(name="発注の数", created_at="2000-01-01T00:00:00")

@@ -20,7 +20,7 @@ vi.mock('echarts', () => ({
   }),
 }))
 
-/** 明るい表示と暗い表示の --series-2 */
+/** ライトモードとダークモードの --series-2 */
 const LIGHT = '#111111'
 const DARK = '#eeeeee'
 

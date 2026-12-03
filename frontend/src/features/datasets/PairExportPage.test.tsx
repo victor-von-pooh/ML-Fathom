@@ -90,7 +90,7 @@ test('外を指すリンクの先は既定でコピーせず, チェックを入
   ).toBeInTheDocument()
   expect(panel.getByText(/にチェックを入れて書き出し直してください/)).toBeInTheDocument()
 
-  // 印を付けると前の結果を消し, follow_links: true で書き出す
+  // 目印を付けると前の結果を消し, follow_links: true で書き出す
   fireEvent.click(links)
   await waitFor(() =>
     expect(panel.queryByText(/外を指すリンクが 1 件あり/)).not.toBeInTheDocument(),

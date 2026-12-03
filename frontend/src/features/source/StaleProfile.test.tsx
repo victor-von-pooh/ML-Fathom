@@ -61,7 +61,7 @@ const column = (type: string, missing: number, unique = 2): ColumnInfo =>
     unique,
   }) as unknown as ColumnInfo
 
-/** 異常の行にだけ印を付けた表の分析 (findings だけをタスクで変える) */
+/** 異常の行にだけ目印を付けた表の分析 (findings だけをタスクで変える) */
 const profileWith = (findings: Profile['findings']) =>
   ({
     summary: { kind: 'table', rows: 100, roles: {}, has_items: false },

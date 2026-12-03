@@ -249,7 +249,7 @@ test('バージョン 3 は項目と 1 件ごとの前処理と出どころ, バ
   expect(reviews.getByText(/語彙の大きさ 321/)).toBeInTheDocument()
   expect(people.queryByText('学習のプロジェクト')).not.toBeInTheDocument()
 
-  // プロジェクトへ書き出したものは印を付ける
+  // プロジェクトへ書き出したものは目印を付ける
   const project = within(screen.getByText('dataset').closest('section')!)
   expect(project.getAllByText('学習のプロジェクト')).toHaveLength(2)
   expect(project.getByText(/データ 総菜を作る量 から学習のプロジェクトへ/)).toBeInTheDocument()

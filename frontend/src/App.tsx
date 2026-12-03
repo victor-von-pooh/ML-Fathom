@@ -82,7 +82,7 @@ export function App() {
         <NavItem to="/" icon={FolderInput} label="データ" />
         <NavItem to="/datasets" icon={Database} label="データセット" />
       </nav>
-      {/* relative: 見えない欄の名前 (sr-only, absolute) を本文の中で受け, ページ全体を伸ばさない */}
+      {/* relative: 見えない欄の名前 (sr-only, absolute) を本文の中に置き, ページ全体を伸ばさない */}
       <main id="main" className="relative min-w-0 flex-1 overflow-auto px-8 py-6">
         <Routes>
           <Route path="/" element={<SourcesPage />} />

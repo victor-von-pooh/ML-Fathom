@@ -42,7 +42,7 @@ const RECIPE: Recipe = {
   split: { method: 'random', valid: 0.2, test: 0.1, seed: 0, unlabeled: 'normal' },
 }
 
-/** 異常の行にだけ印を付けた 100 行 (異常 10 行, 欠けた行 90 行) */
+/** 異常の行にだけ目印を付けた 100 行 (異常 10 行, 欠けた行 90 行) */
 const ANOMALY: AnomalyProfile = {
   column: 'is_anomaly',
   labeled: true,
