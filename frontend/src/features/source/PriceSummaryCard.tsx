@@ -113,7 +113,7 @@ export function PriceSummaryCard({ sourceId, recipe }: { sourceId: string; recip
             と販売数 (0 以上の数){data.products ? 'と商品の id ' : ''}が分かる行で,
             前処理の手順をかける前の表で数えます. 欠損のある行: 値段{' '}
             {formatNumber(data.missing.price)} 行, 販売数 {formatNumber(data.missing.units)} 行.
-            値の誤り: 値段 {formatNumber(data.invalid.price)} 行, 販売数{' '}
+            値のエラー: 値段 {formatNumber(data.invalid.price)} 行, 販売数{' '}
             {formatNumber(data.invalid.units)} 行.
           </p>
           {data.cost_stats && (

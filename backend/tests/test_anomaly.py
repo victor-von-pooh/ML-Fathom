@@ -55,7 +55,7 @@ def write_readings(root: Path, labeled: bool = True) -> Path:
     root: Path
         書き出す場所
     labeled: bool = True
-        異常の行にだけ印 (is_anomaly が 1. 正常の行は空) を付けるか (付け
+        異常の行にだけ目印 (is_anomaly が 1. 正常の行は空) を付けるか (付け
         なければ is_anomaly の列を作らない)
 
     Returns

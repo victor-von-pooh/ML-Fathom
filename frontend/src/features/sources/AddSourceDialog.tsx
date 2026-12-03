@@ -147,7 +147,7 @@ export function AddSourceDialog({
     >
       {fromProblem ? (
         <p className="mb-3 text-xs text-ink-2">
-          問題の設定の段階で保存した問題を一覧から選ぶか, problem.yaml (か, それを持つフォルダ)
+          問題の設定の段階で保存した問題を一覧から選ぶか, problem.yaml (か, それが入ったフォルダ)
           をファイルから選びます. 入れたデータを登録し, 目的変数, タスク, 分割,
           使わない列を決めた状態で始めます.
           ここで変えた選び方は前処理のタブから問題の設定に反映できます.
@@ -158,7 +158,7 @@ export function AddSourceDialog({
       ) : (
         <p className="mb-3 text-xs text-ink-2">
           分析するファイル (csv, json, parquet, xlsx, 画像, 文, 点群など) か,
-          画像や文のファイルを集めたフォルダや, 多視点の撮影 (transforms.json を持つ)
+          画像や文のファイルを集めたフォルダや, 多視点の撮影 (transforms.json がある)
           のフォルダを選びます. 元のファイルは変えません.
         </p>
       )}
@@ -288,7 +288,7 @@ export function AddSourceDialog({
               >
                 {candidates.data!.map((item) => (
                   <option key={item.loader} value={item.loader}>
-                    {item.loader} ({KIND_LABELS[item.kind] ?? item.kind}, 確からしさ{' '}
+                    {item.loader} ({KIND_LABELS[item.kind] ?? item.kind}, 確率{' '}
                     {Math.round(item.score * 100)}%)
                   </option>
                 ))}

@@ -232,7 +232,7 @@ const optionsOf = (label: string) =>
     (option) => option.value,
   )
 
-test('時間をまたぐ量の判断では, 商品の id, 日付, 在庫の数, 行の id の列と期間を選べ, 分割は時刻の順だけ', async () => {
+test('需要の予測と発注では, 商品の id, 日付, 在庫の数, 行の id の列と期間を選べ, 分割は時刻の順だけ', async () => {
   renderTab()
   const product = (await screen.findByLabelText('商品の id の列')) as HTMLSelectElement
   expect(product.value).toBe('product_id')
@@ -282,7 +282,7 @@ test('学習用のデータに, 分割ごとの発注を決める日の範囲と
   expect(screen.getByText(/直前の期間が揃わない 8 行/)).toBeTruthy()
 })
 
-test('lag の位置と書き方, 商品の id と在庫の数の列を書いた手順は誤りを出す', async () => {
+test('lag の位置と書き方, 商品の id と在庫の数の列を書いた手順はエラーを出す', async () => {
   renderTab({
     ...RECIPE,
     steps: [
@@ -330,13 +330,13 @@ test('他のタスクに変えると, 日付, 在庫の数, 期間と商品の i
   expect(yaml).not.toContain('horizon')
 })
 
-test('分割が時刻の順でなければ誤りを出し, 日付の列が無ければ要約を求めない', async () => {
+test('分割が時刻の順でなければエラーを出し, 日付の列が無ければ要約を求めない', async () => {
   const { date: _date, ...rest } = RECIPE
   const demand = renderTab({ ...rest, split: { ...RECIPE.split, method: 'random' } })
   // 欄の下の誤りは分割の欄から結び, 欄を正しくない値にする
   const split = await screen.findByLabelText('分割')
   expect(split).toHaveAttribute('aria-invalid', 'true')
-  expect(split).toHaveAccessibleDescription(new RegExp('時間をまたぐ量の判断の分割は時刻の順だけ'))
+  expect(split).toHaveAccessibleDescription(new RegExp('需要の予測と発注の分割は時刻の順だけ'))
   expect(screen.getByText(/商品の id の列と日付の列を選ぶと/)).toBeTruthy()
   expect(demand).not.toHaveBeenCalled()
 })

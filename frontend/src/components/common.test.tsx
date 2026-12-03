@@ -3,7 +3,7 @@ import { expect, test } from 'vitest'
 
 import { Card } from './common'
 
-test('見出しを持つ欄は見出しを名前にした区域になる', () => {
+test('見出しがある欄は見出しを名前にした区域になる', () => {
   render(
     <>
       <Card title="選んだ問題">中身</Card>
@@ -16,7 +16,7 @@ test('見出しを持つ欄は見出しを名前にした区域になる', () =>
   )
 })
 
-test('見出しの無い欄は名前を持たず, 区域にならない', () => {
+test('見出しの無い欄は名前が無く, 区域にならない', () => {
   render(<Card>中身だけ</Card>)
   expect(screen.queryByRole('region')).toBeNull()
   expect(screen.getByText('中身だけ').closest('section')).not.toHaveAttribute('aria-labelledby')

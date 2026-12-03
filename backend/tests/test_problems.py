@@ -76,7 +76,7 @@ def write_problem(tmp_path: Path) -> Path:
 
 def current(path: Path) -> str:
     """
-    問題の設定のファイルの今の中身の印を返す関数
+    問題の設定のファイルの今の中身のハッシュ値を返す関数
 
     Parameters
     ----------
@@ -787,7 +787,7 @@ def test_export_project_outside(
 ) -> None:
     """
     書き出し先がプロジェクトの外 (絶対パス, .., リンク) かプロジェクト
-    そのものなら, 置き換えの印を付けても理由付きの 422 で断り, 外の
+    そのものなら, 置き換えにチェックを入れても理由付きの 422 で断り, 外の
     データセットを置き換えないことを確かめる関数
 
     Parameters
@@ -1095,7 +1095,7 @@ def test_answer_records(
 
     # 版が求められない問題は, 残っていた記録を消す
     def broken(_: dict[str, Any]) -> str:
-        raise ValueError("版 3")
+        raise ValueError("バージョン 3")
 
     monkeypatch.setattr(problems.ml_quest, "answer_version", broken)
     problems.remember_answers(store, problem, other)

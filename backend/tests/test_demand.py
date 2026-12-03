@@ -648,7 +648,7 @@ def test_start_old_quest(
     assert started.status_code == 422
     detail = started.json()["detail"]
     assert "問題を渡せません" in detail
-    assert "時間をまたぐ量の判断に対応していない版" in detail
+    assert "需要の予測と発注に対応していないバージョン" in detail
     assert client.get("/api/sources").json() == []
 
     # 一覧でも始められず, 同じ理由がある

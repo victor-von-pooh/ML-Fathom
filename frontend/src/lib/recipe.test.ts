@@ -310,7 +310,7 @@ test('「効果を見積もる」の説明と使い方の例', () => {
   expect(snippet).not.toContain('クラスの数')
 })
 
-test('値段を変える判断でなくなると, 値段, 原価, 商品の id の列を消し, 効果を見積もるなら行の id を残す', () => {
+test('価格の最適化でなくなると, 値段, 原価, 商品の id の列を消し, 効果を見積もるなら行の id を残す', () => {
   const price: Recipe = {
     ...recipe,
     task: 'price',
@@ -330,7 +330,7 @@ test('値段を変える判断でなくなると, 値段, 原価, 商品の id �
   expect(uplift.id).toBe('record_id')
 })
 
-test('値段を変える判断の列は互いに違う列にし, 目的変数と同じなら消す', () => {
+test('価格の最適化の列は互いに違う列にし, 目的変数と同じなら消す', () => {
   const price: Recipe = { ...recipe, task: 'price', price: 'price', id: 'record_id' }
   // 原価の列を値段の列と同じにすると値段の列を消す
   const cost = withPriceRole(price, 'cost', 'price')
@@ -369,7 +369,7 @@ test('値段の列は値段の手順だけ, 原価と商品の id の列は削�
   expect(errors[1]).toContain('手順 4 (one_hot) には product_id を書けません')
 })
 
-test('値段を変える判断の説明と使い方の例', () => {
+test('価格の最適化の説明と使い方の例', () => {
   const summary = {
     id: 'row_id',
     price: 'price',
@@ -390,7 +390,7 @@ test('値段を変える判断の説明と使い方の例', () => {
   expect(snippet).not.toContain('クラスの数')
 })
 
-test('時間をまたぐ量の判断でなくなると日付, 在庫の数, 期間を消し, 値段を変える判断なら商品の id を残す', () => {
+test('需要の予測と発注でなくなると日付, 在庫の数, 期間を消し, 価格の最適化なら商品の id を残す', () => {
   const demand: Recipe = {
     ...recipe,
     task: 'demand',
@@ -416,7 +416,7 @@ test('時間をまたぐ量の判断でなくなると日付, 在庫の数, 期�
   expect(back.product).toBe('product_id')
 })
 
-test('時間をまたぐ量の判断の列は互いに違う列にし, 期間は 1 以上の整数だけ書く', () => {
+test('需要の予測と発注の列は互いに違う列にし, 期間は 1 以上の整数だけ書く', () => {
   const demand: Recipe = { ...recipe, task: 'demand', product: 'p', date: 'd', id: 'r' }
   // 在庫の数の列を商品の id と同じにすると商品の id を消す
   const stock = withDemandRole(demand, 'stock', 'p')
@@ -434,7 +434,7 @@ test('時間をまたぐ量の判断の列は互いに違う列にし, 期間は
   }
 })
 
-test('時間をまたぐ量の判断の手順の決まりと, 過去の販売数の手順', () => {
+test('需要の予測と発注の手順の決まりと, 過去の販売数の手順', () => {
   const demand: Recipe = {
     ...recipe,
     task: 'demand',
@@ -466,7 +466,7 @@ test('時間をまたぐ量の判断の手順の決まりと, 過去の販売数
   expect(demandSteps({ ...demand, date: undefined })).toEqual([])
 })
 
-test('時間をまたぐ量の判断の説明と使い方の例', () => {
+test('需要の予測と発注の説明と使い方の例', () => {
   const summary = { splits: {}, horizon: 7 }
   expect(demandOf({ demand: summary })).toBe(summary)
   expect(demandOf({ demand: null })).toBeNull()

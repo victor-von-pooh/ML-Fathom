@@ -205,7 +205,7 @@ test('他のタスクに変えると, 処置の列, 結果の種類と行の id 
   expect(yaml).not.toContain('outcome')
 })
 
-test('分割が層化でなければ誤りを出し, 処置の列が無ければ要約を求めない', async () => {
+test('分割が層化でなければエラーを出し, 処置の列が無ければ要約を求めない', async () => {
   const { treatment: _treatment, ...rest } = RECIPE
   const uplift = renderTab({ ...rest, split: { ...RECIPE.split, method: 'random' } })
   // 欄の下の誤りは分割の欄から結び, 欄を正しくない値にする

@@ -369,7 +369,7 @@ def test_rank_refusals(client: TestClient, tmp_path: Path) -> None:
     recipe = {"format_version": 1, "task": "none", "steps": []}
     checked = client.post(f"{url}/problem/check", json={"recipe": recipe})
     assert checked.status_code == 422
-    assert "レシピを持ちません" in checked.json()["detail"]
+    assert "レシピがありません" in checked.json()["detail"]
     assert client.post(
         f"{url}/export_project", json={"recipe": recipe}
     ).status_code == 422
@@ -449,7 +449,7 @@ def test_rank_export_outside(
 ) -> None:
     """
     書き出し先がプロジェクトの外 (絶対パス, .., リンク) なら, 置き換えの
-    印を付けても理由付きの 422 で断り, 外のファイルを置き換えないことを
+    目印を付けても理由付きの 422 で断り, 外のファイルを置き換えないことを
     確かめる関数
 
     Parameters

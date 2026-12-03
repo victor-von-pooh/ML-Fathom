@@ -169,7 +169,8 @@ const DATASETS: DatasetSummary[] = [
     format_version: 4,
     created_at: null,
     unknown_version: true,
-    error: 'format_version 4 は, この ML-Fathom の ML-EDA が読める版 (1, 2, 3) ではありません',
+    error:
+      'format_version 4 は, この ML-Fathom の ML-EDA が読めるバージョン (1, 2, 3) ではありません',
   },
 ]
 
@@ -184,7 +185,7 @@ function renderPage() {
   )
 }
 
-test('知っている版でも読めないデータセットは「読み取り不可」として理由を出す', async () => {
+test('知っているバージョンでも読めないデータセットは「読み取り不可」として理由を出す', async () => {
   vi.spyOn(api, 'datasets').mockResolvedValue([
     {
       form: 'unreadable',
@@ -200,18 +201,18 @@ test('知っている版でも読めないデータセットは「読み取り�
 
   const broken = within((await screen.findByText('broken')).closest('section')!)
   expect(broken.getByText('読み取り不可')).toBeInTheDocument()
-  expect(broken.queryByText('未対応の版')).not.toBeInTheDocument()
+  expect(broken.queryByText('未対応のバージョン')).not.toBeInTheDocument()
   expect(broken.getByText(/dataset.yaml を読めません/)).toBeInTheDocument()
 })
 
-test('版 3 は項目と 1 件ごとの前処理と出どころ, 版 1 は表, 知らない版は「未対応の版」として並べる', async () => {
+test('バージョン 3 は項目と 1 件ごとの前処理と出どころ, バージョン 1 は表, 知らないバージョンは「未対応のバージョン」として並べる', async () => {
   vi.spyOn(api, 'datasets').mockResolvedValue(DATASETS)
   renderPage()
 
   // 版 3: 受け持ち, 正解の種類, 項目の単位と座標の決まりと中身の手順, 分割, 出どころの注意
   const objects = (await screen.findByText('objects')).closest('section')!
   const card = within(objects)
-  expect(card.getByText('版 3 · ファイルの組')).toBeInTheDocument()
+  expect(card.getByText('バージョン 3 · ファイルの組')).toBeInTheDocument()
   expect(card.getByText('resize (width 32, height 24) → grayscale')).toBeInTheDocument()
   expect(card.getByText(/予測する · 点群 \(point_cloud\)/)).toBeInTheDocument()
   expect(card.getByText('pose=camera_to_world')).toBeInTheDocument()
@@ -236,7 +237,7 @@ test('版 3 は項目と 1 件ごとの前処理と出どころ, 版 1 は表, �
 
   // 版 1 は表と, モデルに要るもの (入力の形と型, 出す値の数)
   const people = within(screen.getByText('people').closest('section')!)
-  expect(people.getByText('版 1 · 表')).toBeInTheDocument()
+  expect(people.getByText('バージョン 1 · 表')).toBeInTheDocument()
   expect(people.getByText('bought')).toBeInTheDocument()
   expect(people.getByText('[バッチ, 4] float32')).toBeInTheDocument()
   expect(people.getByText(/2 \(クラスの数\)/)).toBeInTheDocument()
@@ -256,8 +257,8 @@ test('版 3 は項目と 1 件ごとの前処理と出どころ, 版 1 は表, �
 
   // 知らない版も消さずに理由を出す
   const future = within(screen.getByText('future').closest('section')!)
-  expect(future.getByText('未対応の版')).toBeInTheDocument()
-  expect(future.getByText(/読める版 \(1, 2, 3\) ではありません/)).toBeInTheDocument()
+  expect(future.getByText('未対応のバージョン')).toBeInTheDocument()
+  expect(future.getByText(/読めるバージョン \(1, 2, 3\) ではありません/)).toBeInTheDocument()
 
   // データセットごとの欄は数が決まらないので区域にせず, 見出しは h2 のまま
   expect(screen.queryByRole('region')).toBeNull()
@@ -316,7 +317,7 @@ test('クラスタリングの表は正解なしと列の項目を出し, 正解
   ])
   renderPage()
   const card = within((await screen.findByText('customers_groups')).closest('section')!)
-  expect(card.getByText('版 2 · クラスタリングの表')).toBeInTheDocument()
+  expect(card.getByText('バージョン 2 · クラスタリングの表')).toBeInTheDocument()
   expect(card.getByText('クラスタリング · 正解なし')).toBeInTheDocument()
   expect(card.getByText('数の値')).toBeInTheDocument()
   expect(card.getByText('種類の値')).toBeInTheDocument()
@@ -417,7 +418,7 @@ test('「効果を見積もる」のデータセットは, 分割ごとの処置
   expect(card.getByText(/処置の列:/).textContent).toContain('coupon')
 })
 
-test('値段を変える判断のデータセットは, 分割ごとの値段の範囲と販売数を出す', async () => {
+test('価格の最適化のデータセットは, 分割ごとの値段の範囲と販売数を出す', async () => {
   vi.spyOn(api, 'datasets').mockResolvedValue([
     {
       form: 'table',
@@ -463,7 +464,7 @@ test('値段を変える判断のデータセットは, 分割ごとの値段の
   ])
   renderPage()
   const card = within((await screen.findByText('sales')).closest('section')!)
-  expect(card.getByText(/値段を変える判断/)).toBeInTheDocument()
+  expect(card.getByText(/価格の最適化/)).toBeInTheDocument()
   expect(card.getByText(/1 \(販売数の予測/)).toBeInTheDocument()
   const table = card.getByRole('table', {
     name: '分割ごとの行と商品の数, 元の値段の範囲と種類の数, 販売数と原価の平均',
@@ -472,7 +473,7 @@ test('値段を変える判断のデータセットは, 分割ごとの値段の
   expect(card.getByText(/値段の列:/).textContent).toContain('standardize')
 })
 
-test('時間をまたぐ量の判断のデータセットは, 分割ごとの発注を決める日の範囲と期間の合計を出す', async () => {
+test('需要の予測と発注のデータセットは, 分割ごとの発注を決める日の範囲と期間の合計を出す', async () => {
   vi.spyOn(api, 'datasets').mockResolvedValue([
     {
       form: 'table',
@@ -523,7 +524,7 @@ test('時間をまたぐ量の判断のデータセットは, 分割ごとの発
   ])
   renderPage()
   const card = within((await screen.findByText('daily')).closest('section')!)
-  expect(card.getByText(/時間をまたぐ量の判断/)).toBeInTheDocument()
+  expect(card.getByText(/需要の予測と発注/)).toBeInTheDocument()
   expect(card.getByText(/1 \(予測期間の需要の/)).toBeInTheDocument()
   const table = card.getByRole('table', { name: /分割ごとの行と商品の数, 発注を決める日/ })
   expect(table.textContent).toContain('2025-02-17')

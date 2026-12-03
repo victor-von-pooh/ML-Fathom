@@ -128,7 +128,7 @@ function OverviewPanel({ summary }: { summary: TrajectorySummary }) {
   const described: [string, unknown][] = [
     ['表の形式', summary.format],
     ['説明 (JSON)', summary.described ? 'あり' : 'なし'],
-    ['説明の版', summary.format_version],
+    ['説明のバージョン', summary.format_version],
     ['出どころ', summary.source && (SOURCE_LABELS[summary.source] ?? summary.source)],
     ['環境', summary.env],
     ['エポック', summary.epoch],

@@ -78,7 +78,7 @@ const GROUPED: GroupProblem = {
   project: null,
 }
 
-test('クラスタリングの問題は, 誤りでなく案内を出してグループ分けのタブへ導く', () => {
+test('クラスタリングの問題は, エラーでなく案内を出してグループ分けのタブへ導く', () => {
   const call = vi.spyOn(api, 'checkProblem')
   render(
     <QueryClientProvider client={new QueryClient()}>
@@ -88,7 +88,7 @@ test('クラスタリングの問題は, 誤りでなく案内を出してグル
     </QueryClientProvider>,
   )
   expect(screen.getByText('問題: 客のグループ')).toBeTruthy()
-  expect(screen.getByText(/レシピを持ちません/)).toBeTruthy()
+  expect(screen.getByText(/レシピがありません/)).toBeTruthy()
   expect(screen.queryByRole('alert')).toBeNull()
   expect(screen.queryByRole('button', { name: '問題の設定に反映する' })).toBeNull()
   const link = screen.getByRole('link', { name: 'グループ分けのタブへ移る' })

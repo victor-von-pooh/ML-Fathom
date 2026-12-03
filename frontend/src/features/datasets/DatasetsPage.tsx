@@ -70,7 +70,7 @@ function TableCard({ item }: { item: TableDataset }) {
       actions={
         <span className="flex gap-1">
           {item.project !== undefined && <Badge>学習のプロジェクト</Badge>}
-          <Badge>版 1 · 表</Badge>
+          <Badge>バージョン 1 · 表</Badge>
         </span>
       }
     >
@@ -143,7 +143,7 @@ function ItemsCard({ item }: { item: ItemsDataset }) {
       actions={
         <span className="flex gap-1">
           {item.project !== undefined && <Badge>学習のプロジェクト</Badge>}
-          <Badge>{`版 ${String(item.format_version)} · ${grouped ? 'クラスタリングの表' : 'ファイルの組'}`}</Badge>
+          <Badge>{`バージョン ${String(item.format_version)} · ${grouped ? 'クラスタリングの表' : 'ファイルの組'}`}</Badge>
         </span>
       }
     >
@@ -257,12 +257,12 @@ function UnreadableCard({ item }: { item: UnreadableDataset }) {
       actions={
         <span className="flex items-center gap-1 text-xs text-critical-text">
           <AlertTriangle size={14} aria-hidden />
-          {item.unknown_version ? '未対応の版' : '読み取り不可'}
+          {item.unknown_version ? '未対応のバージョン' : '読み取り不可'}
         </span>
       }
     >
       <dl className="grid grid-cols-[7rem_1fr] gap-1 text-sm">
-        <dt className="text-ink-3">版</dt>
+        <dt className="text-ink-3">バージョン</dt>
         <dd className="font-mono">{String(item.format_version ?? '-')}</dd>
         <dt className="text-ink-3">理由</dt>
         <dd className="break-words">{item.error}</dd>
@@ -288,7 +288,7 @@ export function DatasetsPage() {
         breadcrumb={<Link to="/">データの分析</Link>}
         title="書き出したデータセット"
         subtitle={
-          <span title="表は load_dataset, ファイルの組 (版 2, 3) は load_items で読み込めます">
+          <span title="表は load_dataset, ファイルの組 (バージョン 2, 3) は load_items で読み込めます">
             表とファイルの組は, 学習のプロジェクトの学習スクリプトで読み込めます
             (クラスタリングの表は分析用)
           </span>

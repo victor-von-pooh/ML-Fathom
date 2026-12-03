@@ -42,7 +42,7 @@ test('引数を整数にし, 空の任意の引数は省く', () => {
   )
 })
 
-test('省けない引数の欠け, 整数でない値, 小さすぎる値, 使えない手順を誤りにする', () => {
+test('省けない引数の欠け, 整数でない値, 小さすぎる値, 使えない手順をエラーにする', () => {
   const { errors } = stepsBody(
     [
       { op: 'resize', values: { width: '', height: '1.5' } },
@@ -66,7 +66,7 @@ test('省けない引数の欠け, 整数でない値, 小さすぎる値, 使�
   ).toEqual([])
 })
 
-test('上限を超えた大きさと点の数を誤りにし, 上限ちょうどは通す', () => {
+test('上限を超えた大きさと点の数をエラーにし, 上限ちょうどは通す', () => {
   const { errors } = stepsBody(
     [
       { op: 'resize', values: { width: '4097', height: '4096' } },
@@ -101,7 +101,7 @@ test('反映した手順を欄の値に戻し, 組み立て直すと同じ手順
   expect(itemStepsDrafts(undefined, ['image'])).toEqual({ image: [] })
 })
 
-test('手順の無い項目は渡さず, 全て無ければ undefined (版 2 のまま)', () => {
+test('手順の無い項目は渡さず, 全て無ければ undefined (バージョン 2 のまま)', () => {
   const infos = { capture: [RESIZE, GRAY], cloud: [SAMPLE] }
   const labels = { capture: '撮影', cloud: '点群' }
   expect(itemStepsBody({ capture: [], cloud: [] }, infos, labels)).toEqual({

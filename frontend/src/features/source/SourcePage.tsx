@@ -49,7 +49,7 @@ export function SourcePage() {
     !belongsToProject(source, project)
   const banner = mismatch && (
     <div role="status" className="mb-4 flex flex-wrap items-center gap-3 text-sm text-ink-2">
-      <p>開いているデータは選んだ問題の物ではありません</p>
+      <p>開いているデータは選んだ問題のものではありません</p>
       <Button onClick={() => void navigate('/')}>データの一覧へ</Button>
     </div>
   )
