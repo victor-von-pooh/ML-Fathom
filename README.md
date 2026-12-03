@@ -27,7 +27,7 @@
 画面の例には, 次の 2 種類のデータを使う.
 
 - 「見本のデータを入れる」で登録する見本 (顧客の解約の表, 電力の使用量の時系列, 図形の画像, レビューの文, 物体の点群)
-- 画面のE2E テストで使う見本 (音声, ML-Pathfinder で保存した問題, 画像と領域の組)
+- 画面の E2E テストで使う見本 (音声, ML-Pathfinder で保存した問題, 画像と領域の組)
 
 ## できること
 
@@ -154,12 +154,12 @@ train_loader = DataLoader(TensorDataset(*dataset.tensors("train")), batch_size=6
 make dev-backend    # API (変更を自動で読み込み直す. 開く URL を出す)
 make dev-frontend   # 画面 (別の端末で)
 make check          # lint, 型検査, テスト
-cd frontend && pnpm e2e   # 画面のE2E テスト
+cd frontend && pnpm e2e   # 画面の E2E テスト
 ```
 
 `make dev-frontend` で起動する画面のサーバーは, `/api` への要求を Host を変えずに転送する (`frontend/vite.config.ts` の `changeOrigin: false`). バックエンドは Origin と Host が異なる書き込みを拒否する. そのため, Host を転送先に書き換えると, 画面からの書き込みが全て 403 になる.
 
-README の画面の例は, 画面のE2E テストの見本で起動したアプリを撮影して作る. `cd frontend && pnpm build && bash e2e/serve.sh` の後, 別の端末で `cd frontend && node e2e/shots.mts` を実行すると, 1600x900 の PNG を `docs/images/` に書き出す.
+README の画面の例は, 画面の E2E テストの見本で起動したアプリを撮影して作る. `cd frontend && pnpm build && bash e2e/serve.sh` の後, 別の端末で `cd frontend && node e2e/shots.mts` を実行すると, 1600x900 の PNG を `docs/images/` に書き出す.
 
 | ディレクトリ | 内容 |
 | --- | --- |
