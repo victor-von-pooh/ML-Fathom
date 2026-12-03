@@ -5,7 +5,7 @@ import { useId, useState } from 'react'
 import { useApi } from '../api/client'
 import { Button, Dialog, ErrorBox, Spinner } from './common'
 
-/** ディレクトリをたどって 1 つを選ぶ対話の枠 (ディレクトリだけを並べる) */
+/** ディレクトリをたどって 1 つを選ぶダイアログ (ディレクトリだけを並べる) */
 function FolderDialog({
   title,
   start,

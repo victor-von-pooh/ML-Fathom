@@ -11,7 +11,7 @@ import { useStartFromProblem } from './useStartFromProblem'
 import { useShortPath } from '../../lib/useShortPath'
 
 /**
- * ML-Pathfinder の置き場にある問題の設定の一覧. 押すとその問題の設定を選ぶ.
+ * ML-Pathfinder の保存場所にある問題の設定の一覧. 押すとその問題の設定を選ぶ.
  * 始められないものも理由を付けて並べる
  */
 function StoredProblems({
@@ -87,7 +87,7 @@ function StoredProblems({
 
 /**
  * ファイルかディレクトリを選び, 読み込みを確かめて登録する.
- * problem では問題の設定 (ML-Pathfinder の置き場の一覧か, problem.yaml か
+ * problem では問題の設定 (ML-Pathfinder の保存場所の一覧か, problem.yaml か
  * それを持つディレクトリ) を選び, 決めた状態で始める
  */
 export function AddSourceDialog({
@@ -97,7 +97,7 @@ export function AddSourceDialog({
 }: {
   onClose: () => void
   /**
-   * 登録したデータと, 開くタブ (まとめるの問題の設定から始めた群分けなど). 返す Promise が
+   * 登録したデータと, 開くタブ (クラスタリングの問題の設定から始めた群分けなど). 返す Promise が
    * 解けるまで登録のボタンを読み込み中のままにする
    */
   onAdded: (source: Source, tab?: ProblemStarted['tab'] | 'recipe' | 'export') => Promise<void>
@@ -122,7 +122,7 @@ export function AddSourceDialog({
     queryFn: () => api.detect(picked!),
     enabled: picked !== null && !fromProblem,
   })
-  // ファイルの組の受け持ちはデータを登録せず, 対話を閉じて書き出しの画面へ移る
+  // ファイルの組の役割はデータを登録せず, ダイアログを閉じて書き出しの画面へ移る
   const start = useStartFromProblem({ onAdded, onLeave: onClose })
   const add = useMutation({
     mutationFn: () => api.createSource({ path: picked!, loader: loader || undefined }),

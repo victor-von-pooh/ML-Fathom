@@ -65,8 +65,8 @@ from ml_fathom.uplift import UPLIFT_KINDS
 # 頭なしの router (頭は mount する側が決める)
 router = APIRouter()
 
-# 値段を変えた記録の要約を求め, 値段を変える判断の問題の設定から始められる
-# データの種類 (ML-EDA の describe_price と値段を変える判断が読むもの. 日時
+# 値段を変えた記録の要約を求め, 価格の最適化の問題の設定から始められる
+# データの種類 (ML-EDA の describe_price と価格の最適化が読むもの. 日時
 # の列を見つけた表も中身は表なので timeseries も)
 PRICE_KINDS = ("table", "timeseries")
 
@@ -90,7 +90,7 @@ SHAPE_ERRORS = (ValueError, TypeError, AttributeError, KeyError)
 # 問題の設定のファイルの拡張子
 SUFFIXES = (".yaml", ".yml")
 
-# 作るの受け持ちのうち登録したデータとレシピで書き出す正解の種類から, 合う
+# 生成の役割のうち登録したデータとレシピで書き出す正解の種類から, 合う
 # データの種類 (ML-EDA の Data.kind. 日時の列を見つけた表は timeseries に
 # なるが, 中身は表なので表を作る課題に使える)
 GENERATE_KINDS = {"image": ("image",), "table": ("table", "timeseries")}
@@ -98,8 +98,8 @@ GENERATE_KINDS = {"image": ("image",), "table": ("table", "timeseries")}
 # 作るものの正解の種類の, 理由の文の名前
 KIND_NAMES = {"image": "画像", "table": "表"}
 
-# まとめるの問題の設定から始められる表の種類 (群分けのタブが読むもの. 日時
-# の列を見つけた表も中身は表なので timeseries も)
+# クラスタリングの問題の設定から始められる表の種類 (群分けのタブが読むもの.
+# 日時の列を見つけた表も中身は表なので timeseries も)
 GROUP_KINDS = ("table", "timeseries")
 
 # ML-Quest の書き出しの関数の名前から, ファイルの組の書き出しの画面の欄
@@ -256,7 +256,7 @@ def read_problem(path: Path) -> dict[str, Any]:
     HTTPException
         読めない場合と, 問題の設定のファイルでない場合 (レシピなど) は 422
     """
-    # 中身の印は使わない
+    # 中身の目印は使わない
     problem, _ = read_problem_bytes(path)
 
     return problem
@@ -266,7 +266,7 @@ def read_problem_bytes(path: Path) -> tuple[dict[str, Any], str]:
     """
     問題の設定を一度だけ読み, 同じ中身から問題の設定と中身のハッシュ値を作る関数
 
-    読んだ後に外で保存されても, 目印と中身が別の版から来ないように
+    読んだ後に外で保存されても, 目印と中身が別のバージョンから来ないように
 
     Parameters
     ----------
@@ -276,15 +276,16 @@ def read_problem_bytes(path: Path) -> tuple[dict[str, Any], str]:
     Returns
     ----------
     read: tuple[dict[str, Any], str]
-        問題の設定 (版 2) と, 同じ中身の sha256 の 16 進
+        問題の設定 (バージョン 2) と, 同じ中身の sha256 の 16 進
 
     Raises
     ----------
     HTTPException
         読めない場合と, 問題の設定のファイルでない場合 (レシピなど) は 422
     """
-    # 版の番号の他に, 名前と作った時刻 (ML-Quest が必ず書く) を持つこと.
-    # 版 1 は ML-Quest の load_problem と同じく版 2 に移す
+    # バージョンの番号の他に, 名前と作った時刻 (ML-Quest が必ず書く) を
+    # 持つこと. バージョン 1 は ML-Quest の load_problem と同じくバージョン 2
+    # に移す
     try:
         data = path.read_bytes()
         loaded = yaml.safe_load(data.decode("utf-8"))
@@ -313,19 +314,19 @@ def read_problem_bytes(path: Path) -> tuple[dict[str, Any], str]:
 
 def is_generate(problem: dict[str, Any]) -> bool:
     """
-    受け持ちが画像か表の生成 (作るで, 正解の種類が画像か表) かを返す関数
+    役割が画像か表の生成 (作るで, 正解の種類が画像か表) かを返す関数
 
     Parameters
     ----------
     problem: dict[str, Any]
-        問題の設定 (版 2)
+        問題の設定 (バージョン 2)
 
     Returns
     ----------
     generate: bool
-        画像か表の生成の受け持ちか
+        画像か表の生成の役割か
     """
-    # 受け持ちと正解の種類の答え (要らない問いの古い答えは除外)
+    # 役割と正解の種類の答え (要らない問いの古い答えは除外)
     part = ml_quest.PART
     role = ml_quest.active_value(problem, f"{part}.role")
     kind = ml_quest.active_value(problem, f"{part}.target.kind")
@@ -336,7 +337,7 @@ def is_generate(problem: dict[str, Any]) -> bool:
 
 def is_anomaly(problem: dict[str, Any]) -> bool:
     """
-    受け持ちが異常の検知 (予測するで, 正解の種類が異常. 作り方が既製の
+    役割が異常の検知 (予測するで, 正解の種類が異常. 作り方が既製の
     モデルをそのままでない) かを返す関数
 
     ML-Quest の is_anomaly_part と同じ決まり (公開の名前でないので, 公開の
@@ -345,14 +346,14 @@ def is_anomaly(problem: dict[str, Any]) -> bool:
     Parameters
     ----------
     problem: dict[str, Any]
-        問題の設定 (版 2)
+        問題の設定 (バージョン 2)
 
     Returns
     ----------
     anomaly: bool
-        異常の検知の受け持ちか
+        異常の検知の役割か
     """
-    # 受け持ち, 正解の種類と作り方の答え (要らない問いの古い答えは除外)
+    # 役割, 正解の種類と作り方の答え (要らない問いの古い答えは除外)
     part = ml_quest.PART
     role = ml_quest.active_value(problem, f"{part}.role")
     kind = ml_quest.active_value(problem, f"{part}.target.kind")
@@ -366,7 +367,7 @@ def is_anomaly(problem: dict[str, Any]) -> bool:
 
 def is_logged(problem: dict[str, Any]) -> bool:
     """
-    受け持ちが, 効果を見積もるで方策でなく, 今ある記録から学ぶ (作り方が
+    役割が, 効果を見積もるで方策でなく, 今ある記録から学ぶ (作り方が
     既製のモデルをそのままでない) かを返す関数
 
     ML-Quest の is_logged_part と同じ決まり (公開の名前でないので, 公開の
@@ -375,14 +376,14 @@ def is_logged(problem: dict[str, Any]) -> bool:
     Parameters
     ----------
     problem: dict[str, Any]
-        問題の設定 (版 2)
+        問題の設定 (バージョン 2)
 
     Returns
     ----------
     logged: bool
-        効果の見積もりか値段を変える判断の受け持ちか
+        効果の見積もりか価格の最適化の役割か
     """
-    # 受け持ち, 方策か, 集め方と作り方の答え (要らない問いの古い答えは除外)
+    # 役割, 方策か, 集め方と作り方の答え (要らない問いの古い答えは除外)
     part = ml_quest.PART
     logged = bool(
         ml_quest.active_value(problem, f"{part}.role") == "effect"
@@ -396,7 +397,7 @@ def is_logged(problem: dict[str, Any]) -> bool:
 
 def is_uplift(problem: dict[str, Any]) -> bool:
     """
-    受け持ちが効果の見積もり (効果を見積もるで, 方策でなく, 今ある記録から
+    役割が効果の見積もり (効果を見積もるで, 方策でなく, 今ある記録から
     配ったかの効果を見積もる. 作り方が既製のモデルをそのままでない) かを
     返す関数
 
@@ -406,12 +407,12 @@ def is_uplift(problem: dict[str, Any]) -> bool:
     Parameters
     ----------
     problem: dict[str, Any]
-        問題の設定 (版 2)
+        問題の設定 (バージョン 2)
 
     Returns
     ----------
     uplift: bool
-        効果の見積もりの受け持ちか
+        効果の見積もりの役割か
     """
     # 今ある記録から学び, 記録で変えたものが値段でない
     uplift = is_logged(problem) and ml_quest.active_value(
@@ -423,22 +424,22 @@ def is_uplift(problem: dict[str, Any]) -> bool:
 
 def is_price(problem: dict[str, Any]) -> bool:
     """
-    受け持ちが値段を変える判断 (今ある記録から学び, 記録で変えたものが
+    役割が価格の最適化 (今ある記録から学び, 記録で変えたものが
     値段) かを返す関数
 
     ML-Quest の is_price_part と同じ決まり (公開の名前でないので, 公開の
-    active_value で見分ける. 記録で変えたものの問いを知らない版の ML-Quest
-    でも, 答えのまま見分ける)
+    active_value で見分ける. 記録で変えたものの問いを知らないバージョンの
+    ML-Quest でも, 答えのまま見分ける)
 
     Parameters
     ----------
     problem: dict[str, Any]
-        問題の設定 (版 2)
+        問題の設定 (バージョン 2)
 
     Returns
     ----------
     price: bool
-        値段を変える判断の受け持ちか
+        価格の最適化の役割か
     """
     # 今ある記録から学び, 記録で変えたものが値段
     price = is_logged(problem) and ml_quest.active_value(
@@ -450,7 +451,7 @@ def is_price(problem: dict[str, Any]) -> bool:
 
 def price_supported() -> bool:
     """
-    組の ML-Quest が値段を変える判断の問題の設定を受けるかを返す関数
+    組の ML-Quest が価格の最適化の問題の設定を受けるかを返す関数
 
     Parameters
     ----------
@@ -459,9 +460,10 @@ def price_supported() -> bool:
     Returns
     ----------
     supported: bool
-        値段の列の問い (ml.parts.0.price.price) を持つ版か
+        値段の列の問い (ml.parts.0.price.price) を持つバージョンか
     """
-    # 公開の問いの並びで見分ける (受けない版は効果の見積もりと取り違える)
+    # 公開の問いの並びで見分ける (受けないバージョンは効果の見積もりと
+    # 取り違える)
     key = f"{ml_quest.PART}.price.price"
     supported = any(item.get("id") == key for item in ml_quest.QUESTIONS)
 
@@ -470,7 +472,7 @@ def price_supported() -> bool:
 
 def demand_supported() -> bool:
     """
-    組の ML-Quest が時間をまたぐ量の判断の問題の設定を受けるかを返す関数
+    組の ML-Quest が需要の予測と発注の問題の設定を受けるかを返す関数
 
     Parameters
     ----------
@@ -479,9 +481,9 @@ def demand_supported() -> bool:
     Returns
     ----------
     supported: bool
-        書き出す骨組みの型 (SKELETON_TYPES) に demand を持つ版か
+        書き出す骨組みの型 (SKELETON_TYPES) に demand を持つバージョンか
     """
-    # 骨組みの型の並び (受けない版は持たないか, demand を含まない)
+    # 骨組みの型の並び (受けないバージョンは持たないか, demand を含まない)
     supported = "demand" in getattr(ml_quest, "SKELETON_TYPES", ())
 
     return supported
@@ -489,25 +491,25 @@ def demand_supported() -> bool:
 
 def is_demand(problem: dict[str, Any]) -> bool:
     """
-    受け持ちが時間をまたぐ量の判断 (予測するで, 正解の種類が先の期間の
+    役割が需要の予測と発注 (予測するで, 正解の種類が先の期間の
     需要. 作り方が既製のモデルをそのままでない) かを返す関数
 
-    受ける版の ML-Quest では, 書き出す骨組みの型 (skeleton_type) で見分ける
-    (決まりを写して持たないため). 受けない版では理由を出して止めるために,
-    答えのまま見分ける
+    受けるバージョンの ML-Quest では, 書き出す骨組みの型 (skeleton_type) で
+    見分ける (決まりを写して持たないため). 受けないバージョンでは理由を
+    出して止めるために, 答えのまま見分ける
 
     Parameters
     ----------
     problem: dict[str, Any]
-        問題の設定 (版 2)
+        問題の設定 (バージョン 2)
 
     Returns
     ----------
     demand: bool
-        時間をまたぐ量の判断の受け持ちか
+        需要の予測と発注の役割か
     """
-    # 受ける版は ML-Quest の骨組みの型 (形の崩れた問題の設定は違う受け持ち
-    # とし, 他の確かめが誤りを返す)
+    # 受けるバージョンは ML-Quest の骨組みの型 (形の崩れた問題の設定は違う役割
+    # とし, 他の確認がエラーを返す)
     if demand_supported():
         try:
             demand = bool(ml_quest.skeleton_type(problem) == "demand")
@@ -515,7 +517,7 @@ def is_demand(problem: dict[str, Any]) -> bool:
             demand = False
         return demand
 
-    # 受けない版は受け持ち, 正解の種類と作り方の答え
+    # 受けないバージョンは役割, 正解の種類と作り方の答え
     part = ml_quest.PART
     demand = bool(
         ml_quest.active_value(problem, f"{part}.role") == "predict"
@@ -555,19 +557,19 @@ def choice_text(choices: list[dict[str, Any]], value: Any) -> str:
 
 def require_recipe(problem: dict[str, Any]) -> None:
     """
-    受け持ちが, 登録したデータとレシピで書き出すもの (列の予測, 画像か
-    表の生成, 異常の検知, 効果の見積もり, 値段を変える判断と時間をまたぐ
+    役割が, 登録したデータとレシピで書き出すもの (列の予測, 画像か
+    表の生成, 異常の検知, 効果の見積もり, 価格の最適化と時間をまたぐ
     量の判断) でなければ止める関数
 
-    ML-Quest の版 2 の問題の設定は, 受け持ち (作る, 並べるなど) と正解の
+    ML-Quest のバージョン 2 の問題の設定は, 役割 (作る, 並べるなど) と正解の
     種類 (領域, 点群など) を持つ. 登録したデータのレシピの下書きと反映
     は列の予測, 画像か表の生成, 異常の検知, 効果の見積もり, 値段を変える
-    判断と時間をまたぐ量の判断だけ (ファイルの組の受け持ちは require_items)
+    判断と需要の予測と発注だけ (ファイルの組の役割は require_items)
 
     Parameters
     ----------
     problem: dict[str, Any]
-        問題の設定 (版 2. load_problem が版 1 を移したもの)
+        問題の設定 (バージョン 2. load_problem がバージョン 1 を移したもの)
 
     Returns
     ----------
@@ -576,12 +578,12 @@ def require_recipe(problem: dict[str, Any]) -> None:
     Raises
     ----------
     HTTPException
-        他の受け持ちは 422 (使えない受け持ちと正解の種類, 理由, 使える
-        受け持ちの文). 値段を変える判断か時間をまたぐ量の判断を受けない版
+        他の役割は 422 (使えない役割と正解の種類, 理由, 使える
+        役割の文). 価格の最適化か需要の予測と発注を受けないバージョン
         の ML-Quest でのそれぞれの問題の設定も 422
     """
-    # 値段を変える判断は, 受ける版の ML-Quest でだけ (受けない版は効果の
-    # 見積もりとしてレシピを作るため)
+    # 価格の最適化は, 受けるバージョンの ML-Quest でだけ (受けないバージョンは
+    # 効果の見積もりとしてレシピを作るため)
     if is_price(problem):
         if price_supported():
             return
@@ -590,7 +592,7 @@ def require_recipe(problem: dict[str, Any]) -> None:
             "が, 同梱の ML-Quest は価格の最適化に対応していないバージョンです. ML-Quest "
             "を価格の最適化に対応するバージョンに更新してください"
         )
-    # 時間をまたぐ量の判断も, 受ける版の ML-Quest でだけ
+    # 需要の予測と発注も, 受けるバージョンの ML-Quest でだけ
     if is_demand(problem):
         if demand_supported():
             return
@@ -599,7 +601,7 @@ def require_recipe(problem: dict[str, Any]) -> None:
             "ですが, 同梱の ML-Quest は需要の予測と発注に対応していないバージョンです. "
             "ML-Quest を需要の予測と発注に対応するバージョンに更新してください"
         )
-    # 使えない受け持ちと正解の種類を, 画面の選択肢と同じ言葉で
+    # 使えない役割と正解の種類を, 画面の選択肢と同じ言葉で
     if is_column_part(problem) or is_generate(problem) or (
         is_anomaly(problem) or is_uplift(problem)
     ):
@@ -648,13 +650,13 @@ def require_recipe(problem: dict[str, Any]) -> None:
 
 def require_items(problem: dict[str, Any]) -> None:
     """
-    受け持ちがファイルの組 (予測するで, 正解が画像の領域か点群) でなければ
+    役割がファイルの組 (予測するで, 正解が画像の領域か点群) でなければ
     止める関数
 
     Parameters
     ----------
     problem: dict[str, Any]
-        問題の設定 (版 2)
+        問題の設定 (バージョン 2)
 
     Returns
     ----------
@@ -705,7 +707,7 @@ def linked_problem(
     HTTPException
         linked_versioned と同じ
     """
-    # 中身の印は使わない
+    # 中身の目印は使わない
     source, path, problem, _ = linked_versioned(request, source_id)
     linked = (source, path, problem)
 
@@ -804,7 +806,7 @@ def unchanged(path: Path, version: str) -> None:
     HTTPException
         変わった場合は 409
     """
-    # 中身の印の比べ
+    # 中身の目印の比べ
     if version_of(path) != version:
         raise HTTPException(409, CHANGED)
 
@@ -830,9 +832,9 @@ def trial_of(
     Raises
     ----------
     HTTPException
-        レシピの形の誤りと, 反映できない答えは 422
+        レシピの形のエラーと, 反映できない答えは 422
     """
-    # レシピで書き出す受け持ちであることと, レシピの形を確かめてから
+    # レシピで書き出す役割であることと, レシピの形を確かめてから
     require_recipe(problem)
     try:
         checked = ml_eda.load_recipe(recipe)
@@ -860,10 +862,10 @@ def start_from_problem(
     Returns
     ----------
     started: dict[str, Any]
-        source (登録したデータ. ファイルの組の受け持ちでは None),
+        source (登録したデータ. ファイルの組の役割では None),
         problem (problem.yaml の場所), form (ファイルの組の書き出しの画面の
         欄. 列の予測, 画像か表の生成, 異常の検知, 効果の見積もり, 値段を
-        変える判断と時間をまたぐ量の判断では None), notes
+        変える判断と需要の予測と発注では None), notes
         (知らせの文の並び), tab (開くタブ. まとめるでは groups, 他は None)
 
     Raises
@@ -871,7 +873,7 @@ def start_from_problem(
     HTTPException
         問題の設定かデータが無ければ 404, 渡せないか読めなければ 422
     """
-    # 渡せる問題の設定と, 入れたデータ. ファイルの組の受け持ちは登録せず,
+    # 渡せる問題の設定と, 入れたデータ. ファイルの組の役割は登録せず,
     # 書き出しの画面へ
     path = problem_file(body.path)
     problem = read_problem(path)
@@ -907,9 +909,9 @@ def start_from_problem(
     # 読めること, 目的の列があること (画像か表の生成は目的の列が無く,
     # データの種類が正解の種類に合うこと. 異常の検知は表であることと, 答えた
     # 正解の列と行の id の列があること. 効果の見積もりは表であることと,
-    # 結果の列, 処置の列と行の id の列があること. 値段を変える判断は表で
+    # 結果の列, 処置の列と行の id の列があること. 価格の最適化は表で
     # あることと, 答えた売れた数, 値段, 原価, 商品の id, 行の id の列がある
-    # こと. 時間をまたぐ量の判断は表であることと, 答えた日ごとの売れた数,
+    # こと. 需要の予測と発注は表であることと, 答えた日ごとの売れた数,
     # 商品の id, 日付, 在庫の数, 行の id の列があること) を確かめて登録し,
     # レシピを保存
     data_path = Path(load["path"])
@@ -1053,7 +1055,7 @@ def check_price_start(
     data: ml_eda.Data, data_path: Path, recipe: dict[str, Any]
 ) -> None:
     """
-    値段を変える判断の問題の設定から始める表を確かめる関数
+    価格の最適化の問題の設定から始める表を確かめる関数
 
     Parameters
     ----------
@@ -1074,7 +1076,7 @@ def check_price_start(
         表か時系列でない場合と, 売れた数, 値段, 原価, 商品の id か行の id
         の列が表に無い場合は 422
     """
-    # ML-EDA の値段を変える判断が読む種類 (表と時系列). 売れた数の列と値段
+    # ML-EDA の価格の最適化が読む種類 (表と時系列). 売れた数の列と値段
     # の列 (必ずある) と, 原価, 商品の id, 行の id の列 (答えたときだけ
     # レシピにある)
     if data.kind not in PRICE_KINDS:
@@ -1098,7 +1100,7 @@ def check_demand_start(
     data: ml_eda.Data, data_path: Path, recipe: dict[str, Any]
 ) -> None:
     """
-    時間をまたぐ量の判断の問題の設定から始める表を確かめる関数
+    需要の予測と発注の問題の設定から始める表を確かめる関数
 
     Parameters
     ----------
@@ -1166,12 +1168,12 @@ def project_reason(problem: dict[str, Any]) -> Optional[str]:
 
 def skeleton_reason(problem: dict[str, Any]) -> Optional[str]:
     """
-    並べるかまとめるの問題の設定から始められない理由を返す関数
+    並べるかクラスタリングの問題の設定から始められない理由を返す関数
 
     Parameters
     ----------
     problem: dict[str, Any]
-        問題の設定 (並べるかまとめるで学習する受け持ち)
+        問題の設定 (並べるかまとめるで学習する役割)
 
     Returns
     ----------
@@ -1194,16 +1196,17 @@ def load_place(
     problem: dict[str, Any], what: str
 ) -> tuple[Path, str, dict[str, Any], ml_eda.Data]:
     """
-    並べるかまとめるの問題の設定に入れた表を, 問題の設定の読み方で読む関数
+    並べるかクラスタリングの問題の設定に入れた表を, 問題の設定の読み方で
+    読む関数
 
     読み方が無ければ, 骨組みの load_data と同じく読み込みの候補の先頭
 
     Parameters
     ----------
     problem: dict[str, Any]
-        問題の設定 (並べるかまとめるで学習する受け持ち)
+        問題の設定 (並べるかまとめるで学習する役割)
     what: str
-        理由の文の表の呼び方 (並べるの反応の表など)
+        理由の文の表の呼び方 (ランキングの反応の表など)
 
     Returns
     ----------
@@ -1287,7 +1290,7 @@ def start_rank(
     request: Request, path: Path, problem: dict[str, Any]
 ) -> dict[str, Any]:
     """
-    並べるの問題の設定から, 入れた反応の表を登録する関数
+    ランキングの問題の設定から, 入れた反応の表を登録する関数
 
     並べるはレシピを持たないので, レシピは保存しない. 読み方は問題の設定の
     手元のデータの読み方 (骨組みの学習のスクリプトと同じ)
@@ -1299,7 +1302,7 @@ def start_rank(
     path: Path
         problem.yaml
     problem: dict[str, Any]
-        問題の設定 (並べるで学習する受け持ち)
+        問題の設定 (並べるで学習する役割)
 
     Returns
     ----------
@@ -1328,7 +1331,7 @@ def start_group(
     request: Request, path: Path, problem: dict[str, Any]
 ) -> dict[str, Any]:
     """
-    まとめるの問題の設定から, 入れた表を登録する関数
+    クラスタリングの問題の設定から, 入れた表を登録する関数
 
     まとめるはレシピを持たないので, レシピは保存しない. 読み方は問題の設定
     の手元のデータの読み方 (骨組みの学習のスクリプトと同じ). 種類は読み
@@ -1341,7 +1344,7 @@ def start_group(
     path: Path
         problem.yaml
     problem: dict[str, Any]
-        問題の設定 (まとめるで学習する受け持ち)
+        問題の設定 (まとめるで学習する役割)
 
     Returns
     ----------
@@ -1376,7 +1379,7 @@ def start_group(
 
 def pairs_draft(problem: dict[str, Any]) -> dict[str, Any]:
     """
-    ファイルの組の受け持ちの問題の設定から, 書き出しの設定の下書きを返す
+    ファイルの組の役割の問題の設定から, 書き出しの設定の下書きを返す
     関数
 
     Parameters
@@ -1394,7 +1397,7 @@ def pairs_draft(problem: dict[str, Any]) -> dict[str, Any]:
     HTTPException
         渡せない問題の設定は 422
     """
-    # 渡せること (確かめに誤りが無いこと) も ML-Quest で
+    # 渡せること (確認にエラーが無いこと) も ML-Quest で
     try:
         start: dict[str, Any] = ml_quest.recipe_from(problem)
     except SHAPE_ERRORS as error:
@@ -1408,7 +1411,7 @@ def pairs_draft(problem: dict[str, Any]) -> dict[str, Any]:
 @router.get("/problems/pairs")
 def get_problem_pairs(request: Request, path: str) -> dict[str, Any]:
     """
-    ファイルの組の受け持ちの問題の設定の, 書き出しの設定の下書きと書き出し
+    ファイルの組の役割の問題の設定の, 書き出しの設定の下書きと書き出し
     先を返す関数
 
     Parameters
@@ -1428,10 +1431,10 @@ def get_problem_pairs(request: Request, path: str) -> dict[str, Any]:
     Raises
     ----------
     HTTPException
-        無ければ 404, 読めないか渡せないかファイルの組の受け持ちでなければ
+        無ければ 404, 読めないか渡せないかファイルの組の役割でなければ
         422
     """
-    # 中身の印は読む前に (読んだ後に変わっても書き出しで気付く)
+    # 中身の目印は読む前に (読んだ後に変わっても書き出しで気付く)
     found = problem_file(path)
     version = version_of(found)
     problem = read_problem(found)
@@ -1518,9 +1521,9 @@ def export_problem_pairs(
     Raises
     ----------
     HTTPException
-        設定の形の誤り, ディレクトリが無い, 書き出し先がプロジェクトの外か
-        プロジェクトそのもの, 書き出しの誤りは 422, プロジェクトが無ければ
-        404, 問題の設定が変わった, 食い違いの誤り,
+        設定の形のエラー, ディレクトリが無い, 書き出し先がプロジェクトの外か
+        プロジェクトそのもの, 書き出しのエラーは 422, プロジェクトが無ければ
+        404, 問題の設定が変わった, 食い違いのエラー,
         置き換えられない書き出し先は 409
     """
     # 確かめたときから変わっていない問題の設定に, 試しに反映する
@@ -1573,7 +1576,8 @@ def export_problem_pairs(
     except Exception as error:  # noqa: BLE001 (壊れたファイルも理由を返す)
         raise HTTPException(422, export_message(error)) from error
 
-    # 書き出した答えの版は, 反映できなくても残す (データセットは書き出し済み)
+    # 書き出した答えのバージョンは, 反映できなくても残す (データセットは
+    # 書き出し済み)
     remember_answers(get_store(request), updated, path)
 
     # 保存の直前にも変わっていないこと (変わっていれば反映しない)
@@ -1656,15 +1660,15 @@ def write_problem(
     Raises
     ----------
     HTTPException
-        確かめた後に問題の設定が変わった場合, 答えていない選ぶ問いと誤りの
+        確かめた後に問題の設定が変わった場合, 答えていない選ぶ問いとエラーの
         食い違いがある場合, 反映した後に渡せないか前処理にかけられない
         場合は 409
     """
-    # 確かめた後に変わっていないこと (読む前と後の中身の印も同じ)
+    # 確かめた後に変わっていないこと (読む前と後の中身の目印も同じ)
     source, path, problem = linked_problem(request, source_id)
     unchanged(path, body.version)
 
-    # 選ぶ問いに全て答え, 誤りが無いこと
+    # 選ぶ問いに全て答え, エラーが無いこと
     trial = trial_of(problem, body.recipe)
     columns = [choice["column"] for choice in trial["choices"]]
     missing = [name for name in columns if name not in body.choices]
@@ -1741,7 +1745,7 @@ def project_record(problem: dict[str, Any]) -> Optional[dict[str, str]]:
 
 def answer_key(record: Optional[dict[str, str]]) -> str:
     """
-    問題の答えの版を残す鍵 (書き出し先の解決済みの場所) を返す関数
+    問題の答えのバージョンを残す鍵 (書き出し先の解決済みの場所) を返す関数
 
     Parameters
     ----------
@@ -1756,7 +1760,7 @@ def answer_key(record: Optional[dict[str, str]]) -> str:
     Raises
     ----------
     HTTPException
-        export_place の誤り
+        export_place のエラー
     """
     # 書き出し先そのものがリンクでも, 名前は解決しない (書き出しと同じ場所)
     target = export_place(record)
@@ -1770,15 +1774,15 @@ def remember_answers(
     only_existing: bool = False
 ) -> None:
     """
-    書き出し先に, 問題の場所と今の答えの版を残す関数
+    書き出し先に, 問題の場所と今の答えのバージョンを残す関数
 
-    版は ML-Quest の answer_version で求める. 求められない問題は残していた
-    記録も消す (古い版を今の版のように見せないため)
+    バージョンは ML-Quest の answer_version で求める. 求められない問題は
+    残していた記録も消す (古いバージョンを今のバージョンのように見せないため)
 
     Parameters
     ----------
     store: SourceStore
-        アプリの置き場
+        アプリの保存場所
     problem: dict[str, Any]
         書き出しに使った (反映した後の) 問題の設定
     path: Path
@@ -1802,7 +1806,7 @@ def remember_answers(
     try:
         store.write_answer(dataset, str(path), version, only_existing)
     except OSError:
-        # 書き出しは済んでいる. 残せなければ印が無い扱い (他の記録は消さない)
+        # 書き出しは済んでいる. 残せなければ目印が無い扱い (他の記録は消さない)
         return
 
 
@@ -1818,7 +1822,7 @@ def modified_at(path: Path) -> Optional[str]:
     Returns
     ----------
     stamp: Optional[str]
-        手元の時刻帯の更新時刻 (読めなければ None)
+        手元のタイムゾーンの更新時刻 (読めなければ None)
     """
     # 一覧の並べ替えと表示の時刻
     try:
@@ -1833,7 +1837,7 @@ def modified_at(path: Path) -> Optional[str]:
 
 def problem_entry(path: Path) -> dict[str, Any]:
     """
-    ML-Pathfinder の置き場の問題の設定を, 一覧の 1 件にする関数
+    ML-Pathfinder の保存場所の問題の設定を, 一覧の 1 件にする関数
 
     Parameters
     ----------
@@ -1862,8 +1866,8 @@ def problem_entry(path: Path) -> dict[str, Any]:
         project=project_record(problem)
     )
 
-    # 始めるときと同じ確かめ (列の予測, 画像か表の生成と異常の検知では
-    # データを入れてあること. ファイルの組の受け持ちではディレクトリを
+    # 始めるときと同じ確認 (列の予測, 画像か表の生成と異常の検知では
+    # データを入れてあること. ファイルの組の役割ではディレクトリを
     # 画面で選ぶので不要)
     if is_rank(problem) or is_group(problem):
         entry["reason"] = skeleton_reason(problem)
@@ -1915,21 +1919,21 @@ def updated_of(entry: dict[str, Any]) -> str:
 @router.get("/problems")
 def list_problems(request: Request) -> dict[str, Any]:
     """
-    ML-Pathfinder の置き場にある問題の設定の一覧を返す関数
+    ML-Pathfinder の保存場所にある問題の設定の一覧を返す関数
 
     Parameters
     ----------
     request: Request
-        リクエスト (request.app.state.problems_dir が問題の設定の置き場)
+        リクエスト (request.app.state.problems_dir が問題の設定の保存場所)
 
     Returns
     ----------
     result: dict[str, Any]
-        root (置き場の problems), problems (更新の新しい順の 1 件の並び),
-        error (置き場を読めない場合の理由)
+        root (保存場所の problems), problems (更新の新しい順の 1 件の並び),
+        error (保存場所を読めない場合の理由)
     """
-    # problems/<識別子>/problem.yaml (置き場が無ければ空). 始めたときの場所
-    # (problem_file) と比べられるように, 置き場は実際のパスにする
+    # problems/<識別子>/problem.yaml (保存場所が無ければ空). 始めたときの場所
+    # (problem_file) と比べられるように, 保存場所は実際のパスにする
     root: Path = request.app.state.problems_dir
     files: list[Path] = []
     error = None
@@ -1983,8 +1987,8 @@ def resolve_loop_checked(path: Path) -> Path:
     循環したリンクを見つけて場所を解決する関数
 
     Python 3.12 以前の `Path.resolve()` は循環したリンクで RuntimeError になるが,
-    3.13 以降は例外にならず場所を返す. 版によらず同じ扱い (RuntimeError) にするため,
-    解決の前に調べる
+    3.13 以降は例外にならず場所を返す. バージョンによらず同じ扱い
+    (RuntimeError) にするため, 解決の前に調べる
 
     Parameters
     ----------
@@ -2115,9 +2119,9 @@ def pinned_export(
     """
     書き出し先を確かめ, 書く直前に親を一段ずつ作って開く関数
 
-    export_place の確かめと書き込みの間に途中の場所がリンクに替わっても,
+    export_place の確認と書き込みの間に途中の場所がリンクに替わっても,
     プロジェクトの外に書かないように, 書く直前に親の実体を比べ直し, 途中を
-    リンクをたどらずに開く (pinned_parent). 写し (copy_file) も ML-EDA
+    リンクをたどらずに開く (pinned_parent). コピー (copy_file) も ML-EDA
     の書き出し (引数 parent) も, 開いた親の記述子に対して書く
 
     Parameters
@@ -2133,7 +2137,7 @@ def pinned_export(
     Raises
     ----------
     HTTPException
-        export_place と pinned_parent の誤り (書き出し先がプロジェクトの外,
+        export_place と pinned_parent のエラー (書き出し先がプロジェクトの外,
         途中がリンクに替わったなどは 422, プロジェクトが無ければ 404)
     """
     # 確かめた記録には場所 (project.path) がある
@@ -2198,7 +2202,7 @@ def project_place_checked(
     Raises
     ----------
     HTTPException
-        project_place の誤りと, 読めない場所 (422)
+        project_place のエラーと, 読めない場所 (422)
     """
     try:
         place = project_place(record, single=single)
@@ -2223,7 +2227,7 @@ def project_place(
     record: Optional[dict[str, str]]
         問題の設定のプロジェクトの記録
     single: bool = False
-        書き出し先がファイル 1 つ (並べるの反応の表, まとめるの表) か
+        書き出し先がファイル 1 つ (ランキングの反応の表, クラスタリングの表) か
 
     Returns
     ----------
@@ -2260,7 +2264,7 @@ def progress_problem(
     request: Request, problem_id: str
 ) -> tuple[dict[str, Any], Path]:
     """
-    問題の置き場の直下の識別子から, 問題の設定とその場所を読む関数
+    問題の保存場所の直下の識別子から, 問題の設定とその場所を読む関数
 
     Parameters
     ----------
@@ -2277,11 +2281,11 @@ def progress_problem(
     Raises
     ----------
     HTTPException
-        無いか形の違う識別子, 置き場の外を指すリンク, リンクか普通の
+        無いか形の違う識別子, 保存場所の外を指すリンク, リンクか普通の
         ファイルでない problem.yaml は 404, 壊れたファイルと読めない場所は
         422
     """
-    # 形の違う識別子と, ファイルでないか置き場の外を指すものは無い物と同じ
+    # 形の違う識別子と, ファイルでないか保存場所の外を指すものは無い物と同じ
     missing = HTTPException(404, f"問題 {problem_id} が見つかりません")
     if not ID_PATTERN.fullmatch(problem_id):
         raise missing
@@ -2313,7 +2317,7 @@ def has_no_data(problem: dict[str, Any]) -> bool:
     """
     問題にデータが入っていないかを返す関数
 
-    一覧の始められない理由と同じ確かめ (ファイルの組はディレクトリを画面で
+    一覧の始められない理由と同じ確認 (ファイルの組はディレクトリを画面で
     選ぶので入っていなくてよい)
 
     Parameters
@@ -2326,7 +2330,7 @@ def has_no_data(problem: dict[str, Any]) -> bool:
     empty: bool
         データが入っていなければ True (確かめられなければ False)
     """
-    # 受け持ちの型ごとの入れ方 (型が使えないなどの別の理由は数えない)
+    # 役割の型ごとの入れ方 (型が使えないなどの別の理由は数えない)
     if is_items_part(problem):
         return False
     if is_rank(problem) or is_group(problem):
@@ -2354,12 +2358,12 @@ def progress_of(
     problem: dict[str, Any]
         問題の設定
     path: Path
-        problem.yaml の場所 (残した版の問題と比べる)
+        problem.yaml の場所 (残したバージョンの問題と比べる)
 
     Returns
     ----------
     progress: dict[str, Any]
-        state, summary, back, next (次の 1 手. 無ければ None. 学習に使う
+        state, summary, back, next (次にすること. 無ければ None. 学習に使う
         列に数値でない列が残る間は, 状態によらず学習できる形にする手順を
         作る案内)
     """
@@ -2395,7 +2399,8 @@ def progress_of(
                 "summary": f"書き出し先 {place['dataset']} が{thing}でない"
                 "ので, 空けてから書き出してください"}
 
-    # 残した版と今の版 (印が無い, 読めない, 別の問題の印は新しさ不明)
+    # 残したバージョンと今のバージョン (目印が無い, 読めない, 別の問題の目印は
+    # 新しさ不明)
     try:
         answer = answer_state(request, problem, path, record)
     except OSError:
@@ -2445,7 +2450,7 @@ def started_source(
     Raises
     ----------
     OSError
-        置き場の場所を解決できない
+        保存場所の場所を解決できない
     """
     # 別の問題に替わったデータは指さない
     here = path.resolve()
@@ -2472,7 +2477,7 @@ def text_next(
     request: Request, problem: dict[str, Any], path: Path
 ) -> Optional[dict[str, Any]]:
     """
-    学習に使う列に数値でない列が残るときの, 次の 1 手を返す関数
+    学習に使う列に数値でない列が残るときの, 次にすることを返す関数
 
     始めたデータの保存したレシピで前処理した後の列を, 前処理と書き出しの
     タブの注意 (「… は数値ではありません」) と同じ判定で見る. 読み込んで
@@ -2497,7 +2502,7 @@ def text_next(
     Raises
     ----------
     OSError
-        置き場の場所を解決できない
+        保存場所の場所を解決できない
     """
     # 並べる, まとめる, ファイルの組は前処理と書き出しのタブを使わない.
     # 作るは骨組みが数でない列を種類の列として受ける
@@ -2552,8 +2557,8 @@ def progress_next(
     request: Request, problem: dict[str, Any], path: Path, again: bool
 ) -> dict[str, Any]:
     """
-    書き出していないか古いときの, 次の 1 手 (殻の「次の 1 手」) を返す
-    関数
+    書き出していないか古いときの, 次にすること (ML-Studio の「次にすること」)
+    を返す関数
 
     Parameters
     ----------
@@ -2575,7 +2580,7 @@ def progress_next(
     Raises
     ----------
     OSError
-        置き場の場所を解決できない
+        保存場所の場所を解決できない
     """
     # 書き出す所が開ける物なら, そこを指す. 前処理と群分けのタブでは書き
     # 出しの欄が下にあるので, 欄の見出しを添える. label は書き出しのボタ
@@ -2620,7 +2625,7 @@ def progress_next(
 
 def below_detail(group: bool, again: bool) -> str:
     """
-    書き出しの欄がタブの下にあるときの, 次の 1 手の理由の文を返す関数
+    書き出しの欄がタブの下にあるときの, 次にすることの理由の文を返す関数
 
     Parameters
     ----------
@@ -2659,10 +2664,10 @@ def stale_summary(thing: str) -> str:
     Returns
     ----------
     summary: str
-        変わった旨 (版は答え全体のハッシュ値なので, どの問いかは分からない) と,
-        上書きして書き出し直す案内
+        変わった旨 (バージョンは答え全体のハッシュ値なので, どの問いかは
+        分からない) と, 上書きして書き出し直す案内
     """
-    # 版は答え全体の sha256 なので, どの問いかは分からない
+    # バージョンは答え全体の sha256 なので, どの問いかは分からない
     summary = (
         f"{thing}を書き出した後に, 問題の答え (問いへの答え) が変わりました"
         " (どの問いかは記録していません). 上書きして書き出し直してください"
@@ -2676,7 +2681,7 @@ def answer_state(
     record: Optional[dict[str, str]]
 ) -> str:
     """
-    残した答えの版が今と違うかを返す関数 (進みと書き出しの欄の古さの
+    残した答えのバージョンが今と違うかを返す関数 (進みと書き出しの欄の古さの
     判定を 1 か所に持つ)
 
     Parameters
@@ -2694,7 +2699,7 @@ def answer_state(
     ----------
     state: str
         current (同じ), stale (違う), unknown (目印が無い, 別の問題の目印,
-        版を求められない)
+        バージョンを求められない)
 
     Raises
     ----------
@@ -2765,7 +2770,8 @@ def with_stale(
 @router.get("/progress")
 def get_progress(request: Request, problem: str) -> dict[str, Any]:
     """
-    殻の段階の並びに出す, データの分析の段階の進みを問題の単位で返す関数
+    ML-Studio の段階の並びに出す, データの分析の段階の進みを問題の単位で
+    返す関数
 
     登録したデータを介さず, 問題の記録の書き出し先から引く. 動いている
     処理は無いので running は返さない
@@ -2775,14 +2781,14 @@ def get_progress(request: Request, problem: str) -> dict[str, Any]:
     request: Request
         リクエスト
     problem: str
-        問題の識別子 (置き場の直下のディレクトリの名前)
+        問題の識別子 (保存場所の直下のディレクトリの名前)
 
     Returns
     ----------
     progress: dict[str, Any]
         state (skip, blocked, stale, done, none), summary (短い文), back
         (blocked と stale では問題の設定の段階の鍵 problem. 他は None),
-        next (none と stale での次の 1 手. 学習に使う列に数値でない列が
+        next (none と stale での次にすること. 学習に使う列に数値でない列が
         残れば done でも. 他は None)
 
     Raises
@@ -2790,7 +2796,7 @@ def get_progress(request: Request, problem: str) -> dict[str, Any]:
     HTTPException
         問題が無いか識別子の形が違えば 404, 壊れた問題のファイルは 422
     """
-    # 読めない場所は 422 (例外の文は出さない). 形の誤りは握らず 500
+    # 読めない場所は 422 (例外の文は出さない). 形のエラーは握らず 500
     found, path = progress_problem(request, problem)
     try:
         progress = progress_of(request, found, path)
@@ -2834,7 +2840,7 @@ def export_project(
         データセットでないものがあるか, 置き換えを指定せずにデータセット
         がある場合は 409. 学習に使う列に数値でない列が残れば 422
     """
-    # 手順の引数の上限と, 書き出し先と, 置き換えてよいか (確かめと書き出し
+    # 手順の引数の上限と, 書き出し先と, 置き換えてよいか (確認と書き出し
     # の間に変わらないように, 書き出しと同じ鍵の中で確かめる)
     check_recipe_limits(body.recipe)
     source, path, problem = linked_problem(request, source_id)
@@ -2844,7 +2850,7 @@ def export_project(
 
     # 学習に使う列に数値でない列が残れば, 学習が失敗するので書き出さない
     # (前処理と書き出しのタブの注意と同じ判定. 前処理の失敗は書き出しの
-    # 誤りで返す). 作るは骨組みが数でない列を種類の列として受けるので
+    # エラーで返す). 作るは骨組みが数でない列を種類の列として受けるので
     # 確かめない
     names = None if is_generate(problem) else text_features(
         source, body.recipe, (data, data_key)
@@ -2869,7 +2875,7 @@ def export_project(
             )
 
             # モデルの入力の数も開いた親を通した読み込み (パスは読まない)
-            # と, 書き出し先のパスが今も開いた親を通るかの確かめ
+            # と, 書き出し先のパスが今も開いた親を通るかの確認
             hints = model_hints(parent.place, info, parent.fd)
             if not same_parent(parent):
                 raise HTTPException(422, changed_message(target, parent))
@@ -2900,8 +2906,8 @@ def copy_to_project(
     """
     登録した表をファイル 1 つのまま, プロジェクトの書き出し先に写す関数
 
-    書き出し先と, 置き換えてよいかは, 確かめと写しの間に変わらないように,
-    写しと同じ鍵の中で確かめる. 骨組みは問題の設定の読み方で読むので,
+    書き出し先と, 置き換えてよいかは, 確認とコピーの間に変わらないように,
+    コピーと同じ鍵の中で確かめる. 骨組みは問題の設定の読み方で読むので,
     拡張子が違えば (読み方を決めていないときの候補が変わるので) 写さない
 
     Parameters
@@ -2961,7 +2967,7 @@ def linked_rank(
     request: Request, source_id: str
 ) -> tuple[dict[str, Any], Path, dict[str, Any]]:
     """
-    並べるの問題の設定から始めたデータと, 問題の設定を返す関数
+    ランキングの問題の設定から始めたデータと, 問題の設定を返す関数
 
     Parameters
     ----------
@@ -2980,7 +2986,7 @@ def linked_rank(
     HTTPException
         問題の設定から始めていなければ 404, 並べるでなくなっていれば 422
     """
-    # 始めた後に受け持ちを答え直した場合も断る
+    # 始めた後に役割を答え直した場合も断る
     linked = linked_problem(request, source_id)
     if not is_rank(linked[2]):
         raise HTTPException(
@@ -2994,7 +3000,7 @@ def linked_rank(
 @router.get("/sources/{source_id}/reactions")
 def get_reactions(request: Request, source_id: str) -> dict[str, Any]:
     """
-    並べるの問題の設定の列で, 反応の表の要約を返す関数
+    ランキングの問題の設定の列で, 反応の表の要約を返す関数
 
     Parameters
     ----------
@@ -3086,7 +3092,7 @@ def linked_group(
     request: Request, source_id: str
 ) -> tuple[dict[str, Any], Path, dict[str, Any]]:
     """
-    まとめるの問題の設定から始めたデータと, 問題の設定を返す関数
+    クラスタリングの問題の設定から始めたデータと, 問題の設定を返す関数
 
     Parameters
     ----------
@@ -3105,7 +3111,7 @@ def linked_group(
     HTTPException
         問題の設定から始めていなければ 404, まとめるでなくなっていれば 422
     """
-    # 始めた後に受け持ちを答え直した場合も断る
+    # 始めた後に役割を答え直した場合も断る
     linked = linked_problem(request, source_id)
     require_group(linked[2])
 
@@ -3114,7 +3120,7 @@ def linked_group(
 
 def require_group(problem: dict[str, Any]) -> None:
     """
-    問題の設定がまとめるで学習する受け持ちであることを確かめる関数
+    問題の設定がまとめるで学習する役割であることを確かめる関数
 
     Parameters
     ----------
@@ -3130,7 +3136,7 @@ def require_group(problem: dict[str, Any]) -> None:
     HTTPException
         まとめるでなくなっていれば 422
     """
-    # 始めた後に受け持ちを答え直した場合
+    # 始めた後に役割を答え直した場合
     if not is_group(problem):
         raise HTTPException(
             422, "この問題はクラスタリングで学習する役割ではありません. "
@@ -3141,7 +3147,8 @@ def require_group(problem: dict[str, Any]) -> None:
 @router.get("/sources/{source_id}/group_problem")
 def get_group_problem(request: Request, source_id: str) -> dict[str, Any]:
     """
-    始めた問題の設定の, まとめるの答えとプロジェクトの書き出し先を返す関数
+    始めた問題の設定の, クラスタリングの答えとプロジェクトの書き出し先を
+    返す関数
 
     群分けのタブが, 欄を問題の設定の答えで埋めるために開くたびに読む
 
@@ -3157,7 +3164,7 @@ def get_group_problem(request: Request, source_id: str) -> dict[str, Any]:
     result: dict[str, Any]
         name (問題の設定の名前), path (problem.yaml), group (群を作る列,
         行を見分ける列, 群の数, 安定性の数え方とその言葉. まとめるで学習
-        する受け持ちでなければ None), project (書き出し先とその様子.
+        する役割でなければ None), project (書き出し先とその様子.
         group が None なら None)
 
     Raises
@@ -3199,7 +3206,7 @@ def group_trial(
     Parameters
     ----------
     problem: dict[str, Any]
-        問題の設定 (まとめるで学習する受け持ち)
+        問題の設定 (まとめるで学習する役割)
     group: GroupChoice
         選び方 (書いた欄だけを反映する)
 
@@ -3254,7 +3261,7 @@ def check_group_problem(
         問題の設定から始めていなければ 404, まとめるでなくなっているか,
         反映できない選び方は 422
     """
-    # 保存はしない. 変わる点と印は同じ中身から
+    # 保存はしない. 変わる点と目印は同じ中身から
     _, path, problem, version = linked_versioned(request, source_id)
     require_group(problem)
     trial = group_trial(problem, body.group)
@@ -3296,7 +3303,7 @@ def write_group_problem(
         反映できない選び方か, 保存できなければ 422, 確かめた後に問題の
         設定が変わった場合は 409
     """
-    # 確かめた後に変わっていないこと (反映する中身と印は同じ読みから.
+    # 確かめた後に変わっていないこと (反映する中身と目印は同じ読みから.
     # 保存の直前にも見る)
     _, path, problem, version = linked_versioned(request, source_id)
     if version != body.version:
@@ -3325,7 +3332,7 @@ def export_group_project(
     request: Request, source_id: str, body: GroupProjectExport
 ) -> dict[str, Any]:
     """
-    まとめるの問題の設定から始めた表をファイル 1 つのまま, プロジェクトの
+    クラスタリングの問題の設定から始めた表をファイル 1 つのまま, プロジェクトの
     骨組みが読む場所 (config の data.dataset) に写す関数
 
     前処理はかけない (まとめるはレシピを持たず, 分割は骨組みが行う). 骨組み
@@ -3360,7 +3367,7 @@ def export_group_project(
     data = load_source(source)
     answers = group_answers(problem)
     check_group_columns(data, answers)
-    # 始めた後に答え直した場合も, 始めるのと同じ ML-Quest の確かめで断る
+    # 始めた後に答え直した場合も, 始めるのと同じ ML-Quest の確認で断る
     reason = project_reason(problem)
     if reason:
         raise HTTPException(422, reason)

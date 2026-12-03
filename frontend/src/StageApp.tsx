@@ -8,19 +8,19 @@ import { useProgressChange } from './lib/progress'
 import { StageContext, type StageKey, type StageValue } from './lib/stage'
 import { ThemeProvider } from './lib/theme'
 
-/** データの分析の段階の画面の根の部品の props (殻と単独で同じ形) */
+/** データの分析の段階の画面のルートの部品の props (ML-Studio と単独で同じ形) */
 export interface StageAppProps {
   /** 画面の経路の頭 (例 `/data`). 単独では `""` */
   basename: string
   /** API の頭 (例 `/api/data`). 単独では `/api` */
   apiBase: string
-  /** 殻で選んだ問題の設定の識別子. null は選んでいない (一覧を絞らない) */
+  /** ML-Studio で選んだ問題の設定の識別子. null は選んでいない (一覧を絞らない) */
   project: string | null
-  /** 部品の中で置き場の問題の設定から始めたときに, その識別子で呼ぶ */
+  /** 部品の中で保存場所の問題の設定から始めたときに, その識別子で呼ぶ */
   onProjectChange: (project: string | null) => void
   /** 問題の設定の一覧が変わったときに呼ぶ (このアプリは一覧を変えないので呼ばない) */
   onProjectsChange: () => void
-  /** 殻の下に載せたか (アプリの名前と明暗の切り替えを出さず, 明暗は読むだけにする) */
+  /** ML-Studio に載せたか (アプリの名前とライトモードとダークモードの切り替えを出さず, ライトモードかダークモードかは読むだけにする) */
   embedded: boolean
   /** 書き出した後の「<次の段階の名前>の段階へ」のボタンで呼ぶ. 単独では渡さない (ボタンを出さずに文だけを出す) */
   onStageChange?: (stage: StageKey) => void
@@ -36,7 +36,7 @@ function makeQueryClient(): QueryClient {
     defaultOptions: {
       queries: {
         refetchOnWindowFocus: false,
-        // 誤りの応答などの利用者側のエラーは繰り返さない
+        // エラーの応答などの利用者側のエラーは繰り返さない
         retry: (count, error) => !(error instanceof ApiError && error.status < 500) && count < 1,
       },
     },
@@ -44,10 +44,10 @@ function makeQueryClient(): QueryClient {
 }
 
 /**
- * 殻が project を替えたら, データの一覧に移す
+ * ML-Studio が project を替えたら, データの一覧に移す
  *
  * 最初に受け取った値と, 部品が知らせた値が返ってきたときは移さない (開いた URL と,
- * 始めた後のデータの画面に留まるため). 既に一覧にいれば移さない. 移すときは履歴を置き換える (殻が URL の検索の引数に問題を持つので, 戻る・進むで余分な履歴を作らないため)
+ * 始めた後のデータの画面に留まるため). 既に一覧にいれば移さない. 移すときは履歴を置き換える (ML-Studio が URL の検索の引数に問題を持つので, 戻る・進むで余分な履歴を作らないため)
  */
 function FollowProject({
   project,
@@ -78,7 +78,7 @@ function FollowProject({
 }
 
 /**
- * データの分析の段階の画面の根の部品
+ * データの分析の段階の画面のルートの部品
  *
  * 自分のルーター (basename の下) と TanStack Query の client を持つ. 単独では main.tsx が
  * 既定の値 (basename `""`, apiBase `/api`, project null, embedded false) で描く
@@ -95,7 +95,7 @@ export function StageApp({
 }: StageAppProps) {
   const [queryClient] = useState(makeQueryClient)
   const api = useMemo(() => createApi(apiBase), [apiBase])
-  // 部品が殻に知らせた値 (返ってきたときに一覧へ移さないため)
+  // 部品が ML-Studio の画面に知らせた値 (返ってきたときに一覧へ移さないため)
   const reported = useRef<string | null | undefined>(undefined)
   const report = useCallback(
     (next: string | null) => {

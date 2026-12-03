@@ -57,7 +57,7 @@ test('残すを選ぶと split.unlabeled を keep にし, 削除するで項目�
   expect(kept.split).toEqual({ ...recipe.split, unlabeled: 'keep' })
   // 元のレシピは変えない
   expect(recipe.split.unlabeled).toBeUndefined()
-  // 落とすに戻すと元のレシピと同じ (編集中の印が消える)
+  // 落とすに戻すと元のレシピと同じ (編集中の目印が消える)
   expect(withUnlabeled(kept, 'drop')).toEqual(recipe)
   // 保存したレシピに書いた drop も, 落とすを選び直すと消える (既定と同じ)
   const dropped: Recipe = { ...recipe, split: { ...recipe.split, unlabeled: 'drop' } }
@@ -91,7 +91,7 @@ test('目的変数を外すと, 編集中か保存したレシピから split.un
   // 編集中のレシピがあればそれから (他の編集は残す)
   const edited: Recipe = { ...kept, steps: [{ op: 'standardize', columns: 'auto' }] }
   expect(untargetedDraft(edited, kept)).toEqual({ ...edited, split: recipe.split })
-  // 編集中のものが無ければ保存したものから (保存するまで編集中の印が出る)
+  // 編集中のものが無ければ保存したものから (保存するまで編集中の目印が出る)
   expect(untargetedDraft(null, kept)).toEqual(recipe)
   // 書いた drop も消す. 指定が無ければ変えない
   const dropped: Recipe = { ...recipe, split: { ...recipe.split, unlabeled: 'drop' } }
@@ -409,7 +409,7 @@ test('需要の予測と発注でなくなると日付, 在庫の数, 期間を�
   expect(price.product).toBe('product_id')
   expect(price.date).toBeUndefined()
   expect(price.id).toBe('record_id')
-  // 値段を変える判断から変えると, 値段と原価の列を消して商品の id を残す
+  // 価格の最適化から変えると, 値段と原価の列を消して商品の id を残す
   const back = withTask({ ...price, price: 'price', cost: 'cost' }, 'demand')
   expect(back.price).toBeUndefined()
   expect(back.cost).toBeUndefined()

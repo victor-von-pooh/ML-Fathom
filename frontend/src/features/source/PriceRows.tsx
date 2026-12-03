@@ -9,7 +9,7 @@ const UNLABELED_TEXT: Record<PriceSplits['unlabeled'], string> = {
 }
 
 /**
- * 値段を変える判断の分割ごとの行と商品の数, 元の値段の範囲, 売れた数と原価の平均 (ML-EDA の説明の
+ * 価格の最適化の分割ごとの行と商品の数, 元の値段の範囲, 売れた数と原価の平均 (ML-EDA の説明の
  * price. 前処理の様子, 書き出しの結果, データセットの一覧で同じ形)
  */
 export function PriceRows({ summary }: { summary: PriceSplits }) {

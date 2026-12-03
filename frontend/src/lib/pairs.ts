@@ -1,4 +1,4 @@
-// 入力と正解がファイルの組のデータセット (ML-EDA の dataset.yaml の版 2 と版 3) の書き出しと表示
+// 入力と正解がファイルの組のデータセット (ML-EDA の dataset.yaml のバージョン 2 とバージョン 3) の書き出しと表示
 import YAML from 'yaml'
 
 import type { PairOrigin } from '../api/types'
@@ -12,7 +12,7 @@ export const ORIGIN_LABELS: Record<string, string> = {
   synthetic: '作った正確な正解',
 }
 
-/** 受け持ちの日本語の名前 (ML-Quest の受け持ちと同じ値) */
+/** 役割の日本語の名前 (ML-Quest の役割と同じ値) */
 export const ROLE_LABELS: Record<string, string> = {
   predict: '予測する',
   generate: '作る',
@@ -32,7 +32,7 @@ export const ENTRY_KIND_LABELS: Record<string, string> = {
   class: '種類の値',
 }
 
-/** 文を辞書にした結果 (誤りがあれば error) */
+/** 文を辞書にした結果 (エラーがあれば error) */
 export type Parsed<T> = { value: T; error: null } | { value: null; error: string }
 
 /** 空でない行 (前後の空白を除く) */
@@ -148,9 +148,9 @@ export function depthConventionText(
 }
 
 /**
- * 書き出した版 2, 版 3 のデータセットを読む例 (load_items).
+ * 書き出したバージョン 2, バージョン 3 のデータセットを読む例 (load_items).
  * 検証用, テスト用, 正解の無い件 (unlabeled) の行は, その分割がある場合だけ. 正規化をかけたものと,
- * 中身の手順をかけたもの (版 3) は推論の注意を足す
+ * 中身の手順をかけたもの (バージョン 3) は推論の注意を足す
  */
 export function itemsSnippet(
   path: string,

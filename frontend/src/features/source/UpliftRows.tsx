@@ -9,7 +9,7 @@ const UNLABELED_TEXT: Record<UpliftSplits['unlabeled'], string> = {
 }
 
 /**
- * 効果を見積もるの分割ごとの処置の群と対照の群の行の数, 結果の平均と差 (ML-EDA の説明の
+ * 効果の見積もりの分割ごとの処置の群と対照の群の行の数, 結果の平均と差 (ML-EDA の説明の
  * uplift. 前処理の様子, 書き出しの結果, データセットの一覧で同じ形)
  */
 export function UpliftRows({ summary }: { summary: UpliftSplits }) {

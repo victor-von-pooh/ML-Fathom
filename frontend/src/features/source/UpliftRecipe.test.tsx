@@ -10,7 +10,7 @@ import { RecipeTab } from './RecipeTab'
 
 beforeEach(() => {
   window.localStorage.clear()
-  // 前の確かめで変えた編集中のレシピ (メモリにも覚える) を捨てる
+  // 前の確認で変えた編集中のレシピ (メモリにも覚える) を捨てる
   clearDraft('s1')
 })
 
@@ -18,7 +18,7 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-/** クーポンを配った記録の, 効果を見積もるのレシピ (ML-Quest の雛形と同じ形) */
+/** クーポンを配った記録の, 効果の見積もりのレシピ (ML-Quest の雛形と同じ形) */
 const RECIPE: Recipe = {
   format_version: 1,
   target: 'purchased',
@@ -108,7 +108,7 @@ const SUMMARY: UpliftSummary = {
   ],
 }
 
-/** 効果を見積もるのレシピで前処理のタブを描く */
+/** 効果の見積もりのレシピで前処理のタブを描く */
 function renderTab(
   recipe: Recipe = RECIPE,
   summary: () => Promise<UpliftSummary> = () => Promise.resolve(SUMMARY),
@@ -208,7 +208,7 @@ test('他のタスクに変えると, 処置の列, 結果の種類と行の id 
 test('分割が層化でなければエラーを出し, 処置の列が無ければ要約を求めない', async () => {
   const { treatment: _treatment, ...rest } = RECIPE
   const uplift = renderTab({ ...rest, split: { ...RECIPE.split, method: 'random' } })
-  // 欄の下の誤りは分割の欄から結び, 欄を正しくない値にする
+  // 欄の下のエラーは分割の欄から結び, 欄を正しくない値にする
   const split = await screen.findByLabelText('分割')
   expect(split).toHaveAttribute('aria-invalid', 'true')
   expect(split).toHaveAccessibleDescription(new RegExp('「効果を見積もる」の分割は層化だけ'))

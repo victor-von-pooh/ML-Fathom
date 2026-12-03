@@ -25,7 +25,7 @@ from ml_fathom.store import SourceStore
 # テストで使うトークン
 TOKEN = "test-token"
 
-# 受け持ちの場所
+# 役割の場所
 PART = ml_quest.PART
 
 # 合成の表の列
@@ -39,7 +39,7 @@ ROWS = 40
 @pytest.fixture
 def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> TestClient:
     """
-    一時ディレクトリを置き場 (ML-Pathfinder の置き場も) にしたアプリの
+    一時ディレクトリを保存場所 (ML-Pathfinder の保存場所も) にしたアプリの
     クライアントを作る関数
 
     Parameters
@@ -65,7 +65,7 @@ def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> TestClient:
 
 def group_problem() -> dict[str, Any]:
     """
-    見本の課題から, まとめるで学習する受け持ちの問題の設定を作る関数
+    見本の課題から, まとめるで学習する役割の問題の設定を作る関数
 
     Parameters
     ----------
@@ -78,7 +78,7 @@ def group_problem() -> dict[str, Any]:
         見分ける列, 群の数, 安定性の数え方に答えた問題の設定 (データは
         入れていない)
     """
-    # 1 から 4 と 9, 10 は見本のまま, 受け持ちは作り直し
+    # 1 から 4 と 9, 10 は見本のまま, 役割は作り直し
     problem = example_problem(CLASSIFICATION_SAMPLE)
     problem["ml"]["parts"] = [{}]
     for key in ("decision", "basis", "current"):
@@ -131,7 +131,7 @@ def write_rows(root: Path) -> Path:
 
 def problem_place(tmp_path: Path) -> Path:
     """
-    ML-Pathfinder の置き場の, 問題の設定のディレクトリを返す関数
+    ML-Pathfinder の保存場所の, 問題の設定のディレクトリを返す関数
 
     Parameters
     ----------
@@ -152,7 +152,7 @@ def saved_problem(
     tmp_path: Path, problem: dict[str, Any]
 ) -> tuple[Path, Path]:
     """
-    表を入れたまとめるの問題の設定から ML-Quest でプロジェクトを作り,
+    表を入れたクラスタリングの問題の設定から ML-Quest でプロジェクトを作り,
     記録とともに保存する関数
 
     Parameters
@@ -160,14 +160,14 @@ def saved_problem(
     tmp_path: Path
         一時ディレクトリ
     problem: dict[str, Any]
-        まとめるの問題の設定 (データは入れていない)
+        クラスタリングの問題の設定 (データは入れていない)
 
     Returns
     ----------
     paths: tuple[Path, Path]
         problem.yaml を持つディレクトリと, プロジェクトのディレクトリ
     """
-    # 写しを置き, 骨組みの書き出しと, その記録 (project.dataset は config
+    # コピーを置き, 骨組みの書き出しと, その記録 (project.dataset は config
     # の data.dataset)
     source = write_rows(tmp_path / "raw")
     problem = ml_quest.attach_data(
@@ -252,8 +252,8 @@ def skeleton_config(project: Path) -> Any:
 
 def test_group_start_and_export(client: TestClient, tmp_path: Path) -> None:
     """
-    まとめるの問題の設定から表を登録して群分けのタブの答えを返し, 骨組みが
-    読む場所にファイル 1 つのまま写すことを確かめる関数
+    クラスタリングの問題の設定から表を登録して群分けのタブの答えを返し,
+    骨組みが読む場所にファイル 1 つのまま写すことを確かめる関数
 
     Parameters
     ----------
@@ -305,7 +305,7 @@ def test_group_start_and_export(client: TestClient, tmp_path: Path) -> None:
     assert summary.status_code == 200 and summary.json()["k"] == GROUPS
     assert client.get(f"{url}/profile").status_code == 200
 
-    # 置き換えの確かめが要り, 置き換えると元の表をそのまま写す
+    # 置き換えの確認が要り, 置き換えると元の表をそのまま写す
     refused = client.post(f"{url}/export_group_project", json={})
     assert refused.status_code == 409
     target.write_text("customer,spend\n", "utf-8")
@@ -338,8 +338,8 @@ def test_group_start_and_export(client: TestClient, tmp_path: Path) -> None:
 
 def test_group_progress_next(client: TestClient, tmp_path: Path) -> None:
     """
-    まとめるの問題の進みの次の手が, 始めたデータの群分けのタブを指すことを
-    確かめる関数
+    クラスタリングの問題の進みの次にすることが, 始めたデータの群分けのタブを
+    指すことを確かめる関数
 
     Parameters
     ----------
@@ -387,8 +387,8 @@ def test_group_progress_next(client: TestClient, tmp_path: Path) -> None:
 
 def test_group_refusals(client: TestClient, tmp_path: Path) -> None:
     """
-    まとめるの問題の設定はレシピの確かめと書き出しを断り, 答えの列が表に
-    無いか受け持ちが変われば写さないことを確かめる関数
+    クラスタリングの問題の設定はレシピの確認と書き出しを断り, 答えの列が表に
+    無いか役割が変われば写さないことを確かめる関数
 
     Parameters
     ----------
@@ -401,7 +401,7 @@ def test_group_refusals(client: TestClient, tmp_path: Path) -> None:
     ----------
     None
     """
-    # レシピを持たないので, 確かめ, 反映, レシピの書き出しは 422
+    # レシピを持たないので, 確かめ, 反映し, レシピの書き出しは 422
     path, project = saved_problem(tmp_path, group_problem())
     source = client.post(
         "/api/problems/start", json={"path": str(path)}
@@ -411,8 +411,8 @@ def test_group_refusals(client: TestClient, tmp_path: Path) -> None:
     checked = client.post(f"{url}/problem/check", json={"recipe": recipe})
     assert checked.status_code == 422
     assert "レシピがありません" in checked.json()["detail"]
-    # 前処理のタブは, 確かめを呼ぶ前に群分けの答えの有無で案内に切り替える
-    # (確かめの 422 は, レシピを送る呼び手への守りとして残す)
+    # 前処理のタブは, 確認を呼ぶ前に群分けの答えの有無で案内に切り替える
+    # (確認の 422 は, レシピを送る呼び手への守りとして残す)
     assert client.get(f"{url}/group_problem").json()["group"] is not None
     assert client.post(
         f"{url}/export_project", json={"recipe": recipe}
@@ -473,7 +473,7 @@ def test_group_refusals(client: TestClient, tmp_path: Path) -> None:
     assert not target.exists()
     problem["ml"]["parts"][0]["group"]["id"] = "customer"
 
-    # 受け持ちが変われば答えを返さず, 書き出しも断る
+    # 役割が変われば答えを返さず, 書き出しも断る
     problem["ml"]["parts"][0]["role"] = "predict"
     ml_quest.save_problem(problem, path)
     result = client.get(f"{url}/group_problem").json()
@@ -576,7 +576,7 @@ def test_group_export_swapped(
 , when: str, word: str
 ) -> None:
     """
-    確かめの後に書き出し先の途中が外を指すリンクに替わっても, 理由付きの
+    確認の後に書き出し先の途中が外を指すリンクに替わっても, 理由付きの
     422 で断り, 外のファイルを置き換えないことを確かめる関数
 
     Parameters
@@ -586,9 +586,9 @@ def test_group_export_swapped(
     tmp_path: Path
         一時ディレクトリ
     swap_after_check: Callable[[Path, Path, str], None]
-        確かめの後に途中の場所をリンクに替える差し替え
+        確認の後に途中の場所をリンクに替える差し替え
     when: str
-        替える時 (check は確かめの後, walk は途中を一段ずつ開く間)
+        替える時 (check は確認の後, walk は途中を一段ずつ開く間)
     word: str
         断りの文に入る言葉
 
@@ -596,7 +596,7 @@ def test_group_export_swapped(
     ----------
     None
     """
-    # 外に同じ名前のファイルを置き, 確かめの後に書き出し先の親を替える
+    # 外に同じ名前のファイルを置き, 確認の後に書き出し先の親を替える
     path, project = saved_problem(tmp_path, group_problem())
     source = client.post(
         "/api/problems/start", json={"path": str(path)}
@@ -621,7 +621,7 @@ def test_group_export_swapped(
 
 def test_group_not_startable(client: TestClient, tmp_path: Path) -> None:
     """
-    データを入れていないか, 答えの列が表に無いまとめるの問題の設定は,
+    データを入れていないか, 答えの列が表に無いクラスタリングの問題の設定は,
     理由を付けて始めないことを確かめる関数
 
     Parameters
@@ -677,7 +677,7 @@ def test_group_start_refusals(
     ----------
     None
     """
-    # 入れた表 (写しも元も) が消えていれば 404
+    # 入れた表 (コピーも元も) が消えていれば 404
     path = problem_place(tmp_path)
     raw = write_rows(tmp_path / "raw")
     problem = ml_quest.attach_data(group_problem(), str(raw))
@@ -736,7 +736,7 @@ def test_group_column_names(
     ----------
     None
     """
-    # 表には全ての列があり, 名前だけが誤り
+    # 表には全ての列があり, 名前だけがエラー
     names = set(columns) | ({key} if key else set()) | {"customer"}
     data: Any = SimpleNamespace(
         frame=pd.DataFrame({name: [1, 2] for name in sorted(names)})
@@ -756,8 +756,8 @@ def test_group_start_column_names(
     client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """
-    答えた行を見分ける列が骨組みの使えない名前のまとめるの問題の設定は,
-    ML-Quest の確かめと群分けのタブの確かめの両方で始めないことを確かめる
+    答えた行を見分ける列が骨組みの使えない名前のクラスタリングの問題の設定は,
+    ML-Quest の確認と群分けのタブの確認の両方で始めないことを確かめる
     関数
 
     Parameters
@@ -767,7 +767,7 @@ def test_group_start_column_names(
     tmp_path: Path
         一時ディレクトリ
     monkeypatch: pytest.MonkeyPatch
-        ML-Quest の確かめの差し替え
+        ML-Quest の確認の差し替え
 
     Returns
     ----------
@@ -785,7 +785,7 @@ def test_group_start_column_names(
     problem = ml_quest.attach_data(problem, str(raw))
     ml_quest.save_problem(problem, path)
 
-    # ML-Quest の確かめが先に止める
+    # ML-Quest の確認が先に止める
     response = client.post("/api/problems/start", json={"path": str(path)})
     assert response.status_code == 422
     detail = response.json()["detail"]
@@ -793,8 +793,8 @@ def test_group_start_column_names(
     assert "行を見分ける列 group" in detail
     assert client.get("/api/sources").json() == []
 
-    # ML-Quest の確かめを通っても (config を手で直した場合など), 群分けの
-    # タブの確かめが止める
+    # ML-Quest の確認を通っても (config を手で直した場合など), 群分けの
+    # タブの確認が止める
     monkeypatch.setattr(ml_quest, "project_error", lambda problem: None)
     response = client.post("/api/problems/start", json={"path": str(path)})
     assert response.status_code == 422
@@ -808,7 +808,7 @@ def test_group_export_reanswered(
     client: TestClient, tmp_path: Path
 ) -> None:
     """
-    始めた後に ML-Quest の確かめで誤りになる答えに直した場合は, 写さずに
+    始めた後に ML-Quest の確認でエラーになる答えに直した場合は, 写さずに
     前に写した表を残すことを確かめる関数
 
     Parameters
@@ -834,7 +834,8 @@ def test_group_export_reanswered(
     target = project / skeleton_config(project).data.dataset
     target.write_text("customer,spend\n", "utf-8")
 
-    # 行を見分ける列をグループを作る列の 1 つに答え直すと, 置き換えの印でも断る
+    # 行を見分ける列をグループを作る列の 1 つに答え直すと, 置き換えの目印でも
+    # 断る
     problem = ml_quest.load_problem(path / "problem.yaml")
     problem["ml"]["parts"][0]["group"]["id"] = "spend"
     ml_quest.save_problem(problem, path)
@@ -925,8 +926,9 @@ def test_group_write_back(client: TestClient, tmp_path: Path) -> None:
 
 def test_group_answer_version(client: TestClient, tmp_path: Path) -> None:
     """
-    群分けの表を書き出すと書き出し先に問題の場所と答えの版が残り, 答えを変える
-    反映の後に残し直すことと, 古い置き場でも書き出せることを確かめる関数
+    群分けの表を書き出すと書き出し先に問題の場所と答えのバージョンが残り,
+    答えを変える反映の後に残し直すことと, 古い保存場所でも書き出せることを
+    確かめる関数
 
     Parameters
     ----------
@@ -939,7 +941,7 @@ def test_group_answer_version(client: TestClient, tmp_path: Path) -> None:
     ----------
     None
     """
-    # 書き出す前は残っておらず, 反映だけでは版を付けない
+    # 書き出す前は残っておらず, 反映だけではバージョンを付けない
     path, project = saved_problem(tmp_path, group_problem())
     file = path / "problem.yaml"
     source = client.post(
@@ -961,7 +963,7 @@ def test_group_answer_version(client: TestClient, tmp_path: Path) -> None:
     assert done.status_code == 200
     assert not ledger.exists()
 
-    # 書き出すと, 書き出し先を鍵に問題の場所と答えの版が残る
+    # 書き出すと, 書き出し先を鍵に問題の場所と答えのバージョンが残る
     exported = client.post(
         f"{url}/export_group_project", json={"overwrite": True}
     )
@@ -973,7 +975,7 @@ def test_group_answer_version(client: TestClient, tmp_path: Path) -> None:
         "problem": str(file), "answer_version": first,
     }
 
-    # 名前を変えても版は替わらず, 答えを変える反映の後は残し直す
+    # 名前を変えてもバージョンは替わらず, 答えを変える反映の後は残し直す
     renamed = ml_quest.load_problem(file)
     renamed["name"] = "別の名前"
     assert ml_quest.answer_version(renamed) == first
@@ -987,7 +989,7 @@ def test_group_answer_version(client: TestClient, tmp_path: Path) -> None:
         str(target.parent.resolve() / target.name)
     )["answer_version"] == second
 
-    # 古い置き場 (ファイルが無い) と壊れたファイルでも落ちずに書き出せる
+    # 古い保存場所 (ファイルが無い) と壊れたファイルでも落ちずに書き出せる
     for content in (None, "{壊れた", '{"x": 1, "y": {"problem": 1}}', "[1]"):
         ledger.unlink(missing_ok=True)
         if content is not None:
@@ -1071,7 +1073,7 @@ def test_group_write_back_refusals(
     assert response.status_code == 409
     assert file.read_bytes() == changed
 
-    # まとめるでなくなれば, 確かめも反映も断る
+    # まとめるでなくなれば, 確認も反映も断る
     problem["ml"]["parts"][0]["role"] = "predict"
     ml_quest.save_problem(problem, path)
     response = client.post(
@@ -1086,7 +1088,7 @@ def test_group_write_back_k_range(
     client: TestClient, tmp_path: Path, k: int
 ) -> None:
     """
-    範囲の外の群の数 (画面と群の要約と同じ 2 から 50 の外) は, 確かめも
+    範囲の外の群の数 (画面と群の要約と同じ 2 から 50 の外) は, 確認も
     反映も断って保存しないことを確かめる関数
 
     Parameters
@@ -1102,7 +1104,7 @@ def test_group_write_back_k_range(
     ----------
     None
     """
-    # 中身の印は正しくても断る
+    # 中身の目印は正しくても断る
     path, _ = saved_problem(tmp_path, group_problem())
     source = client.post(
         "/api/problems/start", json={"path": str(path)}
@@ -1162,12 +1164,13 @@ def test_group_write_back_same_read(
 
     monkeypatch.setattr(problems, "read_problem_bytes", racing)
 
-    # 確かめの印は, 変わる点を作った中身 (外の保存の前) の印
+    # 確認の目印は, 変わる点を作った中身 (外の保存の前) の目印
     checked = client.post(
         f"{url}/group_problem/check", json={"group": {"k": 5}}
     ).json()
     assert checked["version"] == hashlib.sha256(before).hexdigest()
-    # 変わる点の文は ML-Quest が返すので写さず, 書き戻す値 (5) が出ていることを確かめる
+    # 変わる点の文は ML-Quest が返すので写さず, 反映する値 (5) が出ていることを
+    # 確かめる
     assert "5" in checked["changes"][0]
 
     # 反映は, 読んだ後の外の保存を上書きしない
@@ -1201,7 +1204,7 @@ def test_group_write_back_linked_refusals(
     ----------
     None
     """
-    # 問題の設定から始めていないデータは, 確かめも反映も 404
+    # 問題の設定から始めていないデータは, 確認も反映も 404
     plain = client.post("/api/sources", json={
         "path": str(write_rows(tmp_path / "plain"))
     }).json()
@@ -1247,7 +1250,7 @@ def test_group_write_back_linked_refusals(
     assert "別の問題に替わっています" in response.json()["detail"]
     file.write_bytes(before)
 
-    # まとめるでなくなれば, 中身の印が正しくても反映しない
+    # まとめるでなくなれば, 中身の目印が正しくても反映しない
     problem = ml_quest.load_problem(file)
     problem["ml"]["parts"][0]["role"] = "predict"
     ml_quest.save_problem(problem, path)

@@ -23,7 +23,7 @@ TOKEN = "test-token"
 @pytest.fixture
 def client(tmp_path: Path) -> TestClient:
     """
-    一時ディレクトリを置き場にしたアプリのクライアントを作る関数
+    一時ディレクトリを保存場所にしたアプリのクライアントを作る関数
 
     Parameters
     ----------
@@ -47,7 +47,7 @@ def test_image_masks_export_and_list(
     client: TestClient, tmp_path: Path
 ) -> None:
     """
-    画像と領域の対の書き出しと, 版 2 の一覧を確かめる関数
+    画像と領域の対の書き出しと, バージョン 2 の一覧を確かめる関数
 
     Parameters
     ----------
@@ -81,7 +81,7 @@ def test_image_masks_export_and_list(
     assert Path(result["path"], "dataset.yaml").is_file()
     assert result["info"]["format_version"] == 2
     assert any("orphan" in note for note in result["notes"])
-    # 注意の印 (種類と数) は notes と同じ順で, info (dataset.yaml) には無い
+    # 注意の目印 (種類と数) は notes と同じ順で, info (dataset.yaml) には無い
     assert [item["message"] for item in result["notices"]] == result["notes"]
     unpaired = [item for item in result["notices"]
                 if item["code"] == "unpaired"]
@@ -99,7 +99,7 @@ def test_image_masks_export_and_list(
     assert model["classes"] == ["background", "circle", "square"]
     assert model["outputs"] == 3
 
-    # 同じ名前は置き換えの指定が無ければ 409, 名前の誤りは 422
+    # 同じ名前は置き換えの指定が無ければ 409, 名前のエラーは 422
     assert client.post(
         "/api/datasets/image_masks", json=body
     ).status_code == 409
@@ -110,7 +110,7 @@ def test_image_masks_export_and_list(
         "/api/datasets/image_masks", json={**body, "name": "../x"}
     ).status_code == 422
 
-    # 一覧は版 2 として, 受け持ち, 正解, 項目, 分割, 出どころを出す
+    # 一覧はバージョン 2 として, 役割, 正解, 項目, 分割, 出どころを出す
     datasets = client.get("/api/datasets").json()
     assert len(datasets) == 1
     item = datasets[0]
@@ -189,8 +189,8 @@ def test_image_masks_item_steps(
     client: TestClient, tmp_path: Path
 ) -> None:
     """
-    大きさの混ざった画像に中身の手順をかけて版 3 で書き出し, 一覧で手順を
-    出すことを確かめる関数
+    大きさの混ざった画像に中身の手順をかけてバージョン 3 で書き出し, 一覧で
+    手順を出すことを確かめる関数
 
     Parameters
     ----------
@@ -244,7 +244,7 @@ def test_image_masks_item_steps(
         })
         assert response.status_code == 422, wrong
 
-    # 一覧は版 3 をファイルの組として読み, 項目ごとの手順を出す
+    # 一覧はバージョン 3 をファイルの組として読み, 項目ごとの手順を出す
     item = client.get("/api/datasets").json()[0]
     assert item["form"] == "items"
     assert item["format_version"] == 3
@@ -258,7 +258,7 @@ def test_image_masks_item_steps(
 
 def test_image_masks_errors(client: TestClient, tmp_path: Path) -> None:
     """
-    画像と領域の対の書き出しの誤りを確かめる関数
+    画像と領域の対の書き出しのエラーを確かめる関数
 
     Parameters
     ----------
@@ -390,7 +390,7 @@ def test_capture_clouds_export(client: TestClient, tmp_path: Path) -> None:
     assert response.status_code == 422
     assert "1000000 以下" in response.json()["detail"]
 
-    # 撮影と点群にも中身の手順をかけられる (版 3)
+    # 撮影と点群にも中身の手順をかけられる (バージョン 3)
     steps = {
         "capture": [{"op": "resize", "width": 32, "height": 24},
                     {"op": "grayscale"}],
@@ -482,7 +482,7 @@ def test_pairs_follow_links(client: TestClient, tmp_path: Path) -> None:
 
 def test_list_unreadable(client: TestClient, tmp_path: Path) -> None:
     """
-    知らない版と壊れたデータセット, 外を指すリンクの dataset.yaml が,
+    知らないバージョンと壊れたデータセット, 外を指すリンクの dataset.yaml が,
     一覧から消えずに理由を出すことを確かめる関数
 
     Parameters
@@ -496,7 +496,8 @@ def test_list_unreadable(client: TestClient, tmp_path: Path) -> None:
     ----------
     None
     """
-    # 版 1 を書き出し, 知らない版, 壊れた版 2, dataset.yaml の無いものを置く
+    # バージョン 1 を書き出し, 知らないバージョン, 壊れたバージョン 2,
+    # dataset.yaml の無いものを置く
     rng = np.random.default_rng(0)
     file = tmp_path / "table.csv"
     pd.DataFrame({
@@ -540,7 +541,7 @@ def test_list_unreadable(client: TestClient, tmp_path: Path) -> None:
         root / "v1" / "dataset.yaml"
     )
 
-    # 版 1 は今までどおり, 他は読めないものとして並ぶ
+    # バージョン 1 は今までどおり, 他は読めないものとして並ぶ
     datasets = {
         item["name"]: item for item in client.get("/api/datasets").json()
     }
@@ -570,7 +571,7 @@ def test_list_unreadable(client: TestClient, tmp_path: Path) -> None:
     assert datasets["broken"]["unknown_version"] is False
     assert "entries" in datasets["broken"]["error"]
 
-    # 壊れたレシピ (YAML の誤り) も 1 件の誤りにして一覧を止めない
+    # 壊れたレシピ (YAML のエラー) も 1 件のエラーにして一覧を止めない
     (root / "v1" / "recipe.yaml").write_text("a: [", encoding="utf-8")
     listed = client.get("/api/datasets")
     assert listed.status_code == 200
@@ -581,8 +582,8 @@ def test_list_unreadable(client: TestClient, tmp_path: Path) -> None:
 
 def test_items_model(tmp_path: Path) -> None:
     """
-    版 2 と版 3 のモデルに要るものの, 決まらない大きさと, 求められない
-    組と群分けの表の理由を確かめる関数
+    バージョン 2 とバージョン 3 のモデルに要るものの, 決まらない大きさと,
+    求められない組と群分けの表の理由を確かめる関数
 
     Parameters
     ----------
@@ -604,7 +605,7 @@ def test_items_model(tmp_path: Path) -> None:
     assert model["model_error"] is None
     assert model["model"]["inputs"][0]["shape"] == [None, 3, None, None]
 
-    # ML-EDA の知らない入力と正解の種類の組は, 誤りにせず理由を返す
+    # ML-EDA の知らない入力と正解の種類の組は, エラーにせず理由を返す
     boxes = tmp_path / "boxes"
     boxes.mkdir()
     (boxes / "dataset.yaml").write_text(yaml.safe_dump({
@@ -652,8 +653,8 @@ def test_pair_steps_in_entry_steps() -> None:
 
 def test_check_step_limits() -> None:
     """
-    中身の手順の引数の上限を, 版 1 のレシピの並びとファイルの組の項目ごと
-    の辞書の両方で確かめる関数
+    中身の手順の引数の上限を, バージョン 1 のレシピの並びとファイルの組の
+    項目ごとの辞書の両方で確かめる関数
 
     Parameters
     ----------
@@ -663,7 +664,7 @@ def test_check_step_limits() -> None:
     ----------
     None
     """
-    # 上限ちょうどの値と, 形の誤り (ML-EDA が確かめる) は通す
+    # 上限ちょうどの値と, 形のエラー (ML-EDA が確かめる) は通す
     at_limit = [{"op": "resample", "rate": 192_000},
                 {"op": "fix_length", "seconds": 600}]
     check_step_limits(at_limit)
@@ -698,7 +699,7 @@ def test_check_step_limits() -> None:
 
 def test_info_item_step_limits(client: TestClient) -> None:
     """
-    版 1 のレシピの中身の手順の一覧に, 引数の上限を添えることを確かめる
+    バージョン 1 のレシピの中身の手順の一覧に, 引数の上限を添えることを確かめる
     関数
 
     Parameters

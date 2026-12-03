@@ -16,7 +16,7 @@ from ml_fathom.app import create_app
 # テストで使うトークン
 TOKEN = "test-token"
 
-# 受け持ちの場所
+# 役割の場所
 PART = ml_quest.PART
 
 # 合成の記録の表の列
@@ -36,7 +36,7 @@ PRODUCTS = 5
 @pytest.fixture
 def client(tmp_path: Path) -> TestClient:
     """
-    一時ディレクトリを置き場にしたアプリのクライアントを作る関数
+    一時ディレクトリを保存場所にしたアプリのクライアントを作る関数
 
     Parameters
     ----------
@@ -155,7 +155,7 @@ def register(client: TestClient, tmp_path: Path) -> str:
 def test_describe(client: TestClient, tmp_path: Path) -> None:
     """
     需要の記録の要約が, 商品ごとの記録の日数と抜けの日, 曜日ごとの売れた数,
-    在庫が 0 の日と気付きを返し, 誤りは理由を付けて 422 で返すことを
+    在庫が 0 の日と気付きを返し, エラーは理由を付けて 422 で返すことを
     確かめる関数
 
     Parameters
@@ -305,7 +305,7 @@ def test_preview_refused(
 ) -> None:
     """
     需要の予測の時刻の順でない分割と, 商品ごとでない lag と, 値を学ぶ手順
-    より後の lag は ML-EDA の誤りになることを確かめる関数
+    より後の lag は ML-EDA のエラーになることを確かめる関数
 
     Parameters
     ----------
@@ -337,7 +337,7 @@ def test_preview_refused(
 
 def test_preview_other_task(client: TestClient, tmp_path: Path) -> None:
     """
-    他のタスクに日付の列を書くと ML-EDA の誤りになり, 書かなければ demand
+    他のタスクに日付の列を書くと ML-EDA のエラーになり, 書かなければ demand
     が None であることを確かめる関数
 
     Parameters
@@ -367,22 +367,22 @@ def test_preview_other_task(client: TestClient, tmp_path: Path) -> None:
 
 def demand_part(problem: dict[str, Any]) -> dict[str, Any]:
     """
-    問題の設定の受け持ちを時間をまたぐ量の判断にする関数
+    問題の設定の役割を需要の予測と発注にする関数
 
-    ML-Quest の答えの確かめを通さずに受け持ちの答えを書く (時間をまたぐ量の
+    ML-Quest の答えの確認を通さずに役割の答えを書く (時間をまたぐ量の
     判断の問いに答えずに, この画面の見分けと止まり方を確かめるため)
 
     Parameters
     ----------
     problem: dict[str, Any]
-        問題の設定 (版 2)
+        問題の設定 (バージョン 2)
 
     Returns
     ----------
     problem: dict[str, Any]
-        受け持ちが予測するで, 正解の種類が先の期間の需要の問題の設定
+        役割が予測するで, 正解の種類が先の期間の需要の問題の設定
     """
-    # 版 2 の受け持ちの答え
+    # バージョン 2 の役割の答え
     problem["ml"]["parts"] = [{
         "role": "predict", "unit": "row", "output": "distribution",
         "target": {"kind": "demand", "source": "column"},
@@ -394,8 +394,8 @@ def demand_part(problem: dict[str, Any]) -> dict[str, Any]:
 
 def test_is_demand() -> None:
     """
-    時間をまたぐ量の判断の受け持ちの見分けが ML-Quest の骨組みの型と同じで,
-    受けない版の ML-Quest では答えで見分けることを確かめる関数
+    需要の予測と発注の役割の見分けが ML-Quest の骨組みの型と同じで,
+    受けないバージョンの ML-Quest では答えで見分けることを確かめる関数
 
     Parameters
     ----------
@@ -405,7 +405,7 @@ def test_is_demand() -> None:
     ----------
     None
     """
-    # 予測するで正解の種類が先の期間の需要なら時間をまたぐ量の判断
+    # 予測するで正解の種類が先の期間の需要なら需要の予測と発注
     problem = demand_part(ml_quest.example_problem(CLASSIFICATION_SAMPLE))
     assert problems.demand_supported()
     assert ml_quest.skeleton_type(problem) == "demand"
@@ -420,8 +420,8 @@ def test_is_demand() -> None:
 
 def test_is_demand_old_quest(monkeypatch: pytest.MonkeyPatch) -> None:
     """
-    時間をまたぐ量の判断を受けない版の ML-Quest でも, 答えのまま見分けること
-    を確かめる関数
+    需要の予測と発注を受けないバージョンの ML-Quest でも, 答えのまま見分けるこ
+    とを確かめる関数
 
     Parameters
     ----------
@@ -432,7 +432,7 @@ def test_is_demand_old_quest(monkeypatch: pytest.MonkeyPatch) -> None:
     ----------
     None
     """
-    # 骨組みの型に demand の無い版
+    # 骨組みの型に demand の無いバージョン
     monkeypatch.setattr(ml_quest, "SKELETON_TYPES", ("column",))
     assert not problems.demand_supported()
     problem = demand_part(ml_quest.example_problem(CLASSIFICATION_SAMPLE))
@@ -446,7 +446,7 @@ def start_with(
     data: Path, recipe: dict[str, Any]
 ) -> Any:
     """
-    ML-Quest の受け渡しの時間をまたぐ量の判断のレシピの雛形で, 問題の設定
+    ML-Quest の受け渡しの需要の予測と発注のレシピの雛形で, 問題の設定
     から始める関数
 
     ML-Quest が作らない形のレシピ (表に無い列, 表でないデータなど) でも
@@ -490,7 +490,7 @@ def test_start_handoff(
     client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """
-    時間をまたぐ量の判断の受け渡しのレシピで始めると, 日ごとの売れた数の列
+    需要の予測と発注の受け渡しのレシピで始めると, 日ごとの売れた数の列
     を目的の列にして登録し, レシピを保存することを確かめる関数
 
     Parameters
@@ -558,7 +558,7 @@ def test_start_not_table(
     client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """
-    表でないデータを入れた時間をまたぐ量の判断の問題の設定は, 登録せずに
+    表でないデータを入れた需要の予測と発注の問題の設定は, 登録せずに
     理由を返すことを確かめる関数
 
     Parameters
@@ -591,7 +591,7 @@ def test_start_not_table(
 
 def save_problem(tmp_path: Path, problem: dict[str, Any]) -> Path:
     """
-    問題の設定を ML-Pathfinder の置き場に書く関数
+    問題の設定を ML-Pathfinder の保存場所に書く関数
 
     Parameters
     ----------
@@ -605,7 +605,7 @@ def save_problem(tmp_path: Path, problem: dict[str, Any]) -> Path:
     path: Path
         problem.yaml
     """
-    # ML-Quest の答えの確かめを通さずに書く
+    # ML-Quest の答えの確認を通さずに書く
     path = tmp_path / "pathfinder" / "problems" / "daily" / "problem.yaml"
     path.parent.mkdir(parents=True)
     path.write_text(yaml.safe_dump(problem, allow_unicode=True), "utf-8")
@@ -617,7 +617,7 @@ def test_start_old_quest(
     client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """
-    組の ML-Quest が時間をまたぐ量の判断を受けない版なら, 時間をまたぐ量の
+    組の ML-Quest が需要の予測と発注を受けないバージョンなら, 時間をまたぐ量の
     判断の問題の設定は理由を付けて 422 で止まり, 一覧でも始められないこと
     を確かめる関数
 
@@ -628,13 +628,13 @@ def test_start_old_quest(
     tmp_path: Path
         一時ディレクトリ
     monkeypatch: pytest.MonkeyPatch
-        置き場の環境変数と骨組みの型の並びの差し替え
+        保存場所の環境変数と骨組みの型の並びの差し替え
 
     Returns
     ----------
     None
     """
-    # 表を入れた時間をまたぐ量の判断の問題の設定と, 受けない版の ML-Quest
+    # 表を入れた需要の予測と発注の問題の設定と, 受けないバージョンの ML-Quest
     data = write_daily(tmp_path / "raw")
     problem = demand_part(ml_quest.example_problem(CLASSIFICATION_SAMPLE))
     problem.update(name="発注の数", created_at="2000-01-01T00:00:00")
@@ -643,7 +643,7 @@ def test_start_old_quest(
     monkeypatch.setenv("ML_PATHFINDER_HOME", str(tmp_path / "pathfinder"))
     monkeypatch.setattr(ml_quest, "SKELETON_TYPES", ("column",))
 
-    # 始めると 422 で版の理由があり, データは登録しない
+    # 始めると 422 でバージョンの理由があり, データは登録しない
     started = client.post("/api/problems/start", json={"path": str(path)})
     assert started.status_code == 422
     detail = started.json()["detail"]
@@ -661,7 +661,7 @@ def test_start_refused(
     client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """
-    時間をまたぐ量の判断の問いに答えていない問題の設定は, ML-Quest の理由を
+    需要の予測と発注の問いに答えていない問題の設定は, ML-Quest の理由を
     付けて 422 で止まり, 一覧でも始められないことを確かめる関数
 
     Parameters
@@ -671,7 +671,7 @@ def test_start_refused(
     tmp_path: Path
         一時ディレクトリ
     monkeypatch: pytest.MonkeyPatch
-        置き場の環境変数の差し替え
+        保存場所の環境変数の差し替え
 
     Returns
     ----------
@@ -698,8 +698,8 @@ def test_start_refused(
 
 def quest_problem(tmp_path: Path, data: Path) -> tuple[Path, Path]:
     """
-    ML-Quest で時間をまたぐ量の判断の問題の設定を作り, データを入れて
-    プロジェクトを書き出した記録を付けて, ML-Pathfinder の置き場に保存する
+    ML-Quest で需要の予測と発注の問題の設定を作り, データを入れて
+    プロジェクトを書き出した記録を付けて, ML-Pathfinder の保存場所に保存する
     関数
 
     Parameters
@@ -714,7 +714,7 @@ def quest_problem(tmp_path: Path, data: Path) -> tuple[Path, Path]:
     paths: tuple[Path, Path]
         problem.yaml を持つディレクトリと, プロジェクトのディレクトリ
     """
-    # 1 から 4 と 9, 10 は見本のまま, 受け持ちは作り直し
+    # 1 から 4 と 9, 10 は見本のまま, 役割は作り直し
     problem = ml_quest.example_problem(CLASSIFICATION_SAMPLE)
     problem["ml"]["parts"] = [{}]
     for key in ("decision", "basis", "current"):
@@ -749,7 +749,7 @@ def test_quest_demand(
     client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """
-    ML-Quest の時間をまたぐ量の判断の問題の設定から始め, 反映して, 約束
+    ML-Quest の需要の予測と発注の問題の設定から始め, 反映して, 約束
     のとおりのデータセットをプロジェクトへ書き出すことを確かめる関数
 
     Parameters
@@ -759,7 +759,7 @@ def test_quest_demand(
     tmp_path: Path
         一時ディレクトリ
     monkeypatch: pytest.MonkeyPatch
-        置き場の環境変数の差し替え
+        保存場所の環境変数の差し替え
 
     Returns
     ----------
@@ -784,8 +784,8 @@ def test_quest_demand(
         "lag", "datetime_parts", "standardize"
     ]
 
-    # 種類の列を数にしたレシピは食い違いの誤りが無く反映できる. 時刻の順で
-    # ない分割は ML-EDA の誤り, 答えと違う先の期間の日数は食い違いの誤り
+    # 種類の列を数にしたレシピは食い違いのエラーが無く反映できる. 時刻の順で
+    # ない分割は ML-EDA のエラー, 答えと違う先の期間の日数は食い違いのエラー
     recipe["steps"].insert(2, {"op": "one_hot", "columns": ["category"]})
     result = client.post(f"{url}/problem/check", json={
         "recipe": recipe

@@ -16,7 +16,7 @@ from ml_fathom.app import create_app
 # テストで使うトークン
 TOKEN = "test-token"
 
-# 受け持ちの場所
+# 役割の場所
 PART = ml_quest.PART
 
 # 合成の介入の記録の表の行の数
@@ -26,7 +26,7 @@ ROWS = 200
 @pytest.fixture
 def client(tmp_path: Path) -> TestClient:
     """
-    一時ディレクトリを置き場にしたアプリのクライアントを作る関数
+    一時ディレクトリを保存場所にしたアプリのクライアントを作る関数
 
     Parameters
     ----------
@@ -105,23 +105,23 @@ def uplift_recipe() -> dict[str, Any]:
 
 def uplift_part(problem: dict[str, Any]) -> dict[str, Any]:
     """
-    問題の設定の受け持ちを効果の見積もりにする関数
+    問題の設定の役割を効果の見積もりにする関数
 
-    ML-Quest の答えの確かめを通さずに受け持ちの答えを書く (効果の見積もり
+    ML-Quest の答えの確認を通さずに役割の答えを書く (効果の見積もり
     の問いに答えずに, この画面の見分けと止まり方を確かめるため)
 
     Parameters
     ----------
     problem: dict[str, Any]
-        問題の設定 (版 2)
+        問題の設定 (バージョン 2)
 
     Returns
     ----------
     problem: dict[str, Any]
-        受け持ちが効果を見積もるで, 方策でなく今ある記録から集める問題の
+        役割が効果を見積もるで, 方策でなく今ある記録から集める問題の
         設定
     """
-    # 版 2 の受け持ちの答え
+    # バージョン 2 の役割の答え
     problem["ml"]["parts"] = [{
         "role": "effect", "unit": "row", "output": "effect",
         "method": "scratch", "autonomous": False, "collect": "log",
@@ -133,7 +133,7 @@ def uplift_part(problem: dict[str, Any]) -> dict[str, Any]:
 def test_describe(client: TestClient, tmp_path: Path) -> None:
     """
     介入の記録の要約が, 群の数, 結果の差, 釣り合いと処置の後に決まる列の
-    気付きを返し, 誤りは理由を付けて 422 で返すことを確かめる関数
+    気付きを返し, エラーは理由を付けて 422 で返すことを確かめる関数
 
     Parameters
     ----------
@@ -213,7 +213,7 @@ def test_describe_not_table(client: TestClient, tmp_path: Path) -> None:
 
 def test_preview_and_export(client: TestClient, tmp_path: Path) -> None:
     """
-    効果を見積もるのレシピの前処理の様子と書き出しの結果, データセットの
+    効果の見積もりのレシピの前処理の様子と書き出しの結果, データセットの
     一覧が, 分割ごとの群の行の数と結果の平均を返すことを確かめる関数
 
     Parameters
@@ -262,7 +262,7 @@ def test_preview_and_export(client: TestClient, tmp_path: Path) -> None:
 
 def test_preview_wrong_split(client: TestClient, tmp_path: Path) -> None:
     """
-    効果を見積もるの層化でない分割と, 他のタスクの処置の列は ML-EDA の誤り
+    効果の見積もりの層化でない分割と, 他のタスクの処置の列は ML-EDA のエラー
     になり, 他のタスクでは uplift が None であることを確かめる関数
 
     Parameters
@@ -300,7 +300,7 @@ def test_preview_wrong_split(client: TestClient, tmp_path: Path) -> None:
 
 def test_is_uplift() -> None:
     """
-    効果の見積もりの受け持ちの見分けを確かめる関数
+    効果の見積もりの役割の見分けを確かめる関数
 
     Parameters
     ----------
@@ -483,14 +483,14 @@ def test_start_refused(
     tmp_path: Path
         一時ディレクトリ
     monkeypatch: pytest.MonkeyPatch
-        置き場の環境変数の差し替え
+        保存場所の環境変数の差し替え
 
     Returns
     ----------
     None
     """
     # 表を入れ, 効果の見積もりの問いに答えていない問題の設定 (ML-Quest の
-    # 答えの確かめを通さずに書いたもの)
+    # 答えの確認を通さずに書いたもの)
     data = write_coupons(tmp_path / "raw")
     problem = uplift_part(ml_quest.example_problem(CLASSIFICATION_SAMPLE))
     problem.update(name="クーポンの効果", created_at="2000-01-01T00:00:00")
@@ -516,7 +516,7 @@ def test_start_refused(
 def quest_problem(tmp_path: Path, data: Path) -> tuple[Path, Path]:
     """
     ML-Quest で効果の見積もりの問題の設定を作り, データを入れてプロジェクト
-    の記録を付けて, ML-Pathfinder の置き場に保存する関数
+    の記録を付けて, ML-Pathfinder の保存場所に保存する関数
 
     Parameters
     ----------
@@ -530,7 +530,7 @@ def quest_problem(tmp_path: Path, data: Path) -> tuple[Path, Path]:
     paths: tuple[Path, Path]
         problem.yaml を持つディレクトリと, プロジェクトのディレクトリ
     """
-    # 1 から 4 と 9, 10 は見本のまま, 受け持ちは作り直し
+    # 1 から 4 と 9, 10 は見本のまま, 役割は作り直し
     problem = ml_quest.example_problem(CLASSIFICATION_SAMPLE)
     problem["ml"]["parts"] = [{}]
     for key in ("decision", "basis", "current"):
@@ -585,7 +585,7 @@ def test_quest_uplift(
     tmp_path: Path
         一時ディレクトリ
     monkeypatch: pytest.MonkeyPatch
-        置き場の環境変数の差し替え
+        保存場所の環境変数の差し替え
 
     Returns
     ----------
@@ -609,7 +609,7 @@ def test_quest_uplift(
     assert recipe["outcome"] == "binary" and recipe["id"] == "customer_id"
     assert recipe["split"]["method"] == passed["data"]["split"]
 
-    # 食い違いの誤りが無く反映でき, 分割を変えると誤り
+    # 食い違いのエラーが無く反映でき, 分割を変えるとエラー
     result = client.post(f"{url}/problem/check", json={
         "recipe": recipe
     }).json()

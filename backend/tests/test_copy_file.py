@@ -135,7 +135,7 @@ def test_copy_failure_cleans(
     ----------
     None
     """
-    # 前のファイルを置き, 写す途中で誤りにする
+    # 前のファイルを置き, 写す途中でエラーにする
     project = tmp_path / "proj"
     (project / "data").mkdir(parents=True)
     target = project / "data" / "rows.csv"
@@ -159,7 +159,7 @@ def test_copy_replaces_link(tmp_path: Path, points: str) -> None:
     書き出し先がシンボリックリンクなら, リンクの先をたどらず, リンクの
     項目を写したファイルで置き換えることを確かめる関数
 
-    呼び出し側は様子の確かめでリンクを断るので, これは確かめの後にリンクに
+    呼び出し側は様子の確認でリンクを断るので, これは確認の後にリンクに
     替わった場合の守り. リンクが写す表そのものを指していても写す
 
     Parameters

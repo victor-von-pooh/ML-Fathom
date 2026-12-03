@@ -83,7 +83,7 @@ export function LoaderOptions({
 }) {
   const api = useApi()
   const queryClient = useQueryClient()
-  // 読み方は前処理の後の列の型を変えるので, 殻に進みを読み直してもらう
+  // 読み方は前処理の後の列の型を変えるので, ML-Studio に進みを読み直してもらう
   const { onProgressChange } = useStage()
   const id = useId()
   const box = useRef<HTMLDivElement>(null)

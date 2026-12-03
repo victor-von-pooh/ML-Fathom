@@ -17,7 +17,7 @@ import { RecipeTab } from './RecipeTab'
 
 beforeEach(() => {
   window.localStorage.clear()
-  // 前の確かめで変えた編集中のレシピ (メモリにも覚える) を捨てる
+  // 前の確認で変えた編集中のレシピ (メモリにも覚える) を捨てる
   clearDraft('s1')
 })
 
@@ -25,7 +25,7 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-/** 値段を変えた売れ行きの記録の, 値段を変える判断のレシピ (ML-Quest の雛形と同じ形) */
+/** 値段を変えた売れ行きの記録の, 価格の最適化のレシピ (ML-Quest の雛形と同じ形) */
 const RECIPE: Recipe = {
   format_version: 1,
   target: 'units',
@@ -170,7 +170,7 @@ const STEPS: StepInfo[] = ['impute', 'clip', 'drop_columns'].map((op) => ({
   fits: false,
 }))
 
-/** 値段を変える判断のレシピで前処理のタブを描く */
+/** 価格の最適化のレシピで前処理のタブを描く */
 function renderTab(recipe: Recipe = RECIPE) {
   vi.spyOn(api, 'recipe').mockResolvedValue(recipe)
   vi.spyOn(api, 'preview').mockResolvedValue(PREVIEW)
@@ -294,7 +294,7 @@ test('他のタスクに変えると, 値段, 原価, 商品の id と行の id 
 test('分割が層化でなければエラーを出し, 値段の列が無ければ要約を求めない', async () => {
   const { price: _price, ...rest } = RECIPE
   const price = renderTab({ ...rest, split: { ...RECIPE.split, method: 'random' } })
-  // 欄の下の誤りは分割の欄から結び, 欄を正しくない値にする
+  // 欄の下のエラーは分割の欄から結び, 欄を正しくない値にする
   const split = await screen.findByLabelText('分割')
   expect(split).toHaveAttribute('aria-invalid', 'true')
   expect(split).toHaveAccessibleDescription(new RegExp('価格の最適化の分割は層化だけ'))

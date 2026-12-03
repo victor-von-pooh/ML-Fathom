@@ -64,7 +64,7 @@ export function ProjectExport({
       void queryClient.invalidateQueries({ queryKey: ['recipe', sourceId] })
       void queryClient.invalidateQueries({ queryKey: ['project', sourceId] })
       onExported()
-      // 書き出した場所は後ろの段階の前提の物なので, 殻に進みを読み直してもらう
+      // 書き出した場所は後ろの段階の前提の物なので, ML-Studio に進みを読み直してもらう
       onProgressChange()
     },
     // 他で書き出し先が変わった (409) ら様子を読み直す
@@ -75,16 +75,16 @@ export function ProjectExport({
     },
   })
   const data = place.data
-  // 書き出した後にレシピを変えたら, 前の結果と誤りは出さない
+  // 書き出した後にレシピを変えたら, 前の結果とエラーは出さない
   const same = JSON.stringify(exporter.variables?.recipe) === JSON.stringify(recipe)
   const done = exporter.data && same ? exporter.data : null
   // 異常の検知のデータセットの説明の anomaly (他のタスクは null)
   const doneAnomaly = done ? anomalyOf(done.info) : null
-  // 効果を見積もるのデータセットの説明の uplift (他のタスクは null)
+  // 効果の見積もりのデータセットの説明の uplift (他のタスクは null)
   const doneUplift = done ? upliftOf(done.info) : null
-  // 値段を変える判断のデータセットの説明の price (他のタスクは null)
+  // 価格の最適化のデータセットの説明の price (他のタスクは null)
   const donePrice = done ? priceOf(done.info) : null
-  // 時間をまたぐ量の判断のデータセットの説明の demand (他のタスクは null)
+  // 需要の予測と発注のデータセットの説明の demand (他のタスクは null)
   const doneDemand = done ? demandOf(done.info) : null
   const failed = exporter.error && same ? exporter.error : null
   if (place.isPending) return <Spinner label="学習のプロジェクトの書き出し先を調べています" />

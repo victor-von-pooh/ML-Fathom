@@ -3,7 +3,7 @@ import { AlertTriangle, Info } from 'lucide-react'
 
 import type { Finding } from '../../api/types'
 
-/** 気付きの一覧 (重要度ごとの印と文字, 押すと列を選ぶ) */
+/** 気付きの一覧 (重要度ごとの目印と文字, 押すと列を選ぶ) */
 export function Findings({
   findings,
   onColumn,

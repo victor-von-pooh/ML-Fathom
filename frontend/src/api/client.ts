@@ -56,7 +56,7 @@ export class ApiError extends Error {
   }
 }
 
-/** 誤りの応答から画面の文を作る (本文が JSON でなければ状態の番号と文) */
+/** エラーの応答から画面の文を作る (本文が JSON でなければ状態の番号と文) */
 async function readError(response: Response): Promise<string> {
   const body: unknown = await response.json().catch(() => undefined)
   return errorText(response.status, response.statusText, body)
@@ -82,7 +82,7 @@ const json = (method: string, body: unknown): RequestInit => ({
 })
 
 /**
- * API の頭 (単独では `/api`, 殻の下では `/api/data` など) の下に送る呼び出しの一式を作る
+ * API の頭 (単独では `/api`, ML-Studio に載せたときは `/api/data` など) の下に送る呼び出しの一式を作る
  *
  * @param base - API の頭 (末尾の `/` は無し)
  */
@@ -216,13 +216,13 @@ export function createApi(base: string) {
 /** 呼び出しの一式の型 */
 export type Api = ReturnType<typeof createApi>
 
-/** 単独の頭 `/api` の一式 (根の部品の外の既定. 画面の部品は useApi を使う) */
+/** 単独の頭 `/api` の一式 (ルートの部品の外の既定. 画面の部品は useApi を使う) */
 export const api: Api = createApi('/api')
 
-/** 根の部品が決めた呼び出しの一式 (部品の外では単独の頭 `/api`) */
+/** ルートの部品が決めた呼び出しの一式 (部品の外では単独の頭 `/api`) */
 export const ApiContext = createContext<Api>(api)
 
-/** 根の部品が決めた API の頭の下に送る呼び出しの一式を使う */
+/** ルートの部品が決めた API の頭の下に送る呼び出しの一式を使う */
 export function useApi(): Api {
   return useContext(ApiContext)
 }

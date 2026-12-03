@@ -17,7 +17,7 @@ from ml_fathom.store import SourceStore
 # テストで使うトークン
 TOKEN = "test-token"
 
-# 受け持ちの場所
+# 役割の場所
 PART = ml_quest.PART
 
 # 問題の識別子 (12 桁の 16 進)
@@ -27,7 +27,7 @@ NAME = "0123456789ab"
 @pytest.fixture
 def client(tmp_path: Path) -> TestClient:
     """
-    一時ディレクトリを置き場にしたアプリのクライアントを作る関数
+    一時ディレクトリを保存場所にしたアプリのクライアントを作る関数
 
     Parameters
     ----------
@@ -49,7 +49,7 @@ def client(tmp_path: Path) -> TestClient:
 
 def place(tmp_path: Path, name: str = NAME) -> Path:
     """
-    ML-Pathfinder の置き場の, 問題のディレクトリを返す関数
+    ML-Pathfinder の保存場所の, 問題のディレクトリを返す関数
 
     Parameters
     ----------
@@ -73,7 +73,7 @@ def save(
     dataset: Optional[Path] = None, data: bool = True, name: str = NAME
 ) -> Path:
     """
-    総菜の見本の問題の設定を置き場に保存する関数
+    総菜の見本の問題の設定を保存場所に保存する関数
 
     Parameters
     ----------
@@ -117,7 +117,7 @@ def save(
 
 def key_of(dataset: Path) -> str:
     """
-    書き出し先の答えの版の鍵を返す関数
+    書き出し先の答えのバージョンの鍵を返す関数
 
     Parameters
     ----------
@@ -158,7 +158,7 @@ def started(store: SourceStore, file: Path) -> str:
     Parameters
     ----------
     store: SourceStore
-        登録したデータの置き場
+        登録したデータの保存場所
     file: Path
         problem.yaml
 
@@ -286,8 +286,8 @@ def test_blocked(client: TestClient, tmp_path: Path) -> None:
 
 def test_none_done_stale(client: TestClient, tmp_path: Path) -> None:
     """
-    書き出し先の様子と残した答えの版から, none, done, stale を返すことを
-    確かめる関数
+    書き出し先の様子と残した答えのバージョンから, none, done, stale を
+    返すことを確かめる関数
 
     Parameters
     ----------
@@ -327,7 +327,8 @@ def test_none_done_stale(client: TestClient, tmp_path: Path) -> None:
     assert progress(client)["next"]["path"] == f"/sources/{source}?tab=recipe"
     store.remove(broken["id"])
 
-    # データセットでない物があれば空ける文 (画面の外の操作なので次の手は無い)
+    # データセットでない物があれば空ける文 (画面の外の操作なので次にすることは
+    # 無い)
     dataset.parent.mkdir()
     dataset.write_text("x", encoding="utf-8")
     body = progress(client)
@@ -335,14 +336,14 @@ def test_none_done_stale(client: TestClient, tmp_path: Path) -> None:
     assert body["next"] is None
     dataset.unlink()
 
-    # 印が無い (古い置き場) は done で新しさが分からない
+    # 目印が無い (古い保存場所) は done で新しさが分からない
     written(dataset)
     body = progress(client)
     assert body["state"] == "done" and body["back"] is None
     assert body["next"] is None
     assert "分かりません" in body["summary"]
 
-    # 今の版と同じ
+    # 今のバージョンと同じ
     version = ml_quest.answer_version(ml_quest.load_problem(file))
     store.write_answer(key_of(dataset), str(file), version)
     body = progress(client)
@@ -385,7 +386,7 @@ def test_none_done_stale(client: TestClient, tmp_path: Path) -> None:
 
 def test_single_file(client: TestClient, tmp_path: Path) -> None:
     """
-    並べるの問題 (書き出し先がファイル 1 つ) が file を done にし,
+    ランキングの問題 (書き出し先がファイル 1 つ) が file を done にし,
     ディレクトリは occupied で none になることを確かめる関数
 
     Parameters
@@ -454,7 +455,7 @@ def test_single_file(client: TestClient, tmp_path: Path) -> None:
     body = progress(client)
     assert body["state"] == "done" and "ファイル" in body["summary"]
 
-    # 版が違えば古い
+    # バージョンが違えば古い
     SourceStore(tmp_path / "home").write_answer(
         key_of(target), str(path / "problem.yaml"), "0" * 64
     )
@@ -466,7 +467,7 @@ def test_single_file(client: TestClient, tmp_path: Path) -> None:
 
 def test_next_other_problem(client: TestClient, tmp_path: Path) -> None:
     """
-    別の問題から始めたデータと, 別の問題に替わった後のデータを次の手の
+    別の問題から始めたデータと, 別の問題に替わった後のデータを次にすることの
     行き先にしないことを確かめる関数
 
     Parameters
@@ -504,7 +505,7 @@ def test_next_other_problem(client: TestClient, tmp_path: Path) -> None:
 
 def test_next_text_columns(client: TestClient, tmp_path: Path) -> None:
     """
-    学習に使う列に数値でない列が残る間は, 状態を変えずに次の 1 手を学習
+    学習に使う列に数値でない列が残る間は, 状態を変えずに次にすることを学習
     できる形にする手順を作る案内にすることを確かめる関数
 
     Parameters
@@ -597,7 +598,7 @@ def test_next_text_columns(client: TestClient, tmp_path: Path) -> None:
     # 中身の配列を使う種類は学習に使う列が無いので, 読まずに空
     assert api.text_features({"kind": "image"}, recipe) == []
 
-    # 読み込んでいないデータは読まない (案内せず, 今までの次の 1 手)
+    # 読み込んでいないデータは読まない (案内せず, 今までの次にすること)
     for key in list(api.DATA_CACHE.items):
         api.DATA_CACHE.items.pop(key)
     for key in list(api.TEXT_CACHE.items):
@@ -609,7 +610,7 @@ def test_text_unexpected_error(
     client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """
-    数値でない列を調べるときの想定外の誤りで, 進みの応答を落とさないこと
+    数値でない列を調べるときの想定外のエラーで, 進みの応答を落とさないこと
     を確かめる関数
 
     Parameters
@@ -674,7 +675,7 @@ def test_not_found(client: TestClient, tmp_path: Path, name: str) -> None:
 
 def test_not_found_kinds(client: TestClient, tmp_path: Path) -> None:
     """
-    置き場が無い, 空の識別子, 設定が無いか読めない形のディレクトリ, 外を指す
+    保存場所が無い, 空の識別子, 設定が無いか読めない形のディレクトリ, 外を指す
     リンクは 404, 壊れたファイルは 422 になり, 500 にならないことを確かめる
     関数
 
@@ -694,7 +695,7 @@ def test_not_found_kinds(client: TestClient, tmp_path: Path) -> None:
     assert get("/api/progress", params={"problem": ""}).status_code == 404
     assert get("/api/progress").status_code == 422
 
-    # 置き場の外の問題を指すディレクトリのリンクと problem.yaml のリンク
+    # 保存場所の外の問題を指すディレクトリのリンクと problem.yaml のリンク
     outside = tmp_path / "outside"
     save(tmp_path, name="aaaaaaaaaaaa")
     root = tmp_path / "pathfinder" / "problems"
@@ -734,7 +735,7 @@ def test_not_found_kinds(client: TestClient, tmp_path: Path) -> None:
 
 def test_unreadable_problem_place(client: TestClient, tmp_path: Path) -> None:
     """
-    置き場の識別子が循環したリンクか, 調べる途中の OSError と
+    保存場所の識別子が循環したリンクか, 調べる途中の OSError と
     RuntimeError は 404 にせず固定の文の 422 になることを確かめる関数
 
     Parameters
@@ -759,7 +760,7 @@ def test_unreadable_problem_place(client: TestClient, tmp_path: Path) -> None:
     assert "調べられません" in response.json()["detail"]
     assert str(loop) not in response.text
 
-    # 権限の無い場所は is_file の OSError, 循環の古い版は RuntimeError
+    # 権限の無い場所は is_file の OSError, 循環の古いバージョンは RuntimeError
     for error in (PermissionError("secret"), RuntimeError("secret")):
         def fail(*_: Any, error: Exception = error, **__: Any) -> Any:
             raise error
@@ -800,7 +801,7 @@ def test_unreadable_places(client: TestClient, tmp_path: Path) -> None:
     save(tmp_path, project, link)
     assert progress(client)["state"] == "none"
 
-    # 循環したリンクは Python の版によらず 422 (文に場所を出さない)
+    # 循環したリンクは Python のバージョンによらず 422 (文に場所を出さない)
     loop = project / "loop"
     loop.symlink_to(loop)
     save(tmp_path, project, loop)
@@ -888,7 +889,7 @@ def test_answer_of_other_problem(client: TestClient, tmp_path: Path) -> None:
     written(dataset)
     store = SourceStore(tmp_path / "home")
 
-    # 版が違っても, 別の問題の印とは比べない
+    # バージョンが違っても, 別の問題の目印とは比べない
     store.write_answer(key_of(dataset), str(tmp_path / "other"), "0" * 64)
     body = progress(client)
     assert body["state"] == "done" and "分かりません" in body["summary"]
@@ -905,8 +906,8 @@ def test_shape_errors_are_not_swallowed(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """
-    形の誤り (KeyError など) と版の計算の失敗を握らず 500 にすることを
-    確かめる関数
+    形のエラー (KeyError など) とバージョンの計算の失敗を握らず 500
+    にすることを確かめる関数
 
     Parameters
     ----------

@@ -64,7 +64,7 @@ test('知らせが無ければ知らせの欄を出さない', async () => {
   expect(screen.queryByRole('region', { name: '始めたときのお知らせ' })).toBeNull()
 })
 
-/** まとめるの問題の設定 (群分けのタブが読むもの) */
+/** クラスタリングの問題の設定 (群分けのタブが読むもの) */
 const GROUPED: GroupProblem = {
   name: '客のグループ',
   path: '/work/group/problem.yaml',
@@ -93,7 +93,7 @@ test('クラスタリングの問題は, エラーでなく案内を出してグ
   expect(screen.queryByRole('button', { name: '問題の設定に反映する' })).toBeNull()
   const link = screen.getByRole('link', { name: 'グループ分けのタブへ移る' })
   expect(link.getAttribute('href')).toBe('/sources/s1?tab=groups')
-  // レシピの確かめ (まとめるでは 422) を呼ばない
+  // レシピの確認 (まとめるでは 422) を呼ばない
   expect(call).not.toHaveBeenCalled()
 })
 

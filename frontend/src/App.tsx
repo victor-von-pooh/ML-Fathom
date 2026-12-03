@@ -50,7 +50,7 @@ export function App() {
   const { theme, toggle } = useTheme()
   const { embedded } = useStage()
   return (
-    // キーの操作と portal の出し先を, この範囲の中に限る (殻の R9)
+    // キーの操作と portal の出し先を, この範囲の中に限る (ML-Studio の R9)
     <div data-stage-root className="flex h-full">
       <a
         href="#main"
@@ -62,7 +62,7 @@ export function App() {
         aria-label="移動"
         className="flex w-56 shrink-0 flex-col gap-1 border-r border-line bg-surface p-3"
       >
-        {/* 殻の下では名前と明暗の切り替えを殻の上の帯が持つ */}
+        {/* ML-Studio に載せたときは名前とライトモードとダークモードの切り替えを ML-Studio の上部のバーが持つ */}
         {!embedded && (
           <div className="mb-3 flex items-center justify-between px-2">
             <span className="flex items-center gap-2 text-base font-semibold">

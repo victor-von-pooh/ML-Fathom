@@ -11,7 +11,7 @@ import yaml
 # 登録したデータの一覧のファイル
 SOURCES_FILE = "sources.json"
 
-# 書き出し先ごとの問題の答えの版のファイル
+# 書き出し先ごとの問題の答えのバージョンのファイル
 ANSWERS_FILE = "answer_versions.json"
 
 # 書き出すデータセットの名前に使える文字
@@ -20,7 +20,7 @@ NAME_PATTERN = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}$")
 
 class SourceStore:
     def __init__(self, home: Path):
-        # 置き場を保存
+        # 保存場所を保存
         self.home = home
         self.lock = threading.Lock()
 
@@ -295,7 +295,7 @@ class SourceStore:
     @property
     def answers_path(self) -> Path:
         """
-        書き出し先ごとの問題の答えの版のファイルの場所を返す関数
+        書き出し先ごとの問題の答えのバージョンのファイルの場所を返す関数
 
         Parameters
         ----------
@@ -333,7 +333,7 @@ class SourceStore:
         self, repair: bool = True
     ) -> dict[str, dict[str, str]]:
         """
-        書き出し先ごとの問題の場所と答えの版を読む関数
+        書き出し先ごとの問題の場所と答えのバージョンを読む関数
 
         Parameters
         ----------
@@ -345,14 +345,15 @@ class SourceStore:
         ----------
         answers: dict[str, dict[str, str]]
             書き出し先のパスから, problem (問題の場所) と answer_version
-            (答えの版) の記録へ (無い, 壊れている, 形の違う項目は含めない)
+            (答えのバージョン) の記録へ (無い, 壊れている, 形の違う項目は
+            含めない)
 
         Raises
         ----------
         OSError
             ファイルがあるのに読めない場合 (他の記録を消さないため)
         """
-        # 古い置き場にはファイルが無いので空. 壊れたファイルは, 次の書き込み
+        # 古い保存場所にはファイルが無いので空. 壊れたファイルは, 次の書き込み
         # で他の書き出し先の記録を失わないように .bak に退避して空として
         # 扱う. 読めないだけの場合 (権限など) は上書きしないよう例外にする
         try:
@@ -385,7 +386,7 @@ class SourceStore:
         self, dataset: str, repair: bool = True
     ) -> Optional[dict[str, str]]:
         """
-        書き出し先の問題の場所と答えの版を返す関数
+        書き出し先の問題の場所と答えのバージョンを返す関数
 
         Parameters
         ----------
@@ -408,7 +409,7 @@ class SourceStore:
         only_existing: bool = False
     ) -> bool:
         """
-        書き出し先の問題の場所と答えの版を残す関数
+        書き出し先の問題の場所と答えのバージョンを残す関数
 
         Parameters
         ----------
@@ -417,10 +418,10 @@ class SourceStore:
         problem: str
             問題の設定 (problem.yaml) の場所
         version: Optional[str]
-            答えの版 (求められなければ None. 残していた記録を消す)
+            答えのバージョン (求められなければ None. 残していた記録を消す)
         only_existing: bool = False
             True なら, 同じ問題の記録が既にあるときだけ残し直す (反映
-            で, 書き出していないデータセットに版を付けないため)
+            で, 書き出していないデータセットにバージョンを付けないため)
 
         Returns
         ----------
@@ -463,7 +464,7 @@ class SourceStore:
         Returns
         ----------
         path: Path
-            置き場の datasets の下
+            保存場所の datasets の下
 
         Raises
         ----------

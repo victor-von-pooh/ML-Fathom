@@ -97,7 +97,7 @@ export function autoRecipe(
       .filter((item) => item.code === 'target_leak' || item.code === 'post_treatment')
       .flatMap((item) => item.columns),
   )
-  // ずらす数値の列 (目的の列も. 欠損の印や日時の部分の列は含めない)
+  // ずらす数値の列 (目的の列も. 欠損の目印や日時の部分の列は含めない)
   const numeric: string[] = []
   if (target && columns[target]?.type === 'numeric') numeric.push(target)
   for (const [name, info] of Object.entries(columns)) {

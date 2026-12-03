@@ -15,7 +15,7 @@ TRAJECTORY_KIND = "trajectory"
 # 軌跡として読むファイルの拡張子 (表と説明)
 TRAJECTORY_SUFFIXES = (".csv", ".parquet", ".json")
 
-# 読み込みの候補の確からしさ (読めた軌跡は, 表として読む候補より先に)
+# 読み込みの候補の確率 (読めた軌跡は, 表として読む候補より先に)
 TRAJECTORY_SCORE = 0.95
 
 # CSV と JSON の先頭を確かめる大きさ (大きなファイルを候補を出すために
@@ -83,7 +83,7 @@ def parquet_header_fits(path: Path) -> bool:
 
 def json_header_fits(path: Path) -> bool:
     """
-    JSON の先頭が, 軌跡の説明 (版と表の名前を持つ辞書) に見えるかを返す
+    JSON の先頭が, 軌跡の説明 (バージョンと表の名前を持つ辞書) に見えるかを返す
     関数
 
     読み込みの表の JSON (行の並び) を, 候補を出すために全て読まないよう
@@ -114,7 +114,7 @@ def json_header_fits(path: Path) -> bool:
     return fits
 
 
-# 拡張子ごとの, 読む前の見出しの確かめ
+# 拡張子ごとの, 読む前の見出しの確認
 HEADER_CHECKS = {
     ".csv": csv_header_fits,
     ".parquet": parquet_header_fits,

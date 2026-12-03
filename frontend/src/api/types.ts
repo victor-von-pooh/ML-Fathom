@@ -25,7 +25,7 @@ export interface ProjectRecord {
   model_spec?: string
 }
 
-/** ML-Pathfinder の置き場の問題の設定の 1 件 */
+/** ML-Pathfinder の保存場所の問題の設定の 1 件 */
 export interface StoredProblem {
   path: string
   name: string
@@ -38,12 +38,12 @@ export interface StoredProblem {
   project: ProjectRecord | null
 }
 
-/** ML-Pathfinder の置き場の問題の設定の一覧 */
+/** ML-Pathfinder の保存場所の問題の設定の一覧 */
 export interface ProblemList {
-  /** 置き場の problems の場所 */
+  /** 保存場所の problems の場所 */
   root: string
   problems: StoredProblem[]
-  /** 置き場を読めない場合の理由 */
+  /** 保存場所を読めない場合の理由 */
   error: string | null
 }
 
@@ -54,11 +54,11 @@ export interface StageProgress {
   summary: string
   /** 戻る段階の鍵 (blocked と stale では problem. 他は null) */
   back: string | null
-  /** 次の 1 手 (殻の「次の 1 手」. none と stale のほかは null) */
+  /** 次にすること (ML-Studio の「次にすること」. none と stale のほかは null) */
   next?: StageNext | null
 }
 
-/** 段階の中で利用者が次に押す物 (殻へ渡す. 画面では使わない) */
+/** 段階の中で利用者が次に押す物 (ML-Studio へ渡す. 画面では使わない) */
 export interface StageNext {
   /** 押すボタンの文 */
   label: string
@@ -74,7 +74,7 @@ export interface ProjectPlace {
   dataset: string | null
   /**
    * missing は無い, dataset は前に書き出したもの, occupied はデータセットでないもの.
-   * 並べるの反応の表とまとめるの表 (ファイル 1 つ) では dataset の代わりに file (前に置いたファイル) で,
+   * ランキングの反応の表とクラスタリングの表 (ファイル 1 つ) では dataset の代わりに file (前に置いたファイル) で,
    * occupied はファイルでないもの
    */
   state: 'missing' | 'dataset' | 'file' | 'occupied' | null
@@ -86,7 +86,7 @@ export interface ProjectPlace {
   stale_summary: string | null
 }
 
-/** 問題の設定の確かめ (ML-Quest の check の形) */
+/** 問題の設定の確認 (ML-Quest の check の形) */
 export interface ProblemFinding {
   level: 'error' | 'warning' | 'info'
   id: string
@@ -104,7 +104,7 @@ export interface ProblemChoice {
 export interface ProblemCheck {
   name: string | null
   path: string
-  /** 反映するときに送り返す, 問題の設定のファイルの中身の印 */
+  /** 反映するときに送り返す, 問題の設定のファイルの中身の目印 */
   version: string
   changes: string[]
   conflicts: ProblemFinding[]
@@ -350,30 +350,30 @@ export interface Recipe {
   target: string | null
   task: string
   /**
-   * 異常の検知 (task: anomaly), 効果を見積もる (task: uplift) と値段を変える判断 (task: price) の
+   * 異常の検知 (task: anomaly), 効果を見積もる (task: uplift) と価格の最適化 (task: price) の
    * 行の id の列 (無ければ ML-EDA が行の位置の row_id を置く)
    */
   id?: string
   /** 効果を見積もる (task: uplift) の処置の列 (処置の群は 1 か真, 対照の群は 0 か偽) */
   treatment?: string
-  /** 効果を見積もるの結果の種類 (無ければ ML-EDA が値から決める) */
+  /** 効果の見積もりの結果の種類 (無ければ ML-EDA が値から決める) */
   outcome?: UpliftOutcome
-  /** 値段を変える判断 (task: price) の値段の列 (0 より大きい数. 学習に使う列の最後に残る) */
+  /** 価格の最適化 (task: price) の値段の列 (0 より大きい数. 学習に使う列の最後に残る) */
   price?: string
-  /** 値段を変える判断の原価の列 (任意. 学習に使う列から除き, 元の値で残る) */
+  /** 価格の最適化の原価の列 (任意. 学習に使う列から除き, 元の値で残る) */
   cost?: string
   /**
-   * 値段を変える判断の商品の id の列 (任意) と, 時間をまたぐ量の判断 (task: demand) の商品の id の列
+   * 価格の最適化の商品の id の列 (任意) と, 需要の予測と発注 (task: demand) の商品の id の列
    * (必ず. 学習に使う列から除き, そのまま残る)
    */
   product?: string
-  /** 時間をまたぐ量の判断の日付の列 (日ごと. 学習に使う列から除き, 発注を決める日で残る) */
+  /** 需要の予測と発注の日付の列 (日ごと. 学習に使う列から除き, 発注を決める日で残る) */
   date?: string
-  /** 時間をまたぐ量の判断の在庫の数の列 (任意. 学習に使う列から除き, 元の値で残る) */
+  /** 需要の予測と発注の在庫の数の列 (任意. 学習に使う列から除き, 元の値で残る) */
   stock?: string
-  /** 時間をまたぐ量の判断の先の期間の日数 (無ければ ML-EDA の既定の 7) */
+  /** 需要の予測と発注の先の期間の日数 (無ければ ML-EDA の既定の 7) */
   horizon?: number
-  /** 時間をまたぐ量の判断の発注を決める日の間隔の日数 (無ければ先の期間の日数) */
+  /** 需要の予測と発注の発注を決める日の間隔の日数 (無ければ先の期間の日数) */
   interval?: number
   steps: RecipeStep[]
   item_steps?: RecipeStep[]
@@ -391,10 +391,10 @@ export interface Recipe {
   }
 }
 
-/** 効果を見積もるの結果の種類 (起きたかの 0 と 1 か, 量) */
+/** 効果の見積もりの結果の種類 (起きたかの 0 と 1 か, 量) */
 export type UpliftOutcome = 'binary' | 'amount'
 
-/** 効果を見積もるの分割 1 つの群の数と結果の平均 (ML-EDA の説明の uplift.splits の 1 つ) */
+/** 効果の見積もりの分割 1 つの群の数と結果の平均 (ML-EDA の説明の uplift.splits の 1 つ) */
 export interface UpliftSplit {
   /** 処置の群の行の数 */
   treated: number
@@ -407,7 +407,7 @@ export interface UpliftSplit {
   effect: number | null
 }
 
-/** 効果を見積もるの処置の列, 結果の種類と分割ごとの群の数 (ML-EDA の説明の uplift) */
+/** 効果の見積もりの処置の列, 結果の種類と分割ごとの群の数 (ML-EDA の説明の uplift) */
 export interface UpliftSplits {
   /** 行の id の列の名前 */
   id: string
@@ -460,7 +460,7 @@ export interface UpliftRequest {
   id?: string
 }
 
-/** 値段を変える判断の分割 1 つの数 (ML-EDA の説明の price.splits の 1 つ) */
+/** 価格の最適化の分割 1 つの数 (ML-EDA の説明の price.splits の 1 つ) */
 export interface PriceSplit {
   rows: number
   /** 商品の数 (商品の id の列が無ければ null) */
@@ -476,7 +476,7 @@ export interface PriceSplit {
   cost_mean: number | null
 }
 
-/** 値段を変える判断の列と分割ごとの値段の範囲 (ML-EDA の説明の price) */
+/** 価格の最適化の列と分割ごとの値段の範囲 (ML-EDA の説明の price) */
 export interface PriceSplits {
   /** 行の id の列の名前 */
   id: string
@@ -562,7 +562,7 @@ export interface PriceSummary {
   } | null
   /** 値段と他の列の関わり (強さの大きい順) */
   confounding: { column: string; type: string; strength: number | null }[]
-  /** 関わりの列から除いた列 (値段を変える判断の問題で予測に使う列に選ばなかった列) */
+  /** 関わりの列から除いた列 (価格の最適化の問題で予測に使う列に選ばなかった列) */
   excluded: string[]
   findings: Finding[]
 }
@@ -576,7 +576,7 @@ export interface PriceRequest {
   id?: string
 }
 
-/** 時間をまたぐ量の判断の分割 1 つの数 (ML-EDA の説明の demand.splits の 1 つ) */
+/** 需要の予測と発注の分割 1 つの数 (ML-EDA の説明の demand.splits の 1 つ) */
 export interface DemandSplit {
   rows: number
   /** 商品の数 */
@@ -592,7 +592,7 @@ export interface DemandSplit {
   stockout: number | null
 }
 
-/** 時間をまたぐ量の判断の列と期間と分割ごとの日の範囲 (ML-EDA の説明の demand) */
+/** 需要の予測と発注の列と期間と分割ごとの日の範囲 (ML-EDA の説明の demand) */
 export interface DemandSplits {
   /** 行の id の列の名前 */
   id: string
@@ -720,11 +720,11 @@ export interface PreviewResult {
   classes?: string[]
   /** 異常の検知の行の数 (他のタスクは null) */
   anomaly?: AnomalySummary | null
-  /** 効果を見積もるの分割ごとの群の数 (他のタスクは null) */
+  /** 効果の見積もりの分割ごとの群の数 (他のタスクは null) */
   uplift?: UpliftSplits | null
-  /** 値段を変える判断の分割ごとの値段の範囲 (他のタスクは null) */
+  /** 価格の最適化の分割ごとの値段の範囲 (他のタスクは null) */
   price?: PriceSplits | null
-  /** 時間をまたぐ量の判断の分割ごとの発注を決める日の範囲と期間の合計 (他のタスクは null) */
+  /** 需要の予測と発注の分割ごとの発注を決める日の範囲と期間の合計 (他のタスクは null) */
   demand?: DemandSplits | null
 }
 
@@ -753,7 +753,7 @@ export interface ModelInputs {
   task: string | null
   target: string | null
   classes: unknown[] | null
-  /** 正解の種類 (版 2 と版 3 の mask, point_cloud. 版 1 は null) */
+  /** 正解の種類 (バージョン 2 とバージョン 3 の mask, point_cloud. バージョン 1 は null) */
   target_kind?: string | null
   /** 1 件に出す値の数 (分類はクラスの数, 回帰と時系列の予測は 1, 領域は背景を含むクラスの数, 点群は出す点の数) */
   outputs: number | null
@@ -768,16 +768,16 @@ export interface ExportResult {
 interface DatasetBase {
   name: string
   path: string
-  /** dataset.yaml の版 (読めないものは書かれた値のまま) */
+  /** dataset.yaml のバージョン (読めないものは書かれた値のまま) */
   format_version: unknown
   created_at: string | null
   /** プロジェクトへ書き出したもの (書き出したデータか問題の設定の名前. 空のこともある) */
   project?: string
-  /** project の元 (登録したデータか, ML-Pathfinder の置き場の問題の設定) */
+  /** project の元 (登録したデータか, ML-Pathfinder の保存場所の問題の設定) */
   project_from?: 'source' | 'problem'
 }
 
-/** 版 1 (1 件 = 1 行の表. load_dataset で読む) */
+/** バージョン 1 (1 件 = 1 行の表. load_dataset で読む) */
 export interface TableDataset extends DatasetBase {
   form: 'table'
   kind: string
@@ -789,11 +789,11 @@ export interface TableDataset extends DatasetBase {
   model: ModelInputs
   /** 異常の検知の説明 (他のタスクは null) */
   anomaly?: AnomalySummary | null
-  /** 効果を見積もるの説明 (他のタスクは null) */
+  /** 効果の見積もりの説明 (他のタスクは null) */
   uplift?: UpliftSplits | null
-  /** 値段を変える判断の説明 (他のタスクは null) */
+  /** 価格の最適化の説明 (他のタスクは null) */
   price?: PriceSplits | null
-  /** 時間をまたぐ量の判断の説明 (他のタスクは null) */
+  /** 需要の予測と発注の説明 (他のタスクは null) */
   demand?: DemandSplits | null
 }
 
@@ -804,7 +804,7 @@ export interface PairOrigin {
   settings?: Record<string, unknown>
 }
 
-/** 版 2 の項目 (入力か正解) */
+/** バージョン 2 の項目 (入力か正解) */
 export interface ItemEntry {
   name: string
   kind: string
@@ -813,11 +813,11 @@ export interface ItemEntry {
   convention: Record<string, unknown> | null
   shape: (number | null)[] | null
   formats: string[] | null
-  /** 書き出しでかけた中身の手順 (版 3 の手順をかけた項目だけ) */
+  /** 書き出しでかけた中身の手順 (バージョン 3 の手順をかけた項目だけ) */
   steps: RecipeStep[] | null
 }
 
-/** 版 2 と版 3 (入力と正解がファイルの組. load_items で読む. 版 3 は中身の手順付き) */
+/** バージョン 2 とバージョン 3 (入力と正解がファイルの組. load_items で読む. バージョン 3 は中身の手順付き) */
 export interface ItemsDataset extends DatasetBase {
   form: 'items'
   role: string | null
@@ -834,10 +834,10 @@ export interface ItemsDataset extends DatasetBase {
   model_error: string | null
 }
 
-/** 読めないデータセット (知らない版, 壊れたもの) */
+/** 読めないデータセット (知らないバージョン, 壊れたもの) */
 export interface UnreadableDataset extends DatasetBase {
   form: 'unreadable'
-  /** 版 1, 2, 3 の他の版 */
+  /** バージョン 1, 2, 3 の他のバージョン */
   unknown_version: boolean
   error: string
 }
@@ -858,7 +858,7 @@ export interface PairExportBase {
   }
   groups?: Record<string, string>
   origin: PairOrigin
-  /** 項目の名前から中身の手順の並び (渡すと版 3 で書き出す) */
+  /** 項目の名前から中身の手順の並び (渡すとバージョン 3 で書き出す) */
   item_steps?: Record<string, RecipeStep[]>
   /** 入力と正解のディレクトリの外を指すリンクの先も写すか (無ければ写さない) */
   follow_links?: boolean
@@ -877,7 +877,7 @@ export interface CaptureCloudExport extends PairExportBase {
   cloud_units: string
 }
 
-/** ML-EDA のファイルの組の書き出しの注意の印 (code は ML-EDA の NOTICE_CODES) */
+/** ML-EDA のファイルの組の書き出しの注意の目印 (code は ML-EDA の NOTICE_CODES) */
 export interface ExportNotice {
   code: string
   count: number
@@ -892,7 +892,7 @@ export interface PairExportResult {
   path: string
   info: Record<string, unknown>
   notes: string[]
-  /** 注意の印 (notes と同じ順. 種類で案内を出し分ける. ファイルの組の書き出しだけ) */
+  /** 注意の目印 (notes と同じ順. 種類で案内を出し分ける. ファイルの組の書き出しだけ) */
   notices?: ExportNotice[]
   /** モデルに要るもの (一覧と同じ. 求められなければ null) */
   model?: ModelInputs | null
@@ -923,11 +923,11 @@ export interface PairSettings {
   }
 }
 
-/** ファイルの組の受け持ちの問題の設定から始めたときの下書きと書き出し先 */
+/** ファイルの組の役割の問題の設定から始めたときの下書きと書き出し先 */
 export interface ProblemPairs {
   name: string | null
   path: string
-  /** 書き出すときに送り返す, 問題の設定のファイルの中身の印 */
+  /** 書き出すときに送り返す, 問題の設定のファイルの中身の目印 */
   version: string
   form: 'image_masks' | 'capture_clouds'
   export: PairSettings
@@ -942,7 +942,7 @@ export interface ProblemPairsResult extends PairExportResult {
   version: string
 }
 
-/** 問題の設定から始めた結果 (ファイルの組の受け持ちは source が null で form を持つ) */
+/** 問題の設定から始めた結果 (ファイルの組の役割は source が null で form を持つ) */
 export interface ProblemStarted {
   source: Source | null
   problem: string
@@ -1109,7 +1109,7 @@ export interface ReactionCounts {
   bins: { from: number; to: number | null; count: number }[]
 }
 
-/** 並べるの反応の表の要約 (ML-EDA の describe_reactions) */
+/** ランキングの反応の表の要約 (ML-EDA の describe_reactions) */
 export interface ReactionsSummary {
   columns: {
     user: string
@@ -1181,7 +1181,7 @@ export interface ReactionsSummary {
   notes: string[]
 }
 
-/** 並べるの問題の設定の列で読んだ反応の表 */
+/** ランキングの問題の設定の列で読んだ反応の表 */
 export interface ReactionsResult {
   /** 問題の設定の名前 */
   name: string | null
@@ -1204,7 +1204,7 @@ export interface ReactionsExportResult {
 }
 
 /**
- * 群の要約の 1 行 (ML-EDA の describe_groups の groups. ML-Quest のまとめるの骨組みの
+ * 群の要約の 1 行 (ML-EDA の describe_groups の groups. ML-Quest のクラスタリングの骨組みの
  * evaluations/group_summary.json の行と同じ形). 群を作った列ごとの要約は列の名前の鍵で,
  * 数の列は平均, 他の列は最も多い値と割合の文 (行の無い群は null)
  */
@@ -1263,7 +1263,7 @@ export interface GroupExport {
   overwrite: boolean
 }
 
-/** まとめるの問題の設定の答え (ML-Quest の ml.parts.<n>.group) */
+/** クラスタリングの問題の設定の答え (ML-Quest の ml.parts.<n>.group) */
 export interface GroupAnswers {
   /** 群を作る列 (答えていなければ空) */
   columns: string[]
@@ -1281,7 +1281,7 @@ export interface GroupProblem {
   name: string | null
   /** problem.yaml の場所 */
   path: string
-  /** まとめるで学習する受け持ちでなければ null */
+  /** まとめるで学習する役割でなければ null */
   group: GroupAnswers | null
   project: ProjectPlace | null
 }
@@ -1298,7 +1298,7 @@ export interface GroupChoice {
 export interface GroupCheck {
   name: string | null
   path: string
-  /** 反映するときに送り返す, 問題の設定のファイルの中身の印 */
+  /** 反映するときに送り返す, 問題の設定のファイルの中身の目印 */
   version: string
   /** 反映すると変わる点 (同じ値は出さない) */
   changes: string[]
@@ -1313,7 +1313,7 @@ export interface GroupWritten {
   version: string
 }
 
-/** まとめるの表をプロジェクトへ写した結果 */
+/** クラスタリングの表をプロジェクトへ写した結果 */
 export interface GroupProjectResult {
   path: string
   /** 写したか (書き出し先が登録した表そのものなら false) */

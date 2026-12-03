@@ -22,7 +22,7 @@ TOKEN = "test-token"
 @pytest.fixture
 def client(tmp_path: Path) -> TestClient:
     """
-    一時ディレクトリを置き場にしたアプリのクライアントを作る関数
+    一時ディレクトリを保存場所にしたアプリのクライアントを作る関数
 
     Parameters
     ----------
@@ -88,7 +88,7 @@ def current(path: Path) -> str:
     version: str
         中身の sha256 の 16 進
     """
-    # 画面が確かめで受け取るものと同じ
+    # 画面が確認で受け取るものと同じ
     version = hashlib.sha256((path / "problem.yaml").read_bytes()).hexdigest()
 
     return version
@@ -118,9 +118,9 @@ def without_drop(recipe: dict[str, Any]) -> dict[str, Any]:
 
 def to_version1(path: Path) -> None:
     """
-    保存した版 2 の問題の設定を, 版 1 の形に書き直す関数
+    保存したバージョン 2 の問題の設定を, バージョン 1 の形に書き直す関数
 
-    版 1 は受け持ちの項目を ml の直下に, 指標を evaluation に持つ
+    バージョン 1 は役割の項目を ml の直下に, 指標を evaluation に持つ
 
     Parameters
     ----------
@@ -131,7 +131,7 @@ def to_version1(path: Path) -> None:
     ----------
     None
     """
-    # 受け持ちの 1 つ目を ml の直下へ (版 2 で足した型の答えは除く)
+    # 役割の 1 つ目を ml の直下へ (バージョン 2 で足した型の答えは除く)
     file = path / "problem.yaml"
     problem = yaml.safe_load(file.read_text(encoding="utf-8"))
     part = problem["ml"].pop("parts")[0]
@@ -235,7 +235,7 @@ def test_check_and_write(client: TestClient, tmp_path: Path) -> None:
     )
     assert ml_quest.load_problem(path)["data"].get("recipe") is None
 
-    # 選ばずに反映すると誤り. 落とすと選ぶと, 両方のレシピに入る
+    # 選ばずに反映するとエラー. 落とすと選ぶと, 両方のレシピに入る
     assert client.post(
         f"{url}/write", json={"recipe": recipe, "version": current(path)}
     ).status_code == 409
@@ -379,8 +379,8 @@ def test_review_cases(client: TestClient, tmp_path: Path) -> None:
 
 def test_version1_file(client: TestClient, tmp_path: Path) -> None:
     """
-    版 1 の問題の設定から始め, 反映すると版 2 で保存することを確かめる
-    関数
+    バージョン 1 の問題の設定から始め, 反映するとバージョン 2 で保存することを
+    確かめる関数
 
     Parameters
     ----------
@@ -393,7 +393,7 @@ def test_version1_file(client: TestClient, tmp_path: Path) -> None:
     ----------
     None
     """
-    # 版 1 のファイルも, 読んだ後に版 2 に移して始める
+    # バージョン 1 のファイルも, 読んだ後にバージョン 2 に移して始める
     path = write_problem(tmp_path)
     to_version1(path)
     assert yaml.safe_load(
@@ -406,7 +406,8 @@ def test_version1_file(client: TestClient, tmp_path: Path) -> None:
     recipe = client.get(f"/api/sources/{source['id']}/recipe").json()
     assert recipe["split"]["method"] == "time"
 
-    # 食い違いの場所は版 2 の名前. 反映すると版 2 のファイルになる
+    # 食い違いの場所はバージョン 2 の名前. 反映するとバージョン 2 の
+    # ファイルになる
     url = f"/api/sources/{source['id']}/problem"
     changed = without_drop(recipe)
     checked = client.post(f"{url}/check", json={"recipe": changed}).json()
@@ -426,7 +427,7 @@ def test_version1_file(client: TestClient, tmp_path: Path) -> None:
 
 def test_not_column_role(client: TestClient, tmp_path: Path) -> None:
     """
-    列の予測, ファイルの組, 画像か表の生成のどれでもない受け持ちの問題の
+    列の予測, ファイルの組, 画像か表の生成のどれでもない役割の問題の
     設定は, 始めるのと
     反映で理由を返すことを確かめる関数
 
@@ -455,7 +456,7 @@ def test_not_column_role(client: TestClient, tmp_path: Path) -> None:
     )
     ml_quest.save_problem(problem, path)
 
-    # 始めるのも, 確かめと反映も 422 で, 受け持ちと正解の種類を出す
+    # 始めるのも, 確認と反映も 422 で, 役割と正解の種類を出す
     response = client.post("/api/problems/start", json={"path": str(path)})
     assert response.status_code == 422
     detail = response.json()["detail"]
@@ -470,7 +471,7 @@ def test_not_column_role(client: TestClient, tmp_path: Path) -> None:
         "recipe": recipe, "version": current(path)
     }).status_code == 422
 
-    # 受け持ちが作るでも同じ
+    # 役割が作るでも同じ
     problem = ml_quest.answer(
         ml_quest.load_problem(path), f"{ml_quest.PART}.role", "generate"
     )
@@ -510,7 +511,7 @@ def test_list_problems(
     client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """
-    ML-Pathfinder の置き場の問題の設定を, 始められるかと理由を付けて
+    ML-Pathfinder の保存場所の問題の設定を, 始められるかと理由を付けて
     並べることを確かめる関数
 
     Parameters
@@ -520,13 +521,13 @@ def test_list_problems(
     tmp_path: Path
         一時ディレクトリ
     monkeypatch: pytest.MonkeyPatch
-        環境変数を変える道具
+        環境変数を変えるツール
 
     Returns
     ----------
     None
     """
-    # 置き場が無ければ空
+    # 保存場所が無ければ空
     home = tmp_path / "pathfinder"
     monkeypatch.setenv("ML_PATHFINDER_HOME", str(home))
     listed = client.get("/api/problems").json()
@@ -645,7 +646,7 @@ def test_export_project(client: TestClient, tmp_path: Path) -> None:
     ml_quest.save_problem(again, path)
     assert client.get(f"{url}/project").json()["stale"] is True
 
-    # 判定できないとき (印が無い, 別の問題の印, 読めない) は偽
+    # 判定できないとき (目印が無い, 別の問題の目印, 読めない) は偽
     store = SourceStore(tmp_path / "home")
     key = str(dataset.parent.resolve() / dataset.name)
     version = ml_quest.answer_version(again)
@@ -842,7 +843,7 @@ def test_export_project_swapped(
 , when: str, word: str
 ) -> None:
     """
-    確かめの後に書き出し先の途中が外を指すリンクに替わっても, 理由付きの
+    確認の後に書き出し先の途中が外を指すリンクに替わっても, 理由付きの
     422 で断り, 外にも書きかけにも何も残さないことを確かめる関数
 
     Parameters
@@ -852,19 +853,19 @@ def test_export_project_swapped(
     tmp_path: Path
         一時ディレクトリ
     swap_after_check: Callable[[Path, Path, str], None]
-        確かめの後に途中の場所をリンクに替える差し替え
+        確認の後に途中の場所をリンクに替える差し替え
     when: str
-        替える時 (check は確かめの後, walk は途中を一段ずつ開く間)
+        替える時 (check は確認の後, walk は途中を一段ずつ開く間)
     word: str
         断りの文に入る言葉
     made: bool
-        途中のディレクトリが確かめのときにあったか
+        途中のディレクトリが確認のときにあったか
 
     Returns
     ----------
     None
     """
-    # プロジェクトの中の data/dataset に向け, 確かめの後に data を替える
+    # プロジェクトの中の data/dataset に向け, 確認の後に data を替える
     path = write_problem(tmp_path)
     source = client.post(
         "/api/problems/start", json={"path": str(path)}
@@ -1005,7 +1006,7 @@ def test_answer_version_follows_choices(
 ) -> None:
     """
     選ぶ問いの答え (分かる列に移す) で答えが変わる反映の後に, 書き出し先
-    の答えの版を残し直すことを確かめる関数
+    の答えのバージョンを残し直すことを確かめる関数
 
     Parameters
     ----------
@@ -1018,7 +1019,7 @@ def test_answer_version_follows_choices(
     ----------
     None
     """
-    # 落とすと選んで反映, 書き出して版を残す
+    # 落とすと選んで反映し, 書き出してバージョンを残す
     path = write_problem(tmp_path)
     project = tmp_path / "proj"
     project.mkdir()
@@ -1047,7 +1048,7 @@ def test_answer_version_follows_choices(
         "problem": str(file), "answer_version": first,
     }
 
-    # 分かる列に移すと答えが変わり, 残した版も替わる
+    # 分かる列に移すと答えが変わり, 残したバージョンも替わる
     assert client.post(f"{url}/problem/write", json={
         "recipe": recipe, "choices": {"customers": "known"},
         "version": current(path),
@@ -1062,16 +1063,16 @@ def test_answer_records(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """
-    答えの版の記録が, 別の問題の記録を消さず, 版が求められなければ消し,
-    読めないファイルでは他の記録を消さずに書き出しを止めないことを確かめる
-    関数
+    答えのバージョンの記録が, 別の問題の記録を消さず, バージョンが
+    求められなければ消し, 読めないファイルでは他の記録を消さずに書き出しを
+    止めないことを確かめる関数
 
     Parameters
     ----------
     tmp_path: Path
         一時ディレクトリ
     monkeypatch: pytest.MonkeyPatch
-        版の計算と保存の差し替え
+        バージョンの計算と保存の差し替え
 
     Returns
     ----------
@@ -1093,7 +1094,7 @@ def test_answer_records(
         "problem": str(other), "answer_version": "a" * 64,
     }
 
-    # 版が求められない問題は, 残っていた記録を消す
+    # バージョンが求められない問題は, 残っていた記録を消す
     def broken(_: dict[str, Any]) -> str:
         raise ValueError("バージョン 3")
 

@@ -12,7 +12,7 @@ from fastapi import HTTPException
 from ml_fathom.jsonable import to_json
 from ml_fathom.places import Parent
 
-# 並べるの問題の設定から始めた反応の表の種類 (表として読み, 画面は反応の表
+# ランキングの問題の設定から始めた反応の表の種類 (表として読み, 画面は反応の表
 # の分析を出す)
 REACTIONS_KIND = "reactions"
 
@@ -23,20 +23,20 @@ ROLES = ("user", "item", "time", "reaction", "shown", "presentation")
 
 def is_rank(problem: dict[str, Any]) -> bool:
     """
-    受け持ちが並べるで学習する (作り方が既製のモデルをそのままでない) かを
+    役割が並べるで学習する (作り方が既製のモデルをそのままでない) かを
     返す関数
 
     Parameters
     ----------
     problem: dict[str, Any]
-        問題の設定 (版 2)
+        問題の設定 (バージョン 2)
 
     Returns
     ----------
     rank: bool
-        並べるの骨組みを書き出す受け持ちか (ML-Quest の骨組みと同じ決まり)
+        ランキングの骨組みを書き出す役割か (ML-Quest の骨組みと同じ決まり)
     """
-    # 受け持ちと作り方の答え (要らない問いの古い答えは除外)
+    # 役割と作り方の答え (要らない問いの古い答えは除外)
     part = ml_quest.PART
     rank = bool(
         ml_quest.active_value(problem, f"{part}.role") == "rank"
@@ -53,7 +53,7 @@ def rank_answers(problem: dict[str, Any]) -> dict[str, Any]:
     Parameters
     ----------
     problem: dict[str, Any]
-        問題の設定 (並べるで学習する受け持ち)
+        問題の設定 (並べるで学習する役割)
 
     Returns
     ----------
@@ -77,7 +77,7 @@ def data_place(problem: dict[str, Any]) -> Optional[dict[str, Any]]:
     問題の設定から, 入れた表 (反応の表, 群分けの表) の場所と読み方を返す
     関数
 
-    写しが消えていれば元の場所 (data.origin) を使う (ML-Quest が骨組みに
+    コピーが消えていれば元の場所 (data.origin) を使う (ML-Quest が骨組みに
     写すデータと同じ選び方)
 
     Parameters
@@ -91,7 +91,7 @@ def data_place(problem: dict[str, Any]) -> Optional[dict[str, Any]]:
         path, loader (None なら候補の先頭), options (データを入れて
         いなければ None)
     """
-    # 写しか, 在る元の場所
+    # コピーか, 在る元の場所
     location = ml_quest.active_value(problem, "data.source")
     origin = ml_quest.get_value(problem, "data.origin")
     if not isinstance(location, str) or not location:
@@ -132,7 +132,7 @@ def read_reactions(
     Raises
     ----------
     HTTPException
-        列の答えの誤り, 列が無い, 時刻を読めない, 表示だけのフラグを読めない
+        列の答えのエラー, 列が無い, 時刻を読めない, 表示だけのフラグを読めない
         か選んだ反応が残らない場合は 422
     """
     # 骨組みの学習のスクリプトと同じ決まりで, 除く行を数える (提示の列は
@@ -237,7 +237,7 @@ def copy_file(source: Path, parent: Parent) -> bool:
     ):
         return False
 
-    # 一時ファイルは元の権限にそろえ, 写し終えてから置き換える
+    # 一時ファイルは元の権限にそろえ, コピー終えてから置き換える
     temporary = f".{name}.{secrets.token_hex(8)}"
     flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW
     handle = os.open(temporary, flags, 0o600, dir_fd=parent.fd)

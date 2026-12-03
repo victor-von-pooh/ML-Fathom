@@ -150,7 +150,7 @@ function UsedColumns({ summary }: { summary: GroupSummary }) {
 }
 
 /**
- * 始めた問題の設定の名前と場所と, まとめるの答え. 欄を答えと違う選び方にすると,
+ * 始めた問題の設定の名前と場所と, クラスタリングの答え. 欄を答えと違う選び方にすると,
  * 骨組みは問題の設定の答えで群を作ることを知らせ, 反映する所 (children) を出す
  */
 function ProblemAnswersCard({
@@ -212,7 +212,7 @@ function ProblemAnswersCard({
 
 /**
  * 欄の選び方を問題の設定に試しに反映して変わる点を出し (保存はしない),
- * 「問題の設定に反映する」で確かめたときの中身の印とともに保存する.
+ * 「問題の設定に反映する」で確かめたときの中身の目印とともに保存する.
  * 反映した後は問題の設定を読み直す (前処理のタブのレシピの反映と同じ流れ)
  */
 function GroupWriteBack({
@@ -222,7 +222,7 @@ function GroupWriteBack({
   onWritten,
 }: {
   sourceId: string
-  /** 欄の選び方 (欄に誤りがあれば null) */
+  /** 欄の選び方 (欄にエラーがあれば null) */
   choice: GroupChoice | null
   differs: boolean
   onWritten: (result: GroupWritten) => void
@@ -245,13 +245,13 @@ function GroupWriteBack({
       api.writeGroupProblem(sourceId, sent, version),
     onSuccess: (result) => {
       onWritten(result)
-      // 答えで後ろの段階が要らないかも替わるので, 殻に進みを読み直してもらう
+      // 答えで後ろの段階が要らないかも替わるので, ML-Studio に進みを読み直してもらう
       onProgressChange()
       // 答えを読み直す (欄と同じになるので知らせと反映が消える)
       void queryClient.invalidateQueries({ queryKey: ['group_problem', sourceId] })
       void queryClient.invalidateQueries({ queryKey: ['group-check', sourceId] })
     },
-    // 他で変わった (409) ら確かめ直す (古い印のまま押し続けないように)
+    // 他で変わった (409) ら確かめ直す (古い目印のまま押し続けないように)
     onError: (error) => {
       if (error instanceof ApiError && error.status === 409) {
         void queryClient.invalidateQueries({ queryKey: ['group-check', sourceId] })
@@ -259,7 +259,7 @@ function GroupWriteBack({
     },
   })
   const data = check.data
-  // 確かめが最新の欄に追いついていない間は反映さない
+  // 確認が最新の欄に追いついていない間は反映さない
   const settling = check.isFetching || JSON.stringify(pending) !== latest
   const blocked =
     !data || !choice || settling || check.isError || data.changes.length === 0 || write.isPending
@@ -429,7 +429,7 @@ function ProjectExportCard({
 }
 
 /**
- * 群を作る列で, 群分けの表を分析用の書き出しとしてデータセット (版 2) に書き出す (学習には使わず,
+ * 群を作る列で, 群分けの表を分析用の書き出しとしてデータセット (バージョン 2) に書き出す (学習には使わず,
  * 学習のプロジェクトへは「プロジェクトへ書き出す」で表のファイルを写す)
  */
 function ExportCard({
@@ -622,7 +622,7 @@ function ExportCard({
 /**
  * 群分け (まとめる): 群を作る列と群の数を選び, 学習に通さずに作った群の要約
  * (ML-EDA の describe_groups) を見て, 群分けの表を分析用に書き出す. 問題の設定から始めたデータは,
- * 開くたびに問題の設定を読み直し, まとめるの答えで欄を埋める
+ * 開くたびに問題の設定を読み直し, クラスタリングの答えで欄を埋める
  */
 export function GroupsTab({ source, profile }: { source: Source; profile: Profile }) {
   const api = useApi()

@@ -18,14 +18,14 @@ from ml_fathom.store import SourceStore
 # テストで使うトークン
 TOKEN = "test-token"
 
-# 受け持ちの場所
+# 役割の場所
 PART = ml_quest.PART
 
 
 @pytest.fixture
 def client(tmp_path: Path) -> TestClient:
     """
-    一時ディレクトリを置き場にしたアプリのクライアントを作る関数
+    一時ディレクトリを保存場所にしたアプリのクライアントを作る関数
 
     Parameters
     ----------
@@ -47,7 +47,7 @@ def client(tmp_path: Path) -> TestClient:
 
 def generate_problem(kind: str) -> dict[str, Any]:
     """
-    見本の課題から, 作るの受け持ちの問題の設定を作る関数
+    見本の課題から, 生成の役割の問題の設定を作る関数
 
     Parameters
     ----------
@@ -60,7 +60,7 @@ def generate_problem(kind: str) -> dict[str, Any]:
         作るで正解の種類と出力の形が kind, 指標が loss の問題の設定 (データ
         は入れていない)
     """
-    # 1 から 4 と 9, 10 は見本のまま, 受け持ちは作り直し
+    # 1 から 4 と 9, 10 は見本のまま, 役割は作り直し
     problem = example_problem(FORECAST_SAMPLE)
     problem["ml"]["parts"] = [{}]
     for key in ("decision", "basis", "current"):
@@ -138,7 +138,7 @@ def saved_problem(
     tmp_path: Path, kind: str, source: Path, place: Optional[Path] = None
 ) -> tuple[Path, Path]:
     """
-    データを入れた作るの問題の設定から ML-Quest でプロジェクトを作り,
+    データを入れた生成の問題の設定から ML-Quest でプロジェクトを作り,
     記録とともに保存する関数
 
     Parameters
@@ -210,7 +210,7 @@ def test_generate_table(client: TestClient, tmp_path: Path) -> None:
     None
     """
     # 始められるものとして並び, 目的の列の無い task: none のレシピで始まる
-    # (進みを読むため, ML-Pathfinder の置き場に置く)
+    # (進みを読むため, ML-Pathfinder の保存場所に置く)
     problem_id = "0123456789ab"
     path, project = saved_problem(
         tmp_path, "table", write_table(tmp_path / "raw"),
@@ -227,7 +227,7 @@ def test_generate_table(client: TestClient, tmp_path: Path) -> None:
     recipe = client.get(f"{url}/recipe").json()
     assert recipe["task"] == "none" and recipe.get("target") is None
 
-    # ID の列を落とし欠損を埋めたレシピは, 選ぶ問いも誤りも無い
+    # ID の列を落とし欠損を埋めたレシピは, 選ぶ問いもエラーも無い
     recipe["steps"] = [
         {"op": "drop_columns", "columns": ["id"]},
         {"op": "impute", "columns": ["age"], "strategy": "median"},
@@ -237,7 +237,7 @@ def test_generate_table(client: TestClient, tmp_path: Path) -> None:
     result = checked.json()
     assert result["choices"] == [] and result["conflicts"] == []
 
-    # 目的の列を書いたレシピは誤りの食い違いで, 反映しない
+    # 目的の列を書いたレシピはエラーの食い違いで, 反映しない
     wrong = {**recipe, "target": "city", "task": "classification"}
     conflicts = client.post(
         f"{url}/problem/check", json={"recipe": wrong}
@@ -284,8 +284,8 @@ def test_generate_table(client: TestClient, tmp_path: Path) -> None:
     for frame in dataset.frames.values():
         assert not frame[list(dataset.features)].isna().any().any()
 
-    # 書き出し先に問題の場所と答えの版が残り, この段階のレシピの反映では
-    # 版は替わらない
+    # 書き出し先に問題の場所と答えのバージョンが残り, この段階のレシピの
+    # 反映ではバージョンは替わらない
     store = SourceStore(tmp_path / "home")
     file = path / "problem.yaml"
     first = ml_quest.answer_version(ml_quest.load_problem(file))
@@ -448,7 +448,7 @@ def test_generate_timeseries_table(
 
 def test_other_roles(client: TestClient, tmp_path: Path) -> None:
     """
-    方策など他の受け持ちは, 使えない受け持ちが分かる理由で断ることを
+    方策など他の役割は, 使えない役割が分かる理由で断ることを
     確かめる関数
 
     Parameters
@@ -462,7 +462,7 @@ def test_other_roles(client: TestClient, tmp_path: Path) -> None:
     ----------
     None
     """
-    # 効果を見積もるの方策
+    # 効果の見積もりの方策
     policy = ml_quest.answer(
         example_problem(FORECAST_SAMPLE), f"{PART}.role", "effect"
     )

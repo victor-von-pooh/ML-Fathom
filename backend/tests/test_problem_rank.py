@@ -20,7 +20,7 @@ from ml_fathom.store import SourceStore
 # テストで使うトークン
 TOKEN = "test-token"
 
-# 受け持ちの場所
+# 役割の場所
 PART = ml_quest.PART
 
 # 合成の反応の表の列
@@ -36,7 +36,7 @@ ROWS = 400
 @pytest.fixture
 def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> TestClient:
     """
-    一時ディレクトリを置き場 (ML-Pathfinder の置き場も) にしたアプリの
+    一時ディレクトリを保存場所 (ML-Pathfinder の保存場所も) にしたアプリの
     クライアントを作る関数
 
     Parameters
@@ -62,7 +62,7 @@ def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> TestClient:
 
 def rank_problem() -> dict[str, Any]:
     """
-    見本の課題から, 並べるで学習する受け持ちの問題の設定を作る関数
+    見本の課題から, 並べるで学習する役割の問題の設定を作る関数
 
     Parameters
     ----------
@@ -74,7 +74,7 @@ def rank_problem() -> dict[str, Any]:
         並べるで出力の形が順位, 指標が NDCG で, 反応の表の列と件数に答えた
         問題の設定 (データは入れていない)
     """
-    # 1 から 4 と 9, 10 は見本のまま, 受け持ちは作り直し
+    # 1 から 4 と 9, 10 は見本のまま, 役割は作り直し
     problem = example_problem(FORECAST_SAMPLE)
     problem["ml"]["parts"] = [{}]
     for key in ("decision", "basis", "current"):
@@ -130,7 +130,7 @@ def write_reactions(root: Path) -> Path:
 
 def problem_place(tmp_path: Path) -> Path:
     """
-    ML-Pathfinder の置き場の, 問題の設定のディレクトリを返す関数
+    ML-Pathfinder の保存場所の, 問題の設定のディレクトリを返す関数
 
     Parameters
     ----------
@@ -152,7 +152,7 @@ def saved_problem(
     write: Callable[[Path], Path] = write_reactions
 ) -> tuple[Path, Path]:
     """
-    反応の表を入れた並べるの問題の設定から ML-Quest でプロジェクトを作り,
+    反応の表を入れたランキングの問題の設定から ML-Quest でプロジェクトを作り,
     記録とともに保存する関数
 
     Parameters
@@ -160,7 +160,7 @@ def saved_problem(
     tmp_path: Path
         一時ディレクトリ
     problem: dict[str, Any]
-        並べるの問題の設定 (データは入れていない)
+        ランキングの問題の設定 (データは入れていない)
     write: Callable[[Path], Path] = write_reactions
         反応の表を書き出す関数 (書き出す場所を受け取り, ファイルを返す)
 
@@ -169,7 +169,7 @@ def saved_problem(
     paths: tuple[Path, Path]
         problem.yaml を持つディレクトリと, プロジェクトのディレクトリ
     """
-    # 写しを置き, 骨組みの書き出しと, その記録 (project.dataset は config
+    # コピーを置き, 骨組みの書き出しと, その記録 (project.dataset は config
     # の data.dataset)
     source = write(tmp_path / "raw")
     problem = ml_quest.attach_data(
@@ -253,7 +253,7 @@ def skeleton_config(project: Path) -> Any:
 
 def test_rank_start_and_export(client: TestClient, tmp_path: Path) -> None:
     """
-    並べるの問題の設定から反応の表を登録して要約を見せ, 骨組みが読む場所に
+    ランキングの問題の設定から反応の表を登録して要約を見せ, 骨組みが読む場所に
     ファイル 1 つのまま写すことを確かめる関数
 
     Parameters
@@ -300,7 +300,7 @@ def test_rank_start_and_export(client: TestClient, tmp_path: Path) -> None:
     assert summary["time"]["kind"] == "number"
     assert len(summary["notes"]) == 2
 
-    # 骨組みは入れたデータを data に写しているので, 置き換えの確かめが要る
+    # 骨組みは入れたデータを data に写しているので, 置き換えの確認が要る
     place = client.get(f"{url}/project").json()
     target = project / skeleton_config(project).data.dataset
     assert place["dataset"] == str(target) and place["state"] == "file"
@@ -324,7 +324,7 @@ def test_rank_start_and_export(client: TestClient, tmp_path: Path) -> None:
     assert len(frame) == summary["reactions"] and len(notes) == 2
     assert list(frame.columns) == ["user", "item", "time"]
 
-    # 書き出し先に問題の場所と答えの版が残る
+    # 書き出し先に問題の場所と答えのバージョンが残る
     store = SourceStore(tmp_path / "home")
     assert store.get_answer(
         str(target.parent.resolve() / target.name)
@@ -346,7 +346,7 @@ def test_rank_start_and_export(client: TestClient, tmp_path: Path) -> None:
 
 def test_rank_refusals(client: TestClient, tmp_path: Path) -> None:
     """
-    並べるの問題の設定はレシピの確かめと書き出しを断り, 書き出し先が
+    ランキングの問題の設定はレシピの確認と書き出しを断り, 書き出し先が
     ファイルでないか拡張子が違えば写さないことを確かめる関数
 
     Parameters
@@ -360,7 +360,7 @@ def test_rank_refusals(client: TestClient, tmp_path: Path) -> None:
     ----------
     None
     """
-    # レシピを持たないので, 確かめ, 反映, レシピの書き出しは 422
+    # レシピを持たないので, 確かめ, 反映し, レシピの書き出しは 422
     path, project = saved_problem(tmp_path, rank_problem())
     source = client.post(
         "/api/problems/start", json={"path": str(path)}
@@ -500,7 +500,7 @@ def test_rank_export_swapped(
 , when: str, word: str
 ) -> None:
     """
-    確かめの後に書き出し先の途中が外を指すリンクに替わっても, 理由付きの
+    確認の後に書き出し先の途中が外を指すリンクに替わっても, 理由付きの
     422 で断り, 外のファイルを置き換えないことを確かめる関数
 
     Parameters
@@ -510,9 +510,9 @@ def test_rank_export_swapped(
     tmp_path: Path
         一時ディレクトリ
     swap_after_check: Callable[[Path, Path, str], None]
-        確かめの後に途中の場所をリンクに替える差し替え
+        確認の後に途中の場所をリンクに替える差し替え
     when: str
-        替える時 (check は確かめの後, walk は途中を一段ずつ開く間)
+        替える時 (check は確認の後, walk は途中を一段ずつ開く間)
     word: str
         断りの文に入る言葉
 
@@ -520,7 +520,7 @@ def test_rank_export_swapped(
     ----------
     None
     """
-    # 外に同じ名前のファイルを置き, 確かめの後に書き出し先の親を替える
+    # 外に同じ名前のファイルを置き, 確認の後に書き出し先の親を替える
     path, project = saved_problem(tmp_path, rank_problem())
     source = client.post(
         "/api/problems/start", json={"path": str(path)}
@@ -543,7 +543,7 @@ def test_rank_export_swapped(
 
 def test_rank_not_startable(client: TestClient, tmp_path: Path) -> None:
     """
-    データを入れていない並べるの問題の設定は, 理由を付けて始めないことを
+    データを入れていないランキングの問題の設定は, 理由を付けて始めないことを
     確かめる関数
 
     Parameters
@@ -684,7 +684,7 @@ class RankConfig(dict):  # type: ignore[type-arg]
 
 def test_rank_shown(client: TestClient, tmp_path: Path) -> None:
     """
-    表示だけのフラグと提示の列を答えた並べるの問題の設定では, 骨組みと同じ
+    表示だけのフラグと提示の列を答えたランキングの問題の設定では, 骨組みと同じ
     決まりで除く行を数え, 表示だけの記録の要約を返すことを確かめる関数
 
     Parameters

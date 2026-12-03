@@ -46,7 +46,7 @@ function RoleSelect({
 }
 
 /**
- * 時間をまたぐ量の判断 (task: demand) の欄 (商品の id, 日付, 在庫の数の列, 先の期間の日数, 発注を
+ * 需要の予測と発注 (task: demand) の欄 (商品の id, 日付, 在庫の数の列, 先の期間の日数, 発注を
  * 決める日の間隔) と, 過去の売れた数と曜日の手順を足すボタン. 目的と分割のカードの 2 列の格子の中に
  * 置く (ML-EDA のレシピの product, date, stock, horizon, interval)
  */

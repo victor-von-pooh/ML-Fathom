@@ -157,7 +157,7 @@ test('まとめるでなければ, 今までどおり確認のカードと学習
 test('役割を読めなければ, 今までどおり確認のカードが理由を出す', async () => {
   vi.spyOn(api, 'groupProblem').mockRejectedValue(new ApiError(422, '問題を読めません'))
   const check = renderTab()
-  // 確かめも同じ理由で断る (カードが理由を出す)
+  // 確認も同じ理由で断る (カードが理由を出す)
   check.mockRejectedValue(new ApiError(422, '問題を読めません'))
   expect(await screen.findByRole('alert')).toBeTruthy()
   expect(screen.getByRole('alert').textContent).toContain('問題を読めません')

@@ -17,7 +17,7 @@ import { RecipeTab } from './RecipeTab'
 
 beforeEach(() => {
   window.localStorage.clear()
-  // 前の確かめで変えた編集中のレシピ (メモリにも覚える) を捨てる
+  // 前の確認で変えた編集中のレシピ (メモリにも覚える) を捨てる
   clearDraft('s1')
 })
 
@@ -25,7 +25,7 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-/** 商品ごとの日ごとの売れた数の記録の, 時間をまたぐ量の判断のレシピ */
+/** 商品ごとの日ごとの売れた数の記録の, 需要の予測と発注のレシピ */
 const RECIPE: Recipe = {
   format_version: 1,
   target: 'units',
@@ -199,7 +199,7 @@ const STEPS: StepInfo[] = ['lag', 'standardize', 'drop_columns', 'impute'].map((
   fits: op === 'standardize' || op === 'impute',
 }))
 
-/** 時間をまたぐ量の判断のレシピで前処理のタブを描く */
+/** 需要の予測と発注のレシピで前処理のタブを描く */
 function renderTab(recipe: Recipe = RECIPE) {
   vi.spyOn(api, 'recipe').mockResolvedValue(recipe)
   vi.spyOn(api, 'preview').mockResolvedValue(PREVIEW)
@@ -333,7 +333,7 @@ test('他のタスクに変えると, 日付, 在庫の数, 期間と商品の i
 test('分割が時刻の順でなければエラーを出し, 日付の列が無ければ要約を求めない', async () => {
   const { date: _date, ...rest } = RECIPE
   const demand = renderTab({ ...rest, split: { ...RECIPE.split, method: 'random' } })
-  // 欄の下の誤りは分割の欄から結び, 欄を正しくない値にする
+  // 欄の下のエラーは分割の欄から結び, 欄を正しくない値にする
   const split = await screen.findByLabelText('分割')
   expect(split).toHaveAttribute('aria-invalid', 'true')
   expect(split).toHaveAccessibleDescription(new RegExp('需要の予測と発注の分割は時刻の順だけ'))

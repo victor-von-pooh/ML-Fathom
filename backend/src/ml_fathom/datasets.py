@@ -8,7 +8,8 @@ from ml_eda import DATASET_FORMAT_VERSION, ITEMS_FORMAT_VERSIONS
 
 from ml_fathom.jsonable import to_json
 
-# 一覧に出す項目の欄 (steps は版 3 でかけた中身の手順. 版 2 は無し)
+# 一覧に出す項目の欄 (steps はバージョン 3 でかけた中身の手順. バージョン 2 は
+# 無し)
 ENTRY_FIELDS = (
     "kind", "role", "units", "convention", "shape", "formats", "steps"
 )
@@ -45,7 +46,7 @@ def points_outside(base: Path, path: Path) -> bool:
 
 def table_summary(path: Path) -> dict[str, Any]:
     """
-    版 1 (1 件 = 1 行の表) のデータセットを一覧の 1 件にする関数
+    バージョン 1 (1 件 = 1 行の表) のデータセットを一覧の 1 件にする関数
 
     Parameters
     ----------
@@ -57,7 +58,7 @@ def table_summary(path: Path) -> dict[str, Any]:
     summary: dict[str, Any]
         種類, タスク, 目的の列, 分割ごとの行数, 学習に使う列の数, モデルに
         要るもの (model_inputs の結果), 異常の検知の説明 (anomaly), 効果を
-        見積もるの説明 (uplift), 値段を変える判断の説明 (price), 需要の
+        効果の見積もりの説明 (uplift), 価格の最適化の説明 (price), 需要の
         予測の説明 (demand)
     """
     # load_dataset で読めることを確かめる
@@ -77,7 +78,7 @@ def table_summary(path: Path) -> dict[str, Any]:
         # 効果を見積もる (task: uplift) の処置の列, 結果の種類と分割ごとの
         # 群の行の数と結果の平均 (他のタスクは None)
         "uplift": info.get("uplift"),
-        # 値段を変える判断 (task: price) の値段, 原価, 商品の id の列と分割
+        # 価格の最適化 (task: price) の値段, 原価, 商品の id の列と分割
         # ごとの値段の範囲と売れた数の平均 (他のタスクは None)
         "price": info.get("price"),
         # 需要の予測 (task: demand) の商品の id, 日付, 在庫の数の列, 期間と
@@ -93,17 +94,17 @@ def items_model(
     path: Path, role: Any, parent: Optional[int] = None
 ) -> dict[str, Any]:
     """
-    版 2 と版 3 のデータセットのモデルに要るものを求める関数
+    バージョン 2 とバージョン 3 のデータセットのモデルに要るものを求める関数
 
     群分けの表は学習に使わず ML-EDA が受け付けないので, 呼ばずに理由を
-    返す. ML-EDA が求められない組も, 誤りにせず理由を返す
+    返す. ML-EDA が求められない組も, エラーにせず理由を返す
 
     Parameters
     ----------
     path: Path
         データセットのディレクトリ
     role: Any
-        説明の受け持ち (role)
+        説明の役割 (role)
     parent: Optional[int] = None
         開いた書き出し先の親の記述子 (渡すと ML-EDA が親に対してリンクを
         たどらずに読み, path の途中は使わない)
@@ -140,8 +141,8 @@ def items_model(
 
 def items_summary(path: Path) -> dict[str, Any]:
     """
-    版 2 と版 3 (入力と正解がファイルの組) のデータセットを一覧の 1 件に
-    する関数
+    バージョン 2 とバージョン 3 (入力と正解がファイルの組) のデータセットを
+    一覧の 1 件にする関数
 
     Parameters
     ----------
@@ -151,7 +152,7 @@ def items_summary(path: Path) -> dict[str, Any]:
     Returns
     ----------
     summary: dict[str, Any]
-        受け持ち, 正解 (種類, 項目, 出どころ), 項目ごとの種類と単位と
+        役割, 正解 (種類, 項目, 出どころ), 項目ごとの種類と単位と
         座標の決まりと中身の手順, 分割ごとの件数, 全ての件数, 正規化, 注意,
         モデルに要るもの (model) と求められない理由 (model_error)
     """
@@ -192,11 +193,11 @@ def items_summary(path: Path) -> dict[str, Any]:
 
 def dataset_summary(path: Path) -> Optional[dict[str, Any]]:
     """
-    書き出したデータセットを, 版で読み分けて一覧の 1 件にする関数
+    書き出したデータセットを, バージョンで読み分けて一覧の 1 件にする関数
 
-    ML-EDA の load_dataset はファイルの組の版で, load_items は版 1 で止まる
-    ので, format_version を見てから読む方を選ぶ. 読めないものも理由を付けて
-    返す
+    ML-EDA の load_dataset はファイルの組のバージョンで, load_items は
+    バージョン 1 で止まるので, format_version を見てから読む方を選ぶ.
+    読めないものも理由を付けて返す
 
     Parameters
     ----------
@@ -206,8 +207,8 @@ def dataset_summary(path: Path) -> Optional[dict[str, Any]]:
     Returns
     ----------
     summary: Optional[dict[str, Any]]
-        名前, 場所, 版, 作った時刻と, form (table, items, unreadable) ごと
-        の中身. dataset.yaml の無いディレクトリは None
+        名前, 場所, バージョン, 作った時刻と, form (table, items, unreadable)
+        ごとの中身. dataset.yaml の無いディレクトリは None
     """
     # dataset.yaml の無いもの (書き出し途中の一時ディレクトリなど) は除く
     summary: Optional[dict[str, Any]] = None
@@ -215,8 +216,8 @@ def dataset_summary(path: Path) -> Optional[dict[str, Any]]:
     if path.name.startswith(".") or not file.is_file():
         return summary
 
-    # 版を読んでから読み分ける (外を指すリンクの dataset.yaml は, ML-EDA
-    # の load_items と同じく読まない)
+    # バージョンを読んでから読み分ける (外を指すリンクの dataset.yaml は,
+    # ML-EDA の load_items と同じく読まない)
     summary = {
         "name": path.name, "path": str(path), "format_version": None,
         "created_at": None,
@@ -253,7 +254,7 @@ def dataset_summary(path: Path) -> Optional[dict[str, Any]]:
         created_at=None if created is None else str(created)
     )
 
-    # 版は整数だけ (1.0 や true は ML-EDA も読まない)
+    # バージョンは整数だけ (1.0 や true は ML-EDA も読まない)
     known = (DATASET_FORMAT_VERSION, *ITEMS_FORMAT_VERSIONS)
     if type(version) is not int or version not in known:
         summary.update(
@@ -269,7 +270,7 @@ def dataset_summary(path: Path) -> Optional[dict[str, Any]]:
             summary.update(items_summary(path))
         else:
             summary.update(table_summary(path))
-    except Exception as error:  # noqa: BLE001 (1 件の誤りで一覧を止めない)
+    except Exception as error:  # noqa: BLE001 (1 件のエラーで一覧を止めない)
         summary.update(
             form="unreadable", unknown_version=False,
             error=str(error) or type(error).__name__

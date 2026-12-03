@@ -104,7 +104,7 @@ const INITIAL: CommonFields = {
  */
 interface Linked {
   pairs: ProblemPairs
-  /** 書き出すときに送り返す中身の印 (反映するたびに変わる) */
+  /** 書き出すときに送り返す中身の目印 (反映するたびに変わる) */
   version: string
   /** 書き出し先の様子を読み直している間 (古い読みの古さの文を出さない) */
   fetching: boolean
@@ -147,14 +147,14 @@ function linkedSettings(
   }
 }
 
-/** 割合の欄を数にする (0 以上 1 未満. 誤りは null) */
+/** 割合の欄を数にする (0 以上 1 未満. エラーは null) */
 function ratio(text: string): number | null {
   const value = Number(text)
   return text.trim() !== '' && Number.isFinite(value) && value >= 0 && value < 1 ? value : null
 }
 
 /**
- * 共通の欄を書き出しの要求にする. 誤りがあれば理由の並び
+ * 共通の欄を書き出しの要求にする. エラーがあれば理由の並び
  */
 function commonBody(
   fields: CommonFields,
@@ -163,7 +163,7 @@ function commonBody(
   const errors: string[] = []
   // 問題の設定から始めた場合は名前の代わりにプロジェクトの書き出し先
   if (named && !fields.name.trim()) errors.push('データセットの名前を入れてください')
-  // 分けない場合は割合の欄を使わない (止めた欄の誤りで書き出せなくならないように)
+  // 分けない場合は割合の欄を使わない (止めた欄のエラーで書き出せなくならないように)
   const none = fields.method === 'none'
   const valid = none ? 0 : ratio(fields.valid)
   const test = none ? 0 : ratio(fields.test)
@@ -253,7 +253,7 @@ function LinksField({
   )
 }
 
-/** 書き出しの注意に外を指すリンクで除いた件があるか (ML-EDA の注意の印の種類で見分ける) */
+/** 書き出しの注意に外を指すリンクで除いた件があるか (ML-EDA の注意の目印の種類で見分ける) */
 function skippedLinks(notices: ExportNotice[]): boolean {
   return notices.some((notice) => notice.code === 'outside_links' && notice.count > 0)
 }
@@ -446,7 +446,7 @@ function savedFields(saved: Partial<PairDraft> | null): CommonFields {
   }
 }
 
-/** 欄の値から下書きを作る (名前, 上書きの印, 外を指すリンクの印は入れない) */
+/** 欄の値から下書きを作る (名前, 上書きの目印, 外を指すリンクの目印は入れない) */
 function pairDraft(
   inputs: string,
   targets: string,
@@ -473,7 +473,7 @@ function pairDraft(
 }
 
 /**
- * 手で始めた書き出しの欄を, 変えるたびにブラウザに残す (殻の要求 R10).
+ * 手で始めた書き出しの欄を, 変えるたびにブラウザに残す (ML-Studio の要求 R10).
  * 全ての欄が初めの値なら消す. 問題から始めた場合は残さない (開くたびに問題の値で埋めるため)
  */
 function usePairDraft(form: FormId, enabled: boolean, draft: PairDraft): string {
@@ -483,7 +483,7 @@ function usePairDraft(form: FormId, enabled: boolean, draft: PairDraft): string 
     const blank = JSON.stringify(pairDraft('', '', INITIAL, initialDrafts(form, undefined)))
     writePairDraft(form, text === blank ? null : (JSON.parse(text) as PairDraft))
   }, [form, enabled, text])
-  // 書き出しに送る欄の印 (書き出し終えたときに, 送った後で欄を変えたかを見るため)
+  // 書き出しに送る欄の目印 (書き出し終えたときに, 送った後で欄を変えたかを見るため)
   return text
 }
 
@@ -580,7 +580,7 @@ function ExportCard({
         format_version?: number
       }
     | undefined
-  // 中身の手順をかけた項目 (版 3)
+  // 中身の手順をかけた項目 (バージョン 3)
   const applied = Object.entries(info?.entries ?? {}).flatMap(([entry, spec]) => {
     const steps = (spec as { steps?: { op: string }[] | null }).steps
     return steps && steps.length > 0 ? [`${entry}: ${steps.map(stepText).join(' → ')}`] : []
@@ -840,7 +840,7 @@ function ImageMasksForm({ linked }: { linked?: Linked }) {
       return client.invalidateQueries({ queryKey: ['datasets'] })
     },
   })
-  // 欄を変えたら前の結果と誤りを消す (古い場所や使い方を出したままにしない)
+  // 欄を変えたら前の結果とエラーを消す (古い場所や使い方を出したままにしない)
   const { reset } = exporter
   const inputs = JSON.stringify([images, masks, classes, suffix, fields, steps])
   useEffect(() => reset(), [inputs, reset])
@@ -965,7 +965,7 @@ function CaptureCloudsForm({ linked }: { linked?: Linked }) {
       return client.invalidateQueries({ queryKey: ['datasets'] })
     },
   })
-  // 欄を変えたら前の結果と誤りを消す
+  // 欄を変えたら前の結果とエラーを消す
   const { reset } = exporter
   const inputs = JSON.stringify([captures, clouds, units, fields, steps])
   useEffect(() => reset(), [inputs, reset])
@@ -1062,7 +1062,7 @@ function ProblemPairsView({ path }: { path: string }) {
     onWritten: (result) => {
       setVersion(result.version)
       void client.invalidateQueries({ queryKey: ['problem-pairs', path] })
-      // 書き出した場所と答えは後ろの段階の前提の物なので, 殻に進みを読み直してもらう
+      // 書き出した場所と答えは後ろの段階の前提の物なので, ML-Studio に進みを読み直してもらう
       onProgressChange()
     },
   }
@@ -1102,7 +1102,7 @@ function DatasetsCrumb() {
   )
 }
 
-/** 入力と正解がファイルの組のデータセット (版 2. 中身の手順を足すと版 3) を書き出す画面 */
+/** 入力と正解がファイルの組のデータセット (バージョン 2. 中身の手順を足すとバージョン 3) を書き出す画面 */
 export function PairExportPage() {
   const [params, setParams] = useSearchParams()
   const form: FormId = params.get('form') === 'capture_clouds' ? 'capture_clouds' : 'image_masks'

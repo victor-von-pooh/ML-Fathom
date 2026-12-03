@@ -7,7 +7,7 @@ const TABLE = path.resolve(import.meta.dirname, '.work', 'people.csv')
 
 test.describe.configure({ mode: 'serial' })
 
-// 殻の共通の部品 (R12): 見出し, 対話の枠の閉じ方と focus, 知らない経路と開けないデータ
+// ML-Studio の共通の部品 (R12): 見出し, ダイアログの閉じ方と focus, 知らない経路と開けないデータ
 test('画面の頭の見出しは段階の名前で, ダイアログは Esc と外で閉じ, 知らない経路は一覧へ戻せる', async ({
   page,
 }) => {
@@ -95,7 +95,7 @@ test('単独の起動では, 前処理と書き出しのタブでもページ全
   await page.getByRole('button', { name: '列の型から手順を作る (下書き)' }).click()
   await expect(page.getByText('学習に使う列')).toBeVisible({ timeout: 20_000 })
 
-  // 肯定: 本文 (main) は自分の中で長くスクロールする. この確かめは
+  // 肯定: 本文 (main) は自分の中で長くスクロールする. この確認は
   // playwright.config の窓 (1600x900) の高さに頼る. 直しは main に効くので全てのタブに効く
   const main = page.locator('main#main')
   await expect
@@ -197,7 +197,7 @@ test('グループと時刻の組とグループの層化で分け, 使えない
     timeout: 20_000,
   })
 
-  // グループの層化: 目的変数が無ければ ML-EDA の誤りが出る
+  // グループの層化: 目的変数が無ければ ML-EDA のエラーが出る
   await split.selectOption('stratified_group')
   await expect(page.getByText(/目的変数が必要です/)).toBeVisible({ timeout: 20_000 })
 
@@ -206,16 +206,16 @@ test('グループと時刻の組とグループの層化で分け, 使えない
   await page.getByRole('combobox', { name: 'タスク' }).selectOption('classification')
   await expect(page.getByText(/分割: train \d+ 行, valid \d+ 行/)).toBeVisible({ timeout: 20_000 })
 
-  // 回帰にすると, 選択肢は選べなくなり, 残った指定には誤りを出す
+  // 回帰にすると, 選択肢は選べなくなり, 残った指定にはエラーを出す
   await page.getByRole('combobox', { name: '目的変数' }).selectOption('amount')
   await page.getByRole('combobox', { name: 'タスク' }).selectOption('regression')
-  // 欄の下の誤りは分割の欄から結ばれ, 欄は正しくない値になる
+  // 欄の下のエラーは分割の欄から結ばれ, 欄は正しくない値になる
   const splitError = page.locator('#split-error-group')
   await expect(splitError).toHaveText(/回帰と時系列の予測では使えません/)
   await expect(split).toHaveAttribute('aria-invalid', 'true')
   await expect(split).toHaveAccessibleDescription(/回帰と時系列の予測では使えません/)
   await expect(page.getByText(/stratified_group/).first()).toBeVisible({ timeout: 20_000 })
-  // 欄と誤りの文は左のカードの中に収まる (長い選択肢でもはみ出さない)
+  // 欄とエラーメッセージは左のカードの中に収まる (長い選択肢でもはみ出さない)
   const card = page.getByRole('region', { name: '目的と分割' })
   const cardBox = (await card.boundingBox())!
   for (const target of [split, page.getByRole('combobox', { name: 'グループの列', exact: true })]) {
@@ -227,7 +227,7 @@ test('グループと時刻の組とグループの層化で分け, 使えない
   await split.selectOption('group')
   await expect(split.locator('option[value="stratified_group"]')).toBeDisabled()
 
-  // タスクを決めないと選べるが, 目的の値がほぼ全て違えば ML-EDA の誤りが出る
+  // タスクを決めないと選べるが, 目的の値がほぼ全て違えば ML-EDA のエラーが出る
   await page.getByRole('combobox', { name: 'タスク' }).selectOption('none')
   await expect(split.locator('option[value="stratified_group"]')).toBeEnabled()
   await split.selectOption('stratified_group')
@@ -276,7 +276,7 @@ test('正解の無い行を unlabeled の分割に残し, 保存して読み直�
   await expect(page.getByText(/保存していない変更があります/)).toHaveCount(0)
 
   // 前処理のタブの外で目的の列を外して戻しても, 残すには戻らない
-  // (外したときに編集中のレシピから消し, 保存するまで編集中の印が出る)
+  // (外したときに編集中のレシピから消し, 保存するまで編集中の目印が出る)
   const target = page.getByRole('combobox', { name: '目的変数' })
   await page.getByRole('tab', { name: '概要と気付き' }).click()
   await target.selectOption('')
@@ -347,7 +347,7 @@ test('問題から始め, 分からない列を使うと選んで反映する', 
 test('保存した問題を一覧から開き, 学習のプロジェクトへ書き出して一覧で確かめる', async ({
   page,
 }) => {
-  // 置き換えの確かめは既定で受ける (やり直しで前の書き出しが残っていても進めるように)
+  // 置き換えの確認は既定で受ける (やり直しで前の書き出しが残っていても進めるように)
   page.on('dialog', (dialog) => void dialog.accept())
   const exported = () =>
     page.waitForResponse(
@@ -355,7 +355,7 @@ test('保存した問題を一覧から開き, 学習のプロジェクトへ書
         response.url().endsWith('/export_project') && response.request().method() === 'POST',
     )
 
-  // ML-Pathfinder の置き場の問題の設定を一覧から選んで始める
+  // ML-Pathfinder の保存場所の問題の設定を一覧から選んで始める
   await page.goto('/')
   await page.getByRole('button', { name: '問題から始める' }).click()
   const stored = page.getByRole('list', { name: '保存した問題' })
@@ -662,7 +662,7 @@ test('画像と領域の組をバージョン 2 で書き出し, 注意と使い
     status.getByText('出す値: 3 (背景を含む領域のクラスの数: background, circle, square)'),
   ).toBeVisible()
 
-  // 一覧に版 2 として並ぶ
+  // 一覧にバージョン 2 として並ぶ
   await page.getByRole('link', { name: 'データセットの一覧へ' }).click()
   const card = page.locator('section', { has: page.getByText('shapes', { exact: true }) })
   await expect(card.getByText('バージョン 2 · ファイルの組')).toBeVisible()
@@ -709,14 +709,14 @@ test('大きさの混ざった画像を 1 件ごとの前処理でそろえて�
   await form.getByLabel('画像の手順 1 の height').fill('16')
   await button.click()
 
-  // 版 3 で書き出し, 領域には同じ大きさの resize_mask がかかる
+  // バージョン 3 で書き出し, 領域には同じ大きさの resize_mask がかかる
   await expect(page.getByText(/書き出しました/)).toBeVisible({ timeout: 20_000 })
   await expect(page.getByText('バージョン: 3')).toBeVisible()
   await expect(page.getByText('image: resize (width 20, height 16)')).toBeVisible()
   await expect(page.getByText('mask: resize_mask (width 20, height 16)')).toBeVisible()
   await expect(page.getByText(/transform_entry\(dataset, 項目の名前, 中身\)/)).toBeVisible()
 
-  // 一覧に版 3 として並び, 項目ごとの手順が出る
+  // 一覧にバージョン 3 として並び, 項目ごとの手順が出る
   await page.getByRole('link', { name: 'データセットの一覧へ' }).click()
   const card = page.locator('section', { has: page.getByText('resized', { exact: true }) })
   await expect(card.getByText('バージョン 3 · ファイルの組')).toBeVisible()
@@ -765,7 +765,7 @@ test('撮影と点群の組を 1 件ごとの前処理でそろえ, グループ
     page.getByText(/normalize_capture で同じ正規化をかけて read_capture で読み/),
   ).toBeVisible()
 
-  // 欄を変えると前の結果を消し, 同じ名前は置き換えの印が無ければ止まる
+  // 欄を変えると前の結果を消し, 同じ名前は置き換えの目印が無ければ止まる
   await form.getByLabel('同じ名前があれば上書きする').uncheck()
   await expect(page.getByText(/書き出しました/)).toHaveCount(0)
   await page.getByRole('button', { name: 'ファイルの組を書き出す' }).click()
@@ -988,7 +988,7 @@ test('行動を選んだ確率のある軌跡で, 確率の列の欠けと範囲
 })
 
 test('作るものが表の問題から始め, 反映して学習のプロジェクトへ書き出す', async ({ page }) => {
-  // 置き換えの確かめは既定で受ける (やり直しで前の書き出しが残っていても進めるように)
+  // 置き換えの確認は既定で受ける (やり直しで前の書き出しが残っていても進めるように)
   page.on('dialog', (dialog) => void dialog.accept())
 
   // 一覧から始めると, 目的の列の無いレシピで始まり, 始めたときの知らせが出る
@@ -1018,7 +1018,7 @@ test('作るものが表の問題から始め, 反映して学習のプロジェ
 })
 
 test('ランキングの問題から始め, 反応の表の偏りを見て学習のプロジェクトへ写す', async ({ page }) => {
-  // 骨組みが入れたデータを写しているので, 置き換えの確かめを受ける
+  // 骨組みが入れたデータを写しているので, 置き換えの確認を受ける
   page.on('dialog', (dialog) => void dialog.accept())
 
   // 一覧から始めると, レシピを持たない反応の表の分析の画面が開く
@@ -1104,7 +1104,7 @@ test('正解の無い表で群を作る列と群の数を選び, 群の要約を
 test('クラスタリングの問題から始め, 答えの列で群を作って学習のプロジェクトへ写す', async ({
   page,
 }) => {
-  // 骨組みが入れたデータを写しているので, 置き換えの確かめを受ける
+  // 骨組みが入れたデータを写しているので, 置き換えの確認を受ける
   page.on('dialog', (dialog) => void dialog.accept())
 
   // 一覧から始めると, 群分けのタブが開き, 問題の設定の答えで欄を埋める
@@ -1200,7 +1200,7 @@ test('値段を変えた売れ行きの記録で値段と原価と商品を選�
   await expect(page.getByRole('heading', { name: 'sales.csv', exact: true })).toBeVisible()
   await page.getByRole('combobox', { name: '目的変数' }).selectOption('units')
 
-  // タスクを値段を変える判断にし, 値段, 原価, 商品の id, 行の id の列を選ぶ
+  // タスクを価格の最適化にし, 値段, 原価, 商品の id, 行の id の列を選ぶ
   await page.getByRole('tab', { name: '前処理と書き出し' }).click()
   await page.getByLabel('タスク').selectOption('price', { timeout: 20_000 })
   await page.getByLabel('分割', { exact: true }).selectOption('stratified')
@@ -1252,7 +1252,7 @@ test('日ごとの販売数の記録で商品と日付と在庫の数を選び, 
   await expect(page.getByRole('heading', { name: 'daily.csv', exact: true })).toBeVisible()
   await page.getByRole('combobox', { name: '目的変数' }).selectOption('units')
 
-  // タスクを時間をまたぐ量の判断にし, 分割を時刻の順に, 商品の id, 日付, 在庫の数の列を選ぶ
+  // タスクを需要の予測と発注にし, 分割を時刻の順に, 商品の id, 日付, 在庫の数の列を選ぶ
   await page.getByRole('tab', { name: '前処理と書き出し' }).click()
   await page.getByLabel('タスク').selectOption('demand', { timeout: 20_000 })
   await page.getByLabel('分割', { exact: true }).selectOption('time')
@@ -1294,7 +1294,7 @@ test('日ごとの販売数の記録で商品と日付と在庫の数を選び, 
 })
 
 test('需要の予測と発注の問題から始め, 反映して学習のプロジェクトへ書き出す', async ({ page }) => {
-  // 置き換えの確かめは既定で受ける (やり直しで前の書き出しが残っていても進めるように)
+  // 置き換えの確認は既定で受ける (やり直しで前の書き出しが残っていても進めるように)
   page.on('dialog', (dialog) => void dialog.accept())
 
   // 一覧から始めると, 答えた列と先の期間の日数を入れたレシピで始まる

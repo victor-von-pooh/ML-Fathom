@@ -56,7 +56,7 @@ def item_response(
     ----------
     HTTPException
         中身を持たない種類か, 読めない場合と, 読み込んだディレクトリの
-        外を指すリンクの場合 (ML-EDA の load_item の誤り) は 422
+        外を指すリンクの場合 (ML-EDA の load_item のエラー) は 422
     """
     # 音声は先頭の決まった長さだけを読む (長い録音で大きな音を送らないため)
     response: Response
@@ -116,7 +116,7 @@ def audio_clip(data: ml_eda.Data, index: int) -> dict[str, Any]:
     ----------
     HTTPException
         読み込んだディレクトリの外を指すリンクの場合 (ML-EDA の load_item
-        の誤り) と, 読めない場合は 422
+        のエラー) と, 読めない場合は 422
     """
     # 先頭の秒だけを読む (外を指すリンクの理由はそのまま返す)
     try:

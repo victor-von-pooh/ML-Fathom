@@ -13,7 +13,7 @@ Element.prototype.scrollIntoView = () => {}
 
 beforeEach(() => {
   window.localStorage.clear()
-  // 前の確かめで変えた編集中のレシピ (メモリにも覚える) を捨てる
+  // 前の確認で変えた編集中のレシピ (メモリにも覚える) を捨てる
   clearDraft('s1')
 })
 
@@ -97,7 +97,7 @@ const PREVIEW: PreviewResult = {
   classes: [],
 }
 
-/** task=anomaly の分析を, 確かめが返すまで待たせて前処理のタブを描く */
+/** task=anomaly の分析を, 確認が返すまで待たせて前処理のタブを描く */
 function renderPage() {
   let resolveAnomaly: (profile: Profile) => void = () => {}
   vi.spyOn(api, 'listSources').mockResolvedValue([SOURCE])

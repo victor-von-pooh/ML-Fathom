@@ -32,7 +32,7 @@ RATE = 8000
 @pytest.fixture
 def client(tmp_path: Path) -> TestClient:
     """
-    一時ディレクトリを置き場にしたアプリのクライアントを作る関数
+    一時ディレクトリを保存場所にしたアプリのクライアントを作る関数
 
     Parameters
     ----------
@@ -241,7 +241,7 @@ def test_audio_items(client: TestClient, tmp_path: Path) -> None:
 
 def test_audio_recipe(client: TestClient, tmp_path: Path) -> None:
     """
-    音声の中身の手順の確認, 数件の前と後 (波形と再生用の WAVE), 版 1 の
+    音声の中身の手順の確認, 数件の前と後 (波形と再生用の WAVE), バージョン 1 の
     書き出しを確かめる関数
 
     Parameters
@@ -474,7 +474,7 @@ def test_audio_clip_stays_inside(tmp_path: Path, kind: str) -> None:
     ----------
     None
     """
-    # 置き場の外の音声と, 置き場の中の音声 (外を指すリンクか, 場所を
+    # 保存場所の外の音声と, 保存場所の中の音声 (外を指すリンクか, 場所を
     # 書き換える件)
     root = tmp_path / "sounds"
     secret = write_wave(tmp_path / "secret.wav", 0.2, 1)

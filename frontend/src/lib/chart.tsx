@@ -27,7 +27,7 @@ function mergeOption(
  * ECharts のグラフ. option を変えると描き直し, 大きさの変化に合わせる
  *
  * CSS の変数 (`cssVar`) から色を読む設定は, option を設定を返す関数で渡す. 関数は描く時
- * (明暗の html のクラスを替えた後) に呼ぶので, 切り替えた後は新しい色で描き直す
+ * (ダークモードの html のクラスを替えた後) に呼ぶので, 切り替えた後は新しい色で描き直す
  */
 export function Chart({
   option,

@@ -148,7 +148,7 @@ test('グループを作る列と行を見分ける列で, クラスタリング
   renderTab()
   const name = screen.getByLabelText('データセットの名前')
   expect(name).toHaveValue('customers_groups')
-  // 版 2 は分析用の書き出しで, 学習のプロジェクトへは表のファイルを渡すと案内する
+  // バージョン 2 は分析用の書き出しで, 学習のプロジェクトへは表のファイルを渡すと案内する
   expect(
     screen.getByText(/後でグループの要約を見直すために, 分析用として書き出します/),
   ).toHaveTextContent('学習には使えません. 学習のプロジェクトへ表を渡すには')
@@ -247,7 +247,7 @@ test('書き出した後にグループを作る列かグループの数を変�
   expect(screen.queryByText(/書き出しました/)).not.toBeInTheDocument()
 })
 
-/** まとめるの問題の設定から始めたデータ */
+/** クラスタリングの問題の設定から始めたデータ */
 const LINKED = { ...SOURCE, problem: '/problems/group/problem.yaml' } as Source
 
 /** 群分けのタブが読む, 問題の設定の答えと書き出し先 */
@@ -374,7 +374,7 @@ test('前に置いた表は確かめてから置き換え, 写した場所と雛
   })
   renderLinked()
   const button = await screen.findByRole('button', { name: '学習のプロジェクトへ書き出す' })
-  // 学習のプロジェクトへ渡すのはこちらで, 版 2 の書き出しは分析用の書き出しと案内する
+  // 学習のプロジェクトへ渡すのはこちらで, バージョン 2 の書き出しは分析用の書き出しと案内する
   expect(screen.getByText(/学習のプロジェクトへ渡すのはこの書き出しです/)).toBeInTheDocument()
 
   // 置き換えを断れば送らない
@@ -532,7 +532,7 @@ test('答えと違う選び方は, 変わる点を確かめてから反映し, �
   expect(changes).toHaveTextContent('グループの数を 5 に反映した')
   expect(changes).toHaveTextContent('雛形を書き出し直してください')
 
-  // 確かめたときの印とともに反映し, 読み直すと答えが欄と同じになる
+  // 確かめたときの目印とともに反映し, 読み直すと答えが欄と同じになる
   const button = screen.getByRole('button', { name: '問題の設定に反映する' })
   await waitFor(() => expect(button).toBeEnabled())
   fireEvent.click(button)
