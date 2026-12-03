@@ -2,7 +2,8 @@
 /// <reference lib="dom.iterable" />
 // README の画面の例を撮る (CI には入れない).
 // 先に別の端末で `pnpm build && bash e2e/serve.sh` を起動し,
-// `node e2e/shots.mts` で docs/images/ に 1600x900 の PNG を書く.
+// `node e2e/shots.mts` で docs/images/ に 1600x900 の PNG を書く. 操作ガイドの図の一部
+// (docs/images/guide/ の add.jpg と datasets.jpg) は 1600x1000 の JPEG で書く.
 // 手元の場所は写さないように, 作業用の置き場を ~/data と ~/.ml-fathom に置き換える
 import path from 'node:path'
 
@@ -21,7 +22,7 @@ const context = await browser.newContext({
 const page = await context.newPage()
 
 /** 画面の文と欄の中の作業用の置き場を, 利用者の置き場らしい名前にして撮る */
-async function shot(target: Page, name: string) {
+async function shot(target: Page, name: string, file = `${name}.png`) {
   await target.waitForTimeout(1500)
   await target.evaluate(
     ([root]) => {
@@ -39,7 +40,10 @@ async function shot(target: Page, name: string) {
     },
     [work],
   )
-  await target.screenshot({ path: path.join(out, `${name}.png`) })
+  await target.screenshot({
+    path: path.join(out, file),
+    ...(file.endsWith('.jpg') ? { type: 'jpeg' as const, quality: 90 } : {}),
+  })
   console.log(name)
 }
 
@@ -116,5 +120,32 @@ await stored.getByRole('button', { name: /領域の問題/ }).click()
 await page.getByRole('button', { name: 'この問題から始める' }).click()
 await page.getByLabel('作った処理の名前').waitFor()
 await shot(page, 'pairs')
+
+// 操作ガイドの図 (1600x1000 の JPEG): データを登録, 書き出したデータセットの一覧
+await page.setViewportSize({ width: 1600, height: 1000 })
+await page.goto(`${base}/`)
+await page.getByRole('button', { name: 'データを登録' }).first().click()
+await page.getByLabel('フォルダのパス').fill(path.join(work, 'home', 'samples'))
+await page.getByRole('button', { name: '移動' }).click()
+await page
+  .getByRole('list', { name: 'フォルダの中身' })
+  .getByRole('button', { name: /customers\.csv/ })
+  .click()
+await page.getByLabel('読み込み', { exact: true }).waitFor()
+await shot(page, 'add', 'guide/add.jpg')
+await page.goto(`${base}/sources/${customers}`)
+await page.getByRole('combobox', { name: '目的変数' }).selectOption('churn')
+await page.getByRole('tab', { name: '前処理と書き出し' }).click()
+await page.getByRole('button', { name: '列の型から手順を作る (下書き)' }).click()
+await page.getByText('学習に使う列').first().waitFor({ timeout: 20_000 })
+await page.getByLabel('データセットの名前').fill('churn')
+await page.getByRole('button', { name: '学習用に書き出す' }).click()
+await page
+  .getByText(/書き出しました/)
+  .first()
+  .waitFor()
+await page.getByRole('link', { name: 'データセット' }).click()
+await page.getByText('churn', { exact: true }).first().waitFor()
+await shot(page, 'datasets', 'guide/datasets.jpg')
 
 await browser.close()
