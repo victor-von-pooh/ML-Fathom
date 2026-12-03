@@ -1159,9 +1159,9 @@ test('クラスタリングの問題から始め, 答えの列で群を作って
     { timeout: 20_000 },
   )
 
-  // 前処理のタブは, レシピの確かめの誤りでなく案内を出し, 群分けのタブへ導く
+  // 前処理のタブは, レシピの確認のエラーでなく案内を出し, 群分けのタブへ導く
   await page.getByRole('tab', { name: '前処理と書き出し' }).click()
-  await expect(page.getByText(/クラスタリングの問題から始めたデータは/)).toBeVisible({
+  await expect(page.getByText(/クラスタリングの問題から始めたデータには/)).toBeVisible({
     timeout: 20_000,
   })
   await expect(page.getByText(/レシピがありません \(表をファイル/)).toHaveCount(0)
