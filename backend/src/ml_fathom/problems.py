@@ -110,7 +110,7 @@ PAIR_FORMS = {
 
 
 class ProblemStart(BaseModel):
-    path: str = Field(description="problem.yaml か, それを持つディレクトリ")
+    path: str = Field(description="problem.yaml か, それが入ったディレクトリ")
 
 
 class ProblemCheck(BaseModel):
@@ -163,7 +163,7 @@ class GroupWrite(BaseModel):
     model_config = ConfigDict(extra="forbid")
     group: GroupChoice
     version: str = Field(
-        description="確認したときの問題のファイルの中身の印"
+        description="確認したときの問題のファイルの中身のハッシュ値"
     )
 
 
@@ -171,9 +171,9 @@ class PairsExport(BaseModel):
     # 知らない欄は断る (古い画面の item_steps を黙って捨てないため)
     model_config = ConfigDict(extra="forbid")
 
-    path: str = Field(description="problem.yaml か, それを持つディレクトリ")
+    path: str = Field(description="problem.yaml か, それが入ったディレクトリ")
     version: str = Field(
-        description="確認したときの問題のファイルの中身の印"
+        description="確認したときの問題のファイルの中身のハッシュ値"
     )
     export: dict[str, Any] = Field(
         description="ML-Quest の書き出しの設定 (function, inputs, targets, "
@@ -193,7 +193,7 @@ class ProblemWrite(BaseModel):
     recipe: dict[str, Any]
     choices: dict[str, Literal["known", "drop"]] = Field(default_factory=dict)
     version: str = Field(
-        description="確認したときの問題のファイルの中身の印"
+        description="確認したときの問題のファイルの中身のハッシュ値"
     )
 
 
@@ -264,9 +264,9 @@ def read_problem(path: Path) -> dict[str, Any]:
 
 def read_problem_bytes(path: Path) -> tuple[dict[str, Any], str]:
     """
-    問題の設定を一度だけ読み, 同じ中身から問題の設定と中身の印を作る関数
+    問題の設定を一度だけ読み, 同じ中身から問題の設定と中身のハッシュ値を作る関数
 
-    読んだ後に外で保存されても, 印と中身が別の版から来ないように
+    読んだ後に外で保存されても, 目印と中身が別の版から来ないように
 
     Parameters
     ----------
@@ -586,18 +586,18 @@ def require_recipe(problem: dict[str, Any]) -> None:
         if price_supported():
             return
         raise HTTPException(
-            422, "問題を渡せません: 値段を変える判断の問題です"
-            "が, 同梱の ML-Quest は値段を変える判断に対応していない版です. ML-Quest "
-            "を値段を変える判断に対応する版に更新してください"
+            422, "問題を渡せません: 価格の最適化の問題です"
+            "が, 同梱の ML-Quest は価格の最適化に対応していないバージョンです. ML-Quest "
+            "を価格の最適化に対応するバージョンに更新してください"
         )
     # 時間をまたぐ量の判断も, 受ける版の ML-Quest でだけ
     if is_demand(problem):
         if demand_supported():
             return
         raise HTTPException(
-            422, "問題を渡せません: 時間をまたぐ量の判断の問題"
-            "ですが, 同梱の ML-Quest は時間をまたぐ量の判断に対応していない版です. "
-            "ML-Quest を時間をまたぐ量の判断に対応する版に更新してください"
+            422, "問題を渡せません: 需要の予測と発注の問題"
+            "ですが, 同梱の ML-Quest は需要の予測と発注に対応していないバージョンです. "
+            "ML-Quest を需要の予測と発注に対応するバージョンに更新してください"
         )
     # 使えない受け持ちと正解の種類を, 画面の選択肢と同じ言葉で
     if is_column_part(problem) or is_generate(problem) or (
@@ -609,13 +609,13 @@ def require_recipe(problem: dict[str, Any]) -> None:
     kind = ml_quest.active_value(problem, f"{part}.target.kind")
     if is_rank(problem):
         raise HTTPException(
-            422, "ランキングの問題はレシピを持ちません (反応の表をファイル "
+            422, "ランキングの問題にはレシピがありません (反応の表をファイル "
             "1 つのまま雛形に渡し, 分割は雛形が時刻で行うため). 反応の表"
             "の分析の画面から, そのまま学習のプロジェクトへ書き出してください"
         )
     if is_group(problem):
         raise HTTPException(
-            422, "クラスタリングの問題はレシピを持ちません (表をファイル 1 つ"
+            422, "クラスタリングの問題にはレシピがありません (表をファイル 1 つ"
             "のまま雛形に渡し, 分割は雛形が行うため). グループ分けのタブから, "
             "そのまま学習のプロジェクトへ書き出してください"
         )
@@ -641,7 +641,7 @@ def require_recipe(problem: dict[str, Any]) -> None:
         "点群, 異常, 予測期間の需要のどれか. 「作る」の役割で, 正解の種類が"
         "画像か表. "
         "ランキングかクラスタリングで学習する. 今ある記録から効果を見積もる "
-        "(値段を変える判断を含む). "
+        "(価格の最適化を含む). "
         "データは「データを登録」から入れて分析できます"
     )
 
@@ -675,7 +675,7 @@ def require_items(problem: dict[str, Any]) -> None:
     ):
         raise HTTPException(
             422, "この問題は列の予測か, 画像か表の生成か, 異常の検知か, "
-            "効果の見積もりか, 値段を変える判断か, 時間をまたぐ量の判断か, "
+            "効果の見積もりか, 価格の最適化か, 需要の予測と発注か, "
             "ランキングか, クラスタリングです. "
             "データの画面の「問題から始める」で始めてください"
         )
@@ -717,7 +717,7 @@ def linked_versioned(
 ) -> tuple[dict[str, Any], Path, dict[str, Any], str]:
     """
     登録したデータと, 始めた問題の設定の場所, 中身と, 同じ中身から作った
-    中身の印を返す関数
+    中身のハッシュ値を返す関数
 
     Parameters
     ----------
@@ -729,7 +729,7 @@ def linked_versioned(
     Returns
     ----------
     linked: tuple[dict[str, Any], Path, dict[str, Any], str]
-        登録したデータ, problem.yaml の場所, 問題の設定, 中身の印
+        登録したデータ, problem.yaml の場所, 問題の設定, 中身のハッシュ値
 
     Raises
     ----------
@@ -758,7 +758,7 @@ def linked_versioned(
 
 def version_of(path: Path) -> str:
     """
-    問題の設定のファイルの中身の印 (sha256) を返す関数
+    問題の設定のファイルの中身のハッシュ値 (sha256) を返す関数
 
     更新の時刻は秒の単位なので, 同じ秒の変更も見分けられるように中身で
 
@@ -793,7 +793,7 @@ def unchanged(path: Path, version: str) -> None:
     path: Path
         problem.yaml
     version: str
-        確かめたときの中身の印
+        確かめたときの中身のハッシュ値
 
     Returns
     ----------
@@ -995,7 +995,7 @@ def check_anomaly_start(
         raise HTTPException(
             422, f"{data_path.name} は表ではありません (種類 {data.kind}). "
             "異常の検知の問題には, 問題の設定の段階の「手元のデータはどこにありますか」"
-            "で異常スコアに使う列を持つ表を入れてください"
+            "で異常スコアに使う列がある表を入れてください"
         )
     columns = [str(name) for name in data.frame.columns]
     for key, title in (("target", "異常の正解の列"), ("id", "行の id の列")):
@@ -1037,7 +1037,7 @@ def check_uplift_start(
         raise HTTPException(
             422, f"{data_path.name} は表ではありません (種類 {data.kind}). "
             "効果の見積もりの問題には, 問題の設定の段階の「手元のデータ"
-            "は」で処置の列と結果の列を持つ表を入れてください"
+            "は」で処置の列と結果の列がある表を入れてください"
         )
     columns = [str(name) for name in data.frame.columns]
     for key, title in (("target", "結果の列"), ("treatment", "処置の列"),
@@ -1080,8 +1080,8 @@ def check_price_start(
     if data.kind not in PRICE_KINDS:
         raise HTTPException(
             422, f"{data_path.name} は表ではありません (種類 {data.kind}). "
-            "値段を変える判断の問題には, 問題の設定の段階の「手元のデータ"
-            "は」で値段の列と販売数の列を持つ表を入れてください"
+            "価格の最適化の問題には, 問題の設定の段階の「手元のデータ"
+            "は」で値段の列と販売数の列がある表を入れてください"
         )
     columns = [str(name) for name in data.frame.columns]
     for key, title in (("target", "販売数の列"), ("price", "値段の列"),
@@ -1125,8 +1125,8 @@ def check_demand_start(
     if data.kind not in DEMAND_KINDS:
         raise HTTPException(
             422, f"{data_path.name} は表ではありません (種類 {data.kind}). "
-            "時間をまたぐ量の判断の問題には, 問題の設定の段階の「手元の"
-            "データは」で商品の id, 日付と日ごとの販売数の列を持つ表を入れ"
+            "需要の予測と発注の問題には, 問題の設定の段階の「手元の"
+            "データは」で商品の id, 日付と日ごとの販売数の列がある表を入れ"
             "てください"
         )
     columns = [str(name) for name in data.frame.columns]
@@ -1421,7 +1421,7 @@ def get_problem_pairs(request: Request, path: str) -> dict[str, Any]:
     Returns
     ----------
     result: dict[str, Any]
-        name, path, version (書き出すときに送り返す中身の印), form (画面の
+        name, path, version (書き出すときに送り返す中身のハッシュ値), form (画面の
         欄), export (書き出しの設定. 反映した設定があればそれ), notes,
         project (書き出し先とその様子と古さ. get_project と同じ形)
 
@@ -1505,7 +1505,7 @@ def export_problem_pairs(
     request: Request
         リクエスト
     body: PairsExport
-        問題の設定の場所, 確かめたときの中身の印, 書き出しの設定 (中身の
+        問題の設定の場所, 確かめたときの中身のハッシュ値, 書き出しの設定 (中身の
         手順も含む), 置き換えるか, 外を指すリンクの先も写すか
 
     Returns
@@ -1513,7 +1513,7 @@ def export_problem_pairs(
     result: dict[str, Any]
         書き出した場所, dataset.yaml の中身, 注意 (pair_result と同じ) と,
         changes (反映した点), conflicts (注意の食い違い), version (書き
-        戻した後の中身の印)
+        戻した後の中身のハッシュ値)
 
     Raises
     ----------
@@ -1616,7 +1616,7 @@ def check_problem(
     ----------
     result: dict[str, Any]
         name (問題の設定の名前), path, version (反映するときに送り返す
-        中身の印), changes, conflicts, choices
+        中身のハッシュ値), changes, conflicts, choices
     """
     # 保存はしない
     _, path, problem = linked_problem(request, source_id)
@@ -1646,7 +1646,7 @@ def write_problem(
         データの ID
     body: ProblemWrite
         レシピ, 選ぶ問いへの答え (列ごとに known か drop), 確かめたときの
-        問題の設定の中身の印
+        問題の設定の中身のハッシュ値
 
     Returns
     ----------
@@ -2659,7 +2659,7 @@ def stale_summary(thing: str) -> str:
     Returns
     ----------
     summary: str
-        変わった旨 (版は答え全体の印なので, どの問いかは分からない) と,
+        変わった旨 (版は答え全体のハッシュ値なので, どの問いかは分からない) と,
         上書きして書き出し直す案内
     """
     # 版は答え全体の sha256 なので, どの問いかは分からない
@@ -2686,20 +2686,20 @@ def answer_state(
     problem: dict[str, Any]
         問題の設定
     path: Path
-        problem.yaml の場所 (残した印の問題と比べる)
+        problem.yaml の場所 (残した目印の問題と比べる)
     record: Optional[dict[str, str]]
         問題の設定のプロジェクトの記録 (書き出し先を確かめた物)
 
     Returns
     ----------
     state: str
-        current (同じ), stale (違う), unknown (印が無い, 別の問題の印,
+        current (同じ), stale (違う), unknown (目印が無い, 別の問題の目印,
         版を求められない)
 
     Raises
     ----------
     OSError
-        印のファイルを読めない
+        目印のファイルを読めない
     """
     version = ml_quest.answer_version(problem)
     answer = get_store(request).get_answer(answer_key(record), repair=False)
@@ -2720,7 +2720,7 @@ def with_stale(
     """
     書き出し先の様子に, 書き出した後に答えが変わったか (stale) を足す関数
 
-    書き出し先が書き出した物 (dataset, file) でなければ偽. 判定できない
+    書き出し先が書き出したもの (dataset, file) でなければ偽. 判定できない
     ときも偽 (古いと言い切れないため)
 
     Parameters
@@ -3246,7 +3246,7 @@ def check_group_problem(
     ----------
     result: dict[str, Any]
         name (問題の設定の名前), path, version (反映するときに送り返す
-        中身の印), changes (反映すると変わる点の文)
+        中身のハッシュ値), changes (反映すると変わる点の文)
 
     Raises
     ----------
@@ -3281,13 +3281,13 @@ def write_group_problem(
     source_id: str
         データの ID
     body: GroupWrite
-        選び方と, 確かめたときの問題の設定の中身の印
+        選び方と, 確かめたときの問題の設定の中身のハッシュ値
 
     Returns
     ----------
     result: dict[str, Any]
         changes (変えた点の文), group (反映した後の答え. group_answers
-        の結果), path, version (反映した後の中身の印)
+        の結果), path, version (反映した後の中身のハッシュ値)
 
     Raises
     ----------

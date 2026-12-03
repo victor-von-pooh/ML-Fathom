@@ -203,7 +203,7 @@ const optionsOf = (label: string) =>
     (option) => option.value,
   )
 
-test('値段を変える判断では, 値段, 原価, 商品の id と行の id の列を選べ, 分割は層化だけ', async () => {
+test('価格の最適化では, 値段, 原価, 商品の id と行の id の列を選べ, 分割は層化だけ', async () => {
   renderTab()
   const price = (await screen.findByLabelText('値段の列')) as HTMLSelectElement
   expect(price.value).toBe('price')
@@ -252,7 +252,7 @@ test('学習用のデータに, 分割ごとの値段の範囲と販売数を出
   expect(table.textContent).toContain('20.25')
 })
 
-test('値段の列は値段の手順でだけ選べ, 他の手順に書いた値段の列は誤りを出す', async () => {
+test('値段の列は値段の手順でだけ選べ, 他の手順に書いた値段の列はエラーを出す', async () => {
   renderTab({
     ...RECIPE,
     steps: [
@@ -291,13 +291,13 @@ test('他のタスクに変えると, 値段, 原価, 商品の id と行の id 
   expect(yaml).not.toContain('record_id')
 })
 
-test('分割が層化でなければ誤りを出し, 値段の列が無ければ要約を求めない', async () => {
+test('分割が層化でなければエラーを出し, 値段の列が無ければ要約を求めない', async () => {
   const { price: _price, ...rest } = RECIPE
   const price = renderTab({ ...rest, split: { ...RECIPE.split, method: 'random' } })
   // 欄の下の誤りは分割の欄から結び, 欄を正しくない値にする
   const split = await screen.findByLabelText('分割')
   expect(split).toHaveAttribute('aria-invalid', 'true')
-  expect(split).toHaveAccessibleDescription(new RegExp('値段を変える判断の分割は層化だけ'))
+  expect(split).toHaveAccessibleDescription(new RegExp('価格の最適化の分割は層化だけ'))
   expect(screen.getByText(/値段の列を選ぶと/)).toBeTruthy()
   expect(price).not.toHaveBeenCalled()
 })

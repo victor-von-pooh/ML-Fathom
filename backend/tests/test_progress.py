@@ -867,7 +867,7 @@ def test_permission(client: TestClient, tmp_path: Path) -> None:
 
 def test_answer_of_other_problem(client: TestClient, tmp_path: Path) -> None:
     """
-    別の問題の印は新しさ不明の done になり, 壊れた印のファイルを読むだけで
+    別の問題の目印は新しさ不明の done になり, 壊れた目印のファイルを読むだけで
     は退避しないことを確かめる関数
 
     Parameters

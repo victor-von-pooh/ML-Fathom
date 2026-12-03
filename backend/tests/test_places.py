@@ -57,7 +57,7 @@ def test_pinned_parent_removes_made(tmp_path: Path) -> None:
     target = project / "data" / "a" / "b" / "dataset"
     with pytest.raises(RuntimeError):
         with pinned_parent(project, target):
-            raise RuntimeError("書き出しの誤り")
+            raise RuntimeError("書き出しのエラー")
     assert [item.name for item in project.iterdir()] == ["data"]
     assert list((project / "data").iterdir()) == []
 

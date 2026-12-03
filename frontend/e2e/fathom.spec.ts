@@ -8,7 +8,7 @@ const TABLE = path.resolve(import.meta.dirname, '.work', 'people.csv')
 test.describe.configure({ mode: 'serial' })
 
 // 殻の共通の部品 (R12): 見出し, 対話の枠の閉じ方と focus, 知らない経路と開けないデータ
-test('画面の頭の見出しは段階の名前で, 対話の枠は Esc と外で閉じ, 知らない経路は一覧へ戻せる', async ({
+test('画面の頭の見出しは段階の名前で, ダイアログは Esc と外で閉じ, 知らない経路は一覧へ戻せる', async ({
   page,
 }) => {
   await page.goto('/')
@@ -154,7 +154,7 @@ test('無作為の分割でもグループの列を選ぶと, 分割をまたぐ
   await expect(page.getByRole('combobox', { name: 'グループの列', exact: true })).toBeVisible()
 })
 
-test('グループと時刻の組とグループの層化で分け, 使えないタスクと目的の値では誤りを出す', async ({
+test('グループと時刻の組とグループの層化で分け, 使えないタスクと目的の値ではエラーを出す', async ({
   page,
 }) => {
   await page.goto('/')
@@ -607,7 +607,9 @@ test('正解の無い件は既定で除き, unlabeled の分割に書くこと�
   await expect(page.getByText(/unlabeled = dataset\.split\("unlabeled"\)/)).toBeVisible()
 })
 
-test('画像と領域の組を版 2 で書き出し, 注意と使い方を見て一覧で確かめる', async ({ page }) => {
+test('画像と領域の組をバージョン 2 で書き出し, 注意と使い方を見て一覧で確かめる', async ({
+  page,
+}) => {
   await page.goto('/datasets')
   await page.getByRole('link', { name: 'ファイルの組を書き出す' }).click()
   await expect(page.getByRole('tab', { name: '画像と領域' })).toHaveAttribute(
@@ -663,7 +665,7 @@ test('画像と領域の組を版 2 で書き出し, 注意と使い方を見て
   // 一覧に版 2 として並ぶ
   await page.getByRole('link', { name: 'データセットの一覧へ' }).click()
   const card = page.locator('section', { has: page.getByText('shapes', { exact: true }) })
-  await expect(card.getByText('版 2 · ファイルの組')).toBeVisible()
+  await expect(card.getByText('バージョン 2 · ファイルの組')).toBeVisible()
   await expect(card.getByText(/予測する · 領域 \(mask\)/)).toBeVisible()
   await expect(card.getByText(/今ある処理の出力 \(process\)/)).toBeVisible()
   await expect(card.getByText(/全て 8 件/)).toBeVisible()
@@ -675,7 +677,7 @@ test('画像と領域の組を版 2 で書き出し, 注意と使い方を見て
 // e2e/serve.sh が大きさの混ざった画像と領域を作った場所
 const MIXED = path.resolve(import.meta.dirname, '.work', 'mixed')
 
-test('大きさの混ざった画像を 1 件ごとの前処理でそろえて版 3 で書き出し, 一覧で手順を見る', async ({
+test('大きさの混ざった画像を 1 件ごとの前処理でそろえてバージョン 3 で書き出し, 一覧で手順を見る', async ({
   page,
 }) => {
   await page.goto('/datasets/export')
@@ -709,7 +711,7 @@ test('大きさの混ざった画像を 1 件ごとの前処理でそろえて�
 
   // 版 3 で書き出し, 領域には同じ大きさの resize_mask がかかる
   await expect(page.getByText(/書き出しました/)).toBeVisible({ timeout: 20_000 })
-  await expect(page.getByText('版: 3')).toBeVisible()
+  await expect(page.getByText('バージョン: 3')).toBeVisible()
   await expect(page.getByText('image: resize (width 20, height 16)')).toBeVisible()
   await expect(page.getByText('mask: resize_mask (width 20, height 16)')).toBeVisible()
   await expect(page.getByText(/transform_entry\(dataset, 項目の名前, 中身\)/)).toBeVisible()
@@ -717,7 +719,7 @@ test('大きさの混ざった画像を 1 件ごとの前処理でそろえて�
   // 一覧に版 3 として並び, 項目ごとの手順が出る
   await page.getByRole('link', { name: 'データセットの一覧へ' }).click()
   const card = page.locator('section', { has: page.getByText('resized', { exact: true }) })
-  await expect(card.getByText('版 3 · ファイルの組')).toBeVisible()
+  await expect(card.getByText('バージョン 3 · ファイルの組')).toBeVisible()
   await expect(card.getByText('resize (width 20, height 16)', { exact: true })).toBeVisible()
   await expect(card.getByText('resize_mask (width 20, height 16)', { exact: true })).toBeVisible()
   await expect(card.getByText(/全て 6 件/)).toBeVisible()
@@ -777,7 +779,7 @@ test('撮影と点群の組を 1 件ごとの前処理でそろえ, グループ
   await expect(card.getByText(/予測する · 点群 \(point_cloud\)/)).toBeVisible()
   await expect(card.getByText('view_center', { exact: false })).toBeVisible()
   await expect(card.getByText(/作った正確な正解 \(synthetic\)/)).toBeVisible()
-  await expect(card.getByText('版 3 · ファイルの組')).toBeVisible()
+  await expect(card.getByText('バージョン 3 · ファイルの組')).toBeVisible()
   await expect(card.getByText('resize (width 32, height 24)', { exact: true })).toBeVisible()
   await expect(card.getByText('sample_points (points 50)', { exact: true })).toBeVisible()
   await expect(card.getByText('[バッチ, 512, 3] float32')).toBeVisible()
@@ -854,7 +856,7 @@ test('領域の問題から始め, 下書きのまま学習のプロジェクト
   const card = page
     .locator('section')
     .filter({ hasText: '問題 領域の問題 から学習のプロジェクトへ書き出したもの' })
-  await expect(card.getByText('版 3 · ファイルの組')).toBeVisible()
+  await expect(card.getByText('バージョン 3 · ファイルの組')).toBeVisible()
   await expect(card.getByText('学習のプロジェクト', { exact: true }).first()).toBeVisible()
 })
 
@@ -1093,7 +1095,7 @@ test('正解の無い表で群を作る列と群の数を選び, 群の要約を
   await expect(page.getByRole('status')).toContainText('書き出しました', { timeout: 20_000 })
   await page.getByRole('link', { name: 'データセット' }).click()
   const card = page.locator('section', { has: page.getByText('segments_groups', { exact: true }) })
-  await expect(card.getByText('版 2 · クラスタリングの表')).toBeVisible()
+  await expect(card.getByText('バージョン 2 · クラスタリングの表')).toBeVisible()
   await expect(card.getByText('クラスタリング · 正解なし')).toBeVisible()
   // 学習に使わないので, モデルの入力は無く理由を出す
   await expect(card.getByText(/^- \(クラスタリングの表は学習に使わないので/)).toBeVisible()
@@ -1157,12 +1159,12 @@ test('クラスタリングの問題から始め, 答えの列で群を作って
     { timeout: 20_000 },
   )
 
-  // 前処理のタブは, レシピの確かめの誤りでなく案内を出し, 群分けのタブへ導く
+  // 前処理のタブは, レシピの確認のエラーでなく案内を出し, 群分けのタブへ導く
   await page.getByRole('tab', { name: '前処理と書き出し' }).click()
-  await expect(page.getByText(/クラスタリングの問題から始めたデータは/)).toBeVisible({
+  await expect(page.getByText(/クラスタリングの問題から始めたデータには/)).toBeVisible({
     timeout: 20_000,
   })
-  await expect(page.getByText(/レシピを持ちません \(表をファイル/)).toHaveCount(0)
+  await expect(page.getByText(/レシピがありません \(表をファイル/)).toHaveCount(0)
   await expect(page.getByRole('button', { name: '問題の設定に反映する' })).toHaveCount(0)
   await page.getByRole('link', { name: 'グループ分けのタブへ移る' }).click()
   await expect(page.getByRole('tab', { name: 'グループ分け' })).toHaveAttribute(
@@ -1186,7 +1188,7 @@ test('クラスタリングの問題から始め, 答えの列で群を作って
   await expect(page.getByLabel('グループの数', { exact: true })).toHaveValue('4')
 })
 
-test('値段を変えた売れ行きの記録で値段と原価と商品を選び, 要約を見て値段を変える判断を書き出す', async ({
+test('値段を変えた売れ行きの記録で値段と原価と商品を選び, 要約を見て価格の最適化を書き出す', async ({
   page,
 }) => {
   await page.goto('/')
@@ -1238,7 +1240,7 @@ test('値段を変えた売れ行きの記録で値段と原価と商品を選�
   await expect(card.getByText(/値段の列:/)).toContainText('standardize')
 })
 
-test('日ごとの販売数の記録で商品と日付と在庫の数を選び, 要約を見て時間をまたぐ量の判断を書き出す', async ({
+test('日ごとの販売数の記録で商品と日付と在庫の数を選び, 要約を見て需要の予測と発注を書き出す', async ({
   page,
 }) => {
   await page.goto('/')
@@ -1291,9 +1293,7 @@ test('日ごとの販売数の記録で商品と日付と在庫の数を選び, 
   await expect(card.getByText(/在庫の数の列:/)).toContainText('stock')
 })
 
-test('時間をまたぐ量の判断の問題から始め, 反映して学習のプロジェクトへ書き出す', async ({
-  page,
-}) => {
+test('需要の予測と発注の問題から始め, 反映して学習のプロジェクトへ書き出す', async ({ page }) => {
   // 置き換えの確かめは既定で受ける (やり直しで前の書き出しが残っていても進めるように)
   page.on('dialog', (dialog) => void dialog.accept())
 

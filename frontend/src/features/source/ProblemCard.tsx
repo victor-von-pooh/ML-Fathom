@@ -12,7 +12,7 @@ import { useShortPath } from '../../lib/useShortPath'
 
 /** 食い違いの重さの名前と色 */
 const LEVELS: Record<ProblemFinding['level'], { label: string; className: string }> = {
-  error: { label: '誤り', className: 'text-critical-text' },
+  error: { label: 'エラー', className: 'text-critical-text' },
   warning: { label: '注意', className: 'text-warning-text' },
   info: { label: 'お知らせ', className: 'text-ink-2' },
 }
@@ -189,7 +189,7 @@ export function ProblemCard({
             </Button>
             <span role="status" className="text-xs text-ink-3">
               {errors.length > 0
-                ? '誤りの食い違いを直すと反映できます'
+                ? 'エラーの食い違いを直すと反映できます'
                 : unanswered.length > 0
                   ? `${unanswered.map((choice) => choice.column).join(', ')} の扱いを選んでください`
                   : ''}
@@ -239,9 +239,9 @@ export function GroupProblemNote({ problem }: { problem: GroupProblem }) {
     >
       <div className="space-y-3 text-sm">
         <p className="text-ink-2">
-          クラスタリングの問題から始めたデータはレシピを持ちません. 学習のプロジェクトは表をファイル
-          1 つのまま読み, 分割も学習のプロジェクトが行うため, ここでの前処理は問題の設定に反映さず,
-          学習のプロジェクトへも書き出しません.
+          クラスタリングの問題から始めたデータにはレシピがありません.
+          学習のプロジェクトは表をファイル 1 つのまま読み, 分割も学習のプロジェクトが行うため,
+          ここでの前処理は問題の設定に反映さず, 学習のプロジェクトへも書き出しません.
         </p>
         <p>
           <Link to="?tab=groups" replace className="text-accent-text underline">

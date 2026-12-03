@@ -261,7 +261,7 @@ function ExportPanel({ sourceId }: { sourceId: string }) {
     <Card title="学習のプロジェクトへ書き出す">
       <p className="text-sm text-ink-2">
         反応の表を前処理せず, ファイル 1 つのまま, 問題に記録した学習のプロジェクトの雛形が読む場所
-        (config の data.dataset) にコピーします. ランキングの問題はレシピを持たず,
+        (config の data.dataset) にコピーします. ランキングの問題はレシピが無く,
         分割は雛形が時刻で行います.
       </p>
       {data.dataset && (

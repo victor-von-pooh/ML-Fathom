@@ -128,7 +128,7 @@ export function DemandSummaryCard({ sourceId, recipe }: { sourceId: string; reci
             {data.stockout
               ? '在庫が 0 の日の販売数は需要より少なく記録される (品切れで抑えられた) ので, 学んだ需要が少なめになります. '
               : '在庫の数の列を選ぶと, 在庫が 0 の日 (品切れで販売数が抑えられた日) を数えます. '}
-            {`使う行は商品の id と日付が分かり, 販売数が 0 以上の数の行で, 前処理の手順をかける前の表で数えます. 欠損のある行: 商品の id ${formatNumber(data.missing.product)} 行, 日付 ${formatNumber(data.missing.date)} 行, 販売数 ${formatNumber(data.missing.units)} 行. 値の誤り: 日付 ${formatNumber(data.invalid.date)} 行, 販売数 ${formatNumber(data.invalid.units)} 行. 同じ商品の同じ日の行: ${formatNumber(data.duplicates)} 行.`}
+            {`使う行は商品の id と日付が分かり, 販売数が 0 以上の数の行で, 前処理の手順をかける前の表で数えます. 欠損のある行: 商品の id ${formatNumber(data.missing.product)} 行, 日付 ${formatNumber(data.missing.date)} 行, 販売数 ${formatNumber(data.missing.units)} 行. 値のエラー: 日付 ${formatNumber(data.invalid.date)} 行, 販売数 ${formatNumber(data.invalid.units)} 行. 同じ商品の同じ日の行: ${formatNumber(data.duplicates)} 行.`}
           </p>
           <Findings findings={data.findings} />
           {data.weekdays.length > 0 && (

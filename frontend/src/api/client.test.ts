@@ -14,7 +14,7 @@ function respond(response: Response) {
   )
 }
 
-test('入力の検証の誤り (422) は欄ごとに 1 行の文にする', async () => {
+test('入力の検証のエラー (422) は欄ごとに 1 行の文にする', async () => {
   respond(
     Response.json(
       { detail: [{ loc: ['body', 'path'], msg: 'Field required' }] },
@@ -27,7 +27,7 @@ test('入力の検証の誤り (422) は欄ごとに 1 行の文にする', asyn
   expect((error as ApiError).message).toBe('path: Field required')
 })
 
-test('画面の文 message を持つ形はその文, 本文が JSON でなければ状態の番号と文', async () => {
+test('画面の文 message がある形はその文, 本文が JSON でなければ状態の番号と文', async () => {
   respond(Response.json({ detail: { message: '問題が他で変わりました' } }, { status: 409 }))
   await expect(request('/api/x')).rejects.toThrow('問題が他で変わりました')
   respond(new Response('oops', { status: 502, statusText: 'Bad Gateway' }))

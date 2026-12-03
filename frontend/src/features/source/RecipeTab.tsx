@@ -970,7 +970,7 @@ export function RecipeTab({
               <div className="col-start-2">
                 <FieldError id="split-error-price">
                   {
-                    '値段を変える判断の分割は層化だけです (値段の区分で層を作り, 値段の高い行と低い行を全ての分割に置くため). 分割を層化にしてください'
+                    '価格の最適化の分割は層化だけです (値段の区分で層を作り, 値段の高い行と低い行を全ての分割に置くため). 分割を層化にしてください'
                   }
                 </FieldError>
               </div>
@@ -981,7 +981,7 @@ export function RecipeTab({
               <div className="col-start-2">
                 <FieldError id="split-error-demand">
                   {
-                    '時間をまたぐ量の判断の分割は時刻の順だけです (発注を決める日の順に分け, 学習用の正解に検証用の日の販売数が入らないようにするため). 分割を時刻の順にしてください'
+                    '需要の予測と発注の分割は時刻の順だけです (発注を決める日の順に分け, 学習用の正解に検証用の日の販売数が入らないようにするため). 分割を時刻の順にしてください'
                   }
                 </FieldError>
               </div>

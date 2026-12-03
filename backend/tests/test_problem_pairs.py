@@ -131,7 +131,7 @@ def write_kind_problem(
 
 def current(path: Path) -> str:
     """
-    問題の設定のファイルの今の中身の印を返す関数
+    問題の設定のファイルの今の中身のハッシュ値を返す関数
 
     Parameters
     ----------

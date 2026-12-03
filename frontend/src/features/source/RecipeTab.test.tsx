@@ -117,7 +117,7 @@ function renderTab(
   return check
 }
 
-test('役割を読み込む間は, 確かめのカードも学習のプロジェクトへの書き出しも出さず確かめない', async () => {
+test('役割を読み込む間は, 確認のカードも学習のプロジェクトへの書き出しも出さず確かめない', async () => {
   vi.spyOn(api, 'groupProblem').mockReturnValue(new Promise(() => undefined))
   const check = renderTab()
   expect(await screen.findByText('問題を読んでいます')).toBeTruthy()
@@ -144,7 +144,7 @@ test('まとめるなら, 確かめずに案内を出し, 学習のプロジェ�
   expect(check).not.toHaveBeenCalled()
 })
 
-test('まとめるでなければ, 今までどおり確かめのカードと学習のプロジェクトへの書き出しを出す', async () => {
+test('まとめるでなければ, 今までどおり確認のカードと学習のプロジェクトへの書き出しを出す', async () => {
   vi.spyOn(api, 'groupProblem').mockResolvedValue(linked(null))
   const check = renderTab()
   expect(await screen.findByText('問題との食い違いはありません.')).toBeTruthy()
@@ -154,7 +154,7 @@ test('まとめるでなければ, 今までどおり確かめのカードと学
   expect(screen.queryByRole('link', { name: 'グループ分けのタブへ移る' })).toBeNull()
 })
 
-test('役割を読めなければ, 今までどおり確かめのカードが理由を出す', async () => {
+test('役割を読めなければ, 今までどおり確認のカードが理由を出す', async () => {
   vi.spyOn(api, 'groupProblem').mockRejectedValue(new ApiError(422, '問題を読めません'))
   const check = renderTab()
   // 確かめも同じ理由で断る (カードが理由を出す)
@@ -475,7 +475,7 @@ test('書き出しの欄の道は, 保存している間は押せない', async 
   expect(api.saveRecipe).toHaveBeenCalledTimes(1)
 })
 
-test('書き出しの欄の道の保存に失敗すると, 進みを知らせず, 誤りを出し, 下書きを残す', async () => {
+test('書き出しの欄の道の保存に失敗すると, 進みを知らせず, エラーを出し, 下書きを残す', async () => {
   vi.spyOn(api, 'saveRecipe').mockRejectedValue(new ApiError(500, '書けません'))
   const { make, onProgressChange } = await renderMake()
   fireEvent.click(make)

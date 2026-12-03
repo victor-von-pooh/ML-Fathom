@@ -270,7 +270,7 @@ function GroupWriteBack({
       {differs && (
         <>
           {!choice && (
-            <p className="text-xs text-ink-3">欄の誤りを直すと, 問題の設定に反映できます</p>
+            <p className="text-xs text-ink-3">欄のエラーを直すと, 問題の設定に反映できます</p>
           )}
           {check.isPending && check.fetchStatus !== 'idle' && (
             <Spinner label="問題と比べています" />

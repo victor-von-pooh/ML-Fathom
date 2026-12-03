@@ -143,7 +143,7 @@ test('グループを作る列と行を見分ける列で, クラスタリング
   const exporter = vi.spyOn(api, 'exportGroups').mockResolvedValue({
     path: '/Users/alice/datasets/customers_groups',
     info: {},
-    notes: ['行の数の半分より多い種類の値を持つ列があります'],
+    notes: ['行の数の半分より多い種類の値がある列があります'],
   })
   renderTab()
   const name = screen.getByLabelText('データセットの名前')

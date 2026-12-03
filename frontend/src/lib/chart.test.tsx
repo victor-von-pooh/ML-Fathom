@@ -79,7 +79,7 @@ afterEach(() => {
   document.documentElement.classList.remove('dark')
 })
 
-describe('Chart の明暗の切り替え', () => {
+describe('Chart のライトモードとダークモードの切り替え', () => {
   it('単独で切り替えた後は新しい色で描き直す', () => {
     render(
       <ThemeProvider>

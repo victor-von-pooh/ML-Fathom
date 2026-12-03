@@ -1878,7 +1878,7 @@ def pair_result(
     target: Path
         書き出した場所
     info: dict[str, Any]
-        ML-EDA の書き出しの結果 (dataset.yaml の中身と, 注意の印
+        ML-EDA の書き出しの結果 (dataset.yaml の中身と, 注意の項目
         notices)
     model: dict[str, Any]
         モデルに要るもの (items_model の結果)
@@ -1886,7 +1886,7 @@ def pair_result(
     Returns
     ----------
     result: dict[str, Any]
-        場所, dataset.yaml の中身 (notices を除く), 注意の文と, 注意の印
+        場所, dataset.yaml の中身 (notices を除く), 注意の文と, 注意の項目
         (code, count, message と添え), モデルに要るもの (model) と求め
         られない理由 (model_error)
     """

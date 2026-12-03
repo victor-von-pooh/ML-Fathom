@@ -174,7 +174,7 @@ describe('StageApp', () => {
     for (const url of urls) expect(url.startsWith('/api/data/')).toBe(true)
   })
 
-  it('embedded ではアプリの名前と明暗の切り替えを出さず, 左の欄の移動は出す', async () => {
+  it('embedded ではアプリの名前とライトモードとダークモードの切り替えを出さず, 左の欄の移動は出す', async () => {
     stubApi()
     renderStage()
     await screen.findByRole('link', { name: '総菜の売上' })
@@ -214,7 +214,7 @@ describe('StageApp', () => {
     expect(screen.getByRole('link', { name: '手で入れた表' })).toBeInTheDocument()
   })
 
-  it('始められない問題は理由を出し, 置き場に無い識別子は無いと出す', async () => {
+  it('始められない問題は理由を出し, 保存場所に無い識別子は無いと出す', async () => {
     stubApi()
     const { rerender } = renderStage({ project: 'cccccccccccc' })
     expect(await screen.findByText('データが入っていません')).toBeInTheDocument()
@@ -481,7 +481,7 @@ describe('StageApp', () => {
     expect(() => alone.result.current()).not.toThrow()
   })
 
-  it('対話で別の問題から始めると, その識別子を知らせる', async () => {
+  it('ダイアログで別の問題から始めると, その識別子を知らせる', async () => {
     stubApi()
     const { onProjectChange } = renderStage({ project: 'aaaaaaaaaaaa' })
     fireEvent.click(await screen.findByRole('button', { name: '問題から始める' }))
@@ -495,7 +495,7 @@ describe('StageApp', () => {
     await waitFor(() => expect(window.location.pathname).toBe('/data/sources/new'))
   })
 
-  it('置き場の外の同じ名前の写しから始めても知らせない', async () => {
+  it('保存場所の外の同じ名前の写しから始めても知らせない', async () => {
     stubApi('/backup/bbbbbbbbbbbb/problem.yaml')
     const { onProjectChange } = renderStage({ project: 'aaaaaaaaaaaa' })
     fireEvent.click(await screen.findByRole('button', { name: '問題から始める' }))
@@ -616,7 +616,7 @@ describe('StageApp', () => {
     )
   })
 
-  it('単独では名前と明暗の切り替えを出し, 絞らない', async () => {
+  it('単独では名前とライトモードとダークモードの切り替えを出し, 絞らない', async () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input)
       if (url === '/api/sources') return Response.json(SOURCES)
@@ -640,12 +640,12 @@ describe('StageApp', () => {
     )
     expect(screen.getByText('ML-Fathom')).toBeInTheDocument()
     expect(screen.queryByText('選んだ問題')).not.toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: '暗い表示にする' }))
+    fireEvent.click(screen.getByRole('button', { name: 'ダークモードにする' }))
     expect(document.documentElement.classList.contains('dark')).toBe(true)
   })
 
   describe('開いているデータと選んだ問題の食い違い', () => {
-    const MISMATCH = '開いているデータは選んだ問題の物ではありません'
+    const MISMATCH = '開いているデータは選んだ問題のものではありません'
     const listCalls = (fetchMock: ReturnType<typeof stubApi>) =>
       fetchMock.mock.calls.filter(
         ([i, init]) => String(i) === '/api/data/sources' && (init?.method ?? 'GET') === 'GET',

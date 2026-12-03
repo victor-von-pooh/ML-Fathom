@@ -509,7 +509,7 @@ function StepsCard({
   return (
     <Card title="1 件ごとの前処理 (任意)">
       <p className="mb-2 text-xs text-ink-3">
-        1 件ずつのファイルにかける手順 (足した順にかけます). 足すと版 3 で書き出し,
+        1 件ずつのファイルにかける手順 (足した順にかけます). 足すとバージョン 3 で書き出し,
         かけた手順をデータセットに残す (推論で新しい 1 件に同じ手順をかけるため).
         {form === 'image_masks' &&
           ' 領域には, 「画像のリサイズ」と同じ大きさの「マスクのリサイズ」(最も近い画素) を書き出すときに自動でかけます.'}
@@ -683,7 +683,7 @@ function ExportCard({
                 )}
               </>
             )}
-            <p>版: {info?.format_version ?? '-'}</p>
+            <p>バージョン: {info?.format_version ?? '-'}</p>
             {applied.length > 0 && (
               <ul className="list-disc pl-5 text-xs">
                 {applied.map((line) => (
@@ -1003,8 +1003,8 @@ function CaptureCloudsForm({ linked }: { linked?: Linked }) {
             </Row>
           </div>
           <p className="mt-2 text-xs text-ink-3">
-            撮影 (transforms.json を持つフォルダか, それを並べたフォルダ) と, 点群のフォルダの直下の
-            「撮影の名前.拡張子」を組にします. 撮影の姿勢と点群に同じ平行移動
+            撮影 (transforms.json が入ったフォルダか, それを並べたフォルダ) と,
+            点群のフォルダの直下の 「撮影の名前.拡張子」を組にします. 撮影の姿勢と点群に同じ平行移動
             (姿勢から求めた物の中心を原点に) をかけ, 実寸 (メートル) を残します.
           </p>
         </Card>
@@ -1123,7 +1123,7 @@ export function PairExportPage() {
     <>
       <PageHeader
         title="ファイルの組を書き出す"
-        subtitle="正解が列でなくファイルのデータを, 学習のプロジェクトで読める形 (dataset.yaml の版 2. 1 件ごとの前処理を足すと版 3) に書き出します"
+        subtitle="正解が列でなくファイルのデータを, 学習のプロジェクトで読める形 (dataset.yaml のバージョン 2. 1 件ごとの前処理を足すとバージョン 3) に書き出します"
         breadcrumb={<DatasetsCrumb />}
       />
       <div className="mb-4">

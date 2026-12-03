@@ -410,7 +410,7 @@ def test_group_refusals(client: TestClient, tmp_path: Path) -> None:
     recipe = {"format_version": 1, "task": "none", "steps": []}
     checked = client.post(f"{url}/problem/check", json={"recipe": recipe})
     assert checked.status_code == 422
-    assert "レシピを持ちません" in checked.json()["detail"]
+    assert "レシピがありません" in checked.json()["detail"]
     # 前処理のタブは, 確かめを呼ぶ前に群分けの答えの有無で案内に切り替える
     # (確かめの 422 は, レシピを送る呼び手への守りとして残す)
     assert client.get(f"{url}/group_problem").json()["group"] is not None
@@ -525,7 +525,7 @@ def test_group_export_outside(
 ) -> None:
     """
     書き出し先がプロジェクトの外 (絶対パス, .., リンク) なら, 置き換えの
-    印を付けても理由付きの 422 で断り, 外のファイルを置き換えないことを
+    目印を付けても理由付きの 422 で断り, 外のファイルを置き換えないことを
     確かめる関数
 
     Parameters
@@ -850,7 +850,7 @@ def test_group_export_reanswered(
 
 def test_group_write_back(client: TestClient, tmp_path: Path) -> None:
     """
-    群分けのタブの選び方を試しに反映して変わる点を返し, 中身の印ととも
+    群分けのタブの選び方を試しに反映して変わる点を返し, 中身のハッシュ値ととも
     に ml.parts.<n>.group に反映して保存することを確かめる関数
 
     Parameters
@@ -1126,7 +1126,7 @@ def test_group_write_back_same_read(
     client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """
-    読んだ直後に外で保存されても, 変わる点と中身の印は同じ読みから作り,
+    読んだ直後に外で保存されても, 変わる点と中身のハッシュ値は同じ読みから作り,
     反映は外の変更を上書きせずに 409 で断ることを確かめる関数
 
     Parameters
