@@ -558,13 +558,13 @@ def choice_text(choices: list[dict[str, Any]], value: Any) -> str:
 def require_recipe(problem: dict[str, Any]) -> None:
     """
     役割が, 登録したデータとレシピで書き出すもの (列の予測, 画像か
-    表の生成, 異常の検知, 効果の見積もり, 価格の最適化と時間をまたぐ
-    量の判断) でなければ止める関数
+    表の生成, 異常の検知, 効果の見積もり, 価格の最適化と需要の予測と
+    発注) でなければ止める関数
 
     ML-Quest のバージョン 2 の問題の設定は, 役割 (作る, 並べるなど) と正解の
     種類 (領域, 点群など) を持つ. 登録したデータのレシピの下書きと反映
-    は列の予測, 画像か表の生成, 異常の検知, 効果の見積もり, 値段を変える
-    判断と需要の予測と発注だけ (ファイルの組の役割は require_items)
+    は列の予測, 画像か表の生成, 異常の検知, 効果の見積もり, 価格の最適化
+    と需要の予測と発注だけ (ファイルの組の役割は require_items)
 
     Parameters
     ----------
@@ -864,8 +864,8 @@ def start_from_problem(
     started: dict[str, Any]
         source (登録したデータ. ファイルの組の役割では None),
         problem (problem.yaml の場所), form (ファイルの組の書き出しの画面の
-        欄. 列の予測, 画像か表の生成, 異常の検知, 効果の見積もり, 値段を
-        変える判断と需要の予測と発注では None), notes
+        欄. 列の予測, 画像か表の生成, 異常の検知, 効果の見積もり, 価格の
+        最適化と需要の予測と発注では None), notes
         (知らせの文の並び), tab (開くタブ. まとめるでは groups, 他は None)
 
     Raises
@@ -1515,8 +1515,8 @@ def export_problem_pairs(
     ----------
     result: dict[str, Any]
         書き出した場所, dataset.yaml の中身, 注意 (pair_result と同じ) と,
-        changes (反映した点), conflicts (注意の食い違い), version (書き
-        戻した後の中身のハッシュ値)
+        changes (反映した点), conflicts (注意の食い違い), version (反映
+        した後の中身のハッシュ値)
 
     Raises
     ----------
@@ -3278,8 +3278,8 @@ def write_group_problem(
     request: Request, source_id: str, body: GroupWrite
 ) -> dict[str, Any]:
     """
-    群分けのタブの選び方を, 始めた問題の設定の ml.parts.<n>.group に書き
-    戻して保存する関数
+    群分けのタブの選び方を, 始めた問題の設定の ml.parts.<n>.group に反映
+    して保存する関数
 
     Parameters
     ----------

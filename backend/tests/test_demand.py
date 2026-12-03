@@ -369,8 +369,8 @@ def demand_part(problem: dict[str, Any]) -> dict[str, Any]:
     """
     問題の設定の役割を需要の予測と発注にする関数
 
-    ML-Quest の答えの確認を通さずに役割の答えを書く (時間をまたぐ量の
-    判断の問いに答えずに, この画面の見分けと止まり方を確かめるため)
+    ML-Quest の答えの確認を通さずに役割の答えを書く (需要の予測と
+    発注の問いに答えずに, この画面の見分けと止まり方を確かめるため)
 
     Parameters
     ----------
@@ -617,8 +617,8 @@ def test_start_old_quest(
     client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """
-    組の ML-Quest が需要の予測と発注を受けないバージョンなら, 時間をまたぐ量の
-    判断の問題の設定は理由を付けて 422 で止まり, 一覧でも始められないこと
+    組の ML-Quest が需要の予測と発注を受けないバージョンなら, 需要の予測と
+    発注の問題の設定は理由を付けて 422 で止まり, 一覧でも始められないこと
     を確かめる関数
 
     Parameters
