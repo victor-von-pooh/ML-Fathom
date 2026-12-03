@@ -118,7 +118,7 @@ def uplift_part(problem: dict[str, Any]) -> dict[str, Any]:
     Returns
     ----------
     problem: dict[str, Any]
-        役割が効果を見積もるで, 方策でなく今ある記録から集める問題の
+        役割が効果の見積もりで, 方策でなく今ある記録から集める問題の
         設定
     """
     # バージョン 2 の役割の答え

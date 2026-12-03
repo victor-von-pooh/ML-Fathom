@@ -128,7 +128,7 @@ def anomaly_part(problem: dict[str, Any]) -> dict[str, Any]:
     Returns
     ----------
     problem: dict[str, Any]
-        役割が予測するで, 正解の種類が異常の問題の設定
+        役割が予測で, 正解の種類が異常の問題の設定
     """
     # バージョン 2 の役割の答え
     problem["ml"]["parts"] = [{

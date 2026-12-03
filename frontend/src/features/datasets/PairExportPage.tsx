@@ -201,7 +201,7 @@ function commonBody(
       name: fields.originName.trim() || null,
       settings: settings.value ?? {},
     },
-    // 写さない (false) は既定と同じなので渡さない
+    // コピーしない (false) は既定と同じなので渡さない
     ...(fields.followLinks ? { follow_links: true } : {}),
   }
   return { body, errors }

@@ -131,7 +131,7 @@ def price_part(problem: dict[str, Any]) -> dict[str, Any]:
     Returns
     ----------
     problem: dict[str, Any]
-        役割が効果を見積もるで, 方策でなく今ある記録で値段を変えた問題
+        役割が効果の見積もりで, 方策でなく今ある記録で値段を変えた問題
         の設定
     """
     # バージョン 2 の役割の答え

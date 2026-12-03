@@ -23,7 +23,7 @@ ROLES = ("user", "item", "time", "reaction", "shown", "presentation")
 
 def is_rank(problem: dict[str, Any]) -> bool:
     """
-    役割が並べるで学習する (作り方が既製のモデルをそのままでない) かを
+    役割がランキングで学習する (作り方が既製のモデルをそのままでない) かを
     返す関数
 
     Parameters
@@ -53,7 +53,7 @@ def rank_answers(problem: dict[str, Any]) -> dict[str, Any]:
     Parameters
     ----------
     problem: dict[str, Any]
-        問題の設定 (並べるで学習する役割)
+        問題の設定 (ランキングで学習する役割)
 
     Returns
     ----------
@@ -225,7 +225,7 @@ def copy_file(source: Path, parent: Parent) -> bool:
     OSError
         読めないか書けない場合
     """
-    # 同じファイルは写さない (書き出し先のリンクはたどらずに比べる)
+    # 同じファイルはコピーしない (書き出し先のリンクはたどらずに比べる)
     name = parent.place.name
     origin = os.stat(source)
     try:

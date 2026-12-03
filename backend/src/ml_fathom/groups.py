@@ -71,7 +71,7 @@ class GroupExport(BaseModel):
 
 def is_group(problem: dict[str, Any]) -> bool:
     """
-    役割がまとめるで学習する (作り方が既製のモデルをそのままでない) か
+    役割がクラスタリングで学習する (作り方が既製のモデルをそのままでない) か
     を返す関数
 
     Parameters
@@ -102,7 +102,7 @@ def group_answers(problem: dict[str, Any]) -> dict[str, Any]:
     Parameters
     ----------
     problem: dict[str, Any]
-        問題の設定 (まとめるで学習する役割)
+        問題の設定 (クラスタリングで学習する役割)
 
     Returns
     ----------

@@ -380,7 +380,7 @@ def demand_part(problem: dict[str, Any]) -> dict[str, Any]:
     Returns
     ----------
     problem: dict[str, Any]
-        役割が予測するで, 正解の種類が先の期間の需要の問題の設定
+        役割が予測で, 正解の種類が先の期間の需要の問題の設定
     """
     # バージョン 2 の役割の答え
     problem["ml"]["parts"] = [{
@@ -405,7 +405,7 @@ def test_is_demand() -> None:
     ----------
     None
     """
-    # 予測するで正解の種類が先の期間の需要なら需要の予測と発注
+    # 予測で正解の種類が先の期間の需要なら需要の予測と発注
     problem = demand_part(ml_quest.example_problem(CLASSIFICATION_SAMPLE))
     assert problems.demand_supported()
     assert ml_quest.skeleton_type(problem) == "demand"

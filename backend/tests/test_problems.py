@@ -471,7 +471,7 @@ def test_not_column_role(client: TestClient, tmp_path: Path) -> None:
         "recipe": recipe, "version": current(path)
     }).status_code == 422
 
-    # 役割が作るでも同じ
+    # 役割が生成でも同じ
     problem = ml_quest.answer(
         ml_quest.load_problem(path), f"{ml_quest.PART}.role", "generate"
     )

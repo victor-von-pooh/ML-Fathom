@@ -65,7 +65,7 @@ const PLACE: ProjectPlace = {
   stale_summary: null,
 }
 
-/** 群分けのタブが読む答え (group が null ならまとめるでない) */
+/** 群分けのタブが読む答え (group が null ならクラスタリングでない) */
 function linked(group: GroupProblem['group']): GroupProblem {
   return { name: '問題', path: '/work/problem/problem.yaml', group, project: null }
 }

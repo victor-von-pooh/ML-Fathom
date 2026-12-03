@@ -205,7 +205,7 @@ def problem_file(text: str) -> Path:
     Parameters
     ----------
     text: str
-        problem.yaml か, それを持つディレクトリ (~ から書ける)
+        problem.yaml か, それが入ったディレクトリ (~ から書ける)
 
     Returns
     ----------
@@ -314,7 +314,7 @@ def read_problem_bytes(path: Path) -> tuple[dict[str, Any], str]:
 
 def is_generate(problem: dict[str, Any]) -> bool:
     """
-    役割が画像か表の生成 (作るで, 正解の種類が画像か表) かを返す関数
+    役割が画像か表の生成 (生成で, 正解の種類が画像か表) かを返す関数
 
     Parameters
     ----------
@@ -337,7 +337,7 @@ def is_generate(problem: dict[str, Any]) -> bool:
 
 def is_anomaly(problem: dict[str, Any]) -> bool:
     """
-    役割が異常の検知 (予測するで, 正解の種類が異常. 作り方が既製の
+    役割が異常の検知 (予測で, 正解の種類が異常. 作り方が既製の
     モデルをそのままでない) かを返す関数
 
     ML-Quest の is_anomaly_part と同じ決まり (公開の名前でないので, 公開の
@@ -367,7 +367,7 @@ def is_anomaly(problem: dict[str, Any]) -> bool:
 
 def is_logged(problem: dict[str, Any]) -> bool:
     """
-    役割が, 効果を見積もるで方策でなく, 今ある記録から学ぶ (作り方が
+    役割が, 効果の見積もりで方策でなく, 今ある記録から学ぶ (作り方が
     既製のモデルをそのままでない) かを返す関数
 
     ML-Quest の is_logged_part と同じ決まり (公開の名前でないので, 公開の
@@ -397,7 +397,7 @@ def is_logged(problem: dict[str, Any]) -> bool:
 
 def is_uplift(problem: dict[str, Any]) -> bool:
     """
-    役割が効果の見積もり (効果を見積もるで, 方策でなく, 今ある記録から
+    役割が効果の見積もり (効果の見積もりで, 方策でなく, 今ある記録から
     配ったかの効果を見積もる. 作り方が既製のモデルをそのままでない) かを
     返す関数
 
@@ -491,7 +491,7 @@ def demand_supported() -> bool:
 
 def is_demand(problem: dict[str, Any]) -> bool:
     """
-    役割が需要の予測と発注 (予測するで, 正解の種類が先の期間の
+    役割が需要の予測と発注 (予測で, 正解の種類が先の期間の
     需要. 作り方が既製のモデルをそのままでない) かを返す関数
 
     受け付けるバージョンの ML-Quest では, 書き出す骨組みの型 (skeleton_type) で
@@ -650,7 +650,7 @@ def require_recipe(problem: dict[str, Any]) -> None:
 
 def require_items(problem: dict[str, Any]) -> None:
     """
-    役割がファイルの組 (予測するで, 正解が画像の領域か点群) でなければ
+    役割がファイルの組 (予測で, 正解が画像の領域か点群) でなければ
     止める関数
 
     Parameters
@@ -866,7 +866,8 @@ def start_from_problem(
         problem (problem.yaml の場所), form (ファイルの組の書き出しの画面の
         欄. 列の予測, 画像か表の生成, 異常の検知, 効果の見積もり, 価格の
         最適化と需要の予測と発注では None), notes
-        (知らせの文の並び), tab (開くタブ. まとめるでは groups, 他は None)
+        (知らせの文の並び), tab (開くタブ. クラスタリングでは groups, 他は
+        None)
 
     Raises
     ----------
@@ -1302,7 +1303,7 @@ def start_rank(
     path: Path
         problem.yaml
     problem: dict[str, Any]
-        問題の設定 (並べるで学習する役割)
+        問題の設定 (ランキングで学習する役割)
 
     Returns
     ----------
@@ -1344,7 +1345,7 @@ def start_group(
     path: Path
         problem.yaml
     problem: dict[str, Any]
-        問題の設定 (まとめるで学習する役割)
+        問題の設定 (クラスタリングで学習する役割)
 
     Returns
     ----------
@@ -1419,7 +1420,7 @@ def get_problem_pairs(request: Request, path: str) -> dict[str, Any]:
     request: Request
         リクエスト
     path: str
-        problem.yaml か, それを持つディレクトリ
+        problem.yaml か, それが入ったディレクトリ
 
     Returns
     ----------
@@ -2908,7 +2909,7 @@ def copy_to_project(
 
     書き出し先と, 置き換えてよいかは, 確認とコピーの間に変わらないように,
     コピーと同じ鍵の中で確かめる. 骨組みは問題の設定の読み方で読むので,
-    拡張子が違えば (読み方を決めていないときの候補が変わるので) 写さない
+    拡張子が違えば (読み方を決めていないときの候補が変わるので) コピーしない
 
     Parameters
     ----------
@@ -2984,7 +2985,7 @@ def linked_rank(
     Raises
     ----------
     HTTPException
-        問題の設定から始めていなければ 404, 並べるでなくなっていれば 422
+        問題の設定から始めていなければ 404, ランキングでなくなっていれば 422
     """
     # 始めた後に役割を答え直した場合も断る
     linked = linked_problem(request, source_id)
@@ -3018,7 +3019,7 @@ def get_reactions(request: Request, source_id: str) -> dict[str, Any]:
     Raises
     ----------
     HTTPException
-        問題の設定から始めていなければ 404, 並べるでないか反応の表として
+        問題の設定から始めていなければ 404, ランキングでないか反応の表として
         読めなければ 422
     """
     # 読み込み済みの表を渡し, 読み直さない
@@ -3109,7 +3110,8 @@ def linked_group(
     Raises
     ----------
     HTTPException
-        問題の設定から始めていなければ 404, まとめるでなくなっていれば 422
+        問題の設定から始めていなければ 404, クラスタリングでなくなっていれば
+        422
     """
     # 始めた後に役割を答え直した場合も断る
     linked = linked_problem(request, source_id)
@@ -3120,7 +3122,7 @@ def linked_group(
 
 def require_group(problem: dict[str, Any]) -> None:
     """
-    問題の設定がまとめるで学習する役割であることを確かめる関数
+    問題の設定がクラスタリングで学習する役割であることを確かめる関数
 
     Parameters
     ----------
@@ -3134,7 +3136,7 @@ def require_group(problem: dict[str, Any]) -> None:
     Raises
     ----------
     HTTPException
-        まとめるでなくなっていれば 422
+        クラスタリングでなくなっていれば 422
     """
     # 始めた後に役割を答え直した場合
     if not is_group(problem):
@@ -3163,7 +3165,7 @@ def get_group_problem(request: Request, source_id: str) -> dict[str, Any]:
     ----------
     result: dict[str, Any]
         name (問題の設定の名前), path (problem.yaml), group (群を作る列,
-        行を見分ける列, 群の数, 安定性の数え方とその言葉. まとめるで学習
+        行を見分ける列, 群の数, 安定性の数え方とその言葉. クラスタリングで学習
         する役割でなければ None), project (書き出し先とその様子.
         group が None なら None)
 
@@ -3172,7 +3174,7 @@ def get_group_problem(request: Request, source_id: str) -> dict[str, Any]:
     HTTPException
         問題の設定から始めていなければ 404, 読めなければ 422
     """
-    # まとめるでなくなっていても名前と場所は返す (画面はカードにそう出す)
+    # クラスタリングでなくなっていても名前と場所は返す (画面はカードにそう出す)
     _, path, problem = linked_problem(request, source_id)
     result: dict[str, Any] = {
         "name": problem.get("name"), "path": str(path), "group": None,
@@ -3206,7 +3208,7 @@ def group_trial(
     Parameters
     ----------
     problem: dict[str, Any]
-        問題の設定 (まとめるで学習する役割)
+        問題の設定 (クラスタリングで学習する役割)
     group: GroupChoice
         選び方 (書いた欄だけを反映する)
 
@@ -3258,7 +3260,7 @@ def check_group_problem(
     Raises
     ----------
     HTTPException
-        問題の設定から始めていなければ 404, まとめるでなくなっているか,
+        問題の設定から始めていなければ 404, クラスタリングでなくなっているか,
         反映できない選び方は 422
     """
     # 保存はしない. 変わる点と目印は同じ中身から
@@ -3299,7 +3301,7 @@ def write_group_problem(
     Raises
     ----------
     HTTPException
-        問題の設定から始めていなければ 404, まとめるでなくなっているか,
+        問題の設定から始めていなければ 404, クラスタリングでなくなっているか,
         反映できない選び方か, 保存できなければ 422, 確かめた後に問題の
         設定が変わった場合は 409
     """

@@ -462,7 +462,7 @@ def test_pairs_follow_links(client: TestClient, tmp_path: Path) -> None:
         assert result["info"]["splits"]["train"]["items"] == counts[form] - 1
         assert any("外を指すリンク" in note for note in result["notes"])
 
-        # 選べば写し, 写したものはデータセットの中の普通のファイル
+        # 選べばコピーし, 写したものはデータセットの中の普通のファイル
         followed = client.post(f"/api/datasets/{form}", json={
             **body, "name": f"{form}_follow", "follow_links": True,
         })

@@ -62,7 +62,7 @@ def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> TestClient:
 
 def rank_problem() -> dict[str, Any]:
     """
-    見本の課題から, 並べるで学習する役割の問題の設定を作る関数
+    見本の課題から, ランキングで学習する役割の問題の設定を作る関数
 
     Parameters
     ----------
@@ -71,7 +71,7 @@ def rank_problem() -> dict[str, Any]:
     Returns
     ----------
     problem: dict[str, Any]
-        並べるで出力の形が順位, 指標が NDCG で, 反応の表の列と件数に答えた
+        ランキングで出力の形が順位, 指標が NDCG で, 反応の表の列と件数に答えた
         問題の設定 (データは入れていない)
     """
     # 1 から 4 と 9, 10 は見本のまま, 役割は作り直し
@@ -308,7 +308,7 @@ def test_rank_start_and_export(client: TestClient, tmp_path: Path) -> None:
     refused = client.post(f"{url}/export_reactions", json={})
     assert refused.status_code == 409
 
-    # 置き換えると元の表をそのまま写し, 骨組みの読み方で同じ数を読める
+    # 置き換えると元の表をそのままコピーし, 骨組みの読み方で同じ数を読める
     target.write_text("member,item_id,ts\n", "utf-8")
     exported = client.post(
         f"{url}/export_reactions", json={"overwrite": True}
@@ -347,7 +347,7 @@ def test_rank_start_and_export(client: TestClient, tmp_path: Path) -> None:
 def test_rank_refusals(client: TestClient, tmp_path: Path) -> None:
     """
     ランキングの問題の設定はレシピの確認と書き出しを断り, 書き出し先が
-    ファイルでないか拡張子が違えば写さないことを確かめる関数
+    ファイルでないか拡張子が違えばコピーしないことを確かめる関数
 
     Parameters
     ----------
@@ -387,7 +387,7 @@ def test_rank_refusals(client: TestClient, tmp_path: Path) -> None:
     ).status_code == 409
     target.rmdir()
 
-    # 記録の書き出し先の拡張子が違えば写さない
+    # 記録の書き出し先の拡張子が違えばコピーしない
     problem = ml_quest.load_problem(path / "problem.yaml")
     problem["project"]["dataset"] = str(target.with_suffix(".parquet"))
     ml_quest.save_problem(problem, path)

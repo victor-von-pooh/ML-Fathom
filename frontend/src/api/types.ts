@@ -860,7 +860,7 @@ export interface PairExportBase {
   origin: PairOrigin
   /** 項目の名前から中身の手順の並び (渡すとバージョン 3 で書き出す) */
   item_steps?: Record<string, RecipeStep[]>
-  /** 入力と正解のディレクトリの外を指すリンクの先も写すか (無ければ写さない) */
+  /** 入力と正解のディレクトリの外を指すリンクの先も写すか (無ければコピーしない) */
   follow_links?: boolean
 }
 
@@ -1281,7 +1281,7 @@ export interface GroupProblem {
   name: string | null
   /** problem.yaml の場所 */
   path: string
-  /** まとめるで学習する役割でなければ null */
+  /** クラスタリングで学習する役割でなければ null */
   group: GroupAnswers | null
   project: ProjectPlace | null
 }

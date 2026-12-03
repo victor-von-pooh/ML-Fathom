@@ -76,7 +76,7 @@ test('外を指すリンクの先は既定でコピーせず, チェックを入
   fireEvent.change(panel.getByLabelText('領域のフォルダ'), { target: { value: '/d/masks' } })
   fireEvent.change(panel.getByLabelText('データセットの名前'), { target: { value: 'shapes' } })
 
-  // 既定は目印なしで, 写さないと案内し, 要求に follow_links を入れない
+  // 既定は目印なしで, コピーしないと案内し, 要求に follow_links を入れない
   const links = panel.getByRole('checkbox', { name: '外を指すリンクの先もコピーする' })
   expect(links).not.toBeChecked()
   expect(panel.getByText(/先はコピーせず, 数と例を書き出しの注意に書きます/)).toBeInTheDocument()

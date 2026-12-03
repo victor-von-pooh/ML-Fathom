@@ -57,7 +57,7 @@ def generate_problem(kind: str) -> dict[str, Any]:
     Returns
     ----------
     problem: dict[str, Any]
-        作るで正解の種類と出力の形が kind, 指標が loss の問題の設定 (データ
+        生成で正解の種類と出力の形が kind, 指標が loss の問題の設定 (データ
         は入れていない)
     """
     # 1 から 4 と 9, 10 は見本のまま, 役割は作り直し
@@ -489,7 +489,7 @@ def test_other_roles(client: TestClient, tmp_path: Path) -> None:
     detail = response.json()["detail"]
     assert "「ランキング」(rank)" in detail and "学習しない" in detail
 
-    # 作るでも正解の種類が文なら断る
+    # 生成でも正解の種類が文なら断る
     text = ml_quest.answer(generate_problem("table"), f"{PART}.output", "text")
     text = ml_quest.answer(text, f"{PART}.target.kind", "text")
     ml_quest.save_problem(text, tmp_path / "text")
