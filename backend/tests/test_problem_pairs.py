@@ -441,7 +441,7 @@ def test_progress_next(client: TestClient, tmp_path: Path) -> None:
 def test_export_follow_links(client: TestClient, tmp_path: Path) -> None:
     """
     プロジェクトへの書き出しで, 外を指すリンクの先を既定では写さず,
-    follow_links が真ならプロジェクトの書き出し先に写し, 問題の設定には
+    follow_links が真ならプロジェクトの書き出し先にコピーし, 問題の設定には
     反映しないことを確かめる関数
 
     Parameters

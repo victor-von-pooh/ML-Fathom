@@ -55,7 +55,7 @@ def names(place: Path) -> list[str]:
 
 def test_copy_and_overwrite(tmp_path: Path) -> None:
     """
-    まだ無い親の下に写し, 前のファイルを置き換え, 元の権限にそろえ,
+    まだ無い親の下にコピーし, 前のファイルを置き換え, 元の権限にそろえ,
     一時ファイルを残さないことを確かめる関数
 
     Parameters
@@ -90,7 +90,7 @@ def test_copy_and_overwrite(tmp_path: Path) -> None:
 
 def test_copy_same_file(tmp_path: Path) -> None:
     """
-    書き出し先が写す表そのもの (同じ場所か, ハードリンク) なら写さない
+    書き出し先が写す表そのもの (同じ場所か, ハードリンク) ならコピーしない
     ことを確かめる関数
 
     Parameters

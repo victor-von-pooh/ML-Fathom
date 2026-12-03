@@ -65,7 +65,7 @@ def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> TestClient:
 
 def group_problem() -> dict[str, Any]:
     """
-    見本の課題から, まとめるで学習する役割の問題の設定を作る関数
+    見本の課題から, クラスタリングで学習する役割の問題の設定を作る関数
 
     Parameters
     ----------
@@ -74,8 +74,8 @@ def group_problem() -> dict[str, Any]:
     Returns
     ----------
     problem: dict[str, Any]
-        まとめるで出力の形が群, 指標がシルエット係数で, グループを作る列, 行を
-        見分ける列, 群の数, 安定性の数え方に答えた問題の設定 (データは
+        クラスタリングで出力の形が群, 指標がシルエット係数で, グループを作る列,
+        行を見分ける列, 群の数, 安定性の数え方に答えた問題の設定 (データは
         入れていない)
     """
     # 1 から 4 と 9, 10 は見本のまま, 役割は作り直し
@@ -388,7 +388,7 @@ def test_group_progress_next(client: TestClient, tmp_path: Path) -> None:
 def test_group_refusals(client: TestClient, tmp_path: Path) -> None:
     """
     クラスタリングの問題の設定はレシピの確認と書き出しを断り, 答えの列が表に
-    無いか役割が変われば写さないことを確かめる関数
+    無いか役割が変わればコピーしないことを確かめる関数
 
     Parameters
     ----------
@@ -430,7 +430,7 @@ def test_group_refusals(client: TestClient, tmp_path: Path) -> None:
     ).status_code == 409
     target.rmdir()
 
-    # 記録の書き出し先の拡張子が違えば写さない
+    # 記録の書き出し先の拡張子が違えばコピーしない
     problem = ml_quest.load_problem(path / "problem.yaml")
     problem["project"]["dataset"] = str(target.with_suffix(".parquet"))
     ml_quest.save_problem(problem, path)
@@ -439,7 +439,7 @@ def test_group_refusals(client: TestClient, tmp_path: Path) -> None:
     assert "拡張子" in response.json()["detail"]
     assert not target.with_suffix(".parquet").exists()
 
-    # 答え直した列が表に無ければ写さない
+    # 答え直した列が表に無ければコピーしない
     problem["project"]["dataset"] = str(target)
     problem["ml"]["parts"][0]["group"]["columns"] = ["spend", "income"]
     ml_quest.save_problem(problem, path)
@@ -448,7 +448,7 @@ def test_group_refusals(client: TestClient, tmp_path: Path) -> None:
     assert "income" in response.json()["detail"]
     assert not target.exists()
 
-    # 群を作るのに使えない名前 (GROUP_TAKEN) は, 骨組みが止めるので写さない
+    # 群を作るのに使えない名前 (GROUP_TAKEN) は, 骨組みが止めるのでコピーしない
     problem["ml"]["parts"][0]["group"]["columns"] = ["spend", "rows"]
     ml_quest.save_problem(problem, path)
     frame = pd.read_csv(source["path"])
@@ -460,7 +460,7 @@ def test_group_refusals(client: TestClient, tmp_path: Path) -> None:
     assert response.status_code == 422
     assert "グループの要約の列" in response.json()["detail"]
 
-    # グループの割り当ての表の列と同じ名前の行を見分ける列も写さない
+    # グループの割り当ての表の列と同じ名前の行を見分ける列もコピーしない
     problem["ml"]["parts"][0]["group"]["columns"] = ["spend", "visits"]
     problem["ml"]["parts"][0]["group"]["id"] = "split"
     ml_quest.save_problem(problem, path)
@@ -1009,7 +1009,7 @@ def test_group_write_back_refusals(
     client: TestClient, tmp_path: Path
 ) -> None:
     """
-    骨組みを組めない選び方, 確かめた後の問題の設定の変更, まとめるでなく
+    骨組みを組めない選び方, 確かめた後の問題の設定の変更, クラスタリングでなく
     なった問題の設定は, 反映せずに断ることを確かめる関数
 
     Parameters
@@ -1073,7 +1073,7 @@ def test_group_write_back_refusals(
     assert response.status_code == 409
     assert file.read_bytes() == changed
 
-    # まとめるでなくなれば, 確認も反映も断る
+    # クラスタリングでなくなれば, 確認も反映も断る
     problem["ml"]["parts"][0]["role"] = "predict"
     ml_quest.save_problem(problem, path)
     response = client.post(
@@ -1188,7 +1188,7 @@ def test_group_write_back_linked_refusals(
 ) -> None:
     """
     問題の設定から始めていないデータ (404), 作った時刻が変わった問題の設定,
-    まとめるでなくなった問題の設定, 保存できない場合 (422) の反映を
+    クラスタリングでなくなった問題の設定, 保存できない場合 (422) の反映を
     確かめる関数
 
     Parameters
@@ -1250,7 +1250,7 @@ def test_group_write_back_linked_refusals(
     assert "別の問題に替わっています" in response.json()["detail"]
     file.write_bytes(before)
 
-    # まとめるでなくなれば, 中身の目印が正しくても反映しない
+    # クラスタリングでなくなれば, 中身の目印が正しくても反映しない
     problem = ml_quest.load_problem(file)
     problem["ml"]["parts"][0]["role"] = "predict"
     ml_quest.save_problem(problem, path)

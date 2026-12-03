@@ -269,7 +269,7 @@ API と, 認証の確認と画面の配信を, 2 つの FastAPI のアプリに�
 | `GET /api/sources/{id}/items/{index}/frames/{frame}?layer=&size=` | 多視点の撮影の 1 枚の PNG (`layer` は image, depth, confidence. 深度は欠損を除いた 2 % 点から 98 % 点で 0 から 255 に, 信頼度は値のまま. 場所は ML-EDA が撮影のディレクトリの中に限ったものだけ) |
 | `GET /api/sources/{id}/items/{index}/cloud` | 多視点の撮影の点群の JSON (5 万点まで間引く) |
 | `GET, PUT /api/sources/{id}/recipe` | レシピ |
-| `POST /api/sources/{id}/preview` | 手順をかけた前と後 (全ての手順なら, 学習に使う列, 分割の件数, クラス, 注意と, 分割の後の気付き `findings`. 異常の検知では ML-EDA の `prepare` の `anomaly` も, 効果を見積もるでは `uplift` も, 価格の最適化では `price` も, 需要の予測と発注では `demand` も) |
+| `POST /api/sources/{id}/preview` | 手順をかけた前と後 (全ての手順なら, 学習に使う列, 分割の件数, クラス, 注意と, 分割の後の気付き `findings`. 異常の検知では ML-EDA の `prepare` の `anomaly` も, 効果の見積もりでは `uplift` も, 価格の最適化では `price` も, 需要の予測と発注では `demand` も) |
 | `POST /api/sources/{id}/item_preview` | 1 件ごとの前処理を数件にかけた前と後 |
 | `POST /api/sources/{id}/export` | 学習用に書き出す (場所, dataset.yaml の中身, モデルを組むときの数) |
 | `GET /api/sources/{id}/project` | 始めた問題の学習のプロジェクトの書き出し先と, その場所の今の様子 (無い, データセット, データセットでない. ランキングの反応の表とクラスタリングの表では, 無い, ファイル, ファイルでない) と, 書き出した後に問題の答えが変わったか (`stale`. 書き出し先が書き出したもの (`dataset`, `file`) で, 残した答えのバージョンが今と違うときだけ真. `GET /api/progress` の `state` が `stale` になるのと同じ判定を 1 つの関数 (`answer_state`) で行い, 古いときの文 (答えが変わった旨と, 上書きして書き出し直す案内. バージョンは答え全体のハッシュ値なので, どの問いかは分からない旨も書く. 進捗の `summary` と同じ文) を `stale_summary` に添える. 目印が無い, 別の問題の目印, 読めない, バージョンを求められないときは判定できないので偽. 進捗は書き出し先を調べる途中の読めない場所を 422 にするが, 書き出しの欄は書き出し先の様子ごと返すものなので, 古さだけ偽にして欄を開けるようにする) |

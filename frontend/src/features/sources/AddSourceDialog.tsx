@@ -88,7 +88,7 @@ function StoredProblems({
 /**
  * ファイルかディレクトリを選び, 読み込みを確かめて登録する.
  * problem では問題の設定 (ML-Pathfinder の保存場所の一覧か, problem.yaml か
- * それを持つディレクトリ) を選び, 決めた状態で始める
+ * それが入ったディレクトリ) を選び, 決めた状態で始める
  */
 export function AddSourceDialog({
   onClose,
