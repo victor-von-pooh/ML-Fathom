@@ -312,7 +312,7 @@ def surface(shape: str, count: int, rng: np.random.Generator) -> np.ndarray:
     return points
 
 
-# 見本の名前から, 置き場の中の場所, 目的の列, 書く関数
+# 見本の名前から, 保存場所の中の場所, 目的の列, 書く関数
 SAMPLES: dict[str, tuple[str, Optional[str], Callable[[Path, Any], None]]] = {
     "顧客の解約 (表)": ("customers.csv", "churn", write_customers),
     "電力の使用量 (時系列)": ("power.csv", "usage_kwh", write_power),

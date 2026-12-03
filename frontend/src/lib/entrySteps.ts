@@ -1,4 +1,4 @@
-// ファイルの組の書き出しの項目ごとの中身の手順 (ML-EDA の版 2 の書き出しの item_steps)
+// ファイルの組の書き出しの項目ごとの中身の手順 (ML-EDA のバージョン 2 の書き出しの item_steps)
 import type { PairStepInfo, RecipeStep } from '../api/types'
 import { stepName } from './stepNames'
 
@@ -15,7 +15,7 @@ export type EntryDrafts = Record<string, StepDraft[]>
 const ZERO_PARAMS = ['seed']
 
 /**
- * 組み立て中の手順を, 書き出しに渡す手順にする. 誤りがあれば理由の並び.
+ * 組み立て中の手順を, 書き出しに渡す手順にする. エラーがあれば理由の並び.
  * 引数は全て整数 (大きさ, 点の数, 乱数の種). 空の引数は省く
  */
 export function stepsBody(
@@ -59,7 +59,7 @@ export function stepsBody(
 
 /**
  * 項目ごとの組み立て中の手順を, 書き出しの item_steps にする.
- * 手順が 1 つも無ければ undefined (版 2 のまま書き出す)
+ * 手順が 1 つも無ければ undefined (バージョン 2 のまま書き出す)
  */
 export function itemStepsBody(
   drafts: EntryDrafts,

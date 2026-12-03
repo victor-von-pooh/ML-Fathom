@@ -275,7 +275,7 @@ function StepEditor({
 }
 
 /**
- * 名前を付けた置き場への書き出し. 学習のプロジェクトの記録がある
+ * 名前を付けた保存場所への書き出し. 学習のプロジェクトの記録がある
  * データでは, 主の書き出しが学習のプロジェクトへなので折りたたんで従にする
  */
 function NamedExportFold({ fold, children }: { fold: boolean; children: ReactNode }) {
@@ -463,7 +463,7 @@ export function RecipeTab({
   const media = ITEM_KINDS.includes(kind)
   const [addingItem, setAddingItem] = useState('')
   const queryClient = useQueryClient()
-  // 保存したレシピは段階の次の 1 手 (数値でない列の案内) を決めるので, 殻に進みを読み直してもらう
+  // 保存したレシピは段階の次にすること (数値でない列の案内) を決めるので, ML-Studio に進みを読み直してもらう
   const { onProgressChange, project } = useStage()
   // ML-Studio で選んだ問題の進捗 (次にすることが学習できる形にする手順なら, 開いたときに作る)
   const progress = useQuery({
@@ -473,10 +473,10 @@ export function RecipeTab({
     retry: false,
   })
   const saved = useQuery({ queryKey: ['recipe', sourceId], queryFn: () => api.recipe(sourceId) })
-  // 始めた問題の設定の受け持ちを開くたびに読み直す. まとめるはレシピを持たないので,
-  // 確かめと「プロジェクトへ書き出す」の代わりに群分けのタブへ導く
+  // 始めた問題の設定の役割を開くたびに読み直す. まとめるはレシピを持たないので,
+  // 確認と「プロジェクトへ書き出す」の代わりに群分けのタブへ導く
   // (読めなければ問題の設定のカードが理由を出す). 群分けのタブと鍵を分け, タブを離れたら
-  // 覚えを捨てる (古い答えで確かめを走らせず, 開くたびに読み込み中から始めるため)
+  // 覚えを捨てる (古い答えで確認を走らせず, 開くたびに読み込み中から始めるため)
   const linked = useQuery({
     queryKey: ['group_problem', sourceId, 'recipe'],
     queryFn: () => api.groupProblem(sourceId),
@@ -485,8 +485,8 @@ export function RecipeTab({
     gcTime: 0,
   })
   const grouping = linked.data?.group ? linked.data : null
-  // 読み直しの間は確かめのカードと「プロジェクトへ書き出す」を隠して止める (ML-Pathfinder で
-  // まとめるに答え直して戻ったときに, 前の答えのまま確かめの 422 を出さないように).
+  // 読み直しの間は確認のカードと「プロジェクトへ書き出す」を隠して止める (ML-Pathfinder で
+  // まとめるに答え直して戻ったときに, 前の答えのまま確認の 422 を出さないように).
   // 選んだ答えを消さないよう, 外さずに隠す
   const waiting = Boolean(problem) && linked.isFetching
   const checking = Boolean(problem) && !linked.isPending && !grouping
@@ -511,8 +511,8 @@ export function RecipeTab({
   }, [target, draft, saved.data, setDraft])
   // タスクを決めていない場合は, 分析で推定したタスク (分類か回帰) にする.
   // 目的の列が無ければ, 上で消すまでの間も正解の欠けた行を残す指定を外して試す.
-  // 処置の列か, 値段を変える判断か時間をまたぐ量の判断の列が目的の列と同じになれば, その指定を
-  // 外して試す (ML-EDA が誤りにする)
+  // 処置の列か, 価格の最適化か需要の予測と発注の列が目的の列と同じになれば, その指定を
+  // 外して試す (ML-EDA がエラーにする)
   const guessed = profile.target?.task ?? 'none'
   const recipe = useMemo(
     () =>
@@ -568,18 +568,18 @@ export function RecipeTab({
           ? null
           : '介入の記録の要約を読んでいます'
       : null
-  // 保存したレシピを読み終えるまでは, 変更の印を出さない
+  // 保存したレシピを読み終えるまでは, 変更の目印を出さない
   const dirty =
     draft !== null &&
     saved.data !== undefined &&
     JSON.stringify(draft) !== JSON.stringify(saved.data)
-  // 保存と書き出しはレシピも保存するので, 編集中の印を外す
+  // 保存と書き出しはレシピも保存するので, 編集中の目印を外す
   // 書き出しの欄の「学習できる形にする手順を作る」は, 作った手順のレシピを渡して保存まで済ませる
   const save = useMutation({
     mutationFn: (next: Recipe) => api.saveRecipe(sourceId, next),
     onSuccess: (data, sent) => {
       queryClient.setQueryData(['recipe', sourceId], data)
-      // 保存の間に編集した下書きは残す (送った物と同じときだけ編集中の印を外す)
+      // 保存の間に編集した下書きは残す (送った物と同じときだけ編集中の目印を外す)
       if (JSON.stringify(latest.current) === JSON.stringify(sent)) setDraft(null)
       onProgressChange()
     },
@@ -660,13 +660,13 @@ export function RecipeTab({
   // 効果を見積もるは表と時系列だけで, 分割は層化だけ (ML-EDA の介入の記録の表の決まり)
   const uplift = recipe.task === 'uplift'
   const upliftKind = UPLIFT_KINDS.includes(kind)
-  // 値段を変える判断は表と時系列だけで, 分割は層化だけ (ML-EDA の値段を変えた記録の表の決まり)
+  // 価格の最適化は表と時系列だけで, 分割は層化だけ (ML-EDA の値段を変えた記録の表の決まり)
   const priced = recipe.task === 'price'
   const priceKind = PRICE_KINDS.includes(kind)
-  // 時間をまたぐ量の判断は表と時系列だけで, 分割は時刻の順だけ (ML-EDA の需要の記録の表の決まり)
+  // 需要の予測と発注は表と時系列だけで, 分割は時刻の順だけ (ML-EDA の需要の記録の表の決まり)
   const demanded = recipe.task === 'demand'
   const demandKind = DEMAND_KINDS.includes(kind)
-  // タスクと合わない分割の欄の下の誤り (出ているものだけ分割の欄から結ぶ)
+  // タスクと合わない分割の欄の下のエラー (出ているものだけ分割の欄から結ぶ)
   const splitErrors = {
     anomaly: anomaly && recipe.split.method !== 'random',
     uplift: uplift && recipe.split.method !== 'stratified',
@@ -677,8 +677,8 @@ export function RecipeTab({
   const splitDescribed = describedBy(
     ...Object.entries(splitErrors).map(([key, shown]) => shown && `split-error-${key}`),
   )
-  // 行の id の列の候補. 分析で欠けも同じ値も無い列だけ (ML-EDA が他の列を誤りにする).
-  // 目的の列と, 処置の列, 値段を変える判断と時間をまたぐ量の判断の列は選べない
+  // 行の id の列の候補. 分析で欠けも同じ値も無い列だけ (ML-EDA が他の列をエラーにする).
+  // 目的の列と, 処置の列, 価格の最適化と需要の予測と発注の列は選べない
   const idColumns = rowIdColumns(
     profile.columns,
     target,
@@ -690,7 +690,7 @@ export function RecipeTab({
     recipe.stock,
   )
   // 値段, 原価と在庫の数の列の候補. 数の型 (真偽値を除く. 分析の型は値の少ない整数をカテゴリに
-  // するので, 読み込んだ型で見る) の列から目的の列と行の id の列を除く (ML-EDA が誤りにする. 他の
+  // するので, 読み込んだ型で見る) の列から目的の列と行の id の列を除く (ML-EDA がエラーにする. 他の
   // 役割の列は選ぶと他の欄の指定を消す)
   const numberColumns = columns.filter(
     (name) =>
@@ -698,30 +698,30 @@ export function RecipeTab({
       name !== target &&
       name !== recipe.id,
   )
-  // 商品の id の列の候補 (値段を変える判断と時間をまたぐ量の判断). 目的の列と行の id の列を除く
+  // 商品の id の列の候補 (価格の最適化と需要の予測と発注). 目的の列と行の id の列を除く
   const productColumns = columns.filter((name) => name !== target && name !== recipe.id)
-  // 値段を変える判断で, 書けない列を名前で書いた手順の誤り
+  // 価格の最適化で, 書けない列を名前で書いた手順のエラー
   const priceErrors = priceStepErrors(recipe)
-  // 書き出した値段を変える判断のデータセットの説明の price (他のタスクは null)
+  // 書き出した価格の最適化のデータセットの説明の price (他のタスクは null)
   const exportedPrice = exporter.data ? priceOf(exporter.data.info) : null
   // 日付の列の候補. 数と真偽値でない列から目的の列と行の id の列を除く (ML-EDA が数か真偽値の
-  // 日付の列を誤りにする)
+  // 日付の列をエラーにする)
   const dateColumns = columns.filter(
     (name) =>
       !/^(u?int|float|bool)/i.test(profile.columns[name]?.dtype ?? '') &&
       name !== target &&
       name !== recipe.id,
   )
-  // 時間をまたぐ量の判断で, ML-EDA が止める手順の誤り
+  // 需要の予測と発注で, ML-EDA が止める手順のエラー
   const demandErrors = demandStepErrors(recipe, (op) => infoOf(op)?.fits ?? false)
-  // 書き出した時間をまたぐ量の判断のデータセットの説明の demand (他のタスクは null)
+  // 書き出した需要の予測と発注のデータセットの説明の demand (他のタスクは null)
   const exportedDemand = exporter.data ? demandOf(exporter.data.info) : null
-  // 処置の列の候補. 目的の列と行の id の列は選べない (ML-EDA が誤りにする)
+  // 処置の列の候補. 目的の列と行の id の列は選べない (ML-EDA がエラーにする)
   const treatmentColumns = columns.filter((name) => name !== target && name !== recipe.id)
-  // 書き出した効果を見積もるのデータセットの説明の uplift (他のタスクは null)
+  // 書き出した効果の見積もりのデータセットの説明の uplift (他のタスクは null)
   const exportedUplift = exporter.data ? upliftOf(exporter.data.info) : null
   // 時刻で分ける分割を, 時刻の列の無い読み方 (表) で選んだか. 日時の型の列があれば読み方を案内する.
-  // 時間をまたぐ量の判断は日付の列の欄の列で分けるので案内しない
+  // 需要の予測と発注は日付の列の欄の列で分けるので案内しない
   const timeSplit =
     !demanded &&
     ['time', 'group_time'].includes(recipe.split.method) &&
@@ -738,7 +738,7 @@ export function RecipeTab({
   )
   // 列の型から学習できる形にする手順を作る (手順の欄のボタンと, 書き出しの欄の道で同じ).
   // 手順の欄のボタンは下書きを替えるだけ. 書き出しの欄の道 (persist) は保存まで済ませ,
-  // 殻の進みを読み直させる (保存するまで進みの「次の 1 手」が替わらないため)
+  // ML-Studio の進みを読み直させる (保存するまで進みの「次にすること」が替わらないため)
   const canMakeTrainable = !stale && upliftWait === null
   const trainableSteps = () =>
     autoRecipe(
@@ -777,7 +777,7 @@ export function RecipeTab({
     pending.upto === recipe.steps.length &&
     JSON.stringify(pending.recipe) === JSON.stringify(recipe)
   const textColumns = previewed ? (result.text_columns ?? []) : []
-  // 下書きが学習できる形 (数値でない列が残らない) で, 保存すれば進みの「次の 1 手」が進む
+  // 下書きが学習できる形 (数値でない列が残らない) で, 保存すれば進みの「次にすること」が進む
   const trainableDraft = checking && dirty && Boolean(previewed) && textColumns.length === 0
   // 開いたときに自動で学習できる形にするか. ML-Studio の進捗の次にすることが, このデータの
   // 「学習できる形にする手順を作る」で, 保存していない変更が無く, 数値でない列が残るとき
@@ -813,7 +813,7 @@ export function RecipeTab({
               latest={recipe}
               paused={waiting}
               onWritten={() => {
-                // 反映したレシピはここにも保存したので, 編集中の印を外す
+                // 反映したレシピはここにも保存したので, 編集中の目印を外す
                 setSelected(null)
                 setDraft(null)
                 save.reset()
@@ -964,7 +964,7 @@ export function RecipeTab({
                 </FieldError>
               </div>
             )}
-            {/* 値段を変える判断は値段の区分で層を作り, 値段の高い行と低い行を全ての分割に置く (ML-EDA
+            {/* 価格の最適化は値段の区分で層を作り, 値段の高い行と低い行を全ての分割に置く (ML-EDA
                 は他の分け方を load_recipe で止める) */}
             {splitErrors.price && (
               <div className="col-start-2">
@@ -975,7 +975,7 @@ export function RecipeTab({
                 </FieldError>
               </div>
             )}
-            {/* 時間をまたぐ量の判断は発注を決める日の順に分け, 先の期間が後の分割に入らないようにする
+            {/* 需要の予測と発注は発注を決める日の順に分け, 先の期間が後の分割に入らないようにする
                 (ML-EDA は他の分け方を load_recipe で止める) */}
             {splitErrors.demand && (
               <div className="col-start-2">
@@ -1080,7 +1080,7 @@ export function RecipeTab({
                 >
                   <option value="drop">削除する</option>
                   <option value="keep">unlabeled の分割に残す</option>
-                  {/* 正常と見なすは異常の検知だけ (ML-EDA が他のタスクで誤りにする) */}
+                  {/* 正常と見なすは異常の検知だけ (ML-EDA が他のタスクでエラーにする) */}
                   {(anomaly || recipe.split.unlabeled === 'normal') && (
                     <option value="normal">正常と見なす</option>
                   )}
@@ -1147,7 +1147,7 @@ export function RecipeTab({
                 </p>
               </>
             )}
-            {/* 値段, 原価, 商品の id の列は値段を変える判断だけ (ML-EDA のレシピの price, cost, product) */}
+            {/* 値段, 原価, 商品の id の列は価格の最適化だけ (ML-EDA のレシピの price, cost, product) */}
             {priced && (
               <>
                 <label htmlFor="price-price" className="text-ink-3">
@@ -1227,7 +1227,7 @@ export function RecipeTab({
                 </p>
               </>
             )}
-            {/* 商品の id, 日付, 在庫の数の列と期間は時間をまたぐ量の判断だけ (ML-EDA のレシピの product,
+            {/* 商品の id, 日付, 在庫の数の列と期間は需要の予測と発注だけ (ML-EDA のレシピの product,
                 date, stock, horizon, interval) */}
             {demanded && (
               <DemandFields
@@ -1242,7 +1242,7 @@ export function RecipeTab({
                 }}
               />
             )}
-            {/* 行の id の列は異常の検知, 効果を見積もる, 値段を変える判断と時間をまたぐ量の判断だけ
+            {/* 行の id の列は異常の検知, 効果を見積もる, 価格の最適化と需要の予測と発注だけ
                 (行を元の表と突き合わせる. ML-EDA のレシピの id) */}
             {(anomaly || uplift || priced || demanded) && (
               <>
@@ -1382,7 +1382,7 @@ export function RecipeTab({
             ))}
           </ol>
           {/* 値段の列は値段の手順だけで, 原価と商品の id の列は落とす手順だけで書ける (ML-EDA は
-              他の手順を誤りにする) */}
+              他の手順をエラーにする) */}
           {priceErrors.length > 0 && (
             <ul className="mt-2 space-y-1 text-xs text-critical-text">
               {priceErrors.map((message) => (
@@ -1395,8 +1395,8 @@ export function RecipeTab({
               {`値段の列 (${recipe.price ?? '未選択'}) の値を変えられる手順は「外れ値の切り詰め」「対数変換」「標準化」「最小最大正規化」だけです (候補の値段にも同じ手順をかけ直すため). 行を絞る「行の絞り込み」「欠損のある行の削除」「重複した行の削除」は値段の列を見てかまいません. 他の手順の列の候補には値段の列を出しません.`}
             </p>
           )}
-          {/* 時間をまたぐ量の判断の lag の書き方と位置, 商品の id と在庫の数の列 (ML-EDA は
-              他の書き方を誤りにする) */}
+          {/* 需要の予測と発注の lag の書き方と位置, 商品の id と在庫の数の列 (ML-EDA は
+              他の書き方をエラーにする) */}
           {demandErrors.length > 0 && (
             <ul className="mt-2 space-y-1 text-xs text-critical-text">
               {demandErrors.map((message) => (
@@ -1680,7 +1680,7 @@ export function RecipeTab({
                 onMakeTrainable={canMakeTrainable ? () => makeTrainable(true) : undefined}
                 makingTrainable={save.isPending}
                 onExported={() => {
-                  // 書き出しはレシピも保存するので, 編集中の印を外す
+                  // 書き出しはレシピも保存するので, 編集中の目印を外す
                   setDraft(null)
                   save.reset()
                 }}

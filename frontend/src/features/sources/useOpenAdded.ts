@@ -17,7 +17,7 @@ import type { ProblemStarted, Source } from '../../api/types'
 export function useOpenAdded(onBeforeOpen?: () => void) {
   const queryClient = useQueryClient()
   const navigate = useNavigate()
-  // 今の経路の印 (待った後に, 押したときと同じかを比べる)
+  // 今の経路の目印 (待った後に, 押したときと同じかを比べる)
   const { key } = useLocation()
   const current = useRef(key)
   useLayoutEffect(() => {

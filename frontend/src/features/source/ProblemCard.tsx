@@ -10,7 +10,7 @@ import { Button, Card, ErrorBox, Spinner } from '../../components/common'
 import { useStage } from '../../lib/stage'
 import { useShortPath } from '../../lib/useShortPath'
 
-/** 食い違いの重さの名前と色 */
+/** 食い違いの重大度の名前と色 */
 const LEVELS: Record<ProblemFinding['level'], { label: string; className: string }> = {
   error: { label: 'エラー', className: 'text-critical-text' },
   warning: { label: '注意', className: 'text-warning-text' },
@@ -42,7 +42,7 @@ export function ProblemCard({
   recipe: Recipe | null
   /** 待つ前の最新の編集中のレシピ (反映するのはこれ) */
   latest: Recipe | null
-  /** 問題の設定の受け持ちを読み直している間は確かめない (読み直した後に確かめ直す) */
+  /** 問題の設定の役割を読み直している間は確かめない (読み直した後に確かめ直す) */
   paused?: boolean
   onWritten: (recipe: Recipe) => void
 }) {
@@ -56,7 +56,7 @@ export function ProblemCard({
   const check = useQuery({
     queryKey: ['problem-check', sourceId, JSON.stringify(recipe)],
     queryFn: () => api.checkProblem(sourceId, recipe!),
-    // 受け持ちの読み直しと同時に確かめないよう, 画面に戻ったときは確かめ直さず,
+    // 役割の読み直しと同時に確かめないよう, 画面に戻ったときは確かめ直さず,
     // 読み直しが済んで止めを外したときに確かめ直す (古くなった結果は外すと読み直す)
     enabled: recipe !== null && !paused,
     placeholderData: keepPreviousData,
@@ -81,10 +81,10 @@ export function ProblemCard({
       queryClient.setQueryData(['recipe', sourceId], result.recipe)
       void queryClient.invalidateQueries({ queryKey: ['problem-check', sourceId] })
       onWritten(result.recipe)
-      // 答えで後ろの段階が要らないかも替わるので, 殻に進みを読み直してもらう
+      // 答えで後ろの段階が要らないかも替わるので, ML-Studio に進みを読み直してもらう
       onProgressChange()
     },
-    // 他で変わった (409) ら確かめ直す (古い印のまま押し続けないように)
+    // 他で変わった (409) ら確かめ直す (古い目印のまま押し続けないように)
     onError: (error) => {
       if (error instanceof ApiError && error.status === 409) {
         void queryClient.invalidateQueries({ queryKey: ['problem-check', sourceId] })
@@ -93,7 +93,7 @@ export function ProblemCard({
   })
   const errors = data?.conflicts.filter((item) => item.level === 'error') ?? []
   const unanswered = choices.filter((choice) => !picked[choice.column])
-  // 確かめが最新の編集に追いついていない間は反映さない
+  // 確認が最新の編集に追いついていない間は反映さない
   const settling =
     check.isPlaceholderData || check.isFetching || JSON.stringify(latest) !== JSON.stringify(recipe)
   const blocked = !data || settling || errors.length > 0 || unanswered.length > 0 || write.isPending
@@ -221,7 +221,7 @@ export function ProblemCard({
 
 /**
  * まとめるで学習する問題の設定から始めたデータの「問題の設定」のカード.
- * まとめるはレシピを持たないので, 確かめと反映をせず, 理由を案内として出して
+ * まとめるはレシピを持たないので, 確認と反映をせず, 理由を案内として出して
  * 群分けのタブ (プロジェクトへ書き出す所) へ導く
  */
 export function GroupProblemNote({ problem }: { problem: GroupProblem }) {

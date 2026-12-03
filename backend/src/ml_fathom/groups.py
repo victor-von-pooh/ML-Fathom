@@ -26,10 +26,10 @@ MAX_GROUPS = 50
 MAX_COLUMNS = 200
 
 # ML-Quest の GROUP_TAKEN のうち, 1 件の行の決まった列 (断る文で群の要約の
-# 列と分けて見せるためだけに使う. 確かめは GROUP_TAKEN で行う)
+# 列と分けて見せるためだけに使う. 確認は GROUP_TAKEN で行う)
 ROW_KEYS = ("id", "split")
 
-# 誤りとして理由を返す ML-EDA の例外 (列の誤り, 群の数の誤りなど)
+# エラーとして理由を返す ML-EDA の例外 (列のエラー, 群の数のエラーなど)
 INPUT_ERRORS = (ValueError, TypeError, KeyError)
 
 
@@ -71,20 +71,20 @@ class GroupExport(BaseModel):
 
 def is_group(problem: dict[str, Any]) -> bool:
     """
-    受け持ちがまとめるで学習する (作り方が既製のモデルをそのままでない) か
+    役割がまとめるで学習する (作り方が既製のモデルをそのままでない) か
     を返す関数
 
     Parameters
     ----------
     problem: dict[str, Any]
-        問題の設定 (版 2)
+        問題の設定 (バージョン 2)
 
     Returns
     ----------
     group: bool
-        まとめるの骨組みを書き出す受け持ちか (ML-Quest の骨組みと同じ決まり)
+        クラスタリングの骨組みを書き出す役割か (ML-Quest の骨組みと同じ決まり)
     """
-    # 受け持ちと作り方の答え (要らない問いの古い答えは除外)
+    # 役割と作り方の答え (要らない問いの古い答えは除外)
     part = ml_quest.PART
     group = bool(
         ml_quest.active_value(problem, f"{part}.role") == "group"
@@ -102,7 +102,7 @@ def group_answers(problem: dict[str, Any]) -> dict[str, Any]:
     Parameters
     ----------
     problem: dict[str, Any]
-        問題の設定 (まとめるで学習する受け持ち)
+        問題の設定 (まとめるで学習する役割)
 
     Returns
     ----------
@@ -139,7 +139,7 @@ def check_group_columns(
     """
     問題の設定の答えの列を, 骨組みが読めるかを確かめる関数
 
-    骨組みの学習のスクリプトが止める誤り (答えの無い群を作る列, 表に無い
+    骨組みの学習のスクリプトが止めるエラー (答えの無い群を作る列, 表に無い
     列, 骨組みが使えない名前の列) を先に出す. 使えない名前は ML-Quest の
     公開の名前 (GROUP_TAKEN と GROUP_ASSIGNED) で確かめる
 
@@ -157,7 +157,7 @@ def check_group_columns(
     Raises
     ----------
     HTTPException
-        誤りは 422
+        エラーは 422
     """
     # 群を作る列と行を見分ける列
     names = list(answers["columns"])
@@ -220,7 +220,7 @@ def describe(
     Raises
     ----------
     HTTPException
-        データが無ければ 404, 表でないか, 列と群の数の誤りは 422
+        データが無ければ 404, 表でないか, 列と群の数のエラーは 422
     """
     # 読み込み済みの表を渡し, 読み直さない
     data = load_source(find_source(request, source_id))
@@ -242,8 +242,9 @@ def export_groups(
     request: Request, source_id: str, body: GroupExport
 ) -> dict[str, Any]:
     """
-    群を作る列 (と行を見分ける列) を, 群分けの表として版 2 のデータセットに
-    書き出す関数 (分析用の書き出し. 学習のプロジェクトへは表のファイルを写す)
+    群を作る列 (と行を見分ける列) を, 群分けの表としてバージョン 2 の
+    データセットに書き出す関数 (分析用の書き出し. 学習のプロジェクトへは表の
+    ファイルを写す)
 
     Parameters
     ----------
@@ -262,10 +263,10 @@ def export_groups(
     Raises
     ----------
     HTTPException
-        データが無ければ 404, 名前と列と分割の誤りは 422, 既にある場合は
+        データが無ければ 404, 名前と列と分割のエラーは 422, 既にある場合は
         409
     """
-    # 置き場の datasets の下に書き出す
+    # 保存場所の datasets の下に書き出す
     store = get_store(request)
     data = load_source(find_source(request, source_id))
     split = body.split.model_dump()

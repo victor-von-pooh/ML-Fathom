@@ -14,7 +14,7 @@ router = APIRouter()
 # の予測が読むもの. 日時の列を見つけた表も中身は表なので timeseries も)
 DEMAND_KINDS = ("table", "timeseries")
 
-# 誤りとして理由を返す ML-EDA の例外 (列の誤り, 値の誤りなど)
+# エラーとして理由を返す ML-EDA の例外 (列のエラー, 値のエラーなど)
 INPUT_ERRORS = (ValueError, TypeError, KeyError)
 
 
@@ -54,7 +54,7 @@ def describe(
     Raises
     ----------
     HTTPException
-        データが無ければ 404, 表でないか, 列の誤りは 422
+        データが無ければ 404, 表でないか, 列のエラーは 422
     """
     # 読み込み済みの表を渡し, 読み直さない
     data = load_source(find_source(request, source_id))

@@ -22,7 +22,7 @@ function currentValue(options: Record<string, unknown>): string {
 export function ReadAsControl({ source, profile }: { source: Source; profile: Profile }) {
   const api = useApi()
   const queryClient = useQueryClient()
-  // 読み方は前処理の後の列の型を変えるので, 殻に進みを読み直してもらう
+  // 読み方は前処理の後の列の型を変えるので, ML-Studio に進みを読み直してもらう
   const { onProgressChange } = useStage()
   const change = useMutation({
     mutationFn: (value: string) => {
@@ -56,7 +56,7 @@ export function ReadAsControl({ source, profile }: { source: Source; profile: Pr
   const helpId = useId()
   if (!TABLE_LOADERS.has(source.loader)) return null
   // 文字の列 (文と時刻の候補. 読み方によって型が変わるので広く出し,
-  // 読めない列は保存のときに誤りになる). 長さと語の数の列は除く
+  // 読めない列は保存のときにエラーになる). 長さと語の数の列は除く
   const roles = profile.overview.roles
   const derived = new Set([roles.length, roles.words])
   const strings = Object.entries(profile.columns)

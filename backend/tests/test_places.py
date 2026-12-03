@@ -39,7 +39,7 @@ def test_pinned_parent_makes_and_opens(tmp_path: Path) -> None:
 
 def test_pinned_parent_removes_made(tmp_path: Path) -> None:
     """
-    中で誤りが起きたら, 作ったディレクトリ (空のもの) だけを消すことを
+    中でエラーが起きたら, 作ったディレクトリ (空のもの) だけを消すことを
     確かめる関数
 
     Parameters

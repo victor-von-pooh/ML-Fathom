@@ -154,7 +154,7 @@ CAPTURE_CACHE = Cache(CACHE_SIZE * 4)
 TRAJECTORY_CACHE = Cache(CACHE_SIZE * 4)
 
 # レシピで前処理した後に学習に使う列に残る, 数値でない列 (前と後の様子の
-# 注意, 書き出しの断り, 進みの次の 1 手で同じ結果を使う. 前処理の失敗も
+# 注意, 書き出しの断り, 進みの次にすることで同じ結果を使う. 前処理の失敗も
 # names を None にして覚える)
 TEXT_CACHE = Cache(CACHE_SIZE * 4)
 
@@ -211,7 +211,7 @@ class PairSplit(BaseModel):
 
 
 class PairOrigin(BaseModel):
-    # 正解の出どころの種類 (確かめは ML-EDA)
+    # 正解の出どころの種類 (確認は ML-EDA)
     type: str = "unknown"
     name: Optional[str] = None
     settings: dict[str, Any] = Field(default_factory=dict)
@@ -251,7 +251,7 @@ class CaptureCloudExport(PairExport):
 
 def get_store(request: Request) -> SourceStore:
     """
-    アプリのデータの置き場を返す関数
+    アプリのデータの保存場所を返す関数
 
     Parameters
     ----------
@@ -261,7 +261,7 @@ def get_store(request: Request) -> SourceStore:
     Returns
     ----------
     store: SourceStore
-        置き場
+        保存場所
     """
     store: SourceStore = request.app.state.store
 
@@ -448,7 +448,7 @@ def source_view(source: dict[str, Any]) -> dict[str, Any]:
 
 def item_step_infos() -> list[dict[str, Any]]:
     """
-    版 1 のレシピで選べる中身の手順を, 引数の上限を添えて返す関数
+    バージョン 1 のレシピで選べる中身の手順を, 引数の上限を添えて返す関数
 
     画面が上限を超えた値を送る前に止められるように, 手順の引数のうち
     STEP_LIMITS にあるものの上限を添える
@@ -512,14 +512,14 @@ def check_step_limits(item_steps: Any) -> None:
     """
     中身の手順の引数が上限 (STEP_LIMITS) を超えていないことを確かめる関数
 
-    形の誤り (辞書でない, 整数でないなど) は ML-EDA が書き出すときに
+    形のエラー (辞書でない, 整数でないなど) は ML-EDA が書き出すときに
     確かめるので, ここでは数の引数の大きさだけを見る
 
     Parameters
     ----------
     item_steps: Any
         項目の名前から中身の手順の並び (ファイルの組の書き出し), 手順の
-        並び (版 1 のレシピ), 無ければ None
+        並び (バージョン 1 のレシピ), 無ければ None
 
     Returns
     ----------
@@ -530,7 +530,7 @@ def check_step_limits(item_steps: Any) -> None:
     HTTPException
         上限を超えた引数があれば 422
     """
-    # 項目ごとの手順の数の引数 (版 1 のレシピの並びは 1 つの項目として)
+    # 項目ごとの手順の数の引数 (バージョン 1 のレシピの並びは 1 つの項目として)
     if isinstance(item_steps, list):
         item_steps = {"1 件ごとの前処理の": item_steps}
     if not isinstance(item_steps, dict):
@@ -557,7 +557,8 @@ def check_step_limits(item_steps: Any) -> None:
 
 def check_recipe_limits(recipe: Any) -> None:
     """
-    版 1 のレシピの中身の手順の引数が上限を超えていないことを確かめる関数
+    バージョン 1 のレシピの中身の手順の引数が上限を超えていないことを
+    確かめる関数
 
     中身の手順を中身にかける経路 (数件で試す, 書き出し, プロジェクトへの
     書き出し) は全てこれを通す
@@ -594,7 +595,8 @@ def get_info() -> dict[str, Any]:
     ----------
     info: dict[str, Any]
         loaders, steps, item_steps (引数の上限付き), pair_steps (ファイルの
-        組の書き出しの項目ごとの中身の手順), kinds, 版, home (動かしている利用者のホーム)
+        組の書き出しの項目ごとの中身の手順), kinds, バージョン, home
+        (動かしている利用者のホーム)
     """
     info = {
         "loaders": ml_eda.describe_loaders(),
@@ -678,7 +680,7 @@ def detect(body: DetectRequest) -> list[dict[str, Any]]:
     Returns
     ----------
     candidates: list[dict[str, Any]]
-        読み込み, 種類, 確からしさ
+        読み込み, 種類, 確率
 
     Raises
     ----------
@@ -707,7 +709,7 @@ def candidates_of(path: Path) -> list[dict[str, Any]]:
     Returns
     ----------
     candidates: list[dict[str, Any]]
-        読み込み, 種類, 確からしさ (軌跡として読めれば, その候補が先頭)
+        読み込み, 種類, 確率 (軌跡として読めれば, その候補が先頭)
 
     Raises
     ----------
@@ -806,7 +808,7 @@ def create_source(request: Request, body: SourceCreate) -> dict[str, Any]:
 @router.post("/samples")
 def add_samples(request: Request) -> list[dict[str, Any]]:
     """
-    操作を試すための見本のデータを置き場に書いて登録する関数
+    操作を試すための見本のデータを保存場所に書いて登録する関数
 
     Parameters
     ----------
@@ -968,7 +970,7 @@ def get_profile(
         無い場合は 404, 読めない場合は 422
     """
     # 目的の列とタスクごとに分析を覚える. 異常の検知を読まない種類では
-    # 数えない (概要と気付きを誤りにしないため)
+    # 数えない (概要と気付きをエラーにしないため)
     source = find_source(request, source_id)
     if source["kind"] not in ANOMALY_KINDS:
         task = None
@@ -1281,7 +1283,7 @@ def capture_of(
     HTTPException
         多視点の撮影でない場合は 422, 無い行は 404, 読めない撮影は 422
     """
-    # 種類と行の確かめ. 中身は読み込みの鍵と行の位置で覚える
+    # 種類と行の確認. 中身は読み込みの鍵と行の位置で覚える
     source = find_source(request, source_id)
     data = load_source(source)
     if data.kind != "capture":
@@ -1353,7 +1355,7 @@ def put_recipe(
     Raises
     ----------
     HTTPException
-        形の誤りは 422
+        形のエラーは 422
     """
     find_source(request, source_id)
     try:
@@ -1384,7 +1386,7 @@ def text_key(data_key: str, recipe: dict[str, Any]) -> str:
     Raises
     ----------
     ValueError, TypeError, AttributeError
-        レシピの形の誤り
+        レシピの形のエラー
     """
     # 保存したレシピと画面の下書きで, 同じ中身なら同じ鍵
     loaded = ml_eda.load_recipe(recipe)
@@ -1423,7 +1425,7 @@ def prepared_text(prepared: ml_eda.Prepared) -> list[str]:
 
     ml_eda.prepare の注意 (「… は数値ではありません」) と同じ判定. ただし
     中身が数の category 型は数とみなし, 表の生成のレシピ (task: none) は
-    判定しない (骨組みが数でない列を種類の列として受けるため)
+    判定しない (骨組みが数でない列を種類の列として扱うため)
 
     Parameters
     ----------
@@ -1495,7 +1497,7 @@ def text_features(
             names = None
         TEXT_CACHE.put(key, {"names": names})
     except Exception as error:
-        # 想定外の誤りでも進みの応答を落とさない (ログに残す)
+        # 想定外のエラーでも進みの応答を落とさない (ログに残す)
         LOGGER.warning("数値でない列を調べられません", exc_info=error)
         return None
 
@@ -1523,8 +1525,8 @@ def preview(
     result: dict[str, Any]
         前と後の行数, 列, 先頭の行, 足した列と消えた列,
         upto が全ての手順なら学習に使う列, 注意, 分割の後の気付き,
-        異常の検知の行の数 (anomaly), 効果を見積もるの群の数 (uplift),
-        値段を変える判断の値段の範囲 (price), 需要の予測の発注を決める日の
+        異常の検知の行の数 (anomaly), 効果の見積もりの群の数 (uplift),
+        価格の最適化の値段の範囲 (price), 需要の予測の発注を決める日の
         範囲と期間の合計 (demand)
     """
     data, data_key = load_keyed(find_source(request, source_id))
@@ -1552,10 +1554,10 @@ def preview(
             # 異常の検知の正解の有る無しと分割ごとの行の数 (書き出しの説明の
             # anomaly と同じ形. 他のタスクでは None)
             result["anomaly"] = prepared.anomaly
-            # 効果を見積もるの分割ごとの群の行の数と結果の平均 (書き出しの
+            # 効果の見積もりの分割ごとの群の行の数と結果の平均 (書き出しの
             # 説明の uplift と同じ形. 他のタスクでは None)
             result["uplift"] = prepared.uplift
-            # 値段を変える判断の分割ごとの値段の範囲と売れた数の平均 (書き
+            # 価格の最適化の分割ごとの値段の範囲と売れた数の平均 (書き
             # 出しの説明の price と同じ形. 他のタスクでは None)
             result["price"] = prepared.price
             # 需要の予測の分割ごとの発注を決める日の範囲と期間の合計の平均
@@ -1598,7 +1600,7 @@ def item_preview(
         422
     """
     # 手順の引数の上限を確かめ, 少ない見本で当てはめて, 画面で見せる形に
-    # する (画像の形の誤りも 422)
+    # する (画像の形のエラーも 422)
     check_recipe_limits(body.recipe)
     data = load_source(find_source(request, source_id))
     try:
@@ -1657,10 +1659,10 @@ def export(
     Raises
     ----------
     HTTPException
-        名前の誤り, 前処理の失敗, 上限を超えた手順の引数は 422, 既にある
+        名前のエラー, 前処理の失敗, 上限を超えた手順の引数は 422, 既にある
         場合は 409
     """
-    # 手順の引数の上限を確かめ, 置き場の datasets の下に書き出し, レシピも
+    # 手順の引数の上限を確かめ, 保存場所の datasets の下に書き出し, レシピも
     # 保存
     check_recipe_limits(body.recipe)
     store = get_store(request)
@@ -1726,13 +1728,13 @@ def model_hints(
 
 def problem_datasets(root: Path) -> list[tuple[Path, str]]:
     """
-    ML-Pathfinder の置き場の問題の設定から, プロジェクトの記録の書き出し先
+    ML-Pathfinder の保存場所の問題の設定から, プロジェクトの記録の書き出し先
     を集める関数
 
     Parameters
     ----------
     root: Path
-        問題の設定の置き場 (problems)
+        問題の設定の保存場所 (problems)
 
     Returns
     ----------
@@ -1740,7 +1742,7 @@ def problem_datasets(root: Path) -> list[tuple[Path, str]]:
         書き出し先 (project.dataset) と問題の設定の名前 (読めない問題の
         設定と, 記録の無いものは飛ばす)
     """
-    # problems/<識別子>/problem.yaml (置き場が無いか読めなければ空)
+    # problems/<識別子>/problem.yaml (保存場所が無いか読めなければ空)
     places: list[tuple[Path, str]] = []
     try:
         files = sorted(root.glob("*/problem.yaml")) if root.is_dir() else []
@@ -1764,8 +1766,8 @@ def list_datasets(request: Request) -> list[dict[str, Any]]:
     """
     書き出したデータセットの一覧を返す関数
 
-    版 1 は load_dataset, 版 2 は load_items で読み分け, 読めないもの
-    (知らない版など) も理由を付けて並べる
+    バージョン 1 は load_dataset, バージョン 2 は load_items で読み分け,
+    読めないもの (知らないバージョンなど) も理由を付けて並べる
 
     Parameters
     ----------
@@ -1775,14 +1777,14 @@ def list_datasets(request: Request) -> list[dict[str, Any]]:
     Returns
     ----------
     datasets: list[dict[str, Any]]
-        名前, 場所, 版, 形 (table, items, unreadable), 作った時刻と,
+        名前, 場所, バージョン, 形 (table, items, unreadable), 作った時刻と,
         形ごとの中身 (新しい順. 時刻の無いものは後ろ). プロジェクトの
         ものは project (データか問題の設定の名前) と project_from (source
         か problem)
     """
     # datasets の下と, プロジェクトへ書き出した場所 (登録したデータと,
-    # ML-Pathfinder の置き場の問題の設定の記録) の dataset.yaml を版で読み
-    # 分ける (同じ場所は 1 つ)
+    # ML-Pathfinder の保存場所の問題の設定の記録) の dataset.yaml を
+    # バージョンで読み分ける (同じ場所は 1 つ)
     store = get_store(request)
     root = store.home / "datasets"
     # (場所, プロジェクトの元の名前, 元の種類 (source か problem))
@@ -1890,7 +1892,7 @@ def pair_result(
         (code, count, message と添え), モデルに要るもの (model) と求め
         られない理由 (model_error)
     """
-    # 注意の文は画面で並べ, 注意の印は種類で案内を出し分けるので取り出す
+    # 注意の文は画面で並べ, 注意の目印は種類で案内を出し分けるので取り出す
     written = {key: value for key, value in info.items()
                if key != "notices"}
     result = {
@@ -1914,7 +1916,7 @@ def exists_error(
     body: PairExport
         書き出しの要求
     error: FileExistsError
-        ML-EDA の誤り (置き換えの指定が無いか, データセットでない場所)
+        ML-EDA のエラー (置き換えの指定が無いか, データセットでない場所)
 
     Returns
     ----------
@@ -1930,19 +1932,19 @@ def exists_error(
 
 def export_message(error: Exception) -> str:
     """
-    書き出しの誤りを画面に出す文にする関数
+    書き出しのエラーを画面に出す文にする関数
 
     Parameters
     ----------
     error: Exception
-        書き出しの誤り
+        書き出しのエラー
 
     Returns
     ----------
     message: str
-        ML-EDA の誤りの文 (想定していない誤りは種類を添える)
+        ML-EDA のエラーメッセージ (想定していないエラーは種類を添える)
     """
-    # 入力の誤り (ValueError) はそのまま, 他は壊れたファイルなどとして
+    # 入力のエラー (ValueError) はそのまま, 他は壊れたファイルなどとして
     if isinstance(error, ValueError):
         message = str(error)
     else:
@@ -1956,7 +1958,7 @@ def export_image_masks(
     request: Request, body: ImageMaskExport
 ) -> dict[str, Any]:
     """
-    画像と領域の対を, 版 2 のデータセットに書き出す関数
+    画像と領域の対を, バージョン 2 のデータセットに書き出す関数
 
     Parameters
     ----------
@@ -1975,9 +1977,9 @@ def export_image_masks(
     Raises
     ----------
     HTTPException
-        名前と組と手順の誤りは 422, 既にある場合は 409
+        名前と組と手順のエラーは 422, 既にある場合は 409
     """
-    # 手順の引数の上限を確かめ, 置き場の datasets の下に書き出す
+    # 手順の引数の上限を確かめ, 保存場所の datasets の下に書き出す
     check_step_limits(body.item_steps)
     store = get_store(request)
     try:
@@ -2005,7 +2007,7 @@ def export_capture_clouds(
     request: Request, body: CaptureCloudExport
 ) -> dict[str, Any]:
     """
-    多視点の撮影と正解の点群の対を, 版 2 のデータセットに書き出す関数
+    多視点の撮影と正解の点群の対を, バージョン 2 のデータセットに書き出す関数
 
     Parameters
     ----------
@@ -2023,9 +2025,9 @@ def export_capture_clouds(
     Raises
     ----------
     HTTPException
-        名前と組と手順の誤りは 422, 既にある場合は 409
+        名前と組と手順のエラーは 422, 既にある場合は 409
     """
-    # 手順の引数の上限を確かめ, 置き場の datasets の下に書き出す
+    # 手順の引数の上限を確かめ, 保存場所の datasets の下に書き出す
     check_step_limits(body.item_steps)
     store = get_store(request)
     try:

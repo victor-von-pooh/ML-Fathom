@@ -17,7 +17,7 @@ import { useTheme } from './lib/themeContext'
 import { useProgressChange } from './lib/progress'
 import { StageApp, type StageAppProps } from './StageApp'
 
-/** 問題の設定の置き場 */
+/** 問題の設定の保存場所 */
 const ROOT = '/home/user/.ml-pathfinder/problems'
 
 /** 1 つのデータ (problem は始めた問題の設定の識別子) */
@@ -36,7 +36,7 @@ function sourceOf(id: string, name: string, problem: string | null): Source {
   }
 }
 
-/** 置き場の問題の設定の 1 件 */
+/** 保存場所の問題の設定の 1 件 */
 function storedOf(id: string, name: string, reason: string | null = null): StoredProblem {
   return {
     path: `${ROOT}/${id}/problem.yaml`,
@@ -81,7 +81,7 @@ const START_PROGRESS: StageProgress = {
 const LISTING: Listing = { path: '/home/user', parent: null, home: '/home/user', entries: [] }
 
 /** API の頭 `/api/data` の下だけに答える fetch (他の場所を呼べば 404) */
-/** 始めた場所を差し替えると, 置き場の外の写しから始めた形になる */
+/** 始めた場所を差し替えると, 保存場所の外のコピーから始めた形になる */
 function stubApi(startedAt?: string, progress?: StageProgress) {
   // 始めた問題の設定の識別子 (null はまだ始めていない)
   let started: string | null = null
@@ -121,7 +121,7 @@ function stubApi(startedAt?: string, progress?: StageProgress) {
   return fetchMock
 }
 
-/** 殻の下の形 (経路の頭 `/data`, API の頭 `/api/data`) で描く */
+/** ML-Studio に載せたときの形 (経路の頭 `/data`, API の頭 `/api/data`) で描く */
 function renderStage(props: Partial<StageAppProps> = {}) {
   const onProjectChange = vi.fn()
   const onProjectsChange = vi.fn()
@@ -140,7 +140,7 @@ function renderStage(props: Partial<StageAppProps> = {}) {
 }
 
 beforeEach(() => {
-  // jsdom は対話の枠を開けないので, 開いた印だけを付ける
+  // jsdom はダイアログを開けないので, 開いた目印だけを付ける
   HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
     this.open = true
   }
@@ -235,7 +235,7 @@ describe('StageApp', () => {
   it('選んだ問題から始めると, データの画面へ移り, 同じ値は知らせない', async () => {
     const fetchMock = stubApi()
     const { onProjectChange, onProjectsChange } = renderStage({ project: 'aaaaaaaaaaaa' })
-    // 殻の通しの確かめと同じく, 欄を区域の名前で選ぶ
+    // ML-Studio の E2E テストと同じく, 欄を区域の名前で選ぶ
     const card = await screen.findByRole('region', { name: '選んだ問題' })
     fireEvent.click(await within(card).findByRole('button', { name: 'この問題から始める' }))
     await waitFor(() => expect(window.location.pathname).toBe('/data/sources/new'))
@@ -543,7 +543,7 @@ describe('StageApp', () => {
     await waitFor(() => expect(window.location.pathname).toBe('/data'))
     expect(await screen.findByText('解約の予測')).toBeInTheDocument()
 
-    // 全てを出した印は選び直すと外れ, 一覧にいれば移さない (履歴を増やさない)
+    // 全てを出した目印は選び直すと外れ, 一覧にいれば移さない (履歴を増やさない)
     fireEvent.click(screen.getByRole('checkbox', { name: /全てのデータを出す/ }))
     expect(screen.getByRole('checkbox', { name: /全てのデータを出す/ })).toBeChecked()
     const length = window.history.length
@@ -587,7 +587,7 @@ describe('StageApp', () => {
     stubApi()
     const { container } = renderStage()
     expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('データの分析')
-    // キーの操作と portal の出し先の範囲 (殻の R9)
+    // キーの操作と portal の出し先の範囲 (ML-Studio の R9)
     expect(container.querySelector('[data-stage-root]')).not.toBeNull()
     cleanup()
 

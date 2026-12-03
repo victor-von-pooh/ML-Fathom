@@ -12,7 +12,7 @@ from ml_fathom.problems import PRICE_KINDS, is_price, linked_problem
 # 頭なしの router (頭は mount する側が決める)
 router = APIRouter()
 
-# 誤りとして理由を返す ML-EDA の例外 (列の誤り, 値の誤りなど)
+# エラーとして理由を返す ML-EDA の例外 (列のエラー, 値のエラーなど)
 INPUT_ERRORS = (ValueError, TypeError, KeyError)
 
 
@@ -30,7 +30,7 @@ def excluded(
     request: Request, source_id: str, data: Any
 ) -> Optional[list[str]]:
     """
-    値段を変える判断の問題の設定から始めたデータで, 利用者が予測に使う列に
+    価格の最適化の問題の設定から始めたデータで, 利用者が予測に使う列に
     選ばなかった列 (売れた後に決まる列など) を返す関数
 
     ML-Quest の受け渡しのデータの分析の drop と同じ決まり (使えるデータの
@@ -49,17 +49,17 @@ def excluded(
     Returns
     ----------
     names: Optional[list[str]]
-        表にある除く列 (問題から始めていないか, 値段を変える判断でないか,
+        表にある除く列 (問題から始めていないか, 価格の最適化でないか,
         除く列が無ければ None)
     """
-    # 問題から始めたデータだけ (始めた問題の読み方の誤りは他の画面と同じ)
+    # 問題から始めたデータだけ (始めた問題の読み方のエラーは他の画面と同じ)
     if not isinstance(find_source(request, source_id).get("problem"), str):
         return None
     _, _, problem = linked_problem(request, source_id)
     if not is_price(problem):
         return None
     # 答えた列だけで決める (他の問いに答えていない問題でも, 受け渡しの
-    # 確かめを通さずに除く列が分かるように)
+    # 確認を通さずに除く列が分かるように)
     kept = list(
         ml_quest.active_value(problem, f"{ml_quest.PART}.price.columns") or []
     )
@@ -95,17 +95,17 @@ def describe(
     Returns
     ----------
     summary: dict[str, Any]
-        ML-EDA の describe_price の結果 (値段を変える判断の問題から始めた
+        ML-EDA の describe_price の結果 (価格の最適化の問題から始めた
         データは, 予測に使う列に選ばなかった列を関わりの列から除き,
         excluded に挙げる)
 
     Raises
     ----------
     HTTPException
-        データが無ければ 404, 表でないか, 列の誤りは 422
+        データが無ければ 404, 表でないか, 列のエラーは 422
     """
     # 読み込み済みの表を渡し, 読み直さない. 関わりの列は ML-EDA の既定から,
-    # 値段を変える判断の問題で予測に使わないと決めた列を除く
+    # 価格の最適化の問題で予測に使わないと決めた列を除く
     data = load_source(find_source(request, source_id))
     if data.kind not in PRICE_KINDS:
         raise HTTPException(

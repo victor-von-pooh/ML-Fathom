@@ -66,7 +66,7 @@ export function SourcePage() {
   const profile = useQuery({
     queryKey: ['profile', id, source?.target ?? null, task ?? null],
     queryFn: () => api.profile(id, task),
-    // 記録した軌跡と並べるの反応の表は表として分析せず, それぞれの要約を出す.
+    // 記録した軌跡とランキングの反応の表は表として分析せず, それぞれの要約を出す.
     // 保存したレシピを読む間は待つ (タスクの違う分析を求め直さないように)
     enabled:
       source !== undefined &&
@@ -80,7 +80,7 @@ export function SourcePage() {
     mutationFn: (target: string | null) => api.updateSource(id, { target }),
     onSuccess: async (_source, target) => {
       // 目的の列を外したら, 正解の欠けた行を残す指定を編集中のレシピから消す
-      // (目的の列の無い keep は誤り. 前処理のタブを開いていなくても消す)
+      // (目的の列の無い keep はエラー. 前処理のタブを開いていなくても消す)
       if (target === null) {
         const saved = await queryClient.fetchQuery({
           queryKey: ['recipe', id],

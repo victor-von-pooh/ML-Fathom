@@ -16,7 +16,7 @@ from ml_fathom.app import create_app
 # テストで使うトークン
 TOKEN = "test-token"
 
-# 受け持ちの場所
+# 役割の場所
 PART = ml_quest.PART
 
 # 合成の表の正常の行と異常の行の数
@@ -26,7 +26,7 @@ ANOMALIES = 10
 @pytest.fixture
 def client(tmp_path: Path) -> TestClient:
     """
-    一時ディレクトリを置き場にしたアプリのクライアントを作る関数
+    一時ディレクトリを保存場所にしたアプリのクライアントを作る関数
 
     Parameters
     ----------
@@ -115,22 +115,22 @@ def anomaly_recipe(
 
 def anomaly_part(problem: dict[str, Any]) -> dict[str, Any]:
     """
-    問題の設定の受け持ちを異常の検知にする関数
+    問題の設定の役割を異常の検知にする関数
 
-    ML-Quest の答えの確かめを通さずに受け持ちの答えを書く (異常の検知の
+    ML-Quest の答えの確認を通さずに役割の答えを書く (異常の検知の
     問いに答えずに, この画面の見分けと止まり方を確かめるため)
 
     Parameters
     ----------
     problem: dict[str, Any]
-        問題の設定 (版 2)
+        問題の設定 (バージョン 2)
 
     Returns
     ----------
     problem: dict[str, Any]
-        受け持ちが予測するで, 正解の種類が異常の問題の設定
+        役割が予測するで, 正解の種類が異常の問題の設定
     """
-    # 版 2 の受け持ちの答え
+    # バージョン 2 の役割の答え
     problem["ml"]["parts"] = [{
         "role": "predict", "unit": "row", "output": "value",
         "method": "scratch",
@@ -156,7 +156,7 @@ def test_preview_and_export(client: TestClient, tmp_path: Path) -> None:
     ----------
     None
     """
-    # 異常の行にだけ印を付けた表 (正常は正常と見なした行)
+    # 異常の行にだけ目印を付けた表 (正常は正常と見なした行)
     file = write_readings(tmp_path / "raw")
     sid = client.post("/api/sources", json={"path": str(file)}).json()["id"]
     url = f"/api/sources/{sid}"
@@ -212,7 +212,7 @@ def test_profile_anomaly(client: TestClient, tmp_path: Path) -> None:
     assert anomaly["labeled"] is False and anomaly["column"] is None
     assert anomaly["presumed"] == NORMAL + ANOMALIES
 
-    # 異常の行にだけ印を付けた表 (正常の行は欠けた行に数える)
+    # 異常の行にだけ目印を付けた表 (正常の行は欠けた行に数える)
     client.patch(url, json={"target": "is_anomaly"})
     body = client.get(f"{url}/profile", params={"task": "anomaly"}).json()
     anomaly = body["anomaly"]
@@ -276,7 +276,7 @@ def test_preview_other_task(client: TestClient, tmp_path: Path) -> None:
     assert [item["anomaly"] for item in client.get("/api/datasets").json()
             ] == [None]
 
-    # 異常の検知の無作為でない分割と, 他のタスクの normal は ML-EDA の誤り
+    # 異常の検知の無作為でない分割と, 他のタスクの normal は ML-EDA のエラー
     wrong = anomaly_recipe()
     wrong["split"]["method"] = "stratified"
     assert client.post(f"{url}/preview", json={
@@ -290,7 +290,7 @@ def test_preview_other_task(client: TestClient, tmp_path: Path) -> None:
 
 def test_is_anomaly() -> None:
     """
-    異常の検知の受け持ちの見分けを確かめる関数
+    異常の検知の役割の見分けを確かめる関数
 
     Parameters
     ----------
@@ -495,7 +495,7 @@ def test_start_not_table(
     assert client.get("/api/sources").json() == []
 
 
-# 異常の検知を知らない ML-Quest の受け渡しの誤りの文
+# 異常の検知を知らない ML-Quest の受け渡しのエラーメッセージ
 OLD_REASON = "「正解の種類は」の答え anomaly は選べません"
 
 
@@ -511,14 +511,14 @@ def old_handoff(_: dict[str, Any]) -> NoReturn:
     Returns
     ----------
     never: NoReturn
-        返らない (常に ValueError を上げる)
+        返らない (常に ValueError を出す)
 
     Raises
     ----------
     ValueError
         正解の種類の異常を知らない旨 (OLD_REASON)
     """
-    # 正解の種類の選択肢に異常が無い版の答えの確かめ
+    # 正解の種類の選択肢に異常が無いバージョンの答えの確認
     raise ValueError(OLD_REASON)
 
 
@@ -528,8 +528,8 @@ def test_start_refused(
     old: bool
 ) -> None:
     """
-    ML-Quest が異常の検知の問題の設定を受けない場合 (異常の検知の問いに
-    答えていない場合と, 異常の検知を知らない版の場合), 理由を付けて 422
+    ML-Quest が異常の検知の問題の設定を受け付けない場合 (異常の検知の問いに
+    答えていない場合と, 異常の検知を知らないバージョンの場合), 理由を付けて 422
     で止まり, 一覧でも始められないことを確かめる関数
 
     Parameters
@@ -539,16 +539,16 @@ def test_start_refused(
     tmp_path: Path
         一時ディレクトリ
     monkeypatch: pytest.MonkeyPatch
-        置き場の環境変数と recipe_from の差し替え
+        保存場所の環境変数と recipe_from の差し替え
     old: bool
-        recipe_from を異常の検知を知らない版の受け渡しに差し替えるか
+        recipe_from を異常の検知を知らないバージョンの受け渡しに差し替えるか
 
     Returns
     ----------
     None
     """
     # 表を入れ, 異常の検知の問いに答えていない問題の設定 (ML-Quest の答え
-    # の確かめを通さずに書いたもの)
+    # の確認を通さずに書いたもの)
     data = write_readings(tmp_path / "raw")
     problem = anomaly_part(ml_quest.example_problem(CLASSIFICATION_SAMPLE))
     problem.update(name="センサの異常", created_at="2000-01-01T00:00:00")
@@ -578,7 +578,7 @@ def test_start_refused(
 def quest_problem(tmp_path: Path, data: Path) -> tuple[Path, Path]:
     """
     ML-Quest で異常の検知の問題の設定を作り, データを入れてプロジェクトを
-    作って, ML-Pathfinder の置き場に保存する関数
+    作って, ML-Pathfinder の保存場所に保存する関数
 
     Parameters
     ----------
@@ -592,7 +592,7 @@ def quest_problem(tmp_path: Path, data: Path) -> tuple[Path, Path]:
     paths: tuple[Path, Path]
         problem.yaml を持つディレクトリと, プロジェクトのディレクトリ
     """
-    # 1 から 4 と 9, 10 は見本のまま, 受け持ちは作り直し
+    # 1 から 4 と 9, 10 は見本のまま, 役割は作り直し
     problem = ml_quest.example_problem(CLASSIFICATION_SAMPLE)
     problem["ml"]["parts"] = [{}]
     for key in ("decision", "basis", "current"):
@@ -638,7 +638,7 @@ def test_quest_anomaly(
     tmp_path: Path
         一時ディレクトリ
     monkeypatch: pytest.MonkeyPatch
-        置き場の環境変数の差し替え
+        保存場所の環境変数の差し替え
 
     Returns
     ----------
@@ -658,7 +658,7 @@ def test_quest_anomaly(
     assert recipe["task"] == "anomaly" and recipe["id"] == "reading_id"
     assert recipe["split"]["unlabeled"] == "normal"
 
-    # 食い違いの誤りが無く反映でき, 分割を変えると誤り
+    # 食い違いのエラーが無く反映でき, 分割を変えるとエラー
     result = client.post(f"{url}/problem/check", json={
         "recipe": recipe
     }).json()

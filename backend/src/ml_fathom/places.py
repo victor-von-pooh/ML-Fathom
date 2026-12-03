@@ -10,7 +10,7 @@ from typing import Optional
 
 from fastapi import HTTPException
 
-# ディレクトリを開くときの印 (リンクはたどらない)
+# ディレクトリを開くときの目印 (リンクはたどらない)
 DIRECTORY_FLAGS = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
 
 
@@ -22,11 +22,11 @@ class Parent:
     Attributes
     ----------
     fd: int
-        親のディレクトリの記述子 (反応の表と群分けの表の写し (copy_file)
-        と, ML-EDA の版 1 とファイルの組の書き出し (引数 parent) はこれに
-        対して書くので, 途中が替わっても同じディレクトリに書く)
+        親のディレクトリの記述子 (反応の表と群分けの表のコピー (copy_file)
+        と, ML-EDA のバージョン 1 とファイルの組の書き出し (引数 parent)
+        はこれに対して書くので, 途中が替わっても同じディレクトリに書く)
     place: Path
-        書き出し先 (親の実体のパスの下の名前. 様子の確かめと理由の文に
+        書き出し先 (親の実体のパスの下の名前. 様子の確認と理由の文に
         使い, ML-EDA は最後の部分だけを親の中の名前に使う)
     """
 
@@ -73,7 +73,7 @@ def opened_state(parent: Parent, single: bool = False) -> str:
     parent: Parent
         開いた書き出し先の親
     single: bool = False
-        書き出し先がファイル 1 つ (反応の表と群分けの表の写し) か
+        書き出し先がファイル 1 つ (反応の表と群分けの表のコピー) か
 
     Returns
     ----------
@@ -95,7 +95,7 @@ def opened_state(parent: Parent, single: bool = False) -> str:
         state = "occupied"
         return state
 
-    # 中の説明も, 開いたディレクトリに対してリンクをたどらない確かめ
+    # 中の説明も, 開いたディレクトリに対してリンクをたどらない確認
     try:
         fd = os.open(name, DIRECTORY_FLAGS, dir_fd=parent.fd)
     except OSError:
@@ -206,7 +206,7 @@ def pinned_parent(root: Path, target: Path) -> Iterator[Parent]:
     export_place で確かめた後に別のプロセスが途中の場所をシンボリック
     リンクに替えても, プロジェクトの外に書かないように, 書く直前に親の
     実体のパスを比べ直し, 途中を 1 つずつリンクをたどらずに開く (無ければ
-    作る). 中で誤りが起きたら, ここで作ったディレクトリを (空のものだけ)
+    作る). 中でエラーが起きたら, ここで作ったディレクトリを (空のものだけ)
     消す
 
     Parameters

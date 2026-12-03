@@ -22,7 +22,7 @@ export function DecisionsCard({
 }) {
   const api = useApi()
   const queryClient = useQueryClient()
-  // 読み方は前処理の後の列の型を変えるので, 殻に進みを読み直してもらう
+  // 読み方は前処理の後の列の型を変えるので, ML-Studio に進みを読み直してもらう
   const { onProgressChange } = useStage()
   // 読み方と目的の列はデータの設定を変える (読み方を変えると分析をやり直す)
   const source = useMutation({

@@ -160,15 +160,15 @@ export function SourcesPage() {
   const [starting, setStarting] = useState(false)
   const queryClient = useQueryClient()
   const { project, onProgressChange } = useStage()
-  // 殻で問題の設定を選んでいれば, そこから始めたデータに絞る (外すと全てを出す). 外したのは
-  // そのときの問題の設定だけ (殻で選び直したら, また絞るため)
+  // ML-Studio で問題の設定を選んでいれば, そこから始めたデータに絞る (外すと全てを出す). 外したのは
+  // そのときの問題の設定だけ (ML-Studio で選び直したら, また絞るため)
   const [allFor, setAllFor] = useState<string | null>(null)
   const showAll = project !== null && allFor === project
   const filtered = project !== null && !showAll
   const shown = filtered
     ? sources.data?.filter((source) => belongsToProject(source, project))
     : sources.data
-  // 登録したら一覧を読み直してから, そのデータの画面へ (読み直す間は対話を開いたままにし,
+  // 登録したら一覧を読み直してから, そのデータの画面へ (読み直す間はダイアログを開いたままにし,
   // 登録のボタンを読み込み中のままにする)
   const added = useOpenAdded(() => setAdding(null))
   // 途中で失敗しても登録できた分を一覧に出すため, 成否によらず読み直す
@@ -182,7 +182,7 @@ export function SourcesPage() {
       // 登録を外したデータの編集中の手順も捨てる
       clearDraft(id)
       samples.reset()
-      // 問題から始めたデータは段階の次の 1 手の行き先なので, 殻に進みを読み直してもらう
+      // 問題から始めたデータは段階の次にすることの行き先なので, ML-Studio に進みを読み直してもらう
       onProgressChange()
       return queryClient.invalidateQueries({ queryKey: ['sources'] })
     },

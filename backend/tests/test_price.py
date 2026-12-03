@@ -16,7 +16,7 @@ from ml_fathom.app import create_app
 # テストで使うトークン
 TOKEN = "test-token"
 
-# 受け持ちの場所
+# 役割の場所
 PART = ml_quest.PART
 
 # 合成の値段を変えた記録の表の行の数
@@ -30,7 +30,7 @@ COLUMNS = ["record_id", "product_id", "category", "weekday", "price",
 @pytest.fixture
 def client(tmp_path: Path) -> TestClient:
     """
-    一時ディレクトリを置き場にしたアプリのクライアントを作る関数
+    一時ディレクトリを保存場所にしたアプリのクライアントを作る関数
 
     Parameters
     ----------
@@ -118,23 +118,23 @@ def price_recipe() -> dict[str, Any]:
 
 def price_part(problem: dict[str, Any]) -> dict[str, Any]:
     """
-    問題の設定の受け持ちを値段を変える判断にする関数
+    問題の設定の役割を価格の最適化にする関数
 
-    ML-Quest の答えの確かめを通さずに受け持ちの答えを書く (値段を変える判断
+    ML-Quest の答えの確認を通さずに役割の答えを書く (価格の最適化
     の問いに答えずに, この画面の見分けと止まり方を確かめるため)
 
     Parameters
     ----------
     problem: dict[str, Any]
-        問題の設定 (版 2)
+        問題の設定 (バージョン 2)
 
     Returns
     ----------
     problem: dict[str, Any]
-        受け持ちが効果を見積もるで, 方策でなく今ある記録で値段を変えた問題
+        役割が効果を見積もるで, 方策でなく今ある記録で値段を変えた問題
         の設定
     """
-    # 版 2 の受け持ちの答え
+    # バージョン 2 の役割の答え
     problem["ml"]["parts"] = [{
         "role": "effect", "unit": "row", "output": "effect",
         "method": "scratch", "autonomous": False, "collect": "log",
@@ -147,7 +147,7 @@ def price_part(problem: dict[str, Any]) -> dict[str, Any]:
 def test_describe(client: TestClient, tmp_path: Path) -> None:
     """
     値段を変えた記録の要約が, 値段の幅と数, 弾力性, 商品ごとの試した値段と
-    気付きを返し, 誤りは理由を付けて 422 で返すことを確かめる関数
+    気付きを返し, エラーは理由を付けて 422 で返すことを確かめる関数
 
     Parameters
     ----------
@@ -231,7 +231,7 @@ def test_describe_not_table(client: TestClient, tmp_path: Path) -> None:
 
 def test_preview_and_export(client: TestClient, tmp_path: Path) -> None:
     """
-    値段を変える判断のレシピの前処理の様子と書き出しの結果, データセットの
+    価格の最適化のレシピの前処理の様子と書き出しの結果, データセットの
     一覧が, 分割ごとの値段の範囲と売れた数の平均を返すことを確かめる関数
 
     Parameters
@@ -284,8 +284,8 @@ def test_preview_refused(
     client: TestClient, tmp_path: Path, change: str
 ) -> None:
     """
-    値段を変える判断の層化でない分割と, 値段の手順でない手順で値段の列を
-    変えるレシピは ML-EDA の誤りになることを確かめる関数
+    価格の最適化の層化でない分割と, 値段の手順でない手順で値段の列を
+    変えるレシピは ML-EDA のエラーになることを確かめる関数
 
     Parameters
     ----------
@@ -318,7 +318,7 @@ def test_preview_refused(
 
 def test_preview_other_task(client: TestClient, tmp_path: Path) -> None:
     """
-    他のタスクに値段の列を書くと ML-EDA の誤りになり, 書かなければ price
+    他のタスクに値段の列を書くと ML-EDA のエラーになり, 書かなければ price
     が None であることを確かめる関数
 
     Parameters
@@ -349,7 +349,7 @@ def test_preview_other_task(client: TestClient, tmp_path: Path) -> None:
 
 def test_is_price() -> None:
     """
-    値段を変える判断と効果の見積もりの受け持ちの見分けを確かめる関数
+    価格の最適化と効果の見積もりの役割の見分けを確かめる関数
 
     Parameters
     ----------
@@ -359,7 +359,7 @@ def test_is_price() -> None:
     ----------
     None
     """
-    # 記録で変えたものが値段なら値段を変える判断で, 効果の見積もりではない
+    # 記録で変えたものが値段なら価格の最適化で, 効果の見積もりではない
     problem = price_part(ml_quest.example_problem(CLASSIFICATION_SAMPLE))
     assert problems.is_price(problem)
     assert not problems.is_uplift(problem)
@@ -378,12 +378,12 @@ def start_with(
     data: Path, recipe: dict[str, Any]
 ) -> Any:
     """
-    ML-Quest の受け渡しの値段を変える判断のレシピの雛形で, 問題の設定から
+    ML-Quest の受け渡しの価格の最適化のレシピの雛形で, 問題の設定から
     始める関数
 
     ML-Quest が作らない形のレシピ (表に無い列, 表でないデータなど) でも
     始める流れを確かめるため, 受け渡しの形 (recipe_from のレシピと load)
-    のまま recipe_from を差し替え, 組の ML-Quest が値段を変える判断を受ける
+    のまま recipe_from を差し替え, 組の ML-Quest が価格の最適化を受け付ける
     ことにする
 
     Parameters
@@ -424,7 +424,7 @@ def test_start_handoff(
     client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """
-    値段を変える判断の受け渡しのレシピで始めると, 売れた数の列を目的の列に
+    価格の最適化の受け渡しのレシピで始めると, 売れた数の列を目的の列に
     して登録し, レシピを保存することを確かめる関数
 
     Parameters
@@ -460,7 +460,7 @@ def test_describe_excludes_unused(
     client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """
-    値段を変える判断の問題から始めたデータの値段を変えた記録の要約は,
+    価格の最適化の問題から始めたデータの値段を変えた記録の要約は,
     予測に使う列に選ばなかった列 (売れた後に決まる列) を値段と関わる列に
     出さず, excluded に挙げることを確かめる関数
 
@@ -486,7 +486,7 @@ def test_describe_excludes_unused(
     assert "leftover" in [item["column"] for item in before["confounding"]]
     assert before["excluded"] == []
 
-    # 予測に使う列に leftover を選ばない値段を変える判断の問題から始める
+    # 予測に使う列に leftover を選ばない価格の最適化の問題から始める
     started = start_with(client, tmp_path, monkeypatch, file, price_recipe())
     assert started.status_code == 201
     started_id = started.json()["source"]["id"]
@@ -545,7 +545,7 @@ def test_start_not_table(
     client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """
-    表でないデータを入れた値段を変える判断の問題の設定は, 登録せずに理由を
+    表でないデータを入れた価格の最適化の問題の設定は, 登録せずに理由を
     返すことを確かめる関数
 
     Parameters
@@ -578,7 +578,7 @@ def test_start_not_table(
 
 def save_problem(tmp_path: Path, problem: dict[str, Any]) -> Path:
     """
-    問題の設定を ML-Pathfinder の置き場に書く関数
+    問題の設定を ML-Pathfinder の保存場所に書く関数
 
     Parameters
     ----------
@@ -592,7 +592,7 @@ def save_problem(tmp_path: Path, problem: dict[str, Any]) -> Path:
     path: Path
         problem.yaml
     """
-    # ML-Quest の答えの確かめを通さずに書く
+    # ML-Quest の答えの確認を通さずに書く
     path = tmp_path / "pathfinder" / "problems" / "sales" / "problem.yaml"
     path.parent.mkdir(parents=True)
     path.write_text(yaml.safe_dump(problem, allow_unicode=True), "utf-8")
@@ -604,7 +604,7 @@ def test_start_old_quest(
     client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """
-    組の ML-Quest が値段を変える判断を受けない版なら, 値段を変える判断の
+    組の ML-Quest が価格の最適化を受け付けないバージョンなら, 価格の最適化の
     問題の設定は効果の見積もりと取り違えずに理由を付けて 422 で止まり,
     一覧でも始められないことを確かめる関数
 
@@ -615,13 +615,13 @@ def test_start_old_quest(
     tmp_path: Path
         一時ディレクトリ
     monkeypatch: pytest.MonkeyPatch
-        置き場の環境変数と price_supported の差し替え
+        保存場所の環境変数と price_supported の差し替え
 
     Returns
     ----------
     None
     """
-    # 表を入れた値段を変える判断の問題の設定と, 受けない版の ML-Quest
+    # 表を入れた価格の最適化の問題の設定と, 受け付けないバージョンの ML-Quest
     data = write_sales(tmp_path / "raw")
     problem = price_part(ml_quest.example_problem(CLASSIFICATION_SAMPLE))
     problem.update(name="値段の見直し", created_at="2000-01-01T00:00:00")
@@ -630,7 +630,7 @@ def test_start_old_quest(
     monkeypatch.setenv("ML_PATHFINDER_HOME", str(tmp_path / "pathfinder"))
     monkeypatch.setattr(problems, "price_supported", lambda: False)
 
-    # 始めると 422 で版の理由があり, データは登録しない
+    # 始めると 422 でバージョンの理由があり, データは登録しない
     started = client.post("/api/problems/start", json={"path": str(path)})
     assert started.status_code == 422
     detail = started.json()["detail"]
@@ -648,7 +648,7 @@ def test_start_refused(
     client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """
-    値段を変える判断の問いに答えていない問題の設定は, ML-Quest の理由を
+    価格の最適化の問いに答えていない問題の設定は, ML-Quest の理由を
     付けて 422 で止まり, 一覧でも始められないことを確かめる関数
 
     Parameters
@@ -658,7 +658,7 @@ def test_start_refused(
     tmp_path: Path
         一時ディレクトリ
     monkeypatch: pytest.MonkeyPatch
-        置き場の環境変数の差し替え
+        保存場所の環境変数の差し替え
 
     Returns
     ----------
@@ -685,8 +685,8 @@ def test_start_refused(
 
 def quest_problem(tmp_path: Path, data: Path) -> tuple[Path, Path]:
     """
-    ML-Quest で値段を変える判断の問題の設定を作り, データを入れてプロジェクト
-    の記録を付けて, ML-Pathfinder の置き場に保存する関数
+    ML-Quest で価格の最適化の問題の設定を作り, データを入れてプロジェクト
+    の記録を付けて, ML-Pathfinder の保存場所に保存する関数
 
     Parameters
     ----------
@@ -700,7 +700,7 @@ def quest_problem(tmp_path: Path, data: Path) -> tuple[Path, Path]:
     paths: tuple[Path, Path]
         problem.yaml を持つディレクトリと, プロジェクトのディレクトリ
     """
-    # 1 から 4 と 9, 10 は見本のまま, 受け持ちは作り直し
+    # 1 から 4 と 9, 10 は見本のまま, 役割は作り直し
     problem = ml_quest.example_problem(CLASSIFICATION_SAMPLE)
     problem["ml"]["parts"] = [{}]
     for key in ("decision", "basis", "current"):
@@ -725,7 +725,7 @@ def quest_problem(tmp_path: Path, data: Path) -> tuple[Path, Path]:
         "type": "price", "candidates": [-0.1, 0, 0.1], "max_change": 0.1
     })
     problem = ml_quest.attach_data(problem, str(data))
-    # 値段を変える判断の骨組みを書き出せない ML-Quest のための, 骨組みの
+    # 価格の最適化の骨組みを書き出せない ML-Quest のための, 骨組みの
     # config と同じ場所 (data.dataset) の記録
     project = tmp_path / "project"
     config = project / "configs" / "default" / "train.yaml"
@@ -745,7 +745,7 @@ def test_quest_price(
     client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """
-    ML-Quest の値段を変える判断の問題の設定から始め, 反映して, 約束の
+    ML-Quest の価格の最適化の問題の設定から始め, 反映して, 約束の
     とおりのデータセットをプロジェクトへ書き出すことを確かめる関数
 
     Parameters
@@ -755,7 +755,7 @@ def test_quest_price(
     tmp_path: Path
         一時ディレクトリ
     monkeypatch: pytest.MonkeyPatch
-        置き場の環境変数の差し替え
+        保存場所の環境変数の差し替え
 
     Returns
     ----------
@@ -785,7 +785,7 @@ def test_quest_price(
     assert recipe["id"] == "record_id"
     assert recipe["split"]["method"] == passed["data"]["split"]
 
-    # 食い違いの誤りが無く反映でき, 分割を変えると誤り
+    # 食い違いのエラーが無く反映でき, 分割を変えるとエラー
     result = client.post(f"{url}/problem/check", json={
         "recipe": recipe
     }).json()

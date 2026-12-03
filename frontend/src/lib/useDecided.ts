@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react'
 
-/** ブラウザに覚える「決めた」の印の鍵 */
+/** ブラウザに覚える「決めた」の目印の鍵 */
 function storageKey(sourceId: string): string {
   return `ml-fathom:decided:${sourceId}`
 }

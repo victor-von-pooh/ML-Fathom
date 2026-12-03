@@ -24,7 +24,7 @@ GUARDED_CSV = """episode,step,obs_0,action,reward,terminated,truncated,seed,guar
 @pytest.fixture
 def client(tmp_path: Path) -> TestClient:
     """
-    一時ディレクトリを置き場にしたアプリのクライアントを作る関数
+    一時ディレクトリを保存場所にしたアプリのクライアントを作る関数
 
     Parameters
     ----------

@@ -6,7 +6,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-/** 誤りの応答を 1 つ返す fetch に差し替える */
+/** エラーの応答を 1 つ返す fetch に差し替える */
 function respond(response: Response) {
   vi.stubGlobal(
     'fetch',

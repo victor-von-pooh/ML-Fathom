@@ -13,7 +13,7 @@ Element.prototype.scrollIntoView = () => {}
 
 beforeEach(() => {
   window.localStorage.clear()
-  // 前の確かめで変えた編集中のレシピ (メモリにも覚える) を捨てる
+  // 前の確認で変えた編集中のレシピ (メモリにも覚える) を捨てる
   clearDraft('s1')
 })
 
@@ -61,7 +61,7 @@ const column = (type: string, missing: number, unique = 2): ColumnInfo =>
     unique,
   }) as unknown as ColumnInfo
 
-/** 異常の行にだけ印を付けた表の分析 (findings だけをタスクで変える) */
+/** 異常の行にだけ目印を付けた表の分析 (findings だけをタスクで変える) */
 const profileWith = (findings: Profile['findings']) =>
   ({
     summary: { kind: 'table', rows: 100, roles: {}, has_items: false },
@@ -97,7 +97,7 @@ const PREVIEW: PreviewResult = {
   classes: [],
 }
 
-/** task=anomaly の分析を, 確かめが返すまで待たせて前処理のタブを描く */
+/** task=anomaly の分析を, 確認が返すまで待たせて前処理のタブを描く */
 function renderPage() {
   let resolveAnomaly: (profile: Profile) => void = () => {}
   vi.spyOn(api, 'listSources').mockResolvedValue([SOURCE])

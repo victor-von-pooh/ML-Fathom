@@ -10,7 +10,7 @@ import { SourcePage } from './SourcePage'
 
 beforeEach(() => {
   window.localStorage.clear()
-  // 前の確かめで変えた編集中のレシピ (メモリにも覚える) を捨てる
+  // 前の確認で変えた編集中のレシピ (メモリにも覚える) を捨てる
   clearDraft('s1')
   // jsdom に無い, 選んだタブを横に送る動き
   Element.prototype.scrollIntoView = vi.fn()
@@ -42,7 +42,7 @@ const RECIPE: Recipe = {
   split: { method: 'random', valid: 0.2, test: 0.1, seed: 0, unlabeled: 'normal' },
 }
 
-/** 異常の行にだけ印を付けた 100 行 (異常 10 行, 欠けた行 90 行) */
+/** 異常の行にだけ目印を付けた 100 行 (異常 10 行, 欠けた行 90 行) */
 const ANOMALY: AnomalyProfile = {
   column: 'is_anomaly',
   labeled: true,

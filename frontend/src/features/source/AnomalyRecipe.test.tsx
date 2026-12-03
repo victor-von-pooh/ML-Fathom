@@ -10,7 +10,7 @@ import { RecipeTab } from './RecipeTab'
 
 beforeEach(() => {
   window.localStorage.clear()
-  // 前の確かめで変えた編集中のレシピ (メモリにも覚える) を捨てる
+  // 前の確認で変えた編集中のレシピ (メモリにも覚える) を捨てる
   clearDraft('s1')
 })
 
@@ -18,7 +18,7 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-/** 異常の行にだけ印を付けた表の, 異常の検知のレシピ (ML-Quest の雛形と同じ形) */
+/** 異常の行にだけ目印を付けた表の, 異常の検知のレシピ (ML-Quest の雛形と同じ形) */
 const RECIPE: Recipe = {
   format_version: 1,
   target: 'is_anomaly',
@@ -157,7 +157,7 @@ test('他のタスクに変えると, 行の id の列と正常と見なすを�
 
 test('分割が無作為でなければエラーを出す', async () => {
   renderTab({ ...RECIPE, split: { ...RECIPE.split, method: 'stratified' } })
-  // 欄の下の誤りは分割の欄から結び, 欄を正しくない値にする
+  // 欄の下のエラーは分割の欄から結び, 欄を正しくない値にする
   const split = await screen.findByLabelText('分割')
   expect(split).toHaveAttribute('aria-invalid', 'true')
   expect(split).toHaveAccessibleDescription(new RegExp('異常の検知の分割は無作為だけ'))

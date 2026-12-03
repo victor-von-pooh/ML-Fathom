@@ -19,7 +19,7 @@ TOKEN = "test-token"
 @pytest.fixture
 def client(tmp_path: Path) -> TestClient:
     """
-    一時ディレクトリを置き場にしたアプリのクライアントを作る関数
+    一時ディレクトリを保存場所にしたアプリのクライアントを作る関数
 
     Parameters
     ----------
@@ -126,7 +126,7 @@ def test_standalone_checks(
     tmp_path: Path
         pytest が用意する一時ディレクトリ
     monkeypatch: pytest.MonkeyPatch
-        画面の置き場の差し替え
+        画面の保存場所の差し替え
 
     Returns
     ----------
@@ -144,7 +144,7 @@ def test_standalone_checks(
 
     # 違うトークンは 401, 合うトークンは Cookie を置いて画面へ
     assert client.get("/api/auth?token=x").status_code == 401
-    # GET でない /api/auth もトークンの確かめの対象
+    # GET でない /api/auth もトークンの確認の対象
     assert client.post("/api/auth?token=x").status_code == 401
     assert client.get("/api/sources").status_code == 401
     moved = client.get(f"/api/auth?token={TOKEN}", follow_redirects=False)
@@ -166,7 +166,7 @@ def test_standalone_checks(
     other = client.get("/api/sources", headers={"host": "evil.example"})
     assert other.status_code == 400
 
-    # 画面の配信と, 無い API と仕様の画面の 404 (根の仕様の画面も出さず,
+    # 画面の配信と, 無い API と仕様の画面の 404 (ルートの仕様の画面も出さず,
     # 画面の中の移動先として index.html)
     assert client.get("/").text == "画面"
     assert client.get(f"/sources/{same.json()['id']}").text == "画面"
@@ -229,7 +229,7 @@ def test_empty_token(
 def test_create_api_mounted(tmp_path: Path) -> None:
     """
     API だけのアプリを別の頭の下に mount して, データの登録, 分析,
-    レシピ, 書き出し, 問題の設定の一覧が動き, 確かめを持たないことを
+    レシピ, 書き出し, 問題の設定の一覧が動き, 確認を持たないことを
     確かめる関数
 
     Parameters
@@ -241,7 +241,7 @@ def test_create_api_mounted(tmp_path: Path) -> None:
     ----------
     None
     """
-    # 渡した問題の設定の置き場に 1 つ置く (環境変数の置き場とは別)
+    # 渡した問題の設定の保存場所に 1 つ置く (環境変数の保存場所とは別)
     problems_dir = tmp_path / "shared" / "problems"
     problem = ml_quest.example_problem(CLASSIFICATION_SAMPLE)
     problem["name"] = "試し"
@@ -249,13 +249,14 @@ def test_create_api_mounted(tmp_path: Path) -> None:
     place.parent.mkdir(parents=True)
     place.write_text(yaml.safe_dump(problem, allow_unicode=True), "utf-8")
 
-    # 殻の代わりのアプリ (確かめは殻が持つので, ここでは付けない)
+    # ML-Studio の代わりのアプリ (確認は ML-Studio が持つので, ここでは
+    # 付けない)
     shell = FastAPI()
     shell.mount("/api/data",
                 create_api(tmp_path / "home", problems_dir=problems_dir))
     client = TestClient(shell)
 
-    # トークン無しで, 別の Origin からも登録できる (確かめは殻の役目)
+    # トークン無しで, 別の Origin からも登録できる (確認は ML-Studio の役目)
     file = write_table(tmp_path)
     created = client.post("/api/data/sources", json={"path": str(file)},
                           headers={"origin": "http://other.example"})
@@ -283,7 +284,7 @@ def test_create_api_mounted(tmp_path: Path) -> None:
     names = [item["name"] for item in client.get("/api/data/datasets").json()]
     assert names == ["demo"]
 
-    # 問題の設定の一覧は渡した置き場から
+    # 問題の設定の一覧は渡した保存場所から
     listed = client.get("/api/data/problems").json()
     assert listed["root"] == str(problems_dir)
     assert [item["name"] for item in listed["problems"]] == ["試し"]
@@ -574,7 +575,7 @@ def test_unlabeled_split(client: TestClient, tmp_path: Path) -> None:
     ).json()
     assert view["splits"] == {"train": 75, "valid": 25}
 
-    # 目的の列の無い keep は誤り
+    # 目的の列の無い keep はエラー
     untargeted = {**recipe, "target": None, "task": "none"}
     assert client.post(
         f"/api/sources/{sid}/preview", json={"recipe": untargeted, "upto": 3}
@@ -823,7 +824,7 @@ def test_samples(client: TestClient) -> None:
 
 def test_loader_options(client: TestClient, tmp_path: Path) -> None:
     """
-    読み込みの設定の誤りは 422 になり, 読み直して目的の列が無くなれば
+    読み込みの設定のエラーは 422 になり, 読み直して目的の列が無くなれば
     外すことを確かめる関数
 
     Parameters

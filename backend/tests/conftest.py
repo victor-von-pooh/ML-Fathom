@@ -14,10 +14,10 @@ from ml_fathom import places, problems
 @pytest.fixture(autouse=True)
 def pathfinder_home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """
-    ML-Pathfinder の置き場を一時ディレクトリにする関数
+    ML-Pathfinder の保存場所を一時ディレクトリにする関数
 
-    アプリは作ったときに問題の設定の置き場を決めるので, アプリを作る
-    fixture より先に環境変数を置く (手元の置き場を読まないためにも)
+    アプリは作ったときに問題の設定の保存場所を決めるので, アプリを作る
+    fixture より先に環境変数を置く (手元の保存場所を読まないためにも)
 
     Parameters
     ----------
@@ -63,7 +63,7 @@ def swap_after_check(
     monkeypatch: pytest.MonkeyPatch
 ) -> Callable[[Path, Path, str], None]:
     """
-    書き出し先の確かめの後に, 途中の場所を外を指すシンボリックリンクに
+    書き出し先の確認の後に, 途中の場所を外を指すシンボリックリンクに
     替える差し替えを返す関数
 
     Parameters
@@ -81,7 +81,7 @@ def swap_after_check(
     made = os.mkdir
 
     def swap(part: Path, outside: Path, when: str) -> None:
-        # check: 確かめが済んでから替える (親の実体の比べ直しで断る場面)
+        # check: 確認が済んでから替える (親の実体の比べ直しで断る場面)
         def after_check(record: Optional[dict[str, str]]) -> Any:
             target = checked(record)
             move_and_link(part, outside)
@@ -118,7 +118,7 @@ def swap_while_writing(
     Parameters
     ----------
     monkeypatch: pytest.MonkeyPatch
-        ML-EDA の書き込みか, このアプリの確かめの差し替え
+        ML-EDA の書き込みか, このアプリの確認の差し替え
 
     Returns
     ----------
@@ -127,7 +127,7 @@ def swap_while_writing(
         表を書く時, finish は親の中に入れ替える直前, read は書いた後に
         モデルの入力の数を読む直前) を受け取り, 差し替えを仕掛ける関数
     """
-    # 版 1 (pipeline) とファイルの組 (items) の表の書き込みと, 入れ替え
+    # バージョン 1 (pipeline) とファイルの組 (items) の表の書き込みと, 入れ替え
     modules = (ml_eda.pipeline, ml_eda.items)
     frames = {module: module.write_frame for module in modules}
     move = ml_eda.pipeline.move_into

@@ -1,7 +1,7 @@
 import os
 from pathlib import Path
 
-# アプリのデータの置き場を変える環境変数
+# アプリのデータの保存場所を変える環境変数
 HOME_ENV = "ML_FATHOM_HOME"
 
 
@@ -16,7 +16,7 @@ def get_data_dir() -> Path:
     Returns
     ----------
     data_dir: Path
-        データ, レシピ, データセットの置き場 (書き込むときに作成)
+        データ, レシピ, データセットの保存場所 (書き込むときに作成)
     """
     # 環境変数があればそれを使い, 無ければホームディレクトリの下に設定
     value = os.environ.get(HOME_ENV)
@@ -28,7 +28,7 @@ def get_data_dir() -> Path:
     return data_dir
 
 
-# ML-Pathfinder の置き場を変える環境変数 (ML-Pathfinder と同じ)
+# ML-Pathfinder の保存場所を変える環境変数 (ML-Pathfinder と同じ)
 PATHFINDER_HOME_ENV = "ML_PATHFINDER_HOME"
 
 
@@ -43,7 +43,7 @@ def get_problems_dir() -> Path:
     Returns
     ----------
     problems_dir: Path
-        ML-Pathfinder の置き場の problems (無いこともある)
+        ML-Pathfinder の保存場所の problems (無いこともある)
     """
     # ML-Pathfinder と同じ決め方 (環境変数か, ホームの下)
     value = os.environ.get(PATHFINDER_HOME_ENV)

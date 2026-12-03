@@ -21,7 +21,7 @@ from ml_fathom.store import SourceStore
 # テストで使うトークン
 TOKEN = "test-token"
 
-# 正解の種類ごとの, 受け持ちの答え
+# 正解の種類ごとの, 役割の答え
 KIND_ANSWERS = {
     "mask": [("unit", "pair"), ("output", "region"),
              ("target.source", "process"),
@@ -51,14 +51,14 @@ KIND_STEPS = {
 @pytest.fixture
 def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> TestClient:
     """
-    一時ディレクトリを置き場にしたアプリのクライアントを作る関数
+    一時ディレクトリを保存場所にしたアプリのクライアントを作る関数
 
     Parameters
     ----------
     tmp_path: Path
         pytest が用意する一時ディレクトリ
     monkeypatch: pytest.MonkeyPatch
-        ML-Pathfinder の置き場の環境変数の差し替え
+        ML-Pathfinder の保存場所の環境変数の差し替え
 
     Returns
     ----------
@@ -78,8 +78,8 @@ def write_kind_problem(
     tmp_path: Path, kind: str, project: bool = True
 ) -> Path:
     """
-    合成の見本のファイルの組を入れた, 予測するのファイルの組の問題の設定を
-    ML-Pathfinder の置き場に保存する関数
+    合成の見本のファイルの組を入れた, 予測のファイルの組の問題の設定を
+    ML-Pathfinder の保存場所に保存する関数
 
     Parameters
     ----------
@@ -103,7 +103,7 @@ def write_kind_problem(
         write_shape_captures(raw, count=6, views=3, size=(16, 16),
                              points=64)
 
-    # 見本の課題の受け持ちを作り直し, 見本のディレクトリを入れる
+    # 見本の課題の役割を作り直し, 見本のディレクトリを入れる
     problem = example_problem(FORECAST_SAMPLE)
     problem["ml"]["parts"] = [{}]
     for key in ("decision", "basis", "current"):
@@ -143,7 +143,7 @@ def current(path: Path) -> str:
     version: str
         中身の sha256
     """
-    # 書き出すときに送り返す印と同じ
+    # 書き出すときに送り返す目印と同じ
     version = hashlib.sha256(
         (path / "problem.yaml").read_bytes()
     ).hexdigest()
@@ -181,7 +181,7 @@ def test_start_and_export(
     client: TestClient, tmp_path: Path, kind: str
 ) -> None:
     """
-    ファイルの組の受け持ちの問題の設定から始め, プロジェクトへ書き出して
+    ファイルの組の役割の問題の設定から始め, プロジェクトへ書き出して
     反映することを確かめる関数
 
     Parameters
@@ -222,7 +222,7 @@ def test_start_and_export(
     assert draft["project"]["ready"] is True
     assert draft["project"]["state"] == "missing"
 
-    # 書き出すと, プロジェクトの書き出し先に版 2 のデータセットができ,
+    # 書き出すと, プロジェクトの書き出し先にバージョン 2 のデータセットができ,
     # 問題の設定に設定が反映される
     body = export_body(path, draft)
     response = client.post("/api/problems/pairs/export", json=body)
@@ -241,7 +241,7 @@ def test_start_and_export(
     assert saved["data"]["export"]["split"]["valid"] == 0.25
     assert ml_quest.handoff(saved)["data"]["split"] == "random"
 
-    # 書き出し先に, 反映した後の答えの版が残る
+    # 書き出し先に, 反映した後の答えのバージョンが残る
     store = SourceStore(tmp_path / "home")
     assert store.get_answer(
         str(target.parent.resolve() / target.name)
@@ -275,7 +275,7 @@ def test_start_and_export(
         (str(target), f"{kind} の問題", "problem")
     ]
 
-    # 2 回目は置き換えの印が要る
+    # 2 回目は置き換えの目印が要る
     body = export_body(path, again)
     assert client.post(
         "/api/problems/pairs/export", json=body
@@ -285,8 +285,8 @@ def test_start_and_export(
         "/api/problems/pairs/export", json=body
     ).status_code == 200
 
-    # 中身の手順は書き出しの設定の他の引数に入れ, 書き出しにかけ (版 3),
-    # 問題の設定にも反映する
+    # 中身の手順は書き出しの設定の他の引数に入れ, 書き出しにかけ (バージョン
+    # 3), 問題の設定にも反映する
     body["version"] = current(path)
     body["export"]["options"]["item_steps"] = KIND_STEPS[kind]
     response = client.post("/api/problems/pairs/export", json=body)
@@ -316,7 +316,7 @@ def test_start_and_export(
     assert response.status_code == 200, response.text
     assert response.json()["info"]["format_version"] == 3
 
-    # 手順を外すと版 2 に戻り, 問題の設定からも消える
+    # 手順を外すとバージョン 2 に戻り, 問題の設定からも消える
     body = export_body(path, client.get(
         "/api/problems/pairs", params={"path": str(path)}
     ).json())
@@ -374,7 +374,7 @@ def test_stale_after_answer_change(client: TestClient, tmp_path: Path) -> None:
 
 def test_progress_next(client: TestClient, tmp_path: Path) -> None:
     """
-    進みの次の手が, 始めたときと同じファイルの組の書き出しの画面を指し,
+    進みの次にすることが, 始めたときと同じファイルの組の書き出しの画面を指し,
     答えを替えると書き出し直す文になることを確かめる関数
 
     Parameters
@@ -423,7 +423,7 @@ def test_progress_next(client: TestClient, tmp_path: Path) -> None:
     assert body["next"]["label"] == "この問題から始める"
     assert body["next"]["path"] is None
 
-    # 書き出すと次の手は無く, 答えを替えると書き出し直す
+    # 書き出すと次にすることは無く, 答えを替えると書き出し直す
     url = "/api/problems/pairs"
     body = export_body(path, client.get(url, params={"path": str(path)}).json())
     assert client.post(f"{url}/export", json=body).status_code == 200
@@ -476,7 +476,7 @@ def test_export_follow_links(client: TestClient, tmp_path: Path) -> None:
     assert sum(split["items"] for split in result["info"]["splits"].values()
                ) == 7
 
-    # 選べば写す. 書き出し先はプロジェクトの中のまま, 印は反映しない
+    # 選べば写す. 書き出し先はプロジェクトの中のまま, 目印は反映しない
     body = export_body(path, draft)
     body.update(version=current(path), overwrite=True, follow_links=True)
     response = client.post(url, json=body)
@@ -530,7 +530,7 @@ def test_export_refusals(client: TestClient, tmp_path: Path) -> None:
     body["export"]["split"]["method"] = "group"
     assert client.post(url, json=body).status_code == 409
 
-    # 形の誤り, 正解のディレクトリが無い, 読めないディレクトリは 422
+    # 形のエラー, 正解のディレクトリが無い, 読めないディレクトリは 422
     body = export_body(path, draft)
     body["export"]["name"] = "x"
     assert client.post(url, json=body).status_code == 422
@@ -580,7 +580,7 @@ def test_export_swapped(
 , when: str, word: str
 ) -> None:
     """
-    確かめの後に書き出し先の途中が外を指すリンクに替わっても, 理由付きの
+    確認の後に書き出し先の途中が外を指すリンクに替わっても, 理由付きの
     422 で断り, 外にも書きかけにも何も残さず, 反映しないことを確かめる
     関数
 
@@ -591,9 +591,9 @@ def test_export_swapped(
     tmp_path: Path
         一時ディレクトリ
     swap_after_check: Callable[[Path, Path, str], None]
-        確かめの後に途中の場所をリンクに替える差し替え
+        確認の後に途中の場所をリンクに替える差し替え
     when: str
-        替える時 (check は確かめの後, walk は途中を一段ずつ開く間)
+        替える時 (check は確認の後, walk は途中を一段ずつ開く間)
     word: str
         断りの文に入る言葉
 
@@ -601,7 +601,7 @@ def test_export_swapped(
     ----------
     None
     """
-    # 書き出し先 outputs/dataset の outputs を, 確かめの後に替える
+    # 書き出し先 outputs/dataset の outputs を, 確認の後に替える
     path = write_kind_problem(tmp_path, "mask")
     draft = client.get(
         "/api/problems/pairs", params={"path": str(path)}
@@ -661,7 +661,7 @@ def test_export_while_writing(
     outside.mkdir()
     swap_while_writing(outputs, outside, when)
 
-    # 外の空と, 開いた親 (退けた元の outputs) への書き込みの確かめ
+    # 外の空と, 開いた親 (退けた元の outputs) への書き込みの確認
     response = client.post(
         "/api/problems/pairs/export", json=export_body(path, draft)
     )
@@ -721,7 +721,7 @@ def test_export_remembers_answers_when_not_saved(
 ) -> None:
     """
     書き出した後に問題へ反映できなくても (他で変わった 409, 保存できない
-    422), 書き出し先に答えの版を残すことを確かめる関数
+    422), 書き出し先に答えのバージョンを残すことを確かめる関数
 
     Parameters
     ----------

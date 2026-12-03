@@ -319,7 +319,7 @@ function ExportPanel({ sourceId }: { sourceId: string }) {
   )
 }
 
-/** 並べるの反応の表の分析 (ML-EDA の describe_reactions) と, プロジェクトへの書き出し */
+/** ランキングの反応の表の分析 (ML-EDA の describe_reactions) と, プロジェクトへの書き出し */
 export function ReactionsView({ source }: { source: Source }) {
   const short = useShortPath()
   const api = useApi()

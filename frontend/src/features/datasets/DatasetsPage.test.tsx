@@ -209,7 +209,7 @@ test('バージョン 3 は項目と 1 件ごとの前処理と出どころ, バ
   vi.spyOn(api, 'datasets').mockResolvedValue(DATASETS)
   renderPage()
 
-  // 版 3: 受け持ち, 正解の種類, 項目の単位と座標の決まりと中身の手順, 分割, 出どころの注意
+  // バージョン 3: 役割, 正解の種類, 項目の単位と座標の決まりと中身の手順, 分割, 出どころの注意
   const objects = (await screen.findByText('objects')).closest('section')!
   const card = within(objects)
   expect(card.getByText('バージョン 3 · ファイルの組')).toBeInTheDocument()
@@ -235,7 +235,7 @@ test('バージョン 3 は項目と 1 件ごとの前処理と出どころ, バ
     shapes.getByText(/3 \(背景を含む領域のクラスの数: background, circle, square\)/),
   ).toBeInTheDocument()
 
-  // 版 1 は表と, モデルに要るもの (入力の形と型, 出す値の数)
+  // バージョン 1 は表と, モデルに要るもの (入力の形と型, 出す値の数)
   const people = within(screen.getByText('people').closest('section')!)
   expect(people.getByText('バージョン 1 · 表')).toBeInTheDocument()
   expect(people.getByText('bought')).toBeInTheDocument()
@@ -249,13 +249,13 @@ test('バージョン 3 は項目と 1 件ごとの前処理と出どころ, バ
   expect(reviews.getByText(/語彙の大きさ 321/)).toBeInTheDocument()
   expect(people.queryByText('学習のプロジェクト')).not.toBeInTheDocument()
 
-  // プロジェクトへ書き出したものは印を付ける
+  // プロジェクトへ書き出したものは目印を付ける
   const project = within(screen.getByText('dataset').closest('section')!)
   expect(project.getAllByText('学習のプロジェクト')).toHaveLength(2)
   expect(project.getByText(/データ 総菜を作る量 から学習のプロジェクトへ/)).toBeInTheDocument()
   expect(project.getByText(/1 \(値\)/)).toBeInTheDocument()
 
-  // 知らない版も消さずに理由を出す
+  // 知らないバージョンも消さずに理由を出す
   const future = within(screen.getByText('future').closest('section')!)
   expect(future.getByText('未対応のバージョン')).toBeInTheDocument()
   expect(future.getByText(/読めるバージョン \(1, 2, 3\) ではありません/)).toBeInTheDocument()

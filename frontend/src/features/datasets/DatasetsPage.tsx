@@ -30,7 +30,7 @@ function splitText(splits: Record<string, number>, unit: string): string {
     .join(', ')
 }
 
-/** 場所と作った時刻 (どの版にも共通) */
+/** 場所と作った時刻 (どのバージョンにも共通) */
 function Footer({ item }: { item: DatasetSummary }) {
   const short = useShortPath()
   return (
@@ -61,7 +61,7 @@ function ProjectRow({ item }: { item: DatasetSummary }) {
   )
 }
 
-/** 版 1 (1 件 = 1 行の表) */
+/** バージョン 1 (1 件 = 1 行の表) */
 function TableCard({ item }: { item: TableDataset }) {
   return (
     <Card
@@ -128,7 +128,7 @@ function TableCard({ item }: { item: TableDataset }) {
   )
 }
 
-/** 版 2 と版 3 (入力と正解がファイルの組. 版 3 は項目ごとの中身の手順を持つ) */
+/** バージョン 2 とバージョン 3 (入力と正解がファイルの組. バージョン 3 は項目ごとの中身の手順を持つ) */
 function ItemsCard({ item }: { item: ItemsDataset }) {
   const origin = item.target.origin
   const note = originNote(origin)
@@ -248,7 +248,7 @@ function ItemsCard({ item }: { item: ItemsDataset }) {
   )
 }
 
-/** 読めないもの (知らない版, 壊れたもの). 一覧から消さずに理由を出す */
+/** 読めないもの (知らないバージョン, 壊れたもの). 一覧から消さずに理由を出す */
 function UnreadableCard({ item }: { item: UnreadableDataset }) {
   return (
     <Card

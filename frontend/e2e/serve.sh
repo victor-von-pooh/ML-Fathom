@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 画面の通しのテスト (Playwright) 用に, 作業用の置き場と表のデータを作ってからアプリを起動する.
+# 画面の E2E テスト (Playwright) 用に, 作業用の保存場所と表のデータを作ってからアプリを起動する.
 # 画面は pnpm build で作っておく
 set -euo pipefail
 
@@ -109,7 +109,7 @@ problem = ml_quest.attach_data(example_problem("総菜を作る量"),
 ml_quest.save_problem(problem, work / "problem")
 PY
 
-# ML-Pathfinder の置き場に保存した問題の設定 (プロジェクトを作った記録付き.
+# ML-Pathfinder の保存場所に保存した問題の設定 (プロジェクトを作った記録付き.
 # 書き出し先はプロジェクトの中のまだ無い場所)
 uv run python - "$WORK" <<'PY'
 import sys
@@ -227,7 +227,7 @@ shutil.copyfile(partial["images"] / "sample_000.png",
                 partial["images"] / "lonely.png")
 PY
 
-# ML-Pathfinder の置き場に, 正解が画像の領域の問題の設定 (上の画像と領域を
+# ML-Pathfinder の保存場所に, 正解が画像の領域の問題の設定 (上の画像と領域を
 # 入れ, プロジェクトを作った記録付き)
 uv run python - "$WORK" <<'PY'
 import sys
@@ -258,7 +258,7 @@ problem["project"] = {"path": str(project),
 ml_quest.save_problem(problem, work / "pathfinder" / "problems" / "masks")
 PY
 
-# ML-Pathfinder の置き場に, 作るものが表の問題の設定 (ID の列を持つ客の表を
+# ML-Pathfinder の保存場所に, 作るものが表の問題の設定 (ID の列を持つ客の表を
 # 入れ, ML-Quest で雛形のプロジェクトを作った記録付き)
 uv run python - "$WORK" <<'PY'
 import sys
@@ -298,7 +298,7 @@ problem = ml_quest.record_project(problem, project)
 ml_quest.save_problem(problem, work / "pathfinder" / "problems" / "table")
 PY
 
-# ML-Pathfinder の置き場に, ランキングで学習する問題の設定 (会員と品の反応の表を
+# ML-Pathfinder の保存場所に, ランキングで学習する問題の設定 (会員と品の反応の表を
 # 入れ, ML-Quest で雛形のプロジェクトを作った記録付き. 反応の強さ 0 の行と
 # 会員の欠けた行を含む)
 uv run python - "$WORK" <<'PY'
@@ -369,7 +369,7 @@ pd.DataFrame({
 PY
 
 # クラスタリングの問題の設定 (クラスタリングの表を入れ, 群を作る列, 会員の番号, 群の数を
-# 答えた. ML-Quest でプロジェクトを作り, 記録とともに ML-Pathfinder の置き場に
+# 答えた. ML-Quest でプロジェクトを作り, 記録とともに ML-Pathfinder の保存場所に
 # 保存する)
 uv run python - "$WORK" <<'PY'
 import sys
@@ -458,7 +458,7 @@ for product in range(5):
 pd.DataFrame(rows).to_csv(sys.argv[1], index=False)
 PY
 
-# ML-Pathfinder の置き場に, 時間をまたぐ量の判断の問題の設定 (上の日ごとの記録
+# ML-Pathfinder の保存場所に, 需要の予測と発注の問題の設定 (上の日ごとの記録
 # を入れ, 商品の id, 日付, 販売数, 在庫の数の列と発注の判断を答えた. ML-Quest
 # で雛形のプロジェクトを作った記録付き)
 uv run python - "$WORK" <<'PY'
@@ -505,7 +505,7 @@ PY
 mkdir -p "$WORK/trajectories"
 cp ../ML-EDA/tests/data/trajectories/{guarded,box,prob}.{csv,json} "$WORK/trajectories/"
 
-# データの置き場と ML-Pathfinder の置き場も作業用のディレクトリにし,
+# データの保存場所と ML-Pathfinder の保存場所も作業用のディレクトリにし,
 # 決まったトークンで起動
 ML_FATHOM_HOME="$WORK/home" ML_PATHFINDER_HOME="$WORK/pathfinder" \
   ML_FATHOM_TOKEN=e2e-token \

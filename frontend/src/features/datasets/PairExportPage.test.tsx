@@ -76,7 +76,7 @@ test('外を指すリンクの先は既定でコピーせず, チェックを入
   fireEvent.change(panel.getByLabelText('領域のフォルダ'), { target: { value: '/d/masks' } })
   fireEvent.change(panel.getByLabelText('データセットの名前'), { target: { value: 'shapes' } })
 
-  // 既定は印なしで, 写さないと案内し, 要求に follow_links を入れない
+  // 既定は目印なしで, 写さないと案内し, 要求に follow_links を入れない
   const links = panel.getByRole('checkbox', { name: '外を指すリンクの先もコピーする' })
   expect(links).not.toBeChecked()
   expect(panel.getByText(/先はコピーせず, 数と例を書き出しの注意に書きます/)).toBeInTheDocument()
@@ -90,7 +90,7 @@ test('外を指すリンクの先は既定でコピーせず, チェックを入
   ).toBeInTheDocument()
   expect(panel.getByText(/にチェックを入れて書き出し直してください/)).toBeInTheDocument()
 
-  // 印を付けると前の結果を消し, follow_links: true で書き出す
+  // 目印を付けると前の結果を消し, follow_links: true で書き出す
   fireEvent.click(links)
   await waitFor(() =>
     expect(panel.queryByText(/外を指すリンクが 1 件あり/)).not.toBeInTheDocument(),
@@ -145,7 +145,7 @@ test('問題から始めた書き出しはハッシュ値なしで始め, ハッ
 })
 
 test('外を指すリンクの案内は, 注意の文の言い回しでなく注意の項目の種類で出す', async () => {
-  // 言い回しの違う文でも印があれば案内し, 文に言葉があっても印が無ければ案内しない
+  // 言い回しの違う文でも目印があれば案内し, 文に言葉があっても目印が無ければ案内しない
   vi.spyOn(api, 'info').mockResolvedValue(INFO)
   const exporter = vi.spyOn(api, 'exportImageMasks').mockResolvedValue({
     ...SKIPPED,
@@ -162,7 +162,7 @@ test('外を指すリンクの案内は, 注意の文の言い回しでなく注
   fireEvent.click(panel.getByRole('button', { name: 'ファイルの組を書き出す' }))
   expect(await panel.findByText(/にチェックを入れて書き出し直してください/)).toBeInTheDocument()
 
-  // 文に「外を指すリンク」の言葉があっても, 印が無ければ案内しない
+  // 文に「外を指すリンク」の言葉があっても, 目印が無ければ案内しない
   exporter.mockResolvedValue({ ...SKIPPED, notices: [] })
   fireEvent.change(panel.getByLabelText('データセットの名前'), { target: { value: 'again' } })
   fireEvent.click(panel.getByRole('button', { name: 'ファイルの組を書き出す' }))
@@ -182,7 +182,7 @@ test('手で始めた書き出しの欄を埋めて画面を離れ, 戻ると欄
   fireEvent.change(panel.getByLabelText('検証用の割合'), { target: { value: '0.3' } })
   fireEvent.change(panel.getByLabelText('データセットの名前'), { target: { value: 'shapes' } })
   fireEvent.click(panel.getByRole('checkbox', { name: '外を指すリンクの先もコピーする' }))
-  // 画面を離れる (殻で段階を移るか問題を替えると部品が外される)
+  // 画面を離れる (ML-Studio で段階を移るか問題を替えると部品が外される)
   first.unmount()
 
   renderPage()
@@ -191,7 +191,7 @@ test('手で始めた書き出しの欄を埋めて画面を離れ, 戻ると欄
   expect(panel.getByLabelText('領域のフォルダ')).toHaveValue('/d/masks')
   expect(panel.getByLabelText('値の名前 (任意)')).toHaveValue('0: background\n1: circle')
   expect(panel.getByLabelText('検証用の割合')).toHaveValue('0.3')
-  // 名前と外を指すリンクの印は残さない
+  // 名前と外を指すリンクの目印は残さない
   expect(panel.getByLabelText('データセットの名前')).toHaveValue('')
   expect(panel.getByRole('checkbox', { name: '外を指すリンクの先もコピーする' })).not.toBeChecked()
   // もう一方の組の欄には戻さない

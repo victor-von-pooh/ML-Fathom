@@ -20,7 +20,7 @@ vi.mock('echarts', () => ({
   }),
 }))
 
-/** 明るい表示と暗い表示の --series-2 */
+/** ライトモードとダークモードの --series-2 */
 const LIGHT = '#111111'
 const DARK = '#eeeeee'
 
@@ -30,7 +30,7 @@ function lastColor(): unknown {
   return series?.[0]?.itemStyle?.color
 }
 
-/** 色を CSS の変数から読む棒のグラフと, 明暗の切り替え */
+/** 色を CSS の変数から読む棒のグラフと, ライトモードとダークモードの切り替え */
 function Sample() {
   const { toggle } = useTheme()
   return (

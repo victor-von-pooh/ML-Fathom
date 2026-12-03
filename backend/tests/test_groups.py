@@ -18,7 +18,7 @@ ROWS = 90
 @pytest.fixture
 def client(tmp_path: Path) -> TestClient:
     """
-    一時ディレクトリを置き場にしたアプリのクライアントを作る関数
+    一時ディレクトリを保存場所にしたアプリのクライアントを作る関数
 
     Parameters
     ----------
@@ -170,7 +170,7 @@ def test_describe_groups(client: TestClient, tmp_path: Path) -> None:
 
 def test_describe_groups_errors(client: TestClient, tmp_path: Path) -> None:
     """
-    列と群の数の誤りを, 理由付きの 422 で返すことを確かめる関数
+    列と群の数のエラーを, 理由付きの 422 で返すことを確かめる関数
 
     Parameters
     ----------
@@ -213,8 +213,8 @@ def test_describe_groups_errors(client: TestClient, tmp_path: Path) -> None:
 
 def test_export_groups(client: TestClient, tmp_path: Path) -> None:
     """
-    群分けの表を版 2 で書き出し, 一覧に並び, load_items と describe_groups
-    で読めることを確かめる関数
+    群分けの表をバージョン 2 で書き出し, 一覧に並び, load_items と
+    describe_groups で読めることを確かめる関数
 
     Parameters
     ----------
@@ -252,7 +252,7 @@ def test_export_groups(client: TestClient, tmp_path: Path) -> None:
     summary = ml_eda.describe_groups(dataset, k=3)
     assert summary["rows"] == ROWS
 
-    # データセットの一覧に版 2 として並ぶ
+    # データセットの一覧にバージョン 2 として並ぶ
     listed = {item["name"]: item for item in client.get("/api/datasets").json()}
     item = listed["customers_groups"]
     assert item["form"] == "items" and item["role"] == "group"
@@ -273,7 +273,7 @@ def test_export_groups(client: TestClient, tmp_path: Path) -> None:
 
 def test_export_groups_errors(client: TestClient, tmp_path: Path) -> None:
     """
-    書き出しの名前, 列, 分割の誤りを断ることを確かめる関数
+    書き出しの名前, 列, 分割のエラーを断ることを確かめる関数
 
     Parameters
     ----------

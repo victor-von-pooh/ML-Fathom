@@ -20,7 +20,7 @@ test('値の名前を 1 行ずつ辞書にし, 空なら名前を付けない', 
     error: null,
   })
   expect(parseClasses('  \n')).toEqual({ value: undefined, error: null })
-  // 値は整数だけで, 同じ値 (01 と 1) は誤り
+  // 値は整数だけで, 同じ値 (01 と 1) はエラー
   expect(parseClasses('a: x').error).toMatch(/値: 名前/)
   expect(parseClasses('1: a\n01: b').error).toMatch(/同じ値/)
 })
@@ -97,7 +97,7 @@ test('load_items の使い方の例は, ある分割と正規化だけを書く'
   expect(full).toContain('test = dataset.split("test")')
   expect(full).toContain('normalize_capture で同じ正規化をかけて read_capture で読み')
   expect(full).not.toContain('transform_entry')
-  // 中身の手順をかけたもの (版 3) は, 推論で同じ手順をかける関数を添える
+  // 中身の手順をかけたもの (バージョン 3) は, 推論で同じ手順をかける関数を添える
   const stepped = itemsSnippet('/d/resized', { train: {} }, ['image', 'mask'], false, true)
   expect(stepped).toContain('transform_entry(dataset, 項目の名前, 中身)')
 })

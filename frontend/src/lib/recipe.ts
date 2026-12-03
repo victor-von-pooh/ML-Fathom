@@ -25,7 +25,7 @@ export function withUnlabeled(recipe: Recipe, mode: UnlabeledMode): Recipe {
 }
 
 /**
- * 行の id の列の候補. 分析で欠けも同じ値も無い列だけ (ML-EDA が他の列を誤りにする).
+ * 行の id の列の候補. 分析で欠けも同じ値も無い列だけ (ML-EDA が他の列をエラーにする).
  * 目的の列と, 他の役割の列 (処置の列, 値段の列, 原価の列, 商品の id の列) は除く
  */
 export function rowIdColumns(
@@ -44,34 +44,34 @@ export function rowIdColumns(
     .map(([name]) => name)
 }
 
-/** 行の id の列を使うタスク (ML-EDA のレシピの id. 他のタスクでは誤り) */
+/** 行の id の列を使うタスク (ML-EDA のレシピの id. 他のタスクではエラー) */
 const ID_TASKS = ['anomaly', 'uplift', 'price', 'demand']
 
-/** 商品の id の列を使うタスク (ML-EDA のレシピの product. 他のタスクでは誤り) */
+/** 商品の id の列を使うタスク (ML-EDA のレシピの product. 他のタスクではエラー) */
 const PRODUCT_TASKS = ['price', 'demand']
 
-/** 時間をまたぐ量の判断の列の役割 (レシピの鍵. 互いに違う列にする) */
+/** 需要の予測と発注の列の役割 (レシピの鍵. 互いに違う列にする) */
 export type DemandRole = 'product' | 'date' | 'stock'
 
-/** 時間をまたぐ量の判断の列の役割の鍵 */
+/** 需要の予測と発注の列の役割の鍵 */
 const DEMAND_ROLES: DemandRole[] = ['product', 'date', 'stock']
 
-/** 時間をまたぐ量の判断の期間の鍵 (先の期間の日数と発注を決める日の間隔) */
+/** 需要の予測と発注の期間の鍵 (先の期間の日数と発注を決める日の間隔) */
 export type DemandPeriod = 'horizon' | 'interval'
 
-/** 値段を変える判断の列の役割 (レシピの鍵. 互いに違う列にする) */
+/** 価格の最適化の列の役割 (レシピの鍵. 互いに違う列にする) */
 export type PriceRole = 'price' | 'cost' | 'product'
 
-/** 値段を変える判断の列の役割の鍵 */
+/** 価格の最適化の列の役割の鍵 */
 const PRICE_ROLES: PriceRole[] = ['price', 'cost', 'product']
 
 /**
- * タスクを変えたレシピ. 異常の検知 (anomaly), 効果を見積もる (uplift), 値段を変える判断
- * (price) と時間をまたぐ量の判断 (demand) の書き方のうち, 新しいタスクで使えないもの (行の id の
+ * タスクを変えたレシピ. 異常の検知 (anomaly), 効果を見積もる (uplift), 価格の最適化
+ * (price) と需要の予測と発注 (demand) の書き方のうち, 新しいタスクで使えないもの (行の id の
  * 列 id, split.unlabeled: normal, 処置の列 treatment と結果の種類 outcome, 値段の列 price と原価の
  * 列 cost, 商品の id の列 product, 日付の列 date, 在庫の数の列 stock と期間 horizon, interval) を
- * 消す (ML-EDA が他のタスクで誤りにし, 欄も出さないので隠れたまま残さない). 商品の id の列は
- * 値段を変える判断と時間をまたぐ量の判断の間では残す. 分割は変えない (欄の下の誤りで知らせる)
+ * 消す (ML-EDA が他のタスクでエラーにし, 欄も出さないので隠れたまま残さない). 商品の id の列は
+ * 価格の最適化と需要の予測と発注の間では残す. 分割は変えない (欄の下のエラーで知らせる)
  */
 export function withTask(recipe: Recipe, task: string): Recipe {
   let next: Recipe = { ...recipe, task }
@@ -97,8 +97,8 @@ export function withTask(recipe: Recipe, task: string): Recipe {
 
 /**
  * 行の id の列を変えたレシピ (空なら項目を消し, ML-EDA が行の位置の row_id を置く).
- * 処置の列か, 値段を変える判断か時間をまたぐ量の判断の列と同じ列にすると, その指定を消す
- * (ML-EDA が誤りにする)
+ * 処置の列か, 価格の最適化か需要の予測と発注の列と同じ列にすると, その指定を消す
+ * (ML-EDA がエラーにする)
  */
 export function withRowId(recipe: Recipe, column: string): Recipe {
   const next: Recipe = { ...recipe }
@@ -111,9 +111,9 @@ export function withRowId(recipe: Recipe, column: string): Recipe {
 }
 
 /**
- * 値段を変える判断の列 (値段, 原価, 商品の id) を変えたレシピ (空なら項目を消す).
+ * 価格の最適化の列 (値段, 原価, 商品の id) を変えたレシピ (空なら項目を消す).
  * 他の役割 (値段, 原価, 商品の id, 行の id の列) と同じ列にすると, 他の役割の指定を消す
- * (ML-EDA が誤りにする)
+ * (ML-EDA がエラーにする)
  */
 export function withPriceRole(recipe: Recipe, role: PriceRole, column: string): Recipe {
   const next: Recipe = { ...recipe }
@@ -128,8 +128,8 @@ export function withPriceRole(recipe: Recipe, role: PriceRole, column: string): 
 }
 
 /**
- * 目的の列 (売れた数の列) に合わせた値段を変える判断のレシピ. 値段, 原価, 商品の id の列が
- * 目的の列と同じなら, その指定を消す (ML-EDA が誤りにする. 目的の列は上の欄で変わるため)
+ * 目的の列 (売れた数の列) に合わせた価格の最適化のレシピ. 値段, 原価, 商品の id の列が
+ * 目的の列と同じなら, その指定を消す (ML-EDA がエラーにする. 目的の列は上の欄で変わるため)
  */
 export function fitPrice(recipe: Recipe, target: string | null): Recipe {
   if (!target || !PRICE_ROLES.some((key) => recipe[key] === target)) return recipe
@@ -138,7 +138,7 @@ export function fitPrice(recipe: Recipe, target: string | null): Recipe {
   return next
 }
 
-/** 値段を変える判断 (task: price) を選べるデータの種類 (ML-EDA が他の種類を誤りにする) */
+/** 価格の最適化 (task: price) を選べるデータの種類 (ML-EDA が他の種類をエラーにする) */
 export const PRICE_KINDS = ['table', 'timeseries']
 
 /** 値段の列を変えられる値段の手順 (ML-EDA の PRICE_STEPS と同じ) */
@@ -148,7 +148,7 @@ export const PRICE_STEPS = ['clip', 'log', 'standardize', 'minmax']
 const ROW_STEPS = ['drop_missing', 'drop_duplicates']
 
 /**
- * 値段を変える判断の手順で名前を書けない列. 値段の列は値段の手順と行を絞る手順だけで, 原価と
+ * 価格の最適化の手順で名前を書けない列. 値段の列は値段の手順と行を絞る手順だけで, 原価と
  * 商品の id の列は列を落とす手順と行を絞る手順だけで書ける (ML-EDA の決まり)
  */
 export function priceBlockedColumns(recipe: Recipe, op: string): string[] {
@@ -160,7 +160,7 @@ export function priceBlockedColumns(recipe: Recipe, op: string): string[] {
   return blocked
 }
 
-/** 値段を変える判断で, 書けない列を名前で書いた手順の誤りの文の並び (手順の番号は 1 から) */
+/** 価格の最適化で, 書けない列を名前で書いた手順のエラーメッセージの並び (手順の番号は 1 から) */
 export function priceStepErrors(recipe: Recipe): string[] {
   const errors: string[] = []
   recipe.steps.forEach((step, index) => {
@@ -177,7 +177,7 @@ export function priceStepErrors(recipe: Recipe): string[] {
   return errors
 }
 
-/** 書き出しの説明 (dataset.yaml の中身) の値段を変える判断の price (他のタスクは null) */
+/** 書き出しの説明 (dataset.yaml の中身) の価格の最適化の price (他のタスクは null) */
 export function priceOf(info: Record<string, unknown>): PriceSplits | null {
   const value = info.price
   if (typeof value !== 'object' || value === null || !('splits' in value)) return null
@@ -185,9 +185,9 @@ export function priceOf(info: Record<string, unknown>): PriceSplits | null {
 }
 
 /**
- * 時間をまたぐ量の判断の列 (商品の id, 日付, 在庫の数) を変えたレシピ (空なら項目を消す).
+ * 需要の予測と発注の列 (商品の id, 日付, 在庫の数) を変えたレシピ (空なら項目を消す).
  * 他の役割 (商品の id, 日付, 在庫の数, 行の id の列) と同じ列にすると, 他の役割の指定を消す
- * (ML-EDA が誤りにする)
+ * (ML-EDA がエラーにする)
  */
 export function withDemandRole(recipe: Recipe, role: DemandRole, column: string): Recipe {
   const next: Recipe = { ...recipe }
@@ -202,7 +202,7 @@ export function withDemandRole(recipe: Recipe, role: DemandRole, column: string)
 }
 
 /**
- * 時間をまたぐ量の判断の期間 (先の期間の日数か発注を決める日の間隔) を変えたレシピ. 空か 1 未満か
+ * 需要の予測と発注の期間 (先の期間の日数か発注を決める日の間隔) を変えたレシピ. 空か 1 未満か
  * 整数でなければ項目を消す (ML-EDA の既定を使う. 先の期間は 7 日, 間隔は先の期間と同じ)
  */
 export function withDemandPeriod(recipe: Recipe, key: DemandPeriod, value: number | null): Recipe {
@@ -213,8 +213,8 @@ export function withDemandPeriod(recipe: Recipe, key: DemandPeriod, value: numbe
 }
 
 /**
- * 目的の列 (日ごとの売れた数の列) に合わせた時間をまたぐ量の判断のレシピ. 商品の id, 日付,
- * 在庫の数の列が目的の列と同じなら, その指定を消す (ML-EDA が誤りにする. 目的の列は上の欄で
+ * 目的の列 (日ごとの売れた数の列) に合わせた需要の予測と発注のレシピ. 商品の id, 日付,
+ * 在庫の数の列が目的の列と同じなら, その指定を消す (ML-EDA がエラーにする. 目的の列は上の欄で
  * 変わるため)
  */
 export function fitDemand(recipe: Recipe, target: string | null): Recipe {
@@ -225,14 +225,14 @@ export function fitDemand(recipe: Recipe, target: string | null): Recipe {
   return next
 }
 
-/** 時間をまたぐ量の判断 (task: demand) を選べるデータの種類 (ML-EDA が他の種類を誤りにする) */
+/** 需要の予測と発注 (task: demand) を選べるデータの種類 (ML-EDA が他の種類をエラーにする) */
 export const DEMAND_KINDS = ['table', 'timeseries']
 
-/** 時間をまたぐ量の判断の先の期間の日数の既定 (ML-EDA の HORIZON と同じ) */
+/** 需要の予測と発注の先の期間の日数の既定 (ML-EDA の HORIZON と同じ) */
 export const DEMAND_HORIZON = 7
 
 /**
- * 時間をまたぐ量の判断の手順で名前を書けない列. 商品の id と在庫の数の列は, 列を落とす手順と
+ * 需要の予測と発注の手順で名前を書けない列. 商品の id と在庫の数の列は, 列を落とす手順と
  * 行を絞る手順 (列を選ぶもの) だけで書ける (ML-EDA の決まり. 書き出しに元の値を置くため)
  */
 export function demandBlockedColumns(recipe: Recipe, op: string): string[] {
@@ -241,7 +241,7 @@ export function demandBlockedColumns(recipe: Recipe, op: string): string[] {
 }
 
 /**
- * 時間をまたぐ量の判断で, ML-EDA が止める手順の誤りの文の並び (手順の番号は 1 から).
+ * 需要の予測と発注で, ML-EDA が止める手順のエラーメッセージの並び (手順の番号は 1 から).
  * 商品の id と在庫の数の列を名前で書いた手順, 値を学ぶ最初の手順より後の lag, 商品ごと (by) と
  * 日付 (time) でずらさない lag, 1 以上の整数でないずらし幅. fits は値を学ぶ手順か
  */
@@ -283,7 +283,7 @@ export function demandStepErrors(recipe: Recipe, fits: (op: string) => boolean):
 }
 
 /**
- * 時間をまたぐ量の判断の, 過去の売れた数 (1 日前と 7 日前, 前の 7 日と 28 日の平均) と曜日と月の
+ * 需要の予測と発注の, 過去の売れた数 (1 日前と 7 日前, 前の 7 日と 28 日の平均) と曜日と月の
  * 手順. 日ごとの売れた数, 商品の id, 日付の列を選んでいなければ空. 先頭に置く (lag は値を学ぶ
  * 手順より前に置く ML-EDA の決まりのため)
  */
@@ -303,7 +303,7 @@ export function demandSteps(recipe: Recipe): RecipeStep[] {
   ]
 }
 
-/** 書き出しの説明 (dataset.yaml の中身) の時間をまたぐ量の判断の demand (他のタスクは null) */
+/** 書き出しの説明 (dataset.yaml の中身) の需要の予測と発注の demand (他のタスクは null) */
 export function demandOf(info: Record<string, unknown>): DemandSplits | null {
   const value = info.demand
   if (typeof value !== 'object' || value === null || !('splits' in value)) return null
@@ -327,24 +327,24 @@ export function withOutcome(recipe: Recipe, outcome: UpliftOutcome | ''): Recipe
 }
 
 /**
- * 目的の列に合わせた効果を見積もるのレシピ. 処置の列が目的の列と同じなら処置の列の指定を消す
- * (ML-EDA が誤りにする. 目的の列は上の欄で変わるため)
+ * 目的の列に合わせた効果の見積もりのレシピ. 処置の列が目的の列と同じなら処置の列の指定を消す
+ * (ML-EDA がエラーにする. 目的の列は上の欄で変わるため)
  */
 export function fitTreatment(recipe: Recipe, target: string | null): Recipe {
   if (recipe.treatment === undefined || recipe.treatment !== target) return recipe
   return withTreatment(recipe, '')
 }
 
-/** 効果を見積もるの結果の種類の言葉 (ML-Quest の UPLIFT_OUTCOMES と同じ分け方) */
+/** 効果の見積もりの結果の種類の言葉 (ML-Quest の UPLIFT_OUTCOMES と同じ分け方) */
 export const OUTCOME_TEXT: Record<UpliftOutcome, string> = {
   binary: '起きたか (0 と 1. 効果は確率の差)',
   amount: '量 (効果は値の差)',
 }
 
-/** 効果を見積もる (task: uplift) を選べるデータの種類 (ML-EDA が他の種類を誤りにする) */
+/** 効果を見積もる (task: uplift) を選べるデータの種類 (ML-EDA が他の種類をエラーにする) */
 export const UPLIFT_KINDS = ['table', 'timeseries']
 
-/** 書き出しの説明 (dataset.yaml の中身) の効果を見積もるの uplift (他のタスクは null) */
+/** 書き出しの説明 (dataset.yaml の中身) の効果の見積もりの uplift (他のタスクは null) */
 export function upliftOf(info: Record<string, unknown>): UpliftSplits | null {
   const value = info.uplift
   if (typeof value !== 'object' || value === null || !('splits' in value)) return null
@@ -367,7 +367,7 @@ export function postTreatmentColumns(
   return [...new Set(found)].filter((name) => !dropped.has(name))
 }
 
-/** 異常の検知 (task: anomaly) を選べるデータの種類 (ML-EDA が他の種類を誤りにする) */
+/** 異常の検知 (task: anomaly) を選べるデータの種類 (ML-EDA が他の種類をエラーにする) */
 export const ANOMALY_KINDS = ['table', 'timeseries']
 
 /** 書き出しの説明 (dataset.yaml の中身) の異常の検知の anomaly (他のタスクは null) */
@@ -412,7 +412,7 @@ export function anomalyTotals(summary: AnomalySummary): AnomalyTotals {
 
 /**
  * 目的の列に合わせたレシピ. 目的の列が無ければ split.unlabeled を消す
- * (ML-EDA では目的の列の無い keep は誤り. 欄も出さないので隠れたまま残さない)
+ * (ML-EDA では目的の列の無い keep はエラー. 欄も出さないので隠れたまま残さない)
  */
 export function fitUnlabeled(recipe: Recipe, target: string | null): Recipe {
   if (target || recipe.split.unlabeled === undefined) return recipe
@@ -437,7 +437,7 @@ export function canKeepUnlabeled(
  * 目的の列を外したときの編集中のレシピ. 編集中のもの (無ければ保存したもの) に
  * split.unlabeled があれば消したものを返し, 無ければ null (変えない).
  * 編集中のレシピから消すので, 目的の列を戻しても残すには戻らず, 保存する
- * まで編集中の印が出る
+ * まで編集中の目印が出る
  */
 export function untargetedDraft(draft: Recipe | null, saved: Recipe | null): Recipe | null {
   const base = draft ?? saved
@@ -449,9 +449,9 @@ export function untargetedDraft(draft: Recipe | null, saved: Recipe | null): Rec
  * 書き出したデータセットを ML-Found の学習スクリプトで読む例.
  * 検証用と unlabeled の行は, その分割がある場合だけ. 異常の検知は, 学習用が
  * 正常の行だけで, 検証用とテスト用の正解で度合いを確かめることを添える. 効果を見積もるは,
- * 処置を入力と別に読むことと, 分割ごとの処置群と対照群の数と結果の差の場所を添える. 値段を変える判断は,
+ * 処置を入力と別に読むことと, 分割ごとの処置群と対照群の数と結果の差の場所を添える. 価格の最適化は,
  * 値段の列が入力の最後にあることと, 候補の値段での入力, 元の値段, 原価の読み方を添える.
- * 時間をまたぐ量の判断は, 目的の値が先の期間の合計であることと, 前の期間の合計, 在庫の数の読み方を
+ * 需要の予測と発注は, 目的の値が先の期間の合計であることと, 前の期間の合計, 在庫の数の読み方を
  * 添える
  */
 export function usageSnippet(
@@ -514,7 +514,7 @@ export function splitLabel(name: string): string {
 }
 
 /**
- * 版 1 のレシピの中身の手順で, 引数の上限 (`GET /api/info` の item_steps の limits) を
+ * バージョン 1 のレシピの中身の手順で, 引数の上限 (`GET /api/info` の item_steps の limits) を
  * 超えた値の理由の並び. 数でない値や上限の無い引数は ML-EDA が確かめるので見ない
  */
 export function itemLimitErrors(steps: RecipeStep[], infos: ItemStepInfo[]): string[] {
