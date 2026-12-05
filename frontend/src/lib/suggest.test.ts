@@ -1,6 +1,12 @@
 import type { ColumnInfo, Finding, Profile } from '../api/types'
 import { defaultDatasetName } from './format'
-import { autoItemSteps, autoRecipe, suggestSteps, unreadableFilter } from './suggest'
+import {
+  autoItemSteps,
+  autoRecipe,
+  keepAnswerSteps,
+  suggestSteps,
+  unreadableFilter,
+} from './suggest'
 
 /** 分析の結果の列の情報を作る */
 function column(type: string, extra: Partial<ColumnInfo> = {}): ColumnInfo {
@@ -300,4 +306,35 @@ test('異常の検知では, 目的変数の無い行を削除する手順を作
   expect(dropsTarget(autoRecipe(missing, 'label', found, {}, null, null, null, 'anomaly'))).toBe(
     false,
   )
+})
+
+test('今の手順に先へずらす手順があれば, 列の型から作った手順でもそれと列の形を決める手順を残す', () => {
+  // 問題から始めた手順 (天気概況を削除し, 前の日の値を足して, 3 日先の降水量を当てる)
+  const current = [
+    { op: 'drop_columns', columns: ['天気概況'] },
+    { op: 'lag', columns: ['降水量'], lags: [1], time: '日付', freq: '86400s' },
+    { op: 'lead', horizon: 3, time: '日付', freq: '86400s' },
+    { op: 'drop_missing' },
+    { op: 'condition', column: '降水量', compare: '>=', value: 1 },
+  ]
+  // 列の型から作った手順 (過去の値と, 削除した列の符号化を含む)
+  const made = [
+    { op: 'impute', columns: ['日照時間'], strategy: 'median', indicator: true },
+    { op: 'lag', columns: ['降水量', '気温'], lags: [1] },
+    { op: 'drop_missing' },
+    { op: 'label_encode', columns: ['天気概況'] },
+    { op: 'one_hot', columns: ['天気概況', '風向'] },
+    { op: 'standardize', columns: 'auto' },
+  ]
+  expect(keepAnswerSteps(current, made)).toEqual([
+    ...current,
+    made[0],
+    { op: 'one_hot', columns: ['風向'] },
+    made[5],
+  ])
+})
+
+test('今の手順に正解の作り方を決める手順が無ければ, 列の型から作った手順をそのまま使う', () => {
+  const made = [{ op: 'standardize', columns: 'auto' }]
+  expect(keepAnswerSteps([{ op: 'drop_columns', columns: ['id'] }], made)).toBe(made)
 })

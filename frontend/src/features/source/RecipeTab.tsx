@@ -57,6 +57,7 @@ import {
   autoItemSteps,
   autoRecipe,
   ITEM_KINDS,
+  keepAnswerSteps,
   replacesSafely,
   suggestSteps,
   type AfterSteps,
@@ -798,8 +799,10 @@ export function RecipeTab({
       profile.timeseries?.interval_seconds ?? null,
       recipe.task,
     )
+  // 列の型から作った手順 (今の手順の正解の作り方を決める手順は残す)
+  const draftSteps = () => keepAnswerSteps(recipe.steps, trainableSteps())
   const makeTrainable = (persist: boolean) => {
-    const made = trainableSteps()
+    const made = draftSteps()
     // 保存まで進むときは, 保存することと保存していない変更も一緒に保存することを確かめる
     // (手順が空でも, 保存していない変更があれば確かめる)
     const message = !persist
@@ -807,7 +810,12 @@ export function RecipeTab({
       : dirty
         ? '列の型から作った手順に置き換えて, 保存していない変更と一緒に保存しますか'
         : recipe.steps.length > 0 && '今の手順を, 列の型から作った手順に置き換えて保存しますか'
-    if (message && !window.confirm(message)) return
+    // 正解の作り方を決める手順を残すときは, 残す手順の名前も添える
+    const keeping = recipe.steps.filter((step) => made.includes(step))
+    const note = keeping.some((step) => step.op === 'lead' || step.op === 'condition')
+      ? `\n\n次の手順は残します: ${[...new Set(keeping.map((step) => stepName(step.op)))].join('、')}。`
+      : ''
+    if (message && !window.confirm(message + note)) return
     setSelected(null)
     setSteps(made)
     if (persist) save.mutate({ ...recipe, steps: made })
@@ -839,8 +847,10 @@ export function RecipeTab({
     (nextStep.path ?? '').startsWith(`/sources/${sourceId}?`)
   // 置き換えても失うものが無いときだけ, 確かめずに作って保存する
   const autoMake = (onSaved: () => void) => {
-    const made = trainableSteps()
-    if (!replacesSafely(recipe.steps, made)) return
+    const made = draftSteps()
+    // 今の手順を全て残すか, 置き換えても失うものが無いときだけ
+    const kept = recipe.steps.every((step) => made.includes(step))
+    if (!kept && !replacesSafely(recipe.steps, made)) return
     setSelected(null)
     setSteps(made)
     save.mutate({ ...recipe, steps: made }, { onSuccess: onSaved })
