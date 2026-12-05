@@ -153,9 +153,9 @@ CAPTURE_CACHE = Cache(CACHE_SIZE * 4)
 # 記録した軌跡の要約
 TRAJECTORY_CACHE = Cache(CACHE_SIZE * 4)
 
-# レシピで前処理した後に学習に使う列に残る, 数値でない列 (前と後の様子の
-# 注意, 書き出しの断り, 進みの次にすることで同じ結果を使う. 前処理の失敗も
-# names を None にして覚える)
+# レシピで前処理した後に学習に使う列に残る, 数値でない列 (names) と欠損の
+# 残る列 (missing). 前と後の様子の注意, 書き出しの断り, 進みの次にすること
+# で同じ結果を使う. 前処理の失敗も両方を None にして覚える
 TEXT_CACHE = Cache(CACHE_SIZE * 4)
 
 # 学習に使う列を持つデータの種類 (他は中身の配列を使い, 列が必ず空)
@@ -1449,12 +1449,46 @@ def prepared_text(prepared: ml_eda.Prepared) -> list[str]:
     return names
 
 
-def text_features(
+def prepared_missing(prepared: ml_eda.Prepared) -> list[str]:
+    """
+    前処理した後に学習に使う列に残る, 欠損のある数値の列を返す関数
+
+    ml_eda.prepare の注意 (「… に欠損が残っています」) と同じく, 正解の
+    付いた分割 (train, valid, test) で見る. 数値でない列は prepared_text
+    で知らせるので含めない. 表の生成のレシピ (task: none) は判定しない
+
+    Parameters
+    ----------
+    prepared: ml_eda.Prepared
+        前処理の結果
+
+    Returns
+    ----------
+    names: list[str]
+        欠損のある列の名前 (学習に使う列の順)
+    """
+    if "train" not in prepared.frames or prepared.recipe.get("task") == "none":
+        return []
+    frames = [
+        frame for split, frame in prepared.frames.items()
+        if split in ("train", "valid", "test")
+    ]
+    names = [
+        str(name) for name in prepared.features
+        if numeric_column(frames[0][name])
+        and any(bool(frame[name].isna().any()) for frame in frames)
+    ]
+
+    return names
+
+
+def feature_issues(
     source: dict[str, Any], recipe: dict[str, Any],
     loaded: Optional[tuple[ml_eda.Data, str]] = None
-) -> Optional[list[str]]:
+) -> Optional[dict[str, list[str]]]:
     """
-    レシピで前処理した後に学習に使う列に残る, 数値でない列を返す関数
+    レシピで前処理した後に学習に使う列に残る, 数値でない列と欠損のある列を
+    返す関数
 
     覚えた結果か, 読み込み済みのデータだけを使う (渡されなければ読み込み
     と分析はしない. 進みの GET を重くしないため). 前処理の失敗も覚える
@@ -1470,12 +1504,13 @@ def text_features(
 
     Returns
     ----------
-    names: Optional[list[str]]
-        数値でない列の名前. 読み込んでいないか, 前処理できなければ None
+    issues: Optional[dict[str, list[str]]]
+        数値でない列 (names) と欠損のある列 (missing) の名前. 読み込んで
+        いないか, 前処理できなければ None
     """
     # 表と時系列のほかは学習に使う列が無い (中身の配列を使う)
     if source.get("kind") not in FEATURE_KINDS:
-        return []
+        return {"names": [], "missing": []}
     try:
         if loaded is None:
             data_key = source_key(source)
@@ -1484,22 +1519,52 @@ def text_features(
             data, data_key = loaded
         key = text_key(data_key, recipe)
         cached: Optional[dict[str, Any]] = TEXT_CACHE.get(key)
-        if cached is not None:
-            names: Optional[list[str]] = cached["names"]
-            return names
-        if data is None:
-            return None
-        try:
-            names = prepared_text(
-                ml_eda.prepare(data, recipe, read_items=False)
-            )
-        except (ValueError, KeyError, TypeError, AttributeError):
-            names = None
-        TEXT_CACHE.put(key, {"names": names})
+        if cached is None:
+            if data is None:
+                return None
+            try:
+                prepared = ml_eda.prepare(data, recipe, read_items=False)
+                cached = {
+                    "names": prepared_text(prepared),
+                    "missing": prepared_missing(prepared),
+                }
+            except (ValueError, KeyError, TypeError, AttributeError):
+                cached = {"names": None, "missing": None}
+            TEXT_CACHE.put(key, cached)
     except Exception as error:
         # 想定外のエラーでも進みの応答を落とさない (ログに残す)
-        LOGGER.warning("数値でない列を調べられません", exc_info=error)
+        LOGGER.warning("学習に使う列を調べられません", exc_info=error)
         return None
+    if cached["names"] is None:
+        return None
+    issues = {"names": cached["names"], "missing": cached["missing"]}
+
+    return issues
+
+
+def text_features(
+    source: dict[str, Any], recipe: dict[str, Any],
+    loaded: Optional[tuple[ml_eda.Data, str]] = None
+) -> Optional[list[str]]:
+    """
+    レシピで前処理した後に学習に使う列に残る, 数値でない列を返す関数
+
+    Parameters
+    ----------
+    source: dict[str, Any]
+        登録したデータ
+    recipe: dict[str, Any]
+        レシピ
+    loaded: Optional[tuple[ml_eda.Data, str]] = None
+        読み込んだデータとその鍵 (無ければ覚えた読み込みだけを使う)
+
+    Returns
+    ----------
+    names: Optional[list[str]]
+        数値でない列の名前. 読み込んでいないか, 前処理できなければ None
+    """
+    issues = feature_issues(source, recipe, loaded)
+    names = None if issues is None else issues["names"]
 
     return names
 
@@ -1524,7 +1589,8 @@ def preview(
     ----------
     result: dict[str, Any]
         前と後の行数, 列, 先頭の行, 足した列と消えた列,
-        upto が全ての手順なら学習に使う列, 注意, 分割の後の気付き,
+        upto が全ての手順なら学習に使う列, 数値でない列, 欠損の残る列,
+        注意, 分割の後の気付き,
         異常の検知の行の数 (anomaly), 効果の見積もりの群の数 (uplift),
         価格の最適化の値段の範囲 (price), 需要の予測の発注を決める日の
         範囲と期間の合計 (demand)
@@ -1538,9 +1604,13 @@ def preview(
             # 学習に使う列に残る数値でない列 (書き出しを押せなくする. 進み
             # でも使うので, 読み込みに使った鍵で覚える)
             result["text_columns"] = prepared_text(prepared)
+            # 学習に使う列に残る欠損 (数値でない列と同じく書き出しを押せなく
+            # する. 学習の loss が nan になるため)
+            result["missing_columns"] = prepared_missing(prepared)
             TEXT_CACHE.put(
                 text_key(data_key, body.recipe),
-                {"names": result["text_columns"]}
+                {"names": result["text_columns"],
+                 "missing": result["missing_columns"]}
             )
             result["features"] = prepared.features
             result["notes"] = prepared.notes

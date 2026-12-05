@@ -116,6 +116,25 @@ def without_drop(recipe: dict[str, Any]) -> dict[str, Any]:
     return changed
 
 
+def trainable(recipe: dict[str, Any]) -> dict[str, Any]:
+    """
+    雛形のレシピに, 過去の値が足りない始めの行を削除する手順を足す関数
+
+    Parameters
+    ----------
+    recipe: dict[str, Any]
+        レシピ
+
+    Returns
+    ----------
+    changed: dict[str, Any]
+        学習に使う列に欠損の残らないレシピ (欠損が残ると書き出さないため)
+    """
+    changed = {**recipe, "steps": [*recipe["steps"], {"op": "drop_missing"}]}
+
+    return changed
+
+
 def to_version1(path: Path) -> None:
     """
     保存したバージョン 2 の問題の設定を, バージョン 1 の形に書き直す関数
@@ -596,7 +615,7 @@ def test_export_project(client: TestClient, tmp_path: Path) -> None:
         "/api/problems/start", json={"path": str(path)}
     ).json()["source"]
     url = f"/api/sources/{source['id']}"
-    recipe = client.get(f"{url}/recipe").json()
+    recipe = trainable(client.get(f"{url}/recipe").json())
     shown = client.get(f"{url}/project").json()
     assert shown["dataset"] is None and shown["ready"] is False
     assert "データセットの場所が記録されていません" in shown["reason"]
@@ -810,7 +829,7 @@ def test_export_project_outside(
         "/api/problems/start", json={"path": str(path)}
     ).json()["source"]
     url = f"/api/sources/{source['id']}"
-    recipe = client.get(f"{url}/recipe").json()
+    recipe = trainable(client.get(f"{url}/recipe").json())
     project = tmp_path / "proj"
     project.mkdir()
     outside = tmp_path / "outside" / "dataset"
@@ -871,7 +890,7 @@ def test_export_project_swapped(
         "/api/problems/start", json={"path": str(path)}
     ).json()["source"]
     url = f"/api/sources/{source['id']}"
-    recipe = client.get(f"{url}/recipe").json()
+    recipe = trainable(client.get(f"{url}/recipe").json())
     project = tmp_path / "proj"
     (project / "data").mkdir(parents=True) if made else project.mkdir()
     with_project(path, project, project / "data" / "dataset")
@@ -929,7 +948,7 @@ def test_export_project_while_writing(
         "/api/problems/start", json={"path": str(path)}
     ).json()["source"]
     url = f"/api/sources/{source['id']}"
-    recipe = client.get(f"{url}/recipe").json()
+    recipe = trainable(client.get(f"{url}/recipe").json())
     project = tmp_path / "proj"
     (project / "data").mkdir(parents=True)
     with_project(path, project, project / "data" / "dataset")
@@ -1029,7 +1048,7 @@ def test_answer_version_follows_choices(
         "/api/problems/start", json={"path": str(path)}
     ).json()["source"]
     url = f"/api/sources/{source['id']}"
-    recipe = without_drop(client.get(f"{url}/recipe").json())
+    recipe = trainable(without_drop(client.get(f"{url}/recipe").json()))
     for step in recipe["steps"]:
         if step["op"] == "lag":
             step["lags"] = [1]

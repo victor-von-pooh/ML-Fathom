@@ -23,6 +23,7 @@ from ml_fathom.api import (
     check_recipe_limits,
     check_step_limits,
     export_message,
+    feature_issues,
     find_source,
     get_store,
     load_keyed,
@@ -30,7 +31,6 @@ from ml_fathom.api import (
     model_hints,
     pair_result,
     source_view,
-    text_features,
 )
 from ml_fathom.datasets import items_model
 from ml_fathom.demand import DEMAND_KINDS
@@ -2365,7 +2365,7 @@ def progress_of(
     ----------
     progress: dict[str, Any]
         state, summary, back, next (次にすること. 無ければ None. 学習に使う
-        列に数値でない列が残る間は, 状態によらず学習できる形にする手順を
+        列に数値でない列か欠損が残る間は, 状態によらず学習できる形にする手順を
         作る案内)
     """
     # 要らない問題を先に採る (前提が足りなくても進める物が無いため)
@@ -2478,10 +2478,11 @@ def text_next(
     request: Request, problem: dict[str, Any], path: Path
 ) -> Optional[dict[str, Any]]:
     """
-    学習に使う列に数値でない列が残るときの, 次にすることを返す関数
+    学習に使う列に数値でない列か欠損が残るときの, 次にすることを返す関数
 
     始めたデータの保存したレシピで前処理した後の列を, 前処理と書き出しの
-    タブの注意 (「… は数値ではありません」) と同じ判定で見る. 読み込んで
+    タブの注意 (「… は数値ではありません」「… に欠損が残っています」) と
+    同じ判定で見る. 数値でない列を先に知らせる. 読み込んで
     いないデータは読まない (進みの GET を重くしないため)
 
     Parameters
@@ -2498,7 +2499,7 @@ def text_next(
     next: Optional[dict[str, Any]]
         前処理と書き出しのタブで学習できる形にする手順を作る案内. 前処理
         と書き出しのタブを使わない問題, 始めたデータかレシピが無い,
-        読み込んでいない, 数値でない列が無いときは None
+        読み込んでいない, 数値でない列も欠損のある列も無いときは None
 
     Raises
     ----------
@@ -2515,28 +2516,41 @@ def text_next(
     if source is None:
         return None
     recipe = get_store(request).read_recipe(source["id"])
-    names = None if recipe is None else text_features(source, recipe)
-    if not names:
+    issues = None if recipe is None else feature_issues(source, recipe)
+    if not issues:
         return None
-    detail = (
-        f"{names[0]} が数値でないので, 学習できる形にして保存します"
-        if len(names) == 1
-        else f"{names[0]} などの数値でない列を, 学習できる形にして保存します"
-    )
+    names, missing = issues["names"], issues["missing"]
+    if names:
+        detail = (
+            f"{names[0]} が数値でないので, 学習できる形にして保存します"
+            if len(names) == 1
+            else f"{names[0]} などの数値でない列を, 学習できる形にして保存します"
+        )
+    elif missing:
+        detail = (
+            f"{missing[0]} に欠損が残っているので、学習できる形にして保存します"
+            if len(missing) == 1
+            else f"{missing[0]} などの欠損が残る列を、学習できる形にして保存します"
+        )
+    else:
+        return None
     step = {"label": "学習できる形にする手順を作る", "detail": detail,
             "path": f"/sources/{source['id']}?tab=recipe"}
 
     return step
 
 
-def text_refusal(names: list[str]) -> str:
+def text_refusal(names: list[str], missing: bool = False) -> str:
     """
-    学習に使う列に数値でない列が残るときの, 書き出しを断る理由を返す関数
+    学習に使う列に数値でない列か欠損が残るときの, 書き出しを断る理由を返す
+    関数
 
     Parameters
     ----------
     names: list[str]
-        数値でない列の名前
+        数値でない列か欠損のある列の名前
+    missing: bool = False
+        欠損のある列なら True
 
     Returns
     ----------
@@ -2545,11 +2559,19 @@ def text_refusal(names: list[str]) -> str:
     """
     # 列が多いときは先頭の 5 つ
     shown = ", ".join(names[:5]) + (" など" if len(names) > 5 else "")
-    message = (
-        f"学習に使う列に数値でない列 ({shown}) が残っているので書き出しま"
-        "せん. 学習・評価の段階の学習が失敗するためです. 「学習できる形に"
-        "する手順を作る」で学習できる形にしてから書き出してください"
-    )
+    if missing:
+        message = (
+            f"学習に使う列 ({shown}) に欠損が残っているので書き出しません。"
+            "学習・評価の段階の学習で loss が nan になり、失敗するためです。"
+            "「学習できる形にする手順を作る」か「気付きから手順を足す」で欠損を"
+            "埋めてから書き出してください。"
+        )
+    else:
+        message = (
+            f"学習に使う列に数値でない列 ({shown}) が残っているので書き出しま"
+            "せん. 学習・評価の段階の学習が失敗するためです. 「学習できる形に"
+            "する手順を作る」で学習できる形にしてから書き出してください"
+        )
 
     return message
 
@@ -2843,7 +2865,7 @@ def export_project(
         プロジェクトの外かプロジェクトそのものの場合は 422, プロジェクトが
         無ければ 404,
         データセットでないものがあるか, 置き換えを指定せずにデータセット
-        がある場合は 409. 学習に使う列に数値でない列が残れば 422
+        がある場合は 409. 学習に使う列に数値でない列か欠損が残れば 422
     """
     # 手順の引数の上限と, 書き出し先と, 置き換えてよいか (確認と書き出し
     # の間に変わらないように, 書き出しと同じ鍵の中で確かめる)
@@ -2857,11 +2879,14 @@ def export_project(
     # (前処理と書き出しのタブの注意と同じ判定. 前処理の失敗は書き出しの
     # エラーで返す). 生成では骨組みが数でない列を種類の列として扱うので
     # 確かめない
-    names = None if is_generate(problem) else text_features(
+    issues = None if is_generate(problem) else feature_issues(
         source, body.recipe, (data, data_key)
     )
-    if names:
-        raise HTTPException(422, text_refusal(names))
+    if issues and issues["names"]:
+        raise HTTPException(422, text_refusal(issues["names"]))
+    # 欠損が残れば, 学習の loss が nan になるので同じく書き出さない
+    if issues and issues["missing"]:
+        raise HTTPException(422, text_refusal(issues["missing"], True))
     try:
         with EXPORT_LOCK, pinned_export(record) as (target, parent):
             state = opened_state(parent)
