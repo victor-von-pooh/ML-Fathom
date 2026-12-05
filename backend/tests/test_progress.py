@@ -319,7 +319,9 @@ def test_none_done_stale(client: TestClient, tmp_path: Path) -> None:
     body = progress(client)
     assert body["next"]["label"] == "学習のプロジェクトへ書き出す"
     assert body["next"]["path"] == f"/sources/{source}?tab=recipe"
-    assert "「保存と書き出し」で書き出します" in body["next"]["detail"]
+    assert body["next"]["detail"] == (
+        "学習・評価の段階が読むデータを, 「保存と書き出し」の欄で書き出します"
+    )
 
     # 始めた問題の場所を解決できない記録は飛ばす
     broken = store.add(tmp_path, "壊れた記録", "csv", "table", {})

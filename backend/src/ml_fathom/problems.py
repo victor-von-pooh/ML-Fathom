@@ -2609,7 +2609,7 @@ def progress_next(
                 else "groups" if is_group(problem) else "recipe"
             )
             if tab != "export":
-                detail = below_detail(tab == "groups", again)
+                detail = export_detail(tab == "groups", again)
             return {"label": label, "detail": detail,
                     "path": f"/sources/{source['id']}?tab={tab}"}
     start = {
@@ -2624,25 +2624,29 @@ def progress_next(
     return start
 
 
-def below_detail(group: bool, again: bool) -> str:
+def export_detail(group: bool, again: bool) -> str:
     """
-    書き出しの欄がタブの下にあるときの, 次にすることの理由の文を返す関数
+    次にすることが書き出しの欄のときの, 理由の文を返す関数
+
+    前処理と書き出しのタブでは, 「保存と書き出し」の欄は画面の幅で右の列にも
+    下にもなる. そのため位置を言わずに欄の見出しで指す
 
     Parameters
     ----------
     group: bool
         群分けのタブか (欄の見出しはボタンと同じ「学習のプロジェクトへ
-        書き出す」. 前処理と書き出しのタブは「保存と書き出し」)
+        書き出す」で, タブの下にある. 前処理と書き出しのタブは
+        「保存と書き出し」)
     again: bool
         書き出し直すか (stale)
 
     Returns
     ----------
     detail: str
-        理由と, 下の欄の見出し
+        理由と, 書き出しの欄の見出し
     """
     # 群分けの欄の見出しはボタンの文と同じなので「同じ名前の欄」と呼ぶ
-    where = "下の同じ名前の欄" if group else "下の「保存と書き出し」"
+    where = "下の同じ名前の欄" if group else "「保存と書き出し」の欄"
     detail = (
         f"答えが変わりました. {where}で書き出し直します" if again
         else f"学習・評価の段階が読むデータを, {where}で書き出します"
