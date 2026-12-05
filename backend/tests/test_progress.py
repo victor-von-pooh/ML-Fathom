@@ -167,8 +167,12 @@ def started(store: SourceStore, file: Path) -> str:
     source_id: str
         登録したデータの ID
     """
-    source = store.add(file.parent, "見本", "csv", "table", {})
-    created = ml_quest.load_problem(file)["created_at"]
+    # 問題に入れたデータの場所 (入れていなければ問題のディレクトリ)
+    problem = ml_quest.load_problem(file)
+    data = ml_quest.active_value(problem, "data.source")
+    source = store.add(Path(data) if isinstance(data, str) else file.parent,
+                       "見本", "csv", "table", {})
+    created = problem["created_at"]
     store.update(source["id"], {
         "problem": str(file), "problem_created": str(created),
     })
@@ -503,6 +507,61 @@ def test_next_other_problem(client: TestClient, tmp_path: Path) -> None:
     newest = started(store, path / "problem.yaml")
     assert first != newest
     assert progress(client)["next"]["path"] == f"/sources/{newest}?tab=recipe"
+
+
+def test_next_after_data_replaced(
+    client: TestClient, tmp_path: Path
+) -> None:
+    """
+    問題の設定でデータを入れ直した後は, 前のデータから始めたデータを行き先に
+    せず, 新しいデータで始め直す案内にすることを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    project = tmp_path / "proj"
+    project.mkdir()
+    path = save(tmp_path, project, project / "data")
+    file = path / "problem.yaml"
+    store = SourceStore(tmp_path / "home")
+
+    # 今のデータから始めていれば, そのデータの前処理と書き出しのタブ (肯定)
+    first = started(store, file)
+    body = progress(client)
+    assert body["next"]["path"] == f"/sources/{first}?tab=recipe"
+
+    # 別のファイルを入れ直すと, 前のデータから始めた物は指さず, 始め直す
+    other = tmp_path / "sozai_new.csv"
+    other.write_bytes((tmp_path / "sozai.csv").read_bytes())
+    problem = ml_quest.attach_data(ml_quest.load_problem(file), other)
+    ml_quest.save_problem(problem, path)
+    body = progress(client)
+    assert body["next"] == {
+        "label": "この問題から始める",
+        "detail": "問題の設定でデータを入れ直したので、新しいデータで始め直します",
+        "path": None,
+    }
+
+    # 新しいデータから始めると, それを指す
+    second = started(store, file)
+    assert progress(client)["next"]["path"] == (
+        f"/sources/{second}?tab=recipe"
+    )
+
+    # 始めたデータが無ければ, 入れ直しの文でなく初めの文 (否定)
+    for source in store.read():
+        store.remove(source["id"])
+    assert progress(client)["next"]["detail"] == (
+        "問題のデータを登録して, 分析と前処理を始めます"
+    )
 
 
 def test_next_text_columns(client: TestClient, tmp_path: Path) -> None:

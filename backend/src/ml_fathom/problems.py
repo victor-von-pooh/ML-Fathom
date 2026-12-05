@@ -2426,12 +2426,40 @@ def progress_of(
     return progress
 
 
-def started_source(
-    request: Request, problem: dict[str, Any], path: Path
-) -> Optional[dict[str, Any]]:
+def data_paths(problem: dict[str, Any]) -> set[Path]:
     """
-    この問題から始めた登録したデータのうち, 最も新しく登録した物を返す
-    関数
+    問題に今入れているデータの場所 (コピーと元の場所) を返す関数
+
+    Parameters
+    ----------
+    problem: dict[str, Any]
+        問題の設定
+
+    Returns
+    ----------
+    paths: set[Path]
+        解決した場所 (data.source と data.origin. 入れていないか, 解決
+        できない場所は含めない)
+    """
+    # 始めるときはコピーを読み, コピーが無ければ元の場所を読む (data_place)
+    paths: set[Path] = set()
+    for value in (ml_quest.active_value(problem, "data.source"),
+                  ml_quest.get_value(problem, "data.origin")):
+        if not isinstance(value, str) or not value:
+            continue
+        try:
+            paths.add(Path(value).resolve())
+        except (OSError, RuntimeError, ValueError):
+            continue
+
+    return paths
+
+
+def linked_sources(
+    request: Request, problem: dict[str, Any], path: Path
+) -> Iterator[dict[str, Any]]:
+    """
+    この問題から始めた登録したデータを, 新しく登録した順に返す関数
 
     Parameters
     ----------
@@ -2444,9 +2472,9 @@ def started_source(
 
     Returns
     ----------
-    source: Optional[dict[str, Any]]
+    sources: Iterator[dict[str, Any]]
         始めた問題の場所と始めたときの created_at が同じデータ (登録は
-        先頭に加えるので最初の物). 無ければ None
+        先頭に加えるので新しい順)
 
     Raises
     ----------
@@ -2469,9 +2497,107 @@ def started_source(
         if not same:
             continue
         if source.get("problem_created") in (None, created):
+            yield source
+
+
+def is_current(source: dict[str, Any], paths: set[Path]) -> bool:
+    """
+    始めたデータが, 問題に今入れているデータから始めた物かを返す関数
+
+    Parameters
+    ----------
+    source: dict[str, Any]
+        登録したデータ
+    paths: set[Path]
+        data_paths の結果 (空なら比べない)
+
+    Returns
+    ----------
+    current: bool
+        今のデータの場所と同じか, 今の場所が分からなければ True
+    """
+    # 問題の設定でデータを入れ直すと, 前のデータから始めた物は今の物でない
+    if not paths:
+        return True
+    try:
+        current = Path(str(source.get("path"))).resolve() in paths
+    except (OSError, RuntimeError, ValueError):
+        current = False
+
+    return current
+
+
+def started_source(
+    request: Request, problem: dict[str, Any], path: Path
+) -> Optional[dict[str, Any]]:
+    """
+    この問題に今入れているデータから始めた登録したデータのうち, 最も新しく
+    登録した物を返す関数
+
+    Parameters
+    ----------
+    request: Request
+        リクエスト
+    problem: dict[str, Any]
+        問題の設定
+    path: Path
+        problem.yaml の場所
+
+    Returns
+    ----------
+    source: Optional[dict[str, Any]]
+        始めた問題の場所と始めたときの created_at が同じで, 場所が今の
+        データの場所と同じデータ (登録は先頭に加えるので最初の物). 無ければ
+        None (問題の設定でデータを入れ直した後の, 前のデータから始めた物も
+        指さない)
+
+    Raises
+    ----------
+    OSError
+        保存場所の場所を解決できない
+    """
+    # 前のデータから始めた物は飛ばす
+    paths = data_paths(problem)
+    for source in linked_sources(request, problem, path):
+        if is_current(source, paths):
             return source
 
     return None
+
+
+def data_replaced(
+    request: Request, problem: dict[str, Any], path: Path
+) -> bool:
+    """
+    この問題から始めたデータが, 前に入れていたデータの物だけかを返す関数
+
+    Parameters
+    ----------
+    request: Request
+        リクエスト
+    problem: dict[str, Any]
+        問題の設定
+    path: Path
+        problem.yaml の場所
+
+    Returns
+    ----------
+    replaced: bool
+        始めたデータがあり, どれも今のデータから始めた物でなければ True
+
+    Raises
+    ----------
+    OSError
+        保存場所の場所を解決できない
+    """
+    # 始めたデータが無ければ入れ直しではない
+    paths = data_paths(problem)
+    sources = list(linked_sources(request, problem, path))
+    replaced = bool(sources) and not any(
+        is_current(source, paths) for source in sources
+    )
+
+    return replaced
 
 
 def text_next(
@@ -2637,7 +2763,9 @@ def progress_next(
     start = {
         "label": "この問題から始める",
         "detail": (
-            "答えが変わりました. 始め直してから書き出し直します" if again
+            "問題の設定でデータを入れ直したので、新しいデータで始め直します"
+            if data_replaced(request, problem, path)
+            else "答えが変わりました. 始め直してから書き出し直します" if again
             else "問題のデータを登録して, 分析と前処理を始めます"
         ),
         "path": None,

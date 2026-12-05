@@ -381,6 +381,57 @@ describe('StageApp', () => {
     expect(window.location.pathname).toBe('/data')
   })
 
+  it('問題の設定でデータを入れ直した (始めたデータのファイルが無い) ときは, 新しいデータで一度だけ自動で始め直す', async () => {
+    const base = stubApi(undefined, {
+      ...START_PROGRESS,
+      next: {
+        label: 'この問題から始める',
+        detail: '問題の設定でデータを入れ直したので、新しいデータで始め直します',
+        path: null,
+      },
+    })
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const response = await base(input, init)
+      if (String(input) !== '/api/data/sources') return response
+      // 前のデータから始めた s1 のファイルは無い
+      const sources = (await response.json()) as Source[]
+      return Response.json(
+        sources.map((source) => (source.id === 's1' ? { ...source, exists: false } : source)),
+      )
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    renderStage({ project: 'aaaaaaaaaaaa' })
+    await waitFor(() => expect(window.location.pathname).toBe('/data/sources/new'))
+    const starts = () =>
+      fetchMock.mock.calls.filter(([input]) => String(input) === '/api/data/problems/start')
+    expect(starts()).toHaveLength(1)
+    // 一覧へ戻っても, もう一度は始めない
+    fireEvent.click(screen.getByRole('link', { name: 'データ' }))
+    await screen.findByRole('region', { name: '選んだ問題' })
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(starts()).toHaveLength(1)
+  })
+
+  it('始めたデータのファイルが無くても, 次にすることが「この問題から始める」でなければ始めず, 案内も出さない', async () => {
+    const base = stubApi(undefined, { state: 'done', summary: '書き出しました', back: null })
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const response = await base(input, init)
+      if (String(input) !== '/api/data/sources') return response
+      const sources = (await response.json()) as Source[]
+      return Response.json(
+        sources.map((source) => (source.id === 's1' ? { ...source, exists: false } : source)),
+      )
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    renderStage({ project: 'aaaaaaaaaaaa' })
+    await screen.findByRole('link', { name: '総菜の売上' })
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(fetchMock.mock.calls.some(([input]) => String(input).endsWith('/problems/start'))).toBe(
+      false,
+    )
+    expect(screen.queryByText(/データを入れ直しました/)).not.toBeInTheDocument()
+  })
+
   it('自動で始めるのに失敗したら, 理由を出し, ボタンで始め直せる', async () => {
     const base = stubApi(undefined, START_PROGRESS)
     let fail = true
