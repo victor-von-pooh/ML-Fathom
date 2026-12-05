@@ -38,12 +38,18 @@ function autoStartedOf(queryClient: QueryClient): Set<string> {
 function ProjectProblem({
   project,
   hasData,
+  missingIds,
   onAdded,
   onStartingChange,
 }: {
   project: string
   /** この問題から始めたデータがあるか (一覧を読み終えるまでと, 読めないときは undefined) */
   hasData: boolean | undefined
+  /**
+   * この問題から始めたデータが全てファイルの無い物なら, その ID の並び (問題の設定でデータを
+   * 入れ直した後. 他は null)
+   */
+  missingIds: string[] | null
   onAdded: (source: Source, tab?: ProblemStarted['tab'] | 'recipe' | 'export') => Promise<void>
   /** 始めている間かが変わったときに呼ぶ (一覧の空の案内を隠すため) */
   onStartingChange: (starting: boolean) => void
@@ -82,12 +88,25 @@ function ProjectProblem({
     started.add(project)
     mutate(startPath)
   }, [auto, startPath, project, queryClient, mutate])
+  // 問題の設定でデータを入れ直した (始めたデータのファイルが全て無く, 進捗の次にすることが
+  // 「この問題から始める」) ときは, 新しいデータで一度だけ自動で始め直す. 鍵に無い物の ID を
+  // 含め, 始め直した後に新しい物の登録を外しても, 同じ入れ直しでは始め直さない
+  const replaced = missingIds !== null && progress.data?.next?.label === START_LABEL
+  const replacedKey = missingIds === null ? null : `${project}\u0000${missingIds.join(',')}`
+  useEffect(() => {
+    if (!replaced || replacedKey === null || item?.startable !== true || startPath === undefined)
+      return
+    const started = autoStartedOf(queryClient)
+    if (started.has(replacedKey)) return
+    started.add(replacedKey)
+    mutate(startPath)
+  }, [replaced, replacedKey, item?.startable, startPath, queryClient, mutate])
   useEffect(() => {
     onStartingChange(start.isPending)
     return () => onStartingChange(false)
   }, [start.isPending, onStartingChange])
-  // ほかに押すデータが無いときだけ, 始めるボタンを主なボタンにする
-  const primary = hasData !== true
+  // ほかに押すデータが無いときだけ, 始めるボタンを主なボタンにする (前のデータの物だけなら主に)
+  const primary = hasData !== true || replaced
   return (
     <Card title="選んだ問題" className="mb-4">
       {problems.isPending && <Spinner />}
@@ -134,6 +153,12 @@ function ProjectProblem({
             </div>
           )}
         </div>
+      )}
+      {replaced && !start.isPending && !start.isSuccess && (
+        <p className="mt-3 text-sm text-warning-text">
+          問題の設定でデータを入れ直しました。「{START_LABEL}
+          」で新しいデータから始め直してください。
+        </p>
       )}
       <p role="status" className="mt-3 text-sm text-ink-2 empty:hidden">
         {start.isPending && '問題に入れたデータを読み込み, 分析を始めています…'}
@@ -192,6 +217,15 @@ export function SourcesPage() {
     project !== null && sources.data && !sources.isError
       ? sources.data.some((source) => belongsToProject(source, project))
       : undefined
+  // この問題から始めたデータが全てファイルの無い物なら, その ID (問題の設定でデータを入れ直した後)
+  const linked =
+    project !== null && sources.data && !sources.isError
+      ? sources.data.filter((source) => belongsToProject(source, project))
+      : []
+  const missingIds =
+    linked.length > 0 && linked.every((source) => !source.exists)
+      ? linked.map((source) => source.id).sort()
+      : null
   // 主なボタンは 1 つ. ML-Studio で問題を選んでいれば欄の「この問題から始める」で,
   // 見出しのボタンは目立たせない. 単独では「データを登録」
   const headerVariant = project === null ? 'secondary' : 'ghost'
@@ -232,6 +266,7 @@ export function SourcesPage() {
         <ProjectProblem
           project={project}
           hasData={hasData}
+          missingIds={missingIds}
           onAdded={added}
           onStartingChange={setStarting}
         />

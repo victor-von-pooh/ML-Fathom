@@ -1,4 +1,4 @@
-import type { AnomalyProfile, Profile } from '../../api/types'
+import type { AnomalyProfile, Profile, TargetInfo } from '../../api/types'
 import { Card, StatTile } from '../../components/common'
 import {
   formatBytes,
@@ -51,6 +51,63 @@ function AnomalyCounts({ anomaly }: { anomaly: AnomalyProfile }) {
   )
 }
 
+/** 目的変数のクラスの割合で, 1 つずつ出すクラスの数 (残りはまとめて出す) */
+const SHOWN_CLASSES = 10
+
+/**
+ * 分類の目的変数のクラスごとの行の数と割合 (多い順). 当たりのクラスが少ないかを,
+ * 気付きより先に見られるように
+ */
+function TargetClasses({
+  target,
+  sampled,
+}: {
+  target: TargetInfo & { classes: NonNullable<TargetInfo['classes']> }
+  sampled: boolean
+}) {
+  const total = target.classes.reduce((sum, item) => sum + item.count, 0)
+  const shown = target.classes.slice(0, SHOWN_CLASSES)
+  const rest = target.classes.slice(SHOWN_CLASSES)
+  const restCount = rest.reduce((sum, item) => sum + item.count, 0)
+  return (
+    <div className="space-y-2">
+      <ul aria-label="クラスごとの行の数" className="space-y-1.5">
+        {shown.map((item) => {
+          const share = total > 0 ? item.count / total : 0
+          return (
+            <li
+              key={item.value}
+              className="grid grid-cols-[minmax(0,8rem)_1fr_auto] items-center gap-3"
+            >
+              <span className="truncate font-mono text-sm" title={item.value}>
+                {item.value}
+              </span>
+              <span className="h-2 overflow-hidden rounded-full bg-surface-2" aria-hidden>
+                <span
+                  className="block h-full rounded-full bg-accent"
+                  style={{ width: `${share * 100}%` }}
+                />
+              </span>
+              <span className="text-sm tabular-nums">
+                {formatPercent(share)}{' '}
+                <span className="text-ink-3">({formatNumber(item.count)} 行)</span>
+              </span>
+            </li>
+          )
+        })}
+      </ul>
+      {rest.length > 0 && (
+        <p className="text-xs text-ink-3">
+          {`ほかに ${rest.length} クラス (合わせて ${formatNumber(restCount)} 行、${formatPercent(total > 0 ? restCount / total : 0)})。`}
+        </p>
+      )}
+      <p className="text-xs text-ink-3">
+        {`目的変数 ${target.column} の空でない ${formatNumber(total)} 行を${sampled ? '、見本の行で' : ''}数えました。`}
+      </p>
+    </div>
+  )
+}
+
 /** 概要と気付き */
 export function OverviewTab({
   profile,
@@ -81,6 +138,16 @@ export function OverviewTab({
           行が多いので, 無作為に選んだ {formatCount(overview.sample_rows)} 行で分析しています.
         </p>
       )}
+      {profile.target?.task === 'classification' &&
+        profile.target.classes &&
+        profile.target.classes.length > 0 && (
+          <Card title="目的変数のクラスの割合">
+            <TargetClasses
+              target={{ ...profile.target, classes: profile.target.classes }}
+              sampled={!!overview.sampled}
+            />
+          </Card>
+        )}
       {profile.anomaly && (
         <Card title="異常の正解の数">
           <AnomalyCounts anomaly={profile.anomaly} />

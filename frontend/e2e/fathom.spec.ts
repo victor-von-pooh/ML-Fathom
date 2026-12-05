@@ -317,6 +317,28 @@ test('目的変数の欠損が無いデータでは, 正解の無い行を残す
   })
 })
 
+test('分類の目的変数を選ぶと, 概要の気付きより先にクラスの割合が出る', async ({ page }) => {
+  const created = await page.request.post('/api/sources', {
+    data: { path: TABLE, name: 'people-classes' },
+  })
+  expect(created.ok()).toBe(true)
+  const { id } = (await created.json()) as { id: string }
+  const patched = await page.request.patch(`/api/sources/${id}`, { data: { target: 'bought' } })
+  expect(patched.ok()).toBe(true)
+  await page.goto(`/sources/${id}`)
+  await page.getByRole('tab', { name: '概要と気付き' }).click()
+  const card = page.getByRole('region', { name: '目的変数のクラスの割合' })
+  await expect(card).toBeVisible({ timeout: 20_000 })
+  await expect(card.getByRole('listitem')).toHaveCount(2)
+  await expect(card).toContainText('yes')
+  await expect(card).toContainText('no')
+  await expect(card).toContainText('目的変数 bought の空でない')
+  // 気付きの欄より上
+  const findings = page.getByRole('region', { name: /^気付き/ })
+  const top = async (locator: typeof card) => (await locator.boundingBox())?.y ?? 0
+  expect(await top(card)).toBeLessThan(await top(findings))
+})
+
 test('問題から始め, 分からない列を使うと選んで反映する', async ({ page }) => {
   // 問題の設定のディレクトリを選ぶと, 決めた状態で始まる
   await page.goto('/')
