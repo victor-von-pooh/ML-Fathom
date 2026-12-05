@@ -59,6 +59,7 @@ import {
   ITEM_KINDS,
   replacesSafely,
   suggestSteps,
+  type AfterSteps,
 } from '../../lib/suggest'
 import { useStage } from '../../lib/stage'
 import { stepName, stepSummary } from '../../lib/stepNames'
@@ -412,7 +413,7 @@ function AutoTrainable({
   if (!made) return null
   return (
     <p role="status" className="mt-2 text-sm text-ink-2">
-      数値でない列を学習できる形にする手順を作って保存しました.
+      学習に使う列を学習できる形にする手順を作って保存しました.
       下の「レシピ」の欄の手順の一覧を確かめてから,
       「学習のプロジェクトへ書き出す」を押してください.
     </p>
@@ -557,6 +558,19 @@ export function RecipeTab({
     enabled: pending.recipe !== null,
     retry: false,
   })
+  // 今の手順を全て通した後の様子 (気付きから足す手順を, 手順の後の列で決めるため. 途中の手順を
+  // 選んでいないときは上と同じ鍵なので, 求め直さない)
+  const finalPreview = useQuery({
+    queryKey: [
+      'preview',
+      sourceId,
+      JSON.stringify(pending.recipe),
+      pending.recipe?.steps.length ?? 0,
+    ],
+    queryFn: () => api.preview(sourceId, pending.recipe!, pending.recipe!.steps.length),
+    enabled: pending.recipe !== null,
+    retry: false,
+  })
   // 学習できる形にする手順を作る押しボタンが使う (処置の後に決まる列の気付きがある)
   const upliftSummary = useUpliftSummary(sourceId, recipe, recipe?.task === 'uplift')
   // 要約が届くまで (失敗なら出ないまま) は, 処置の後に決まる列を落とせないので手順を作らせない
@@ -593,8 +607,20 @@ export function RecipeTab({
       onProgressChange()
     },
   })
-  // 既にある手順は候補から除く (押すたびに同じ手順が増えないように)
+  // 今のレシピの全ての手順の後の様子が届いたときの列と残る欠損 (届くまでと, 手順が失敗する間は null)
+  const after = useMemo<AfterSteps | null>(() => {
+    const data = finalPreview.data
+    if (!data || finalPreview.isPlaceholderData) return null
+    if (JSON.stringify(pending.recipe) !== JSON.stringify(recipe)) return null
+    return {
+      columns: data.after.columns.map((item) => item.name),
+      missing: data.missing_columns ?? [],
+    }
+  }, [finalPreview.data, finalPreview.isPlaceholderData, pending.recipe, recipe])
+  // 既にある手順は候補から除く (押すたびに同じ手順が増えないように). 手順があれば, 手順を
+  // 通した後の様子が届くまで候補を出さない (前の手順で消した列への手順を足さないため)
   const suggestions = useMemo(() => {
+    if ((recipe?.steps.length ?? 0) > 0 && after === null) return []
     // 手順の名前と対象の列が同じものは, 引数が違っても既にあるとみなす
     const keyOf = (step: RecipeStep) =>
       JSON.stringify([step.op, step.columns ?? step.column ?? null])
@@ -605,8 +631,9 @@ export function RecipeTab({
       profile.columns,
       profile.overview.roles,
       recipe?.task ?? null,
+      after,
     ).filter((step) => !present.has(keyOf(step)))
-  }, [profile, target, recipe])
+  }, [profile, target, recipe, after])
   const infoOf = (op: string) => steps.find((item) => item.op === op)
   const [decided, decide] = useDecided(sourceId)
   const decisions = useMemo(
@@ -777,10 +804,13 @@ export function RecipeTab({
     pending.upto === recipe.steps.length &&
     JSON.stringify(pending.recipe) === JSON.stringify(recipe)
   const textColumns = previewed ? (result.text_columns ?? []) : []
-  // 下書きが学習できる形 (数値でない列が残らない) で, 保存すれば進みの「次にすること」が進む
-  const trainableDraft = checking && dirty && Boolean(previewed) && textColumns.length === 0
+  // 学習に使う列に残る欠損 (数値でない列と同じく, 残る間は書き出しを押せない. 学習の loss が nan になる)
+  const missingColumns = previewed ? (result.missing_columns ?? []) : []
+  const untrainable = textColumns.length > 0 || missingColumns.length > 0
+  // 下書きが学習できる形 (数値でない列も欠損も残らない) で, 保存すれば進みの「次にすること」が進む
+  const trainableDraft = checking && dirty && Boolean(previewed) && !untrainable
   // 開いたときに自動で学習できる形にするか. ML-Studio の進捗の次にすることが, このデータの
-  // 「学習できる形にする手順を作る」で, 保存していない変更が無く, 数値でない列が残るとき
+  // 「学習できる形にする手順を作る」で, 保存していない変更が無く, 数値でない列か欠損が残るとき
   const nextStep = progress.data?.next
   const autoReady =
     checking &&
@@ -788,7 +818,7 @@ export function RecipeTab({
     canMakeTrainable &&
     !dirty &&
     !save.isPending &&
-    textColumns.length > 0 &&
+    untrainable &&
     nextStep?.label === TRAINABLE_LABEL &&
     (nextStep.path ?? '').startsWith(`/sources/${sourceId}?`)
   // 置き換えても失うものが無いときだけ, 確かめずに作って保存する
@@ -1677,6 +1707,7 @@ export function RecipeTab({
                 reasons={reasons}
                 emptyItemsReason={emptyItemsReason}
                 textColumns={textColumns}
+                missingColumns={missingColumns}
                 onMakeTrainable={canMakeTrainable ? () => makeTrainable(true) : undefined}
                 makingTrainable={save.isPending}
                 onExported={() => {

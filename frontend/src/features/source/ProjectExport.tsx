@@ -27,6 +27,7 @@ export function ProjectExport({
   reasons,
   emptyItemsReason,
   textColumns = [],
+  missingColumns = [],
   onMakeTrainable,
   makingTrainable = false,
 }: {
@@ -39,6 +40,8 @@ export function ProjectExport({
   emptyItemsReason?: string
   /** 学習に使う列に残る数値でない列 (あれば押せず, 理由と学習できる形にする道を出す) */
   textColumns?: string[]
+  /** 学習に使う列に欠損の残る列 (あれば押せず, 理由と学習できる形にする道を出す) */
+  missingColumns?: string[]
   /** 学習できる形にする手順を作って保存する (作れないときは渡さない) */
   onMakeTrainable?: () => void
   /** 学習できる形にする手順を保存している間 (二度押ししないように押せなくする) */
@@ -100,6 +103,11 @@ export function ProjectExport({
   const hasText = textColumns.length > 0
   // 列が多いときは先頭の 5 つ
   const shownText = textColumns.slice(0, 5).join(', ') + (textColumns.length > 5 ? ' など' : '')
+  const missingId = `project-missing-${sourceId}`
+  // 数値でない列を先に知らせる (学習できる形にする手順が欠損も埋めるため)
+  const hasMissing = !hasText && missingColumns.length > 0
+  const shownMissing =
+    missingColumns.slice(0, 5).join(', ') + (missingColumns.length > 5 ? ' など' : '')
   // 前に書き出したデータセットがあれば, 置き換えてよいかを確かめる
   const run = () => {
     const replace = data.state === 'dataset'
@@ -150,12 +158,14 @@ export function ProjectExport({
             place.isFetching ||
             reasons !== undefined ||
             emptyItemsReason !== undefined ||
-            hasText
+            hasText ||
+            hasMissing
           }
           aria-describedby={describedBy(
             reasons,
             emptyItemsReason && emptyId,
             hasText && textId,
+            hasMissing && missingId,
             showStale && staleId,
           )}
           onClick={run}
@@ -168,6 +178,20 @@ export function ProjectExport({
           <p id={textId} className="text-xs text-warning-text">
             学習に使う列に数値でない列 ({shownText}) が残っているので書き出せません
             (学習・評価の段階の学習が失敗するため). 学習できる形にしてから書き出してください.
+          </p>
+          {onMakeTrainable && (
+            <Button icon={Wand2} disabled={makingTrainable} onClick={onMakeTrainable}>
+              学習できる形にする手順を作る
+            </Button>
+          )}
+        </div>
+      )}
+      {data.ready && hasMissing && (
+        <div className="mt-1 space-y-1">
+          <p id={missingId} className="text-xs text-warning-text">
+            学習に使う列 ({shownMissing}) に欠損が残っているので書き出せません
+            (学習・評価の段階の学習で loss が nan になり、失敗するため)。
+            「気付きから手順を足す」か下のボタンで欠損を埋めてから書き出してください。
           </p>
           {onMakeTrainable && (
             <Button icon={Wand2} disabled={makingTrainable} onClick={onMakeTrainable}>

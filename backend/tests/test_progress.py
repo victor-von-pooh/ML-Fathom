@@ -566,7 +566,7 @@ def test_next_after_data_replaced(
 
 def test_next_text_columns(client: TestClient, tmp_path: Path) -> None:
     """
-    学習に使う列に数値でない列が残る間は, 状態を変えずに次にすることを学習
+    学習に使う列に数値でない列か欠損が残る間は, 状態を変えずに次にすることを学習
     できる形にする手順を作る案内にすることを確かめる関数
 
     Parameters
@@ -630,9 +630,36 @@ def test_next_text_columns(client: TestClient, tmp_path: Path) -> None:
         "item が数値でないので, 学習できる形にして保存します"
     )
 
-    # 符号化して残らなければ, 書き出す案内に戻る
+    # 符号化しても, 過去の値の列に欠損が残れば同じ案内にし, 書き出しも断る
     steps = [*recipe["steps"],
              {"op": "one_hot", "columns": ["store", "item"]}]
+    store.write_recipe(source, {**recipe, "steps": steps})
+    lag = next(step for step in recipe["steps"] if step["op"] == "lag")
+    shifted = f"{lag['columns'][0]}_lag{lag['lags'][0]}"
+    assert progress(client)["next"] == {
+        "label": "学習できる形にする手順を作る",
+        "detail": f"{shifted} に欠損が残っているので、学習できる形にして保存し"
+        "ます",
+        "path": f"/sources/{source}?tab=recipe",
+    }
+    preview = client.post(
+        f"/api/sources/{source}/preview",
+        json={"recipe": {**recipe, "steps": steps}, "upto": len(steps)},
+    )
+    assert preview.json()["text_columns"] == []
+    assert preview.json()["missing_columns"] == [shifted]
+    refused = client.post(
+        f"/api/sources/{source}/export_project",
+        json={"recipe": {**recipe, "steps": steps}},
+    )
+    assert refused.status_code == 422
+    assert f"学習に使う列 ({shifted}) に欠損が残っている" in (
+        refused.json()["detail"]
+    )
+    assert not dataset.exists()
+
+    # 欠損の行も削除して残らなければ, 書き出す案内に戻る
+    steps = [*steps, {"op": "drop_missing"}]
     store.write_recipe(source, {**recipe, "steps": steps})
     assert progress(client)["next"]["label"] == "学習のプロジェクトへ書き出す"
 
@@ -653,7 +680,7 @@ def test_next_text_columns(client: TestClient, tmp_path: Path) -> None:
     store.write_recipe(source, broken)
     assert progress(client)["next"] is None
     remembered = list(api.TEXT_CACHE.items.values())
-    assert {"names": None} in remembered
+    assert {"names": None, "missing": None} in remembered
     store.write_recipe(source, recipe)
 
     # 中身の配列を使う種類は学習に使う列が無いので, 読まずに空
