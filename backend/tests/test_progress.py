@@ -631,7 +631,9 @@ def test_next_text_columns(client: TestClient, tmp_path: Path) -> None:
     )
 
     # 符号化しても, 過去の値の列に欠損が残れば同じ案内にし, 書き出しも断る
-    steps = [*recipe["steps"],
+    # (問題から始めたレシピの欠損の行の削除を外す)
+    steps = [*[step for step in recipe["steps"]
+               if step["op"] != "drop_missing"],
              {"op": "one_hot", "columns": ["store", "item"]}]
     store.write_recipe(source, {**recipe, "steps": steps})
     lag = next(step for step in recipe["steps"] if step["op"] == "lag")
