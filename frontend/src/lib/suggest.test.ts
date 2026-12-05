@@ -40,6 +40,35 @@ test('気付きから, 列を削除する手順と型に合う補完の手順を
   expect(steps).toContainEqual({ op: 'log', columns: ['income'] })
 })
 
+test('手順を通した後の列で決め, 消した列には手順を作らず, 残る欠損を埋める手順を作る', () => {
+  const after = {
+    columns: ['age', 'income', 'city', 'label', 'income_lag1'],
+    missing: ['income', 'income_lag1'],
+  }
+  const steps = suggestSteps(
+    [...findings, { severity: 'info', code: 'high_cardinality', message: '', columns: ['shop'] }],
+    'label',
+    columns,
+    {},
+    null,
+    after,
+  )
+  // 前の手順で消した id と shop には手順を作らない
+  expect(steps.map((step) => step.op)).not.toContain('drop_columns')
+  expect(steps.map((step) => step.op)).not.toContain('label_encode')
+  // 欠損の多い age でも, 手順の後に欠損が残らなければ埋めない. 少なくても残る income は埋める
+  expect(steps).not.toContainEqual(expect.objectContaining({ op: 'impute', columns: ['age'] }))
+  expect(steps).toContainEqual({
+    op: 'impute',
+    columns: ['income'],
+    strategy: 'median',
+    indicator: true,
+  })
+  expect(steps).toContainEqual({ op: 'log', columns: ['income'] })
+  // 手順で足した過去の値の列の欠損は, 埋めずに行を削除する
+  expect(steps).toContainEqual({ op: 'drop_missing', columns: ['income_lag1'] })
+})
+
 test('列の型から, 全て数値で欠損の無い形にする手順を作る', () => {
   const steps = autoRecipe(columns, 'label', findings, {})
   const ops = steps.map((step) => step.op)

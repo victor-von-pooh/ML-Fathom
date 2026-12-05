@@ -1,8 +1,20 @@
 import type { ColumnInfo, Finding, Profile, RecipeStep } from '../api/types'
 
+/** 今の手順を全て通した後の様子 (前と後の様子の API の全ての手順の後の結果から作る) */
+export interface AfterSteps {
+  /** 全ての手順の後の列 */
+  columns: string[]
+  /** 学習に使う列のうち, 欠損の残る数値の列 */
+  missing: string[]
+}
+
 /**
  * 気付きから作る手順の候補. タスクが異常の検知なら, 目的の列の欠けた行を落とす手順を作らない
  * (正解の欠けた行を正常と見なして残すため. タスクを変えた直後の前の分析の気付きにも効かせる)
+ *
+ * 今の手順を通した後の様子 (after) があれば, その列に対して決める. 前の手順で消した列への手順は作らず,
+ * 欠損の手順は分析の気付き (欠損の多い列) ではなく, 学習に使う列に残る欠損から作る
+ * (欠損が少なくても学習の loss が nan になるため)
  */
 export function suggestSteps(
   findings: Finding[],
@@ -10,9 +22,11 @@ export function suggestSteps(
   columns: Record<string, ColumnInfo>,
   roles: Record<string, string> = {},
   task: string | null = null,
+  after: AfterSteps | null = null,
 ): RecipeStep[] {
   const drop = new Set<string>()
   const steps: RecipeStep[] = []
+  const present = after ? new Set(after.columns) : null
   // 役割のある列 (文, 長さ, 時刻など) は落とさず符号化もしない
   const reserved = new Set(Object.values(roles))
   for (const item of findings) {
@@ -23,6 +37,8 @@ export function suggestSteps(
       if (item.code === 'duplicate_rows') steps.push({ op: 'drop_duplicates' })
       continue
     }
+    // 前の手順で消した列 (や名前の変わった列) には手順を作らない
+    if (present && !present.has(column)) continue
     if (
       reserved.has(column) &&
       ['id_like', 'constant', 'target_leak', 'high_cardinality'].includes(item.code)
@@ -32,6 +48,8 @@ export function suggestSteps(
     if (['id_like', 'constant', 'target_leak'].includes(item.code) && column !== target) {
       drop.add(column)
     } else if (item.code === 'high_missing') {
+      // 手順の後の様子があれば, 残る欠損から作る (下)
+      if (after) continue
       // 数値は中央値, それ以外は最も多い値で埋める
       const numeric = columns[column]?.type === 'numeric'
       steps.push({
@@ -62,6 +80,19 @@ export function suggestSteps(
       steps.push({ op: 'filter_rows', column: roles.length ?? 'length', compare: '>', value: 0 })
     }
   }
+  // 学習に使う列に残る欠損. 元のデータにある列は中央値で埋める (列ごとに. 押すたびに同じ手順が
+  // 増えないように見分けるため). 手順で足した列 (過去の値など) の欠損は, ずらして過去が足りない
+  // 始めの行なので, 埋めずにその行を削除する (作り物の値で学習しないため. 列の型から作る手順と同じ)
+  const shifted: string[] = []
+  for (const name of after?.missing ?? []) {
+    if (drop.has(name)) continue
+    if (columns[name]) {
+      steps.push({ op: 'impute', columns: [name], strategy: 'median', indicator: true })
+    } else {
+      shifted.push(name)
+    }
+  }
+  if (shifted.length > 0) steps.push({ op: 'drop_missing', columns: shifted })
   if (drop.size > 0) steps.unshift({ op: 'drop_columns', columns: [...drop] })
   return steps
 }

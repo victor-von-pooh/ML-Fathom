@@ -398,6 +398,18 @@ test('学習に使う列に数値でない列が残る間は, 学習のプロジ
   expect(screen.getByRole('button', { name: '列の型から手順を作る (下書き)' })).toBeInTheDocument()
 })
 
+test('学習に使う列に欠損が残る間は, 学習のプロジェクトへ書き出せず, 理由と手順を作る道を出す', async () => {
+  vi.spyOn(api, 'groupProblem').mockResolvedValue(linked(null))
+  const missing = { ...previewWith([]), missing_columns: ['spend'] }
+  renderTab({}, PLACE, '/work/problem/problem.yaml', 'table', RECIPE, missing)
+  const button = await screen.findByRole('button', { name: '学習のプロジェクトへ書き出す' })
+  await waitFor(() => expect((button as HTMLButtonElement).disabled).toBe(true))
+  expect(button).toHaveAccessibleDescription(
+    expect.stringContaining('学習に使う列 (spend) に欠損が残っているので書き出せません'),
+  )
+  expect(screen.getAllByRole('button', { name: '学習できる形にする手順を作る' })).toHaveLength(1)
+})
+
 test('書き出しの欄の「学習できる形にする手順を作る」は, 作った手順を保存して進みを知らせる', async () => {
   vi.spyOn(api, 'groupProblem').mockResolvedValue(linked(null))
   const saved = vi
