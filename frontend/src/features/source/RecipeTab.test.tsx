@@ -11,6 +11,7 @@ import type {
   Profile,
   ProjectPlace,
   Recipe,
+  StepInfo,
 } from '../../api/types'
 import type { StageValue } from '../../lib/stage'
 import { Shell } from '../../test/stage'
@@ -78,6 +79,8 @@ function renderTab(
   kind = 'table',
   recipe: Recipe = RECIPE,
   preview?: PreviewResult,
+  infos: StepInfo[] = [],
+  target: string | null = null,
 ) {
   vi.spyOn(api, 'recipe').mockResolvedValue(recipe)
   vi.spyOn(api, 'preview').mockReturnValue(
@@ -102,8 +105,8 @@ function renderTab(
             sourceName="表"
             sourcePath="/work/table.csv"
             profile={PROFILE}
-            target={null}
-            steps={[]}
+            target={target}
+            steps={infos}
             kind={kind}
             itemSteps={[]}
             loader="csv"
@@ -349,6 +352,48 @@ test('手順は日本語の名前と中身の 1 行で出し, 関数名を title
   expect(within(summary).getByText('my_step')).toBeInTheDocument()
   const yaml = screen.getByText(/format_version/)
   expect(yaml.closest('details')).not.toHaveAttribute('open')
+})
+
+/** 条件から列を作る手順の情報 (ML-EDA の一覧と同じ引数) */
+const CONDITION: StepInfo = {
+  op: 'condition',
+  params: { column: '比べる列', name: '作る列の名前 (省略すると column を書き換える)' },
+  description: '条件に合うかで 2 つの値の列を作る',
+  fits: false,
+}
+
+test('目的変数から作る condition は, 名前の欄を止めて目的変数を書き換えることを出す', async () => {
+  vi.spyOn(api, 'groupProblem').mockResolvedValue(linked(null))
+  const rain = { ...RECIPE, target: 'rain', task: 'classification' }
+  renderTab(
+    {},
+    PLACE,
+    '/work/problem/problem.yaml',
+    'table',
+    {
+      ...rain,
+      steps: [
+        { op: 'condition', column: 'rain' },
+        { op: 'condition', column: 'rain', name: 'umbrella' },
+        { op: 'condition', column: 'spend', name: 'big' },
+      ],
+    },
+    undefined,
+    [CONDITION],
+    'rain',
+  )
+  const fields = await screen.findAllByRole('textbox', { name: 'name' })
+  expect(fields).toHaveLength(3)
+  // 空なら止め, 書いた名前は消せるように止めない. どちらも理由を出す
+  expect(fields[0]).toBeDisabled()
+  expect(fields[0]).toHaveAccessibleDescription(
+    expect.stringContaining('目的変数 rain の値を書き換えます'),
+  )
+  expect(fields[1]).toBeEnabled()
+  expect(fields[1]).toHaveAccessibleDescription(expect.stringContaining('名前は付けられません'))
+  // 目的変数でない列からは, 今までどおり名前を付けて列を足せる
+  expect(fields[2]).toBeEnabled()
+  expect(fields[2]).not.toHaveAccessibleDescription(expect.stringContaining('名前は付けられません'))
 })
 
 test('画像の 1 件ごとの前処理が 0 個なら, 2 つの書き出しを押せず, 理由を出し, 手順を足すと押せる', async () => {

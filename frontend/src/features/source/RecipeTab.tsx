@@ -166,6 +166,7 @@ function StepEditor({
   index,
   info,
   columns,
+  target,
   active,
   count,
   onChange,
@@ -177,6 +178,7 @@ function StepEditor({
   index: number
   info: StepInfo | undefined
   columns: string[]
+  target?: string | null
   active: boolean
   count: number
   onChange: (step: RecipeStep) => void
@@ -237,6 +239,12 @@ function StepEditor({
       <div className="grid gap-2 sm:grid-cols-[9rem_1fr]">
         {Object.entries(info?.params ?? {}).map(([name, description]) => {
           const id = `step-${index}-${name}`
+          // 目的変数から作る condition は目的変数を書き換えるだけで, 別の名前の列は作れない
+          // (同じ行の正解を学習に使う列に入れることになるため. ML-EDA のエラーと同じ決まり)
+          const fromTarget =
+            step.op === 'condition' && name === 'name' && !!target && step.column === target
+          // 名前を書いた後でも消せるように, 空のときだけ入力を止める
+          const fixedName = fromTarget && step.name === undefined
           return (
             <div key={name} className="contents">
               <label htmlFor={id} className="pt-1 font-mono text-xs text-ink-2">
@@ -254,6 +262,8 @@ function StepEditor({
                 ) : (
                   <input
                     id={id}
+                    disabled={fixedName}
+                    aria-describedby={fromTarget ? `${id}-fixed` : undefined}
                     defaultValue={toText(step[name])}
                     onBlur={(event) => {
                       const value = fromText(event.target.value)
@@ -262,10 +272,16 @@ function StepEditor({
                       else next[name] = value
                       onChange(next)
                     }}
-                    className="h-7 w-full rounded border border-line bg-surface px-2 font-mono text-xs"
+                    className="h-7 w-full rounded border border-line bg-surface px-2 font-mono text-xs disabled:opacity-60"
                   />
                 )}
-                <p className="mt-0.5 text-[11px] text-ink-3">{description}</p>
+                {fromTarget ? (
+                  <p id={`${id}-fixed`} className="mt-0.5 text-[11px] text-ink-2">
+                    {`目的変数 ${target} から作るので、名前は付けられません (空にしてください)。目的変数 ${target} の値を書き換えます。別の名前の列にすると、同じ行の正解が学習に使う列に入るためです。`}
+                  </p>
+                ) : (
+                  <p className="mt-0.5 text-[11px] text-ink-3">{description}</p>
+                )}
               </div>
             </div>
           )
@@ -1393,6 +1409,7 @@ export function RecipeTab({
                 index={index}
                 count={recipe.steps.length}
                 info={infoOf(step.op)}
+                target={target}
                 columns={columns.filter(
                   (name) =>
                     !priceBlockedColumns(recipe, step.op).includes(name) &&
