@@ -288,7 +288,7 @@ describe('StageApp', () => {
     fireEvent.click(screen.getByRole('link', { name: 'データ' }))
     const card = await screen.findByRole('region', { name: '選んだ問題' })
     const button = await within(card).findByRole('button', { name: 'この問題から始める' })
-    await waitFor(() => expect(button.className).not.toMatch(/bg-accent-strong/))
+    await waitFor(() => expect(button.className).not.toMatch(/bg-primary-bg/))
     expect(
       fetchMock.mock.calls.filter(([input]) => String(input) === '/api/data/problems/start'),
     ).toHaveLength(1)
@@ -405,7 +405,7 @@ describe('StageApp', () => {
     renderStage({ project: 'cccccccccccc' })
     await screen.findByText('データが入っていません')
     expect(screen.getByRole('button', { name: 'データを登録' }).className).not.toMatch(
-      /bg-accent-strong/,
+      /bg-primary-bg/,
     )
     cleanup()
     // 始められてデータが無い問題 (自動では始めない done) では, 欄のボタンだけが主なボタン
@@ -417,7 +417,7 @@ describe('StageApp', () => {
       expect(
         screen
           .getAllByRole('button')
-          .filter((button) => button.className.includes('bg-accent-strong'))
+          .filter((button) => button.className.includes('bg-primary-bg'))
           .map((button) => button.textContent),
       ).toEqual(['この問題から始める']),
     )
@@ -427,7 +427,7 @@ describe('StageApp', () => {
     await screen.findByRole('link', { name: '総菜の売上' })
     const primaries = screen
       .getAllByRole('button')
-      .filter((button) => button.className.includes('bg-accent-strong'))
+      .filter((button) => button.className.includes('bg-primary-bg'))
     expect(primaries.map((button) => button.textContent)).toEqual(['データを登録'])
   })
 
