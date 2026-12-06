@@ -360,21 +360,26 @@ const SHAPE_OPS = new Set([
 ])
 
 /**
- * 列の型から作った手順に, 今の手順のうち正解の作り方を決める手順を残す
+ * 列の型から作った手順に, 今の手順のうち正解の作り方を決める手順と列の削除を残す
  *
  * 今の手順に先へずらす手順 (lead) か条件の手順 (condition) があれば, それと列と行の形を決める手順
  * (列の削除, 行の絞り込み, 過去の値, 欠損のある行の削除) を今の順のまま先に置き, 作った手順のうち
  * 過去の値と, その欠けた行の削除を除いたものを後に続ける. 置き換えると, 問題から入れた「N 期先の値を
- * 当てる表」が「その日の値を当てる表」に戻るため. 今の手順で削除した列は, 後の手順から外す.
- * 正解の作り方の手順が無ければ, 作った手順をそのまま返す
+ * 当てる表」が「その日の値を当てる表」に戻るため. 正解の作り方の手順が無くても, 今の手順の列の削除は
+ * 先に残す (問題から入れた, 予測の時点で分からない列と使ってよいか決めていない列の削除を失うと,
+ * 気付かないまま答えが漏れるため). 今の手順で削除した列は, 後の手順から外す. 残す手順が無ければ,
+ * 作った手順をそのまま返す
  *
  * @param current - 今の手順
  * @param made - 列の型から作った手順
  * @returns 置き換える手順
  */
 export function keepAnswerSteps(current: RecipeStep[], made: RecipeStep[]): RecipeStep[] {
-  if (!current.some((step) => ANSWER_OPS.has(step.op))) return made
-  const kept = current.filter((step) => SHAPE_OPS.has(step.op))
+  const answered = current.some((step) => ANSWER_OPS.has(step.op))
+  const kept = current.filter((step) =>
+    answered ? SHAPE_OPS.has(step.op) : step.op === 'drop_columns',
+  )
+  if (kept.length === 0) return made
   const dropped = new Set(
     kept.flatMap((step) =>
       step.op === 'drop_columns' && Array.isArray(step.columns) ? (step.columns as string[]) : [],
@@ -382,7 +387,12 @@ export function keepAnswerSteps(current: RecipeStep[], made: RecipeStep[]): Reci
   )
   const tail = made.flatMap((step) => {
     // 過去の値は今の手順のまま (lead の後に目的の列の過去の値を読むと ML-EDA が止めるため)
-    if (step.op === 'lag' || (step.op === 'drop_missing' && step.columns === undefined)) return []
+    if (
+      answered &&
+      (step.op === 'lag' || (step.op === 'drop_missing' && step.columns === undefined))
+    ) {
+      return []
+    }
     if (!Array.isArray(step.columns)) return [step]
     const columns = (step.columns as string[]).filter((name) => !dropped.has(name))
     return columns.length ? [{ ...step, columns }] : []
