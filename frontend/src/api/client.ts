@@ -81,54 +81,66 @@ const json = (method: string, body: unknown): RequestInit => ({
   body: JSON.stringify(body),
 })
 
+/** 段に分けた問題で選んだ段の名前を送るヘッダー (URL エンコードした名前) */
+export const PART_HEADER = 'x-ml-part'
+
 /**
  * API の頭 (単独では `/api`, ML-Studio に載せたときは `/api/data` など) の下に送る呼び出しの一式を作る
  *
  * @param base - API の頭 (末尾の `/` は無し)
+ * @param part - ML-Studio で選んだ段の名前 (段に分けた問題のときだけ. 全ての呼び出しのヘッダーで送る)
  */
-export function createApi(base: string) {
+export function createApi(base: string, part: string | null = null) {
+  // 段を選んでいれば全ての呼び出しに段の名前を足す (サーバーが選んだ段の問題として読む)
+  const call = <T>(path: string, init?: RequestInit): Promise<T> =>
+    part === null
+      ? request<T>(path, init)
+      : request<T>(path, {
+          ...init,
+          headers: { ...init?.headers, [PART_HEADER]: encodeURIComponent(part) },
+        })
   return {
-    info: () => request<Info>(`${base}/info`),
-    browse: (path: string) => request<Listing>(`${base}/browse?path=${encodeURIComponent(path)}`),
-    detect: (path: string) => request<Candidate[]>(`${base}/detect`, json('POST', { path })),
-    listSources: () => request<Source[]>(`${base}/sources`),
-    addSamples: () => request<Source[]>(`${base}/samples`, json('POST', {})),
+    info: () => call<Info>(`${base}/info`),
+    browse: (path: string) => call<Listing>(`${base}/browse?path=${encodeURIComponent(path)}`),
+    detect: (path: string) => call<Candidate[]>(`${base}/detect`, json('POST', { path })),
+    listSources: () => call<Source[]>(`${base}/sources`),
+    addSamples: () => call<Source[]>(`${base}/samples`, json('POST', {})),
     createSource: (body: { path: string; name?: string; loader?: string }) =>
-      request<Source>(`${base}/sources`, json('POST', body)),
+      call<Source>(`${base}/sources`, json('POST', body)),
     updateSource: (
       id: string,
       body: Partial<Pick<Source, 'name' | 'target' | 'loader' | 'options'>>,
-    ) => request<Source>(`${base}/sources/${id}`, json('PATCH', body)),
-    deleteSource: (id: string) => request<void>(`${base}/sources/${id}`, { method: 'DELETE' }),
+    ) => call<Source>(`${base}/sources/${id}`, json('PATCH', body)),
+    deleteSource: (id: string) => call<void>(`${base}/sources/${id}`, { method: 'DELETE' }),
     profile: (id: string, task?: 'anomaly') =>
-      request<Profile>(`${base}/sources/${id}/profile${task ? `?task=${task}` : ''}`),
-    trajectory: (id: string) => request<TrajectorySummary>(`${base}/sources/${id}/trajectory`),
-    reactions: (id: string) => request<ReactionsResult>(`${base}/sources/${id}/reactions`),
+      call<Profile>(`${base}/sources/${id}/profile${task ? `?task=${task}` : ''}`),
+    trajectory: (id: string) => call<TrajectorySummary>(`${base}/sources/${id}/trajectory`),
+    reactions: (id: string) => call<ReactionsResult>(`${base}/sources/${id}/reactions`),
     exportReactions: (id: string, overwrite: boolean) =>
-      request<ReactionsExportResult>(
+      call<ReactionsExportResult>(
         `${base}/sources/${id}/export_reactions`,
         json('POST', { overwrite }),
       ),
     uplift: (id: string, body: UpliftRequest) =>
-      request<UpliftSummary>(`${base}/sources/${id}/uplift`, json('POST', body)),
+      call<UpliftSummary>(`${base}/sources/${id}/uplift`, json('POST', body)),
     price: (id: string, body: PriceRequest) =>
-      request<PriceSummary>(`${base}/sources/${id}/price`, json('POST', body)),
+      call<PriceSummary>(`${base}/sources/${id}/price`, json('POST', body)),
     demand: (id: string, body: DemandRequest) =>
-      request<DemandSummary>(`${base}/sources/${id}/demand`, json('POST', body)),
+      call<DemandSummary>(`${base}/sources/${id}/demand`, json('POST', body)),
     groups: (id: string, body: GroupRequest) =>
-      request<GroupSummary>(`${base}/sources/${id}/groups`, json('POST', body)),
+      call<GroupSummary>(`${base}/sources/${id}/groups`, json('POST', body)),
     exportGroups: (id: string, body: GroupExport) =>
-      request<PairExportResult>(`${base}/sources/${id}/export_groups`, json('POST', body)),
-    groupProblem: (id: string) => request<GroupProblem>(`${base}/sources/${id}/group_problem`),
+      call<PairExportResult>(`${base}/sources/${id}/export_groups`, json('POST', body)),
+    groupProblem: (id: string) => call<GroupProblem>(`${base}/sources/${id}/group_problem`),
     checkGroupProblem: (id: string, group: GroupChoice) =>
-      request<GroupCheck>(`${base}/sources/${id}/group_problem/check`, json('POST', { group })),
+      call<GroupCheck>(`${base}/sources/${id}/group_problem/check`, json('POST', { group })),
     writeGroupProblem: (id: string, group: GroupChoice, version: string) =>
-      request<GroupWritten>(
+      call<GroupWritten>(
         `${base}/sources/${id}/group_problem/write`,
         json('POST', { group, version }),
       ),
     exportGroupProject: (id: string, overwrite: boolean) =>
-      request<GroupProjectResult>(
+      call<GroupProjectResult>(
         `${base}/sources/${id}/export_group_project`,
         json('POST', { overwrite }),
       ),
@@ -146,10 +158,10 @@ export function createApi(base: string) {
       for (const [key, value] of Object.entries(params)) {
         if (value !== undefined && value !== '') search.set(key, String(value))
       }
-      return request<Rows>(`${base}/sources/${id}/rows?${search.toString()}`)
+      return call<Rows>(`${base}/sources/${id}/rows?${search.toString()}`)
     },
     itemUrl: (id: string, index: number) => `${base}/sources/${id}/items/${index}`,
-    item: <T>(id: string, index: number) => request<T>(`${base}/sources/${id}/items/${index}`),
+    item: <T>(id: string, index: number) => call<T>(`${base}/sources/${id}/items/${index}`),
     itemAudioUrl: (id: string, index: number) => `${base}/sources/${id}/items/${index}/audio`,
     captureFrameUrl: (
       id: string,
@@ -159,37 +171,34 @@ export function createApi(base: string) {
       size: number,
     ) => `${base}/sources/${id}/items/${index}/frames/${frame}?layer=${layer}&size=${size}`,
     captureCloud: (id: string, index: number) =>
-      request<PointsItem>(`${base}/sources/${id}/items/${index}/cloud`),
-    recipe: (id: string) => request<Recipe>(`${base}/sources/${id}/recipe`),
+      call<PointsItem>(`${base}/sources/${id}/items/${index}/cloud`),
+    recipe: (id: string) => call<Recipe>(`${base}/sources/${id}/recipe`),
     saveRecipe: (id: string, recipe: Recipe) =>
-      request<Recipe>(`${base}/sources/${id}/recipe`, json('PUT', { recipe })),
+      call<Recipe>(`${base}/sources/${id}/recipe`, json('PUT', { recipe })),
     preview: (id: string, recipe: Recipe, upto: number) =>
-      request<PreviewResult>(`${base}/sources/${id}/preview`, json('POST', { recipe, upto })),
+      call<PreviewResult>(`${base}/sources/${id}/preview`, json('POST', { recipe, upto })),
     itemPreview: (id: string, recipe: Recipe, count = 8) =>
-      request<ItemPreview>(`${base}/sources/${id}/item_preview`, json('POST', { recipe, count })),
+      call<ItemPreview>(`${base}/sources/${id}/item_preview`, json('POST', { recipe, count })),
     exportDataset: (id: string, recipe: Recipe, name: string, overwrite: boolean) =>
-      request<ExportResult>(
-        `${base}/sources/${id}/export`,
-        json('POST', { recipe, name, overwrite }),
-      ),
-    datasets: () => request<DatasetSummary[]>(`${base}/datasets`),
+      call<ExportResult>(`${base}/sources/${id}/export`, json('POST', { recipe, name, overwrite })),
+    datasets: () => call<DatasetSummary[]>(`${base}/datasets`),
     exportImageMasks: (body: ImageMaskExport) =>
-      request<PairExportResult>(`${base}/datasets/image_masks`, json('POST', body)),
+      call<PairExportResult>(`${base}/datasets/image_masks`, json('POST', body)),
     exportCaptureClouds: (body: CaptureCloudExport) =>
-      request<PairExportResult>(`${base}/datasets/capture_clouds`, json('POST', body)),
-    problems: () => request<ProblemList>(`${base}/problems`),
+      call<PairExportResult>(`${base}/datasets/capture_clouds`, json('POST', body)),
+    problems: () => call<ProblemList>(`${base}/problems`),
     progress: (problem: string) =>
-      request<StageProgress>(`${base}/progress?problem=${encodeURIComponent(problem)}`),
-    project: (id: string) => request<ProjectPlace>(`${base}/sources/${id}/project`),
+      call<StageProgress>(`${base}/progress?problem=${encodeURIComponent(problem)}`),
+    project: (id: string) => call<ProjectPlace>(`${base}/sources/${id}/project`),
     exportProject: (id: string, recipe: Recipe, overwrite: boolean) =>
-      request<ExportResult>(
+      call<ExportResult>(
         `${base}/sources/${id}/export_project`,
         json('POST', { recipe, overwrite }),
       ),
     startFromProblem: (path: string) =>
-      request<ProblemStarted>(`${base}/problems/start`, json('POST', { path })),
+      call<ProblemStarted>(`${base}/problems/start`, json('POST', { path })),
     problemPairs: (path: string) =>
-      request<ProblemPairs>(`${base}/problems/pairs?path=${encodeURIComponent(path)}`),
+      call<ProblemPairs>(`${base}/problems/pairs?path=${encodeURIComponent(path)}`),
     exportProblemPairs: (body: {
       path: string
       version: string
@@ -197,16 +206,16 @@ export function createApi(base: string) {
       overwrite: boolean
       /** 外を指すリンクの先も写すか (問題の設定には反映さない) */
       follow_links: boolean
-    }) => request<ProblemPairsResult>(`${base}/problems/pairs/export`, json('POST', body)),
+    }) => call<ProblemPairsResult>(`${base}/problems/pairs/export`, json('POST', body)),
     checkProblem: (id: string, recipe: Recipe) =>
-      request<ProblemCheck>(`${base}/sources/${id}/problem/check`, json('POST', { recipe })),
+      call<ProblemCheck>(`${base}/sources/${id}/problem/check`, json('POST', { recipe })),
     writeProblem: (
       id: string,
       recipe: Recipe,
       choices: Record<string, 'known' | 'drop'>,
       version?: string,
     ) =>
-      request<ProblemWritten>(
+      call<ProblemWritten>(
         `${base}/sources/${id}/problem/write`,
         json('POST', { recipe, choices, version }),
       ),

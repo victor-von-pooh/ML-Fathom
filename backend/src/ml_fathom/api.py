@@ -28,6 +28,7 @@ from ml_fathom.items import (
     points_response,
 )
 from ml_fathom.jsonable import to_json
+from ml_fathom.parts import project_records
 from ml_fathom.samples import sample_target, write_samples
 from ml_fathom.store import SourceStore
 from ml_fathom.trajectories import (
@@ -1823,10 +1824,14 @@ def problem_datasets(root: Path) -> list[tuple[Path, str]]:
             problem = ml_quest.load_problem(file)
         except (OSError, ValueError, TypeError, yaml.YAMLError):
             continue
-        project = problem.get("project")
-        written = project.get("dataset") if isinstance(project, dict) else None
-        if isinstance(written, str) and Path(written).is_absolute():
-            places.append((Path(written), str(problem.get("name") or "")))
+        # 段に分けた問題は段ごとの記録
+        for project in project_records(problem):
+            written = (project.get("dataset") if isinstance(project, dict)
+                       else None)
+            if isinstance(written, str) and Path(written).is_absolute():
+                places.append(
+                    (Path(written), str(problem.get("name") or ""))
+                )
 
     return places
 

@@ -437,7 +437,7 @@ def test_version1_file(client: TestClient, tmp_path: Path) -> None:
     })
     assert written.status_code == 200
     raw = yaml.safe_load((path / "problem.yaml").read_text(encoding="utf-8"))
-    assert raw["format_version"] == 2
+    assert raw["format_version"] == ml_quest.FORMAT_VERSION
     assert raw["ml"]["parts"][0]["target"]["column"] == "sales"
     saved = ml_quest.load_problem(path)
     assert ml_quest.get_value(saved, "ml.target") == "sales"

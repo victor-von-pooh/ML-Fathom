@@ -1,6 +1,7 @@
 import os
 from pathlib import Path
 from typing import Any, Optional
+from urllib.parse import quote
 
 import ml_quest
 import numpy as np
@@ -1085,3 +1086,62 @@ def test_loop_link_is_422_in_place_apis(
     assert str(loop) not in response.json()["detail"]
     response = client.get("/api/progress", params={"problem": NAME})
     assert response.status_code == 422
+
+
+def test_parts(client: TestClient, tmp_path: Path) -> None:
+    """
+    段に分けた問題で, 選んだ段から始め, 進みを段ごとに返すことを確かめる
+    関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # データを入れた 1 段目と, データの無い 2 段目
+    path = save(tmp_path)
+    file = path / "problem.yaml"
+    chained = ml_quest.add_part(ml_quest.load_problem(file), "判定")
+    project = tmp_path / "proj"
+    project.mkdir()
+    chained["ml"]["parts"][0]["project"] = {
+        "path": str(project), "dataset": str(project / "data" / "dataset")
+    }
+    ml_quest.save_problem(chained, path)
+    first = "1 段目"
+    header = {"x-ml-part": quote(first)}
+
+    # 段を選ばなければ止めずに段を選ぶよう知らせる
+    response = client.get("/api/progress", params={"problem": NAME})
+    assert response.status_code == 422 and "段" in response.json()["detail"]
+
+    # 進みは段ごと (1 段目は学習のプロジェクトを書き出し済み). 無い段は 422
+    body = client.get("/api/progress", params={
+        "problem": NAME, "part": first
+    }).json()
+    assert body["state"] == "none"
+    body = client.get("/api/progress", params={
+        "problem": NAME, "part": "判定"
+    }).json()
+    assert body["state"] == "blocked" and body["back"] == "problem"
+    assert client.get("/api/progress", params={
+        "problem": NAME, "part": "無い段"
+    }).status_code == 422
+
+    # 選んだ段から始めたデータは段を覚え, 他の段の進みには数えない
+    started = client.post("/api/problems/start", json={"path": str(file)},
+                          headers=header)
+    assert started.status_code == 201, started.text
+    source = started.json()["source"]
+    assert source["problem_part"] == first
+    assert client.post("/api/problems/start", json={
+        "path": str(file)
+    }).status_code == 422
+    linked = client.get(f"/api/sources/{source['id']}/project")
+    assert linked.status_code == 200, linked.text

@@ -1,6 +1,6 @@
 import { afterEach, expect, test, vi } from 'vitest'
 
-import { ApiError, request } from './client'
+import { ApiError, createApi, request } from './client'
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -32,4 +32,16 @@ test('画面の文 message がある形はその文, 本文が JSON でなけれ
   await expect(request('/api/x')).rejects.toThrow('問題が他で変わりました')
   respond(new Response('oops', { status: 502, statusText: 'Bad Gateway' }))
   await expect(request('/api/x')).rejects.toThrow('502 Bad Gateway')
+})
+
+test('段を選んでいれば, 全ての呼び出しに段の名前をヘッダーで送る', async () => {
+  const fetchMock = vi.fn(async () => Response.json([]))
+  vi.stubGlobal('fetch', fetchMock)
+  await createApi('/api/data', '天気').listSources()
+  await createApi('/api/data').listSources()
+  const headers = (call: unknown[]) => (call[1] as RequestInit).headers as Record<string, string>
+  expect(headers(fetchMock.mock.calls[0] as unknown[])['x-ml-part']).toBe(
+    encodeURIComponent('天気'),
+  )
+  expect(headers(fetchMock.mock.calls[1] as unknown[])['x-ml-part']).toBeUndefined()
 })

@@ -42,6 +42,7 @@ from ml_fathom.groups import (
     is_group,
 )
 from ml_fathom.jsonable import to_json
+from ml_fathom.parts import CURRENT_PART, part_names, save_scoped, scoped
 from ml_fathom.places import (
     Parent,
     opened_path,
@@ -241,6 +242,8 @@ def read_problem(path: Path) -> dict[str, Any]:
     """
     問題の設定を読み, 問題の設定のファイルであることを確かめる関数
 
+    段に分けた問題は, リクエストで選んだ段だけを持つ問題の設定にする
+
     Parameters
     ----------
     path: Path
@@ -262,16 +265,24 @@ def read_problem(path: Path) -> dict[str, Any]:
     return problem
 
 
-def read_problem_bytes(path: Path) -> tuple[dict[str, Any], str]:
+def read_problem_bytes(
+    path: Path, part: Optional[str] = None, chosen: bool = False
+) -> tuple[dict[str, Any], str]:
     """
     問題の設定を一度だけ読み, 同じ中身から問題の設定と中身のハッシュ値を作る関数
 
-    読んだ後に外で保存されても, 目印と中身が別のバージョンから来ないように
+    読んだ後に外で保存されても, 目印と中身が別のバージョンから来ないように.
+    段に分けた問題は, 選んだ段だけを持つ問題の設定 (ML-Quest の
+    part_problem) にする
 
     Parameters
     ----------
     path: Path
         problem.yaml
+    part: Optional[str] = None
+        段の名前 (chosen が True のときだけ見る)
+    chosen: bool = False
+        part を使う場合は True (False ならリクエストで選んだ段)
 
     Returns
     ----------
@@ -307,6 +318,11 @@ def read_problem_bytes(path: Path) -> tuple[dict[str, Any], str]:
         raise HTTPException(
             422, f"{path.name} は問題のファイルではありません"
         )
+    # 段を選ぶ前に始めたデータ (part が None) は, 元の段 (1 段目) のもの
+    names = part_names(problem)
+    if chosen and part is None and names:
+        part = names[0]
+    problem = scoped(problem, part if chosen else CURRENT_PART.get())
     read = (problem, hashlib.sha256(data).hexdigest())
 
     return read
@@ -747,7 +763,10 @@ def linked_versioned(
             404, f"データ {source_id} は問題から始めたデータではありません"
         )
     path = problem_file(text)
-    problem, version = read_problem_bytes(path)
+    # 始めたときの段 (段に分けた問題から始めたデータだけが持つ)
+    problem, version = read_problem_bytes(
+        path, source_part(source), chosen=True
+    )
     created = source.get("problem_created")
     if created and str(problem.get("created_at")) != created:
         raise HTTPException(
@@ -756,6 +775,50 @@ def linked_versioned(
     linked = (source, path, problem, version)
 
     return linked
+
+
+def source_part(source: dict[str, Any]) -> Optional[str]:
+    """
+    段に分けた問題から始めたデータの, 始めたときの段の名前を返す関数
+
+    Parameters
+    ----------
+    source: dict[str, Any]
+        登録したデータ
+
+    Returns
+    ----------
+    part: Optional[str]
+        段の名前 (段が 1 つの問題から始めたデータは None)
+    """
+    # 文字の名前だけ
+    part = source.get("problem_part")
+
+    return part if isinstance(part, str) else None
+
+
+def chosen_part(path: Path) -> Optional[str]:
+    """
+    始める問題が段に分けた問題なら, リクエストで選んだ段の名前を返す関数
+
+    Parameters
+    ----------
+    path: Path
+        problem.yaml
+
+    Returns
+    ----------
+    part: Optional[str]
+        段の名前 (段が 1 つの問題は None. 登録したデータに残す)
+    """
+    # 読めた後なので, 段に分けた問題なら選んだ段は必ずある
+    try:
+        whole = ml_quest.load_problem(path)
+    except (OSError, ValueError, TypeError, yaml.YAMLError):
+        return None
+    part = CURRENT_PART.get() if part_names(whole) else None
+
+    return part
 
 
 def version_of(path: Path) -> str:
@@ -958,6 +1021,7 @@ def start_from_problem(
     # 設定のカードに出し続けるので, 登録したデータに持つ
     source = store.update(source["id"], {
         "target": target, "problem": str(path),
+        "problem_part": chosen_part(path),
         "problem_created": str(problem["created_at"]),
         "problem_notes": [str(note) for note in start["notes"]],
     }) or source
@@ -1280,6 +1344,7 @@ def register_linked(
     source = store.add(data_path, problem["name"], loader, kind, options)
     source = store.update(source["id"], {
         "problem": str(path),
+        "problem_part": chosen_part(path),
         "problem_created": str(problem["created_at"]),
         "problem_notes": [],
     }) or source
@@ -1588,7 +1653,7 @@ def export_problem_pairs(
             "反映していません. 開き直して書き出し直してください"
         )
     try:
-        ml_quest.save_problem(updated, path)
+        save_scoped(updated, path, CURRENT_PART.get())
     except OSError as error:
         raise HTTPException(
             422, f"問題の設定に保存できません: {error}"
@@ -1704,7 +1769,7 @@ def write_problem(
         ) from error
     unchanged(path, body.version)
     try:
-        ml_quest.save_problem(updated, path)
+        save_scoped(updated, path, source_part(source))
     except OSError as error:
         raise HTTPException(
             422, f"問題の設定に保存できません: {error}"
@@ -2481,10 +2546,20 @@ def linked_sources(
     OSError
         保存場所の場所を解決できない
     """
-    # 別の問題に替わったデータは指さない
+    # 別の問題に替わったデータと, 段に分けた問題の別の段から始めたデータは
+    # 指さない
     here = path.resolve()
     created = str(problem.get("created_at"))
+    part = CURRENT_PART.get()
+    try:
+        names = part_names(ml_quest.load_problem(path))
+    except (OSError, ValueError, TypeError, yaml.YAMLError):
+        names = []
     for source in get_store(request).read():
+        # 段を選ぶ前に始めたデータは 1 段目のもの
+        started = source_part(source) or (names[0] if names else None)
+        if names and started != part:
+            continue
         text = source.get("problem")
         if not isinstance(text, str):
             continue
@@ -2923,7 +2998,9 @@ def with_stale(
 
 
 @router.get("/progress")
-def get_progress(request: Request, problem: str) -> dict[str, Any]:
+def get_progress(
+    request: Request, problem: str, part: Optional[str] = None
+) -> dict[str, Any]:
     """
     ML-Studio の段階の並びに出す, データの分析の段階の進みを問題の単位で
     返す関数
@@ -2952,6 +3029,9 @@ def get_progress(request: Request, problem: str) -> dict[str, Any]:
         問題が無いか識別子の形が違えば 404, 壊れた問題のファイルは 422
     """
     # 読めない場所は 422 (例外の文は出さない). 形のエラーは握らず 500
+    # 段に分けた問題では, ML-Studio が引数で渡した段で決める
+    if part is not None:
+        CURRENT_PART.set(part)
     found, path = progress_problem(request, problem)
     try:
         progress = progress_of(request, found, path)
@@ -3464,7 +3544,7 @@ def write_group_problem(
     """
     # 確かめた後に変わっていないこと (反映する中身と目印は同じ読みから.
     # 保存の直前にも見る)
-    _, path, problem, version = linked_versioned(request, source_id)
+    source, path, problem, version = linked_versioned(request, source_id)
     if version != body.version:
         raise HTTPException(409, CHANGED)
     require_group(problem)
@@ -3472,7 +3552,7 @@ def write_group_problem(
     updated = trial["problem"]
     unchanged(path, body.version)
     try:
-        ml_quest.save_problem(updated, path)
+        save_scoped(updated, path, source_part(source))
     except OSError as error:
         raise HTTPException(
             422, f"問題の設定に保存できません: {error}"
