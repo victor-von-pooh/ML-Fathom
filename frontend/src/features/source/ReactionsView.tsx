@@ -5,7 +5,7 @@ import { Link, useSearchParams } from 'react-router'
 import { ApiError, useApi } from '../../api/client'
 import type { ReactionCounts, ReactionsResult, ReactionsSummary, Source } from '../../api/types'
 import { tabPanelProps } from '../../components/common-utils'
-import { nextStepText, STAGE_NAMES, useStage } from '../../lib/stage'
+import { nextStepText, STAGE_NAMES, useMainVariant, useStage } from '../../lib/stage'
 import {
   Button,
   Card,
@@ -223,6 +223,7 @@ function ExportPanel({ sourceId }: { sourceId: string }) {
   const short = useShortPath()
   const api = useApi()
   const stage = useStage()
+  const mainVariant = useMainVariant()
   const { onStageChange, nextStage, onProgressChange } = stage
   const queryClient = useQueryClient()
   const place = useQuery({
@@ -282,7 +283,7 @@ function ExportPanel({ sourceId }: { sourceId: string }) {
       )}
       {data.ready && (
         <Button
-          variant="primary"
+          variant={mainVariant}
           icon={FolderOutput}
           className="mt-3"
           // 書き出し先の様子を読み直す間は押せない (古い様子で置き換えを決めないように)
@@ -308,7 +309,7 @@ function ExportPanel({ sourceId }: { sourceId: string }) {
           <p className="mt-2 text-xs text-ink-3">{nextStepText(stage)}</p>
           {onStageChange && nextStage && (
             <div className="mt-2">
-              <Button variant="primary" onClick={() => onStageChange(nextStage)}>
+              <Button onClick={() => onStageChange(nextStage)}>
                 {STAGE_NAMES[nextStage]}の段階へ
               </Button>
             </div>

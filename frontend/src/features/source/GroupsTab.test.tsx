@@ -669,3 +669,33 @@ test('書き出した後に答えが変わっていれば古い旨を出し, 書
   expect(await screen.findByRole('alert')).toHaveTextContent('読めません')
   expect(screen.queryByText(stale)).not.toBeInTheDocument()
 })
+
+test('緑のボタンは「グループを作る」の 1 つで, ML-Studio で問題を選んでいる間は緑にしない', async () => {
+  vi.spyOn(api, 'groupProblem').mockResolvedValue(GROUP_PROBLEM)
+  vi.spyOn(api, 'checkGroupProblem').mockResolvedValue(CHECKED)
+  vi.spyOn(api, 'groups').mockResolvedValue(SUMMARY)
+  vi.spyOn(window, 'confirm').mockReturnValue(true)
+  vi.spyOn(api, 'exportGroupProject').mockResolvedValue({
+    path: '/projects/group/data/customers.csv',
+    copied: true,
+    rows: 120,
+    columns: ['region', 'spend'],
+    id: 'member',
+  })
+  const greens = () =>
+    screen
+      .getAllByRole('button')
+      .filter((button) => button.className.includes('bg-primary-bg'))
+      .map((button) => button.textContent)
+  const view = renderLinked({ onStageChange: vi.fn(), nextStage: 'model' })
+  // 要約, 書き出し, 次の段階へのボタンを全て出した形で数える
+  fireEvent.click(await screen.findByRole('button', { name: 'グループを作る' }))
+  fireEvent.click(await screen.findByRole('button', { name: '学習のプロジェクトへ書き出す' }))
+  await screen.findByRole('button', { name: 'モデルの作成・選定の段階へ' })
+  expect(greens()).toEqual(['グループを作る'])
+  view.unmount()
+
+  renderLinked({ project: 'group', onStageChange: vi.fn(), nextStage: 'model' })
+  await screen.findByRole('button', { name: 'グループを作る' })
+  expect(greens()).toEqual([])
+})

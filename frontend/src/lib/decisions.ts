@@ -10,7 +10,7 @@ export type DecisionAction =
 export interface DecisionChoice {
   label: string
   action: DecisionAction
-  /** 勧める選択肢 (目立たせる) */
+  /** 勧める選択肢 (目印を付ける) */
   primary?: boolean
   /**
    * 選んだことをブラウザに覚え, 次から出さない. 「このまま」 (dismiss) は
