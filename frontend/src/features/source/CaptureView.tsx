@@ -26,15 +26,15 @@ function OrbitMap({ layout }: { layout: CaptureItem['layout'] }) {
   if (!layout.orbit || placed.length === 0) {
     return (
       <p className="text-sm text-ink-3">
-        物の周りを回った撮影と見なせないので, 配置を描いていません (視線がほぼ平行,
-        物の中心が多くのカメラの後ろ, その場で向きだけを変えた, のどれか).
+        物の周りを回った撮影と見なせないので、配置を描いていません (視線がほぼ平行、
+        物の中心が多くのカメラの後ろ、その場で向きだけを変えた、のどれか)。
       </p>
     )
   }
   const far = Math.max(...placed.map((camera) => Math.hypot(camera.x!, camera.y!)), 1e-9)
   const scale = MAP.radius / far
   const center = MAP.size / 2
-  const label = `上から見たカメラ ${placed.length} 台の配置. 最も大きい方位の隙間 ${(layout.gap ?? 0).toFixed(0)} 度`
+  const label = `上から見たカメラ ${placed.length} 台の配置。最も大きい方位の隙間 ${(layout.gap ?? 0).toFixed(0)} 度`
   return (
     <figure>
       <svg
@@ -76,9 +76,9 @@ function OrbitMap({ layout }: { layout: CaptureItem['layout'] }) {
         })}
       </svg>
       <figcaption className="mt-1 text-xs text-ink-3">
-        十字が物の中心, 点がカメラ (白抜きは追跡不可の枚). 破線の円は中心から {far.toFixed(2)} m.
-        色を付けた扇形は, 方位の最も大きい隙間を示します ({(layout.gap ?? 0).toFixed(0)} 度.
-        追跡できた枚だけで測ります. その向きから見た形は, 撮った画像からは分かりません)
+        十字が物の中心、点がカメラ (白抜きは追跡不可の枚)。破線の円は中心から {far.toFixed(2)} m
+        です。 色を付けた扇形は、方位の最も大きい隙間を示します ({(layout.gap ?? 0).toFixed(0)} 度。
+        追跡できた枚だけで測ります。その向きから見た形は、撮った画像からは分かりません)
       </figcaption>
     </figure>
   )
@@ -131,7 +131,7 @@ export function CaptureView({ sourceId, index }: { sourceId: string; index: numb
           </div>
           {layer !== 'image' && (
             <span className="text-xs text-ink-3">
-              深度は枚ごとの 2 % 点から 98 % 点で明るさにしています (明るいほど遠い. 黒は欠損).
+              深度は枚ごとの 2 % 点から 98 % 点で明るさにしています (明るいほど遠い。黒は欠損)。
               信頼度は明るいほど信頼できる
             </span>
           )}

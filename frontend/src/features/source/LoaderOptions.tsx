@@ -149,8 +149,8 @@ export function LoaderOptions({
           className="absolute left-0 z-20 mt-1 w-[min(24rem,calc(100vw-2rem))] space-y-2 rounded-xl border border-line bg-surface p-3 shadow-lg sm:right-0 sm:left-auto"
         >
           <p className="text-xs text-ink-3">
-            {loader?.name} の読み込みの設定. 空の欄は読み込みの既定 (推定か最初のシートなど).
-            区切り文字のタブは \t, シートの番号は数 (0 が最初), 数の名前のシートは名前のまま.
+            {loader?.name} の読み込みの設定。空の欄は読み込みの既定 (推定か最初のシートなど) です。
+            区切り文字のタブは \t、シートの番号は数 (0 が最初)、数の名前のシートは名前のままです。
           </p>
           {keys.map((key, index) => (
             <div key={key} className="grid grid-cols-[6rem_1fr] items-start gap-2 text-sm">

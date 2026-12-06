@@ -35,8 +35,8 @@ function StoredProblems({
       {list?.error && <p className="text-xs text-critical-text">{list.error}</p>}
       {list && list.problems.length === 0 && !list.error && (
         <p className="text-xs text-ink-3">
-          保存場所 (<span className="font-mono">{list.root}</span>) に問題がありません.
-          下のファイルの選び方で選べます.
+          保存場所 (<span className="font-mono">{list.root}</span>) に問題がありません。
+          下のファイルの選び方で選べます。
         </p>
       )}
       {list && list.problems.length > 0 && (
@@ -147,19 +147,19 @@ export function AddSourceDialog({
     >
       {fromProblem ? (
         <p className="mb-3 text-xs text-ink-2">
-          問題の設定の段階で保存した問題を一覧から選ぶか, problem.yaml (か, それが入ったフォルダ)
-          をファイルから選びます. 入れたデータを登録し, 目的変数, タスク, 分割,
-          使わない列を決めた状態で始めます.
-          ここで変えた選び方は前処理のタブから問題の設定に反映できます.
-          正解が画像の領域か点群の問題は, ファイルの組の書き出しを問題の値で埋めて開きます.
-          ランキングの問題は入れた反応の表を登録し,
-          分析と学習のプロジェクトへの書き出しの画面を開きます.
+          問題の設定の段階で保存した問題を一覧から選ぶか、problem.yaml (か、それが入ったフォルダ)
+          をファイルから選びます。入れたデータを登録し、目的変数、タスク、分割、
+          使わない列を決めた状態で始めます。
+          ここで変えた選び方は前処理のタブから問題の設定に反映できます。
+          正解が画像の領域か点群の問題は、ファイルの組の書き出しを問題の値で埋めて開きます。
+          ランキングの問題は入れた反応の表を登録し、
+          分析と学習のプロジェクトへの書き出しの画面を開きます。
         </p>
       ) : (
         <p className="mb-3 text-xs text-ink-2">
-          分析するファイル (csv, json, parquet, xlsx, 画像, 文, 点群など) か,
-          画像や文のファイルを集めたフォルダや, 多視点の撮影 (transforms.json がある)
-          のフォルダを選びます. 元のファイルは変えません.
+          分析するファイル (csv、json、parquet、xlsx、画像、文、点群など) か、
+          画像や文のファイルを集めたフォルダや、多視点の撮影 (transforms.json がある)
+          のフォルダを選びます。元のファイルは変えません。
         </p>
       )}
       {fromProblem && <StoredProblems picked={picked} onPick={pick} />}
@@ -250,11 +250,11 @@ export function AddSourceDialog({
         ))}
         {listing.data?.truncated && (
           <li className="px-3 py-2 text-xs text-ink-3">
-            多いので先頭の 1000 件だけを出しています.
+            多いので先頭の 1000 件だけを出しています。
           </li>
         )}
         {listing.data?.entries.length === 0 && (
-          <li className="px-3 py-2 text-sm text-ink-3">空のフォルダです.</li>
+          <li className="px-3 py-2 text-sm text-ink-3">空のフォルダです。</li>
         )}
       </ul>
       {picked && (
@@ -275,7 +275,7 @@ export function AddSourceDialog({
           {!fromProblem && candidates.isPending && <Spinner label="形式を調べています" />}
           {!fromProblem && candidates.error && <ErrorBox error={candidates.error} />}
           {!fromProblem && candidates.data && candidates.data.length === 0 && (
-            <p className="text-sm text-critical-text">この場所を読める読み込みがありません.</p>
+            <p className="text-sm text-critical-text">この場所を読める読み込みがありません。</p>
           )}
           {!fromProblem && best && (
             <div className="flex flex-wrap items-center gap-2 text-sm">
@@ -288,7 +288,7 @@ export function AddSourceDialog({
               >
                 {candidates.data!.map((item) => (
                   <option key={item.loader} value={item.loader}>
-                    {item.loader} ({KIND_LABELS[item.kind] ?? item.kind}, 確率{' '}
+                    {item.loader} ({KIND_LABELS[item.kind] ?? item.kind}、確率{' '}
                     {Math.round(item.score * 100)}%)
                   </option>
                 ))}

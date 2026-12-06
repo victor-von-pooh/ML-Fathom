@@ -51,7 +51,7 @@ export function AudioPlayer({
         {audio.truncated && ` (再生と波形は先頭の ${formatSeconds(audio.seconds)}だけ)`}
       </p>
       {failed ? (
-        <p className="text-sm text-warning-text">このブラウザでは再生できませんでした.</p>
+        <p className="text-sm text-warning-text">このブラウザでは再生できませんでした。</p>
       ) : (
         <audio
           controls
@@ -93,8 +93,8 @@ export function AudioPlayer({
           )}
         </svg>
         <figcaption className="mt-1 text-xs text-ink-3">
-          チャンネルを平均した振幅. 縦は -1 から 1 (満点), 横は 0 から{' '}
-          {formatSeconds(audio.seconds)}. 縦の線が再生した位置
+          チャンネルを平均した振幅。縦は -1 から 1 (満点)、横は 0 から{' '}
+          {formatSeconds(audio.seconds)}。縦の線が再生した位置
         </figcaption>
       </figure>
     </div>

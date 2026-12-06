@@ -129,7 +129,7 @@ function ProjectProblem({
       {problems.data && !problems.data.error && !item && (
         <p className="text-sm text-critical-text">
           問題 <span className="font-mono">{project}</span> は保存場所 (
-          <span className="font-mono">{problems.data.root}</span>) にありません.
+          <span className="font-mono">{problems.data.root}</span>) にありません。
         </p>
       )}
       {item && (
@@ -172,13 +172,13 @@ function ProjectProblem({
         </p>
       )}
       <p role="status" className="mt-3 text-sm text-ink-2 empty:hidden">
-        {start.isPending && '問題に入れたデータを読み込み, 分析を始めています…'}
+        {start.isPending && '問題に入れたデータを読み込み、分析を始めています…'}
       </p>
       {start.error && (
         <div className="mt-3">
           <ErrorBox error={start.error} />
           <p className="mt-2 text-sm text-ink-2">
-            原因を直してから「この問題から始める」を押すと, もう一度始めます.
+            原因を直してから「この問題から始める」を押すと、もう一度始めます。
           </p>
         </div>
       )}

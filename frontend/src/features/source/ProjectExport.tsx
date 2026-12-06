@@ -114,7 +114,7 @@ export function ProjectExport({
     const replace = data.state === 'dataset'
     if (
       replace &&
-      !window.confirm(`${data.dataset} には前に書き出したデータセットがあります. 上書きしますか`)
+      !window.confirm(`${data.dataset} には前に書き出したデータセットがあります。上書きしますか。`)
     ) {
       return
     }
@@ -128,7 +128,7 @@ export function ProjectExport({
       {data.dataset ? (
         <>
           <p className="mt-1 text-xs text-ink-3">
-            問題に記録した学習のプロジェクトの, データセットを読む場所に書き出します.
+            問題に記録した学習のプロジェクトの、データセットを読む場所に書き出します。
           </p>
           <p className="mt-1 truncate font-mono text-xs" title={data.dataset}>
             {data.dataset}
@@ -136,8 +136,8 @@ export function ProjectExport({
           {data.state === 'dataset' && (
             <p className="text-xs text-ink-3">
               {done
-                ? '今書き出したものがあります (もう一度書き出すと, 確認してから上書きします)'
-                : '前に書き出したものがあります (書き出すと, 確認してから上書きします)'}
+                ? '今書き出したものがあります (もう一度書き出すと、確認してから上書きします)'
+                : '前に書き出したものがあります (書き出すと、確認してから上書きします)'}
             </p>
           )}
         </>
@@ -178,7 +178,7 @@ export function ProjectExport({
         <div className="mt-1 space-y-1">
           <p id={textId} className="text-xs text-warning-text">
             学習に使う列に数値でない列 ({shownText}) が残っているので書き出せません
-            (学習・評価の段階の学習が失敗するため). 学習できる形にしてから書き出してください.
+            (学習・評価の段階の学習が失敗するため)。学習できる形にしてから書き出してください。
           </p>
           {onMakeTrainable && (
             <Button icon={Wand2} disabled={makingTrainable} onClick={onMakeTrainable}>

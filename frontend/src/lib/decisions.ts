@@ -146,7 +146,7 @@ export function findDecisions({
     found.push({
       id: `sheet:${sheets.join('|')}`,
       title: `シートが ${sheets.length} 枚あります`,
-      message: `今は最初のシート ${current} を読んでいます. 分析したいデータが別のシートにあれば選びます (読み込みの設定の sheet と同じ).${sheets.length > 7 ? ` ここには 6 枚まで出すので, 他のシートは「読み込みの設定」の sheet に名前を書きます.` : ''}`,
+      message: `今は最初のシート ${current} を読んでいます。分析したいデータが別のシートにあれば選びます (読み込みの設定の sheet と同じ).${sheets.length > 7 ? ` ここには 6 枚まで出すので、他のシートは「読み込みの設定」の sheet に名前を書きます。` : ''}`,
       choices: [
         { label: `${current} (このまま)`, primary: true, action: { kind: 'dismiss' } },
         ...sheets
@@ -167,7 +167,7 @@ export function findDecisions({
       id: 'target',
       title: '目的変数を選んでください',
       message:
-        '予測する列 (正解) が決まっていません. 決めると, 列との関係の分析と, 分類か回帰かの推定, 層別の分割が使えます. 候補に無ければ, 上の「目的変数」で選びます.',
+        '予測する列 (正解) が決まっていません。決めると、列との関係の分析と、分類か回帰かの推定、層別の分割が使えます。候補に無ければ、上の「目的変数」で選びます。',
       choices: [
         ...candidates.map((name, index) => ({
           label: name,
@@ -193,7 +193,7 @@ export function findDecisions({
         id: `text_column:${name}`,
         title: `列 ${name} は文です`,
         message:
-          '表のままでは, 学習できる形にする手順で削除します. 文として読むと, 区切り方 (文字, 語, サブワード) を比べて番号の並びにし, 文のモデルで学習できます. 他の列は表に残りますが, 学習に使うのは文と目的変数だけになり, 時刻の順の並べ替えもしません.',
+          '表のままでは、学習できる形にする手順で削除します。文として読むと、区切り方 (文字、語、サブワード) を比べて番号の並びにし、文のモデルで学習できます。他の列は表に残りますが、学習に使うのは文と目的変数だけになり、時刻の順の並べ替えもしません。',
         choices: [
           {
             label: '文として読む',
@@ -218,7 +218,7 @@ export function findDecisions({
         found.push({
           id: `leak:${target}:${name}`,
           title: `列 ${name} は目的変数とほぼ同じです`,
-          message: `${item.message.replace(/[.。]?$/, '.')} 予測のときに使えない (正解の後に決まる) 列なら削除し, 使える列なら残します.`,
+          message: `${item.message.replace(/[.。]?$/, '。')}予測のときに使えない (正解の後に決まる) 列なら削除し、使える列なら残します。`,
           choices: [
             {
               label: '削除する',
@@ -251,7 +251,7 @@ export function findDecisions({
       id: 'split:time',
       title: '時系列の分割が時刻の順ではありません',
       message:
-        '無作為に分けると, 検証用の期間の前後が学習用に入り, 未来の値で学ぶので, 検証の誤差が実際より小さく出ます.',
+        '無作為に分けると、検証用の期間の前後が学習用に入り、未来の値で学ぶので、検証の誤差が実際より小さく出ます。',
       choices: [
         {
           label: '時刻の順にする',
@@ -271,7 +271,7 @@ export function findDecisions({
       id: 'split:stratified',
       title: 'クラスが偏っているのに無作為に分けています',
       message:
-        '少ないクラスが検証用やテスト用でさらに少なくなり, 評価がぶれます. 層別にすると, 分割ごとのクラスの割合がそろいます.',
+        '少ないクラスが検証用やテスト用でさらに少なくなり、評価がぶれます。層別にすると、分割ごとのクラスの割合がそろいます。',
       choices: [
         {
           label: '層別にする',
@@ -319,9 +319,9 @@ export function findDecisions({
     })
     found.push({
       id: 'gaps',
-      title: '時刻の欠損があり, 過去の値の列は行でずらします',
+      title: '時刻の欠損があり、過去の値の列は行でずらします',
       message:
-        '過去の値の列 (lag) は行でずらすので, 休みの日のような欠損を挟むと「7 つ前」が暦の 7 日前になりません. 日付でずらすと暦どおりの過去 (その日が無ければ前で最も近い日) を使います. どちらが良いかはデータによります (欠損が少なければ差は小さいです). 書き出して学習で比べるのが確かです.',
+        '過去の値の列 (lag) は行でずらすので、休みの日のような欠損を挟むと「7 つ前」が暦の 7 日前になりません。日付でずらすと暦どおりの過去 (その日が無ければ前で最も近い日) を使います。どちらが良いかはデータによります (欠損が少なければ差は小さいです)。書き出して学習で比べるのが確かです。',
       choices,
     })
   }
@@ -333,7 +333,7 @@ export function findDecisions({
       id: 'items',
       title: '中身を配列にする手順がありません',
       message:
-        '画像, 文, 点群, 音声は, 1 件ずつの中身を同じ形の配列にしないと書き出せません. 分析 (大きさ, 文の区切り方, 点の数, 音声の周波数とチャンネルと長さ) から作れます.',
+        '画像、文、点群、音声は、1 件ずつの中身を同じ形の配列にしないと書き出せません。分析 (大きさ、文の区切り方、点の数、音声の周波数とチャンネルと長さ) から作れます。',
       choices: [
         {
           label: '分析から作る',
@@ -362,7 +362,7 @@ export function findDecisions({
       found.push({
         id: `tokenizer:${current}->${wanted}`,
         title: `文の区切り方は${UNITS[wanted] ?? wanted}を勧めます`,
-        message: `今の手順は${UNITS[current] ?? current}で区切ります. ${comparison.reason}.`,
+        message: `今の手順は${UNITS[current] ?? current}で区切ります。${comparison.reason}.`,
         choices: [
           {
             label: `${UNITS[wanted] ?? wanted}にする`,

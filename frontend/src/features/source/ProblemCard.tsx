@@ -115,8 +115,8 @@ export function ProblemCard({
       tone="highlight"
     >
       <p className="mb-3 text-xs text-ink-3">
-        問題の設定の段階で決めた状態から始めたデータです. ここで変えた選び方を,
-        問題と比べて反映できます. 列の使い方は自動では変えません.
+        問題の設定の段階で決めた状態から始めたデータです。ここで変えた選び方を、
+        問題と比べて反映できます。列の使い方は自動では変えません。
       </p>
       {notes.length > 0 && (
         <section aria-label="始めたときのお知らせ" className="mb-3">
@@ -182,7 +182,7 @@ export function ProblemCard({
             </div>
           ))}
           {data.changes.length === 0 && data.conflicts.length === 0 && choices.length === 0 && (
-            <p className="text-xs text-good-text">問題との食い違いはありません.</p>
+            <p className="text-xs text-good-text">問題との食い違いはありません。</p>
           )}
           <div className="flex flex-wrap items-center gap-2">
             <Button disabled={blocked} onClick={() => write.mutate()}>
@@ -205,7 +205,7 @@ export function ProblemCard({
       <div role="status" className="mt-3 text-xs text-good-text empty:hidden">
         {written && (
           <>
-            反映しました (レシピもここに保存しました).
+            反映しました (レシピもここに保存しました)。
             {written.changes.length > 0 && (
               <ul className="mt-1 list-disc pl-5">
                 {written.changes.map((text) => (
@@ -240,16 +240,16 @@ export function GroupProblemNote({ problem }: { problem: GroupProblem }) {
     >
       <div className="space-y-3 text-sm">
         <p className="text-ink-2">
-          クラスタリングの問題から始めたデータにはレシピがありません.
-          学習のプロジェクトは表をファイル 1 つのまま読み, 分割も学習のプロジェクトが行うため,
-          ここでの前処理は問題の設定に反映さず, 学習のプロジェクトへも書き出しません.
+          クラスタリングの問題から始めたデータにはレシピがありません。
+          学習のプロジェクトは表をファイル 1 つのまま読み、分割も学習のプロジェクトが行うため、
+          ここでの前処理は問題の設定に反映さず、学習のプロジェクトへも書き出しません。
         </p>
         <p>
           <Link to="?tab=groups" replace className="text-accent-text underline">
             グループ分けのタブへ移る
           </Link>
           <span className="ml-1 text-xs text-ink-3">
-            (答えた列でグループを見て, 表をそのまま学習のプロジェクトへ書き出します)
+            (答えた列でグループを見て、表をそのまま学習のプロジェクトへ書き出します)
           </span>
         </p>
         <p className="truncate font-mono text-xs text-ink-3" title={problem.path}>

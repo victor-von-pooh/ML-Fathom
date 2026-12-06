@@ -136,7 +136,7 @@ function CloudPair({ items }: { items: ItemPreviewItem[] }) {
         </div>
         <div>
           <p className="mb-1 text-xs text-ink-3">
-            後 (点 {formatCount(after.count)}, 形 {shapeText(item.shape)})
+            後 (点 {formatCount(after.count)}、形 {shapeText(item.shape)})
           </p>
           <PointCloudView item={after} label={`#${item.index} の手順の後`} />
         </div>
@@ -153,7 +153,7 @@ function AudioPair({ items }: { items: ItemPreviewItem[] }) {
   return (
     <div className="space-y-2">
       <ItemSelect items={items} at={at} onChange={setAt} />
-      <p className="text-xs text-ink-3">前も後も, 再生と波形は先頭の 5 秒までです.</p>
+      <p className="text-xs text-ink-3">前も後も、再生と波形は先頭の 5 秒までです。</p>
       <div className="grid gap-3 md:grid-cols-2">
         {(['before', 'after'] as const).map((side) => (
           <div key={side}>
@@ -212,8 +212,8 @@ export function ItemPreviewCard({
     >
       {!data && !run.isPending && !run.error && (
         <p className="text-sm text-ink-3">
-          「数件で試す」で, 学習用から選んだ数件に 1 件ごとの前処理をかけた前と後を見られます.
-          値を学ぶ手順 (正規化, 語彙) は学習用の少ない見本で当てはめます.
+          「数件で試す」で、学習用から選んだ数件に 1 件ごとの前処理をかけた前と後を見られます。
+          値を学ぶ手順 (正規化、語彙) は学習用の少ない見本で当てはめます。
         </p>
       )}
       {run.isPending && <Spinner label="中身を読んで試しています" />}
@@ -222,13 +222,13 @@ export function ItemPreviewCard({
         <div className={clsx('space-y-2', stale && '[&>:not(:first-child)]:opacity-50')}>
           {stale ? (
             <p role="status" className="text-sm font-semibold text-warning-text">
-              手順が変わりました. 「もう一度試す」で今の手順の前と後を見られます
-              (下は前の手順の結果).
+              手順が変わりました。「もう一度試す」で今の手順の前と後を見られます
+              (下は前の手順の結果)。
             </p>
           ) : (
             <p className="text-xs text-ink-3">
               学習用の {formatCount(data.fit_rows)} 件で当てはめた
-              (書き出しではもっと多くの件で当てはめます).
+              (書き出しではもっと多くの件で当てはめます)。
             </p>
           )}
           {kind === 'image' && (

@@ -163,7 +163,7 @@ test('安全上の制約の理由の型ごとの数を並べ, 値を含む例も
 test('エピソードを切った場合は一覧で知らせる', async () => {
   renderView(summaryOf({ episodes: 1500, per_episode_truncated: true }), 'episodes')
   expect(await screen.findByRole('note')).toHaveTextContent(
-    'エピソードが 1,500 件あるので, 先頭の 2 件だけを並べています.',
+    'エピソードが 1,500 件あるので、先頭の 2 件だけを並べています。',
   )
   const table = screen.getByRole('table', { name: /エピソードごと/ })
   expect(within(table).getAllByText('安全上の制約で停止')).toHaveLength(2)
@@ -213,5 +213,5 @@ test('確率の列の有無を概要に出し, 観測と行動に欠けと範囲
 
 test('確率の列が無い表は, 観測と行動で無いと知らせる', async () => {
   renderView(summaryOf(), 'elements')
-  expect(await screen.findByText('表に行動を選んだ確率の列はありません.')).toBeInTheDocument()
+  expect(await screen.findByText('表に行動を選んだ確率の列はありません。')).toBeInTheDocument()
 })

@@ -124,7 +124,7 @@ test('役割を読み込む間は, 確認のカードも学習のプロジェク
   vi.spyOn(api, 'groupProblem').mockReturnValue(new Promise(() => undefined))
   const check = renderTab()
   expect(await screen.findByText('問題を読んでいます')).toBeTruthy()
-  expect(screen.queryByText('問題との食い違いはありません.')).toBeNull()
+  expect(screen.queryByText('問題との食い違いはありません。')).toBeNull()
   expect(screen.queryByRole('button', { name: '問題の設定に反映する' })).toBeNull()
   expect(screen.queryByText('学習のプロジェクトへ書き出す')).toBeNull()
   expect(check).not.toHaveBeenCalled()
@@ -150,7 +150,7 @@ test('まとめるなら, 確かめずに案内を出し, 学習のプロジェ�
 test('まとめるでなければ, 今までどおり確認のカードと学習のプロジェクトへの書き出しを出す', async () => {
   vi.spyOn(api, 'groupProblem').mockResolvedValue(linked(null))
   const check = renderTab()
-  expect(await screen.findByText('問題との食い違いはありません.')).toBeTruthy()
+  expect(await screen.findByText('問題との食い違いはありません。')).toBeTruthy()
   expect(check).toHaveBeenCalled()
   expect(screen.getByRole('button', { name: '問題の設定に反映する' })).toBeTruthy()
   expect(await screen.findByRole('button', { name: '学習のプロジェクトへ書き出す' })).toBeTruthy()
@@ -403,7 +403,7 @@ test('画像の 1 件ごとの前処理が 0 個なら, 2 つの書き出しを�
   const project = await screen.findByRole('button', { name: '学習のプロジェクトへ書き出す' })
   const named = screen.getByRole('button', { name: '学習用に書き出す' })
   const reason =
-    '中身を配列にする手順がありません. 「学習用の配列にする手順を作る」を押してから書き出してください'
+    '中身を配列にする手順がありません。「学習用の配列にする手順を作る」を押してから書き出してください'
   const notes = await screen.findAllByText(reason)
   expect(notes).toHaveLength(2)
   for (const button of [project, named]) {
@@ -502,7 +502,7 @@ test('書き出しの欄の道は, 今の手順を置き換えて保存するか
   const steps = [{ op: 'drop_columns', columns: ['visits'] }]
   const { make, onProgressChange } = await renderMake({ ...RECIPE, steps })
   fireEvent.click(make)
-  expect(confirm).toHaveBeenCalledWith('今の手順を, 列の型から作った手順に置き換えて保存しますか')
+  expect(confirm).toHaveBeenCalledWith('今の手順を、列の型から作った手順に置き換えて保存しますか')
   expect(saved).not.toHaveBeenCalled()
   expect(onProgressChange).not.toHaveBeenCalled()
   expect(screen.getByText(/手順 \(1\)/)).toBeInTheDocument()
@@ -516,7 +516,7 @@ test('手順が空でも, 保存していない変更があれば一緒に保存
   await screen.findByText(/保存していない変更があります/)
   fireEvent.click(await screen.findByRole('button', { name: '学習できる形にする手順を作る' }))
   expect(confirm).toHaveBeenCalledWith(
-    '列の型から作った手順に置き換えて, 保存していない変更と一緒に保存しますか',
+    '列の型から作った手順に置き換えて、保存していない変更と一緒に保存しますか',
   )
   expect(saved).not.toHaveBeenCalled()
   expect(onProgressChange).not.toHaveBeenCalled()
@@ -602,7 +602,7 @@ function trainableProgress(label = '学習できる形にする手順を作る')
     back: null,
     next: {
       label,
-      detail: 'plan が数値でないので, 学習できる形にして保存します',
+      detail: 'plan が数値でないので、学習できる形にして保存します',
       path: '/sources/s1?tab=recipe',
     },
   })

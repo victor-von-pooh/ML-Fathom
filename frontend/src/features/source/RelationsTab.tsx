@@ -93,7 +93,7 @@ export function RelationsTab({ profile }: { profile: Profile }) {
                 option={countsOption(target.classes.slice(0, 30))}
               />
             ) : (
-              <p className="text-sm text-ink-3">回帰の目的変数の分布は「列」で見られます.</p>
+              <p className="text-sm text-ink-3">回帰の目的変数の分布は「列」で見られます。</p>
             )}
           </Card>
           <Card title="目的変数との関連の強さ (強い順)">
@@ -108,14 +108,14 @@ export function RelationsTab({ profile }: { profile: Profile }) {
               )}
             />
             <p className="mt-2 text-xs text-ink-3">
-              数値どうしは順位の相関, 数値とカテゴリは相関比, カテゴリどうしは Cramér の V (どれも 0
-              から 1). 関係が強すぎる列はリークの疑いがあります.
+              数値どうしは順位の相関、数値とカテゴリは相関比、カテゴリどうしは Cramér の V (どれも 0
+              から 1)。関係が強すぎる列はリークの疑いがあります。
             </p>
           </Card>
         </div>
       ) : (
         <EmptyState icon={Link2} title="目的変数が決まっていません">
-          上の「目的変数」で予測したい列を選ぶと, その列と各列の関係が出ます.
+          上の「目的変数」で予測したい列を選ぶと、その列と各列の関係が出ます。
         </EmptyState>
       )}
       {correlations.columns.length >= 2 && (

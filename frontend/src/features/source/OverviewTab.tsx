@@ -8,8 +8,8 @@ function AnomalyCounts({ anomaly }: { anomaly: AnomalyProfile }) {
   if (!anomaly.labeled) {
     return (
       <p className="text-sm text-ink-2">
-        目的変数 (異常の正解の列) を選んでいないので, 全ての {formatNumber(anomaly.rows)}{' '}
-        行を正常と見なします.
+        目的変数 (異常の正解の列) を選んでいないので、全ての {formatNumber(anomaly.rows)}{' '}
+        行を正常と見なします。
       </p>
     )
   }
@@ -29,15 +29,15 @@ function AnomalyCounts({ anomaly }: { anomaly: AnomalyProfile }) {
         />
       </div>
       <p className="text-xs text-ink-3">
-        正解の列 <span className="font-mono">{anomaly.column}</span> (異常は 1 か真, 正常は 0 か偽)
-        を見本ではなく全ての {formatNumber(anomaly.rows)} 行で数えました. 正解が正常の行は{' '}
-        {formatNumber(anomaly.normal)} 行です. 異常の行にだけラベルを付けた表は,
-        前処理で正解の無い行を「正常と見なす」と, 正解の無い行も正常と見なした割合で書き出します.
+        正解の列 <span className="font-mono">{anomaly.column}</span> (異常は 1 か真、正常は 0 か偽)
+        を見本ではなく全ての {formatNumber(anomaly.rows)} 行で数えました。正解が正常の行は{' '}
+        {formatNumber(anomaly.normal)} 行です。異常の行にだけラベルを付けた表は、
+        前処理で正解の無い行を「正常と見なす」と、正解の無い行も正常と見なした割合で書き出します。
       </p>
       {!anomaly.valid && (
         <p className="text-sm text-warning-text">
           0 と 1 か真偽値に収まらない値の行が {formatNumber(anomaly.invalid)} 行あります (例:{' '}
-          {anomaly.invalid_examples.join(', ')}).
+          {anomaly.invalid_examples.join(', ')})。
         </p>
       )}
     </div>
@@ -120,7 +120,7 @@ export function OverviewTab({
     <div className="space-y-4">
       {overview.sampled && (
         <p className="text-xs text-ink-3">
-          行が多いので, 無作為に選んだ {formatCount(overview.sample_rows)} 行で分析しています.
+          行が多いので、無作為に選んだ {formatCount(overview.sample_rows)} 行で分析しています。
         </p>
       )}
       {profile.target?.task === 'classification' &&
@@ -140,7 +140,7 @@ export function OverviewTab({
       )}
       <Card
         name="気付き"
-        title={`気付き (注意 ${warnings} 件, 参考 ${profile.findings.length - warnings} 件)`}
+        title={`気付き (注意 ${warnings} 件、参考 ${profile.findings.length - warnings} 件)`}
       >
         <Findings findings={profile.findings} onColumn={onColumn} />
       </Card>

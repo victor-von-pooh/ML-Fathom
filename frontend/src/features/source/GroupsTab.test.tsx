@@ -84,13 +84,13 @@ test('初めは数と種類の列を選び, 選んだ列とグループの数で
     '0.9',
   )
   expect(screen.getByText('シルエット係数 (まとまり)').parentElement).toHaveTextContent('0.62')
-  expect(screen.getByText(/1 で全く同じ分かれ方, 0 で偶然と同じ程度/)).toBeInTheDocument()
+  expect(screen.getByText(/1 で全く同じ分かれ方、0 で偶然と同じ程度/)).toBeInTheDocument()
   expect(screen.getByText(/乱数の種を変えてグループを 5 回作り直した/)).toBeInTheDocument()
   expect(screen.queryByText(/の行を引き直し/)).not.toBeInTheDocument()
   expect(screen.getByText('グループを作る列に欠損値のある行が 1 行あります')).toBeInTheDocument()
 
   // 群ごとの行と全体の行, 列の要約
-  const table = screen.getByRole('table', { name: 'グループごとの行の数, 割合, 安定性と列の特徴' })
+  const table = screen.getByRole('table', { name: 'グループごとの行の数、割合、安定性と列の特徴' })
   const rows = within(table).getAllByRole('row')
   expect(rows).toHaveLength(4)
   expect(rows[1]).toHaveTextContent('グループ 0')
@@ -150,8 +150,8 @@ test('グループを作る列と行を見分ける列で, クラスタリング
   expect(name).toHaveValue('customers_groups')
   // バージョン 2 は分析用の書き出しで, 学習のプロジェクトへは表のファイルを渡すと案内する
   expect(
-    screen.getByText(/後でグループの要約を見直すために, 分析用として書き出します/),
-  ).toHaveTextContent('学習には使えません. 学習のプロジェクトへ表を渡すには')
+    screen.getByText(/後でグループの要約を見直すために、分析用として書き出します/),
+  ).toHaveTextContent('学習には使えません。 学習のプロジェクトへ表を渡すには、')
 
   // 行を見分ける列は群を作る列の他から選ぶ
   const id = screen.getByLabelText('行を見分ける列')
@@ -320,7 +320,7 @@ test('問題から始めたデータは, 答えで欄を埋め, 違う選び方�
   )
   // 説明の文は返した数え方と割合に合わせる
   expect(
-    await screen.findByText(/全ての行から 80% の行を引き直し, 引いた行でグループを 5 回作り直した/),
+    await screen.findByText(/全ての行から 80% の行を引き直し、引いた行でグループを 5 回作り直した/),
   ).toBeInTheDocument()
 
   // 答えの列が表に無い (income) ので, 答えと違う選び方として知らせる.
@@ -385,7 +385,7 @@ test('前に置いた表は確かめてから置き換え, 写した場所と雛
   await waitFor(() => expect(exporter).toHaveBeenCalledWith('s1', true))
   await waitFor(() =>
     expect(screen.getByText(/学習のプロジェクトへ書き出しました/)).toHaveTextContent(
-      '学習のプロジェクトへ書き出しました: /projects/group/data/customers.csv (120 行. 雛形がグループを作る列 region, spend, 行を見分ける列 member)',
+      '学習のプロジェクトへ書き出しました: /projects/group/data/customers.csv (120 行。雛形がグループを作る列 region, spend、行を見分ける列 member)',
     ),
   )
 })
@@ -543,7 +543,7 @@ test('答えと違う選び方は, 変わる点を確かめてから反映し, �
       'v1',
     ),
   )
-  expect(await screen.findByText('問題の設定に反映しました.')).toBeInTheDocument()
+  expect(await screen.findByText('問題の設定に反映しました。')).toBeInTheDocument()
   await waitFor(() => expect(answers).toHaveBeenCalledTimes(2))
   await waitFor(() => expect(screen.queryByText(/問題の答えと違います/)).not.toBeInTheDocument())
   expect(screen.queryByRole('button', { name: '問題の設定に反映する' })).not.toBeInTheDocument()

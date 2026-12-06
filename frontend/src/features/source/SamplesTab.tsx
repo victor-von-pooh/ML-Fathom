@@ -35,7 +35,7 @@ function PointCloudItem({ sourceId, index }: { sourceId: string; index: number }
       <p className="mb-2 text-xs text-ink-3">
         点 {formatCount(item.data.count)} 個
         {item.data.points.length / 3 < item.data.count &&
-          ` (表示は ${formatCount(item.data.points.length / 3)} 個. 間引きと, 座標が数でない点を除きます)`}
+          ` (表示は ${formatCount(item.data.points.length / 3)} 個。間引きと、座標が数でない点を除きます)`}
       </p>
       <PointCloudView item={item.data} label={`${index} 番目の点群`} />
     </div>
@@ -146,7 +146,7 @@ export function SamplesTab({ source, profile }: { source: Source; profile: Profi
             <StatTile
               label="1 回の撮影の枚数"
               value={formatNumber(items.frames.median)}
-              hint={`中央値. ${items.frames.min} から ${items.frames.max}`}
+              hint={`中央値。${items.frames.min} から ${items.frames.max}`}
             />
           )}
           {items.depth && items.depth.confident !== null && (
@@ -181,7 +181,7 @@ export function SamplesTab({ source, profile }: { source: Source; profile: Profi
             <StatTile
               label="長さ"
               value={formatSeconds(items.duration.median)}
-              hint={`中央値. ${formatSeconds(items.duration.min)} から ${formatSeconds(items.duration.max)}`}
+              hint={`中央値。${formatSeconds(items.duration.min)} から ${formatSeconds(items.duration.max)}`}
             />
           )}
           {items.unreadable !== undefined && (
@@ -316,7 +316,7 @@ export function SamplesTab({ source, profile }: { source: Source; profile: Profi
             title={selected === null ? '点群を選んでください' : `${selected} 番目の点群`}
           >
             {selected === null ? (
-              <p className="text-sm text-ink-3">左の一覧から選ぶと, 3D で表示します.</p>
+              <p className="text-sm text-ink-3">左の一覧から選ぶと、3D で表示します。</p>
             ) : (
               <PointCloudItem sourceId={source.id} index={selected} />
             )}
@@ -365,7 +365,7 @@ export function SamplesTab({ source, profile }: { source: Source; profile: Profi
           >
             {selected === null ? (
               <p className="text-sm text-ink-3">
-                左の一覧から選ぶと, 再生できるようにし, 波形を表示します.
+                左の一覧から選ぶと、再生できるようにし、波形を表示します。
               </p>
             ) : (
               <AudioView key={selected} sourceId={source.id} index={selected} />
@@ -414,7 +414,7 @@ export function SamplesTab({ source, profile }: { source: Source; profile: Profi
           >
             {selected === null ? (
               <p className="text-sm text-ink-3">
-                左の一覧から選ぶと, 上から見たカメラの配置と各枚の画像を表示します.
+                左の一覧から選ぶと、上から見たカメラの配置と各枚の画像を表示します。
               </p>
             ) : (
               <CaptureView sourceId={source.id} index={selected} />

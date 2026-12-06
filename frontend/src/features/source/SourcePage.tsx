@@ -72,7 +72,7 @@ export function SourcePage() {
     ) : (
       mismatch && (
         <div role="status" className="mb-4 flex flex-wrap items-center gap-3 text-sm text-ink-2">
-          <p>開いているデータは選んだ問題のものではありません</p>
+          <p>開いているデータは選んだ問題のものではありません。</p>
           <Button onClick={() => void navigate('/')}>データの一覧へ</Button>
         </div>
       )
@@ -315,12 +315,12 @@ export function SourcePage() {
         {tab === 'data' && <DataTab sourceId={id} />}
         {data && tab === 'recipe' && source.kind === 'capture' && (
           <p className="rounded-xl border border-line bg-surface p-4 text-sm text-ink-2">
-            多視点の撮影はここでは前処理と書き出しをしません.
-            撮影ごとの正解の点群と組にして書き出す場合は,{' '}
+            多視点の撮影はここでは前処理と書き出しをしません。
+            撮影ごとの正解の点群と組にして書き出す場合は、{' '}
             <Link to="/datasets/export?form=capture_clouds" className="text-accent-text underline">
               ファイルの組を書き出す
             </Link>{' '}
-            を使います.
+            を使います。
           </p>
         )}
         {data && tab === 'recipe' && info.data && source.kind !== 'capture' && (

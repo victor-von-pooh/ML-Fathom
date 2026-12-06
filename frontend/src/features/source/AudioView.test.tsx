@@ -54,7 +54,7 @@ test('鳴らせない音声はそう知らせる', async () => {
   await screen.findByRole('img', { name: /波形/ })
   expect(screen.queryByText(/先頭の/)).not.toBeInTheDocument()
   fireEvent.error(container.querySelector('audio')!)
-  expect(screen.getByText('このブラウザでは再生できませんでした.')).toBeInTheDocument()
+  expect(screen.getByText('このブラウザでは再生できませんでした。')).toBeInTheDocument()
 })
 
 test('読めない件は理由を出す', async () => {

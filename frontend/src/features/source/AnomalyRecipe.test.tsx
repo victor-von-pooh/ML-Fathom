@@ -136,7 +136,7 @@ test('学習用のデータに, 正解の数と異常の割合と分割ごとの
   expect(screen.getByText('正解の付いた行 10')).toBeTruthy()
   expect(screen.getByText('正常と見なした行 90')).toBeTruthy()
   const table = screen.getByRole('table', {
-    name: '分割ごとの正常, 正常 (見なし), 異常, 正解なしの行の数',
+    name: '分割ごとの正常、正常 (見なし)、異常、正解なしの行の数',
   })
   expect(table.textContent).toContain('valid')
   expect(table.textContent).toContain('18')

@@ -101,12 +101,12 @@ export function ReadAsControl({ source, profile }: { source: Source; profile: Pr
         </select>
       </label>
       <span id={helpId} className="sr-only">
-        日時の列があると時系列として読みます. 1 行 1 件の表として扱う場合や,
-        文の列を語の番号の並びにして学習する場合に変えます. 変えると編集中の前処理の手順は捨てます
+        日時の列があると時系列として読みます。1 行 1 件の表として扱う場合や、
+        文の列を語の番号の並びにして学習する場合に変えます。変えると編集中の前処理の手順は捨てます。
       </span>
       {change.isSuccess && (
         <p role="status" className="mt-1 text-xs text-warning-text">
-          読み方を変えました. 前処理と書き出しの手順が合っているか確認してください
+          読み方を変えました。前処理と書き出しの手順が合っているか確認してください。
         </p>
       )}
       {change.error && <ErrorBox error={change.error} />}

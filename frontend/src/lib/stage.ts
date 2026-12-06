@@ -27,10 +27,10 @@ export const STAGE_NAMES: Record<StageKey, string> = {
  */
 export function nextStepText(stage: Pick<StageValue, 'onStageChange' | 'nextStage'>): string {
   if (stage.onStageChange === undefined) {
-    return '次にすること: モデルの作成・選定の段階でモデルを組み (不要な問題ではこの段階を飛ばし), 学習・評価の段階で学習します.'
+    return '次にすること: モデルの作成・選定の段階でモデルを組み (不要な問題ではこの段階を飛ばし)、学習・評価の段階で学習します。'
   }
-  if (!stage.nextStage) return '次にすること: 必要な後続の段階はありません.'
-  return `次にすること: ${STAGE_NAMES[stage.nextStage]}の段階へ進みます.`
+  if (!stage.nextStage) return '次にすること: 必要な後続の段階はありません。'
+  return `次にすること: ${STAGE_NAMES[stage.nextStage]}の段階へ進みます。`
 }
 
 /** ルートの部品が受け取った, ML-Studio とのやり取り (単独では選びを持たず, 知らせはどこにも届かない) */
