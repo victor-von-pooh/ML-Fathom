@@ -141,7 +141,7 @@ function UsedColumns({ summary }: { summary: GroupSummary }) {
   const { numeric, categorical } = summary.columns
   return (
     <Card title="グループを作った列">
-      <Stat label="数の列 (平均 0, 散らばり 1 にそろえる)" value={numeric.join(', ') || '-'} />
+      <Stat label="数の列 (平均 0、散らばり 1 にそろえる)" value={numeric.join(', ') || '-'} />
       <Stat label="種類の列 (値ごとに 0 と 1 の列にする)" value={categorical.join(', ') || '-'} />
       <Stat label="そろえた後の列の数" value={formatNumber(summary.width)} />
       <Stat label="乱数の種" value={formatNumber(summary.seed)} />

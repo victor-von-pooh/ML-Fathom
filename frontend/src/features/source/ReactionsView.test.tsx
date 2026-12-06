@@ -77,7 +77,7 @@ function summaryOf(overrides: Partial<ReactionsSummary> = {}): ReactionsSummary 
     time: { kind: 'datetime', min: '2025-01-01T00:00:00', max: '2025-01-05T12:00:00', distinct: 6 },
     reaction: { min: 1, max: 2, mean: 1.5, std: 0.5, median: 1.5 },
     shown: null,
-    notes: ['利用者, アイテムか時刻の欠損した 3 行を除きました'],
+    notes: ['利用者、アイテムか時刻の欠損した 3 行を除きました'],
     ...overrides,
   }
 }
@@ -136,7 +136,7 @@ function card(title: string): HTMLElement {
 test('概要に数, 気付き, 読んだ列, 除いた行, 時刻の範囲を出す', async () => {
   renderView(summaryOf())
   expect(
-    await screen.findByText('利用者, アイテムか時刻の欠損した 3 行を除きました'),
+    await screen.findByText('利用者、アイテムか時刻の欠損した 3 行を除きました'),
   ).toBeInTheDocument()
   expect(screen.getByText('ランキングの件数 (K)').parentElement).toHaveTextContent('10')
   expect(screen.getByText('除いた行', { selector: 'div' }).parentElement).toHaveTextContent('4')
@@ -144,7 +144,7 @@ test('概要に数, 気付き, 読んだ列, 除いた行, 時刻の範囲を出
   expect(within(columns).getByText('qty')).toBeInTheDocument()
   expect(within(columns).getByText(/0 より大きい行だけ/)).toBeInTheDocument()
   const dropped = card('除いた行')
-  expect(within(dropped).getByText('うち, 日時として読めない時刻').nextSibling).toHaveTextContent(
+  expect(within(dropped).getByText('うち、日時として読めない時刻').nextSibling).toHaveTextContent(
     '1',
   )
   const time = card('時刻の範囲')
@@ -210,7 +210,7 @@ test('表示だけのフラグの列があれば, 表示だけの記録の要約
   expect(within(columns).getByText(/学習の負例/)).toBeInTheDocument()
   const dropped = card('除いた行')
   expect(
-    within(dropped).getByText('利用者, アイテム, 時刻, 提示のどれかの欠損').nextSibling,
+    within(dropped).getByText('利用者、アイテム、時刻、提示のどれかの欠損').nextSibling,
   ).toHaveTextContent('1')
   expect(within(dropped).getByText('表示だけのフラグが読めない').nextSibling).toHaveTextContent('1')
   expect(
@@ -266,7 +266,7 @@ test('前に置いたファイルは確かめてから置き換えて書き出�
   expect(confirm).toHaveBeenCalledTimes(1)
   await waitFor(() => expect(exporter).toHaveBeenCalledWith('s1', true))
   expect(await screen.findByRole('status')).toHaveTextContent(
-    `学習のプロジェクトへ書き出しました: ${PLACE.dataset} (雛形が反応とみなす行 6, 除く行 4)`,
+    `学習のプロジェクトへ書き出しました: ${PLACE.dataset} (雛形が反応とみなす行 6、除く行 4)`,
   )
 })
 
@@ -304,7 +304,7 @@ test('書き出した後に次の段階へのボタンを出し, 押すと nextS
   renderView(summaryOf(), 'export', PLACE, { onStageChange, nextStage: 'model', onProgressChange })
   fireEvent.click(await screen.findByRole('button', { name: '学習のプロジェクトへ書き出す' }))
   expect(await screen.findByRole('status')).toBeInTheDocument()
-  expect(screen.getByText('次にすること: モデルの作成・選定の段階へ進みます.')).toBeInTheDocument()
+  expect(screen.getByText('次にすること: モデルの作成・選定の段階へ進みます。')).toBeInTheDocument()
   expect(onProgressChange).toHaveBeenCalledTimes(1)
   fireEvent.click(screen.getByRole('button', { name: 'モデルの作成・選定の段階へ' }))
   expect(onStageChange).toHaveBeenCalledWith('model')
@@ -330,7 +330,7 @@ test('書き出す前と nextStage が null のときは次の段階へのボタ
   fireEvent.click(await screen.findByRole('button', { name: '学習のプロジェクトへ書き出す' }))
   expect(await screen.findByRole('status')).toBeInTheDocument()
   // 文は残し, ボタンだけを出さない
-  expect(screen.getByText('次にすること: 必要な後続の段階はありません.')).toBeInTheDocument()
+  expect(screen.getByText('次にすること: 必要な後続の段階はありません。')).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: /の段階へ/ })).not.toBeInTheDocument()
 })
 

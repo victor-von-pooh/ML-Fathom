@@ -50,7 +50,7 @@ function describeValue(value: unknown): string {
 /** 気付き (ML-EDA の notes) の一覧 */
 export function Notes({ notes }: { notes: string[] }) {
   if (notes.length === 0) {
-    return <p className="text-sm text-good-text">読むときと要約で気付いたことはありません.</p>
+    return <p className="text-sm text-good-text">読むときと要約で気付いたことはありません。</p>
   }
   return (
     <ul className="divide-y divide-line">
@@ -99,12 +99,12 @@ function Distribution({
               option={histogramOption(histogram, axis, histogram.labels)}
             />
           ) : (
-            <p className="text-sm text-ink-3">描ける値がありません.</p>
+            <p className="text-sm text-ink-3">描ける値がありません。</p>
           )}
           {truncated && (
             <p className="mt-1 text-xs text-ink-3">
               グラフは先頭の {formatCount(values.length)} 件のエピソードで描いています
-              (左の値は全てのエピソード).
+              (左の値は全てのエピソード)。
             </p>
           )}
         </div>
@@ -255,7 +255,7 @@ function ActionProbCard({ summary }: { summary: TrajectorySummary }) {
   return (
     <Card title="行動を選んだ確率">
       {prob === null ? (
-        <p className="text-sm text-ink-3">表に行動を選んだ確率の列はありません.</p>
+        <p className="text-sm text-ink-3">表に行動を選んだ確率の列はありません。</p>
       ) : (
         <>
           <div className="grid gap-x-6 md:grid-cols-2">
@@ -270,8 +270,8 @@ function ActionProbCard({ summary }: { summary: TrajectorySummary }) {
             <Stat label="中央値" value={formatNumber(prob.median)} />
           </div>
           <p className="mt-2 text-xs text-ink-3">
-            確率の列 (action_prob) の欠損は空の値の数です (安全上の制約で止めた行は確率が空).
-            最小から中央値は範囲の中の値で求めます.
+            確率の列 (action_prob) の欠損は空の値の数です (安全上の制約で止めた行は確率が空)。
+            最小から中央値は範囲の中の値で求めます。
           </p>
         </>
       )}
@@ -287,7 +287,7 @@ function ElementsPanel({ summary }: { summary: TrajectorySummary }) {
       <Card name="行動" title={`行動 (${summary.actions.length} 要素)`}>
         <ElementTable caption="行動の要素ごとの統計" elements={summary.actions} />
         <p className="mt-2 text-xs text-ink-3">
-          欠損は空の値の数です (安全上の制約で止めた行は行動が空). nan は値として数えます.
+          欠損は空の値の数です (安全上の制約で止めた行は行動が空)。nan は値として数えます。
         </p>
         {counted.map((item) => (
           <div key={item.name} className="mt-4">
@@ -331,7 +331,7 @@ function GuardPanel({ guard }: { guard: NonNullable<TrajectorySummary['guard']> 
         title={`安全上の制約が働いた理由 (${guard.reasons.length} 種類)`}
       >
         {guard.reasons.length === 0 ? (
-          <p className="text-sm text-ink-3">安全上の制約が働いた理由はありません.</p>
+          <p className="text-sm text-ink-3">安全上の制約が働いた理由はありません。</p>
         ) : (
           <table className="w-full text-sm">
             <caption className="sr-only">安全上の制約が働いた理由ごとの行の数</caption>
@@ -377,13 +377,13 @@ function EpisodesPanel({ summary }: { summary: TrajectorySummary }) {
     >
       {summary.per_episode_truncated && (
         <p role="note" className="mb-2 text-xs text-warning-text">
-          エピソードが {formatCount(summary.episodes)} 件あるので, 先頭の {formatCount(rows.length)}{' '}
-          件だけを並べています.
+          エピソードが {formatCount(summary.episodes)} 件あるので、先頭の {formatCount(rows.length)}{' '}
+          件だけを並べています。
         </p>
       )}
       <div className="max-h-[70vh] overflow-auto">
         <table className="w-full text-xs">
-          <caption className="sr-only">エピソードごとの行の数, 長さ, 報酬の和, 終わり方</caption>
+          <caption className="sr-only">エピソードごとの行の数、長さ、報酬の和、終わり方</caption>
           <thead className="sticky top-0 bg-surface text-ink-3">
             <tr>
               {['エピソード', '行', '長さ', '報酬の和', '終わり方', '乱数の種'].map((header) => (

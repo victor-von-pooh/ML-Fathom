@@ -169,8 +169,8 @@ export function priceStepErrors(recipe: Recipe): string[] {
     for (const name of blocked) {
       errors.push(
         name === recipe.price
-          ? `手順 ${index + 1} (${step.op}) は値段の列 ${name} を変えられません. 値段の列を変えられるのは ${PRICE_STEPS.join(', ')} だけです (候補の値段にも同じ手順をかけ直すため)`
-          : `手順 ${index + 1} (${step.op}) には ${name} を書けません (原価と商品の id の列は学習に使わず, 元の値のまま残すため. 削除する drop_columns だけは書けます)`,
+          ? `手順 ${index + 1} (${step.op}) は値段の列 ${name} を変えられません。値段の列を変えられるのは ${PRICE_STEPS.join(', ')} だけです (候補の値段にも同じ手順をかけ直すため)`
+          : `手順 ${index + 1} (${step.op}) には ${name} を書けません (原価と商品の id の列は学習に使わず、元の値のまま残すため。削除する drop_columns だけは書けます)`,
       )
     }
   })
@@ -254,12 +254,12 @@ export function demandStepErrors(recipe: Recipe, fits: (op: string) => boolean):
     const named = Array.isArray(step.columns) ? (step.columns as string[]) : []
     for (const name of demandBlockedColumns(recipe, step.op).filter((item) => named.includes(item)))
       errors.push(
-        `${label} には ${name} を書けません (商品の id と在庫の数の列は学習に使わず, 元の値のまま残すため. 削除する drop_columns だけは書けます)`,
+        `${label} には ${name} を書けません (商品の id と在庫の数の列は学習に使わず、元の値のまま残すため。削除する drop_columns だけは書けます)`,
       )
     if (step.op !== 'lag') return
     if (head >= 0 && index > head)
       errors.push(
-        `${label} は値を学ぶ最初の手順 (手順 ${head + 1}) より前に置いてください (過去の販売数は日ごとの全ての行でずらし, 発注を決める日の行に絞るのはその後のため)`,
+        `${label} は値を学ぶ最初の手順 (手順 ${head + 1}) より前に置いてください (過去の販売数は日ごとの全ての行でずらし、発注を決める日の行に絞るのはその後のため)`,
       )
     const lags = step.lags ?? [1]
     if (
@@ -267,7 +267,7 @@ export function demandStepErrors(recipe: Recipe, fits: (op: string) => boolean):
       !lags.every((lag) => typeof lag === 'number' && Number.isInteger(lag) && lag >= 1)
     )
       errors.push(
-        `${label} の lags は 1 以上の整数の並びにしてください (0 以下は発注を決める日か先の日の販売数で, 目的の値が入るため)`,
+        `${label} の lags は 1 以上の整数の並びにしてください (0 以下は発注を決める日か先の日の販売数で、目的の値が入るため)`,
       )
     const by = typeof step.by === 'string' ? [step.by] : Array.isArray(step.by) ? step.by : []
     if (recipe.product && !by.includes(recipe.product))
@@ -337,7 +337,7 @@ export function fitTreatment(recipe: Recipe, target: string | null): Recipe {
 
 /** 効果の見積もりの結果の種類の言葉 (ML-Quest の UPLIFT_OUTCOMES と同じ分け方) */
 export const OUTCOME_TEXT: Record<UpliftOutcome, string> = {
-  binary: '起きたか (0 と 1. 効果は確率の差)',
+  binary: '起きたか (0 と 1。効果は確率の差)',
   amount: '量 (効果は値の差)',
 }
 

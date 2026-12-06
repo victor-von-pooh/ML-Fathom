@@ -412,7 +412,7 @@ test('「効果を見積もる」のデータセットは, 分割ごとの処置
   expect(card.getByText(/効果を見積もる/)).toBeInTheDocument()
   expect(card.getByText(/1 \(処置したときの予測と, しないときの予測で/)).toBeInTheDocument()
   const table = card.getByRole('table', {
-    name: '分割ごとの処置群と対照群の行の数, 処置群と対照群それぞれの結果の平均と差',
+    name: '分割ごとの処置群と対照群の行の数、処置群と対照群それぞれの結果の平均と差',
   })
   expect(table.textContent).toContain('0.17')
   expect(card.getByText(/処置の列:/).textContent).toContain('coupon')
@@ -467,7 +467,7 @@ test('価格の最適化のデータセットは, 分割ごとの値段の範囲
   expect(card.getByText(/価格の最適化/)).toBeInTheDocument()
   expect(card.getByText(/1 \(販売数の予測/)).toBeInTheDocument()
   const table = card.getByRole('table', {
-    name: '分割ごとの行と商品の数, 元の値段の範囲と種類の数, 販売数と原価の平均',
+    name: '分割ごとの行と商品の数、元の値段の範囲と種類の数、販売数と原価の平均',
   })
   expect(table.textContent).toContain('324')
   expect(card.getByText(/値段の列:/).textContent).toContain('standardize')
@@ -526,7 +526,7 @@ test('需要の予測と発注のデータセットは, 分割ごとの発注を
   const card = within((await screen.findByText('daily')).closest('section')!)
   expect(card.getByText(/需要の予測と発注/)).toBeInTheDocument()
   expect(card.getByText(/1 \(予測期間の需要の/)).toBeInTheDocument()
-  const table = card.getByRole('table', { name: /分割ごとの行と商品の数, 発注を決める日/ })
+  const table = card.getByRole('table', { name: /分割ごとの行と商品の数、発注を決める日/ })
   expect(table.textContent).toContain('2025-02-17')
   expect(table.textContent).toContain('78.95')
   expect(card.getByText(/在庫の数の列:/).textContent).toMatch(/在庫の数の列: -\. 行の id の列/)

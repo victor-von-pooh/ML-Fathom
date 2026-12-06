@@ -369,7 +369,7 @@ test('問題から始め, 分からない列を使うと選んで反映する', 
   await page.getByRole('tab', { name: '前処理と書き出し' }).click()
   const card = page.getByText(/^問題: 総菜を作る量/)
   await expect(card).toBeVisible({ timeout: 20_000 })
-  await expect(page.getByText('問題との食い違いはありません.')).toBeVisible()
+  await expect(page.getByText('問題との食い違いはありません。')).toBeVisible()
 
   // 客数を落とす手順を消すと, どう扱うかを選ぶまで反映できない
   await page.getByRole('button', { name: '手順 1 を消す' }).click()
@@ -1039,7 +1039,7 @@ test('作るものが表の問題から始め, 反映して学習のプロジェ
   await page.getByRole('tab', { name: '前処理と書き出し' }).click()
   const notes = page.getByRole('region', { name: '始めたときのお知らせ' })
   await expect(notes.getByText(/drop_columns で削除/)).toBeVisible({ timeout: 20_000 })
-  await expect(page.getByText('問題との食い違いはありません.')).toBeVisible()
+  await expect(page.getByText('問題との食い違いはありません。')).toBeVisible()
 
   // 反映してから, 骨組みの読む場所 (outputs/dataset) へ書き出す
   await page.getByRole('button', { name: '問題の設定に反映する' }).click()
@@ -1265,7 +1265,7 @@ test('値段を変えた売れ行きの記録で値段と原価と商品を選�
 
   // 学習用のデータに分割ごとの値段の範囲が出て, 書き出すと一覧に並ぶ
   const splits = page.getByRole('table', {
-    name: '分割ごとの行と商品の数, 元の値段の範囲と種類の数, 販売数と原価の平均',
+    name: '分割ごとの行と商品の数、元の値段の範囲と種類の数、販売数と原価の平均',
   })
   await expect(splits).toContainText('valid', { timeout: 20_000 })
   await page.getByLabel('データセットの名前').fill('sales_price')
@@ -1319,7 +1319,7 @@ test('日ごとの販売数の記録で商品と日付と在庫の数を選び, 
   await page.getByRole('button', { name: '足す', exact: true }).click()
 
   // 学習用のデータに分割ごとの発注を決める日の範囲が出て, 書き出すと一覧に並ぶ
-  const splits = page.getByRole('table', { name: /分割ごとの行と商品の数, 発注を決める日/ })
+  const splits = page.getByRole('table', { name: /分割ごとの行と商品の数、発注を決める日/ })
   await expect(splits).toContainText('valid', { timeout: 20_000 })
   await page.getByLabel('データセットの名前').fill('daily_demand')
   await page.getByRole('button', { name: '学習用に書き出す' }).click()
@@ -1350,17 +1350,17 @@ test('需要の予測と発注の問題から始め, 反映して学習のプロ
   await expect(page.getByLabel('日付の列')).toHaveValue('date')
   await expect(page.getByLabel('在庫の数の列')).toHaveValue('stock')
   await expect(page.getByLabel('分割', { exact: true })).toHaveValue('time')
-  await expect(page.getByText('問題との食い違いはありません.')).toBeVisible()
+  await expect(page.getByText('問題との食い違いはありません。')).toBeVisible()
 
   // 種類の列を数にする手順を足し, 反映してから骨組みの読む場所 (outputs/dataset) へ書き出す
   await page.getByLabel('足す手順').selectOption('one_hot')
   await page.getByRole('button', { name: '足す', exact: true }).click()
   await page.getByRole('checkbox', { name: 'auto (型から選ぶ)' }).last().uncheck()
   await page.locator('#step-3-columns').selectOption('category')
-  await expect(page.getByText('問題との食い違いはありません.')).toBeVisible()
+  await expect(page.getByText('問題との食い違いはありません。')).toBeVisible()
   await page.getByRole('button', { name: '問題の設定に反映する' }).click()
   await expect(page.getByText(/反映しました/)).toBeVisible()
-  const splits = page.getByRole('table', { name: /分割ごとの行と商品の数, 発注を決める日/ })
+  const splits = page.getByRole('table', { name: /分割ごとの行と商品の数、発注を決める日/ })
   await expect(splits).toContainText('valid', { timeout: 20_000 })
   await expect(page.getByText(/demand_project\/outputs\/dataset$/)).toBeVisible()
   await page.getByRole('button', { name: '学習のプロジェクトへ書き出す' }).click()

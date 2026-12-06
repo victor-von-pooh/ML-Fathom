@@ -14,7 +14,7 @@ export function Findings({
   if (findings.length === 0) {
     return (
       <p className="text-sm text-good-text">
-        学習の前に確認した方がよいことは見つかりませんでした.
+        学習の前に確認した方がよいことは見つかりませんでした。
       </p>
     )
   }

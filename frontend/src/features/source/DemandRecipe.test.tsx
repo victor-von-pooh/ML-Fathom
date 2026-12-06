@@ -276,7 +276,7 @@ test('需要の記録の要約に, 商品ごとの記録の日数と欠損日, �
 
 test('学習用のデータに, 分割ごとの発注を決める日の範囲と期間の合計を出す', async () => {
   renderTab()
-  const table = await screen.findByRole('table', { name: /分割ごとの行と商品の数, 発注を決める日/ })
+  const table = await screen.findByRole('table', { name: /分割ごとの行と商品の数、発注を決める日/ })
   expect(table.textContent).toContain('2025-02-24')
   expect(table.textContent).toContain('79.25')
   expect(screen.getByText(/直前の期間が揃わない 8 行/)).toBeTruthy()

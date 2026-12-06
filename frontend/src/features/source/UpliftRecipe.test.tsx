@@ -186,7 +186,7 @@ test('介入の記録の要約に処置群と対照群の数と結果の差と�
 test('学習用のデータに, 分割ごとの処置群と対照群の数と結果の差を出す', async () => {
   renderTab()
   const table = await screen.findByRole('table', {
-    name: '分割ごとの処置群と対照群の行の数, 処置群と対照群それぞれの結果の平均と差',
+    name: '分割ごとの処置群と対照群の行の数、処置群と対照群それぞれの結果の平均と差',
   })
   expect(table.textContent).toContain('valid')
   expect(table.textContent).toContain('0.17')

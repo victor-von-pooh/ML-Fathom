@@ -48,10 +48,10 @@ function renderCard(notes?: string[]) {
 
 test('始めたときの知らせを並べ, 食い違いが無ければ反映できる', async () => {
   const call = vi.spyOn(api, 'checkProblem').mockResolvedValue(CHECKED)
-  renderCard(['書き出した列を全て作ります. ID のような列は drop_columns で削除してください'])
+  renderCard(['書き出した列を全て作ります。ID のような列は drop_columns で削除してください'])
   const notes = screen.getByRole('region', { name: '始めたときのお知らせ' })
   expect(within(notes).getByText(/ID のような列は drop_columns/)).toBeTruthy()
-  expect(await screen.findByText('問題との食い違いはありません.')).toBeTruthy()
+  expect(await screen.findByText('問題との食い違いはありません。')).toBeTruthy()
   expect(call).toHaveBeenCalledWith('s1', RECIPE)
   const button = screen.getByRole('button', { name: '問題の設定に反映する' })
   expect((button as HTMLButtonElement).disabled).toBe(false)
@@ -60,7 +60,7 @@ test('始めたときの知らせを並べ, 食い違いが無ければ反映で
 test('知らせが無ければ知らせの欄を出さない', async () => {
   vi.spyOn(api, 'checkProblem').mockResolvedValue(CHECKED)
   renderCard()
-  expect(await screen.findByText('問題との食い違いはありません.')).toBeTruthy()
+  expect(await screen.findByText('問題との食い違いはありません。')).toBeTruthy()
   expect(screen.queryByRole('region', { name: '始めたときのお知らせ' })).toBeNull()
 })
 
@@ -118,7 +118,7 @@ test('反映できたら onProgressChange を呼び, 失敗したら呼ばない
       </Shell>
     </QueryClientProvider>,
   )
-  await screen.findByText('問題との食い違いはありません.')
+  await screen.findByText('問題との食い違いはありません。')
   const button = screen.getByRole('button', { name: '問題の設定に反映する' })
   fireEvent.click(button)
   await waitFor(() => expect(write).toHaveBeenCalledTimes(1))

@@ -288,7 +288,7 @@ export function AddSourceDialog({
               >
                 {candidates.data!.map((item) => (
                   <option key={item.loader} value={item.loader}>
-                    {item.loader} ({KIND_LABELS[item.kind] ?? item.kind}, 確率{' '}
+                    {item.loader} ({KIND_LABELS[item.kind] ?? item.kind}、確率{' '}
                     {Math.round(item.score * 100)}%)
                   </option>
                 ))}

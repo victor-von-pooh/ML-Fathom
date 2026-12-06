@@ -60,24 +60,24 @@ function OverviewPanel({ result }: { result: ReactionsResult }) {
           {columns.shown && <Stat label="提示" value={columns.presentation ?? '-'} />}
           <p className="mt-2 text-xs text-ink-3">
             {columns.reaction
-              ? '反応の強さが 0 より大きい行だけを反応とみなします.'
-              : '反応の強さの列が無いので, 全ての行を反応とみなします.'}{' '}
+              ? '反応の強さが 0 より大きい行だけを反応とみなします。'
+              : '反応の強さの列が無いので、全ての行を反応とみなします。'}{' '}
             {columns.shown &&
-              '表示だけのフラグが真の行は表示だけの記録 (学習の負例) にし, 反応には数えません. '}
-            他の列は読みません. 列は問題の設定の段階で答え直せます.
+              '表示だけのフラグが真の行は表示だけの記録 (学習の負例) にし、反応には数えません。'}
+            他の列は読みません。列は問題の設定の段階で答え直せます。
           </p>
         </Card>
         <Card title="除いた行">
           <Stat
             label={
               columns.presentation
-                ? '利用者, アイテム, 時刻, 提示のどれかの欠損'
-                : '利用者, アイテム, 時刻のどれかの欠損'
+                ? '利用者、アイテム、時刻、提示のどれかの欠損'
+                : '利用者、アイテム、時刻のどれかの欠損'
             }
             value={formatNumber(dropped.missing)}
           />
           <Stat
-            label="うち, 日時として読めない時刻"
+            label="うち、日時として読めない時刻"
             value={formatNumber(dropped.unreadable_time)}
           />
           <Stat label="反応の強さが 0 以下か数でない" value={formatNumber(dropped.not_positive)} />
@@ -99,7 +99,7 @@ function OverviewPanel({ result }: { result: ReactionsResult }) {
           )}
           <Stat label="合計" value={formatNumber(dropped.total)} />
           <p className="mt-2 text-xs text-ink-3">
-            雛形の学習のスクリプトも同じ決まりで除き, 除いた数を train.log に書きます.
+            雛形の学習のスクリプトも同じ決まりで除き、除いた数を train.log に書きます。
           </p>
         </Card>
         <Card title="時刻の範囲">
@@ -108,7 +108,7 @@ function OverviewPanel({ result }: { result: ReactionsResult }) {
           <Stat label="最も新しい" value={timeText(time.max)} />
           <Stat label="異なる時刻" value={formatNumber(time.distinct)} />
           <p className="mt-2 text-xs text-ink-3">
-            雛形は反応を時刻の順に並べ, 古い反応を学習用, 新しい反応を検証用とテスト用にします.
+            雛形は反応を時刻の順に並べ、古い反応を学習用、新しい反応を検証用とテスト用にします。
           </p>
         </Card>
         {shown && (
@@ -121,10 +121,10 @@ function OverviewPanel({ result }: { result: ReactionsResult }) {
             <Stat label="反応の表に無いアイテムの行" value={formatNumber(shown.unseen_items)} />
             <p className="mt-2 text-xs text-ink-3">
               {shown.by === 'presentation'
-                ? '同じ利用者と提示の行を 1 回の提示とみなします.'
-                : '提示の列が無いので, 同じ利用者と時刻の行を 1 回の提示とみなします.'}{' '}
-              雛形は表示だけのアイテムを学習の負例にし, 1
-              回の提示の中で選んだアイテムを上に並べられたかも確認します.
+                ? '同じ利用者と提示の行を 1 回の提示とみなします。'
+                : '提示の列が無いので、同じ利用者と時刻の行を 1 回の提示とみなします。'}{' '}
+              雛形は表示だけのアイテムを学習の負例にし、1
+              回の提示の中で選んだアイテムを上に並べられたかも確認します。
             </p>
           </Card>
         )}
@@ -176,8 +176,8 @@ function BiasPanel({ summary }: { summary: ReactionsSummary }) {
           <Stat label="同じ組の 2 行目から" value={formatNumber(summary.repeated)} />
         </div>
         <p className="mt-2 text-xs text-ink-3">
-          ジニ係数は 0 でどのアイテムも同じ数, 1 に近いほど少ないアイテムに反応が集まります.
-          雛形は人気順 (学習用の反応の多い順) と比べるので, 偏りが大きいほど人気順は強い相手です.
+          ジニ係数は 0 でどのアイテムも同じ数、1 に近いほど少ないアイテムに反応が集まります。
+          雛形は人気順 (学習用の反応の多い順) と比べるので、偏りが大きいほど人気順は強い相手です。
         </p>
         {popularity.popular.length > 0 && (
           <table className="mt-3 w-full text-sm">
@@ -248,7 +248,7 @@ function ExportPanel({ sourceId }: { sourceId: string }) {
     const replace = data.state === 'file'
     if (
       replace &&
-      !window.confirm(`${data.dataset} には前に置いた反応の表があります. 上書きしますか`)
+      !window.confirm(`${data.dataset} には前に置いた反応の表があります。上書きしますか。`)
     ) {
       return
     }
@@ -261,9 +261,9 @@ function ExportPanel({ sourceId }: { sourceId: string }) {
   return (
     <Card title="学習のプロジェクトへ書き出す">
       <p className="text-sm text-ink-2">
-        反応の表を前処理せず, ファイル 1 つのまま, 問題に記録した学習のプロジェクトの雛形が読む場所
-        (config の data.dataset) にコピーします. ランキングの問題はレシピが無く,
-        分割は雛形が時刻で行います.
+        反応の表を前処理せず、ファイル 1 つのまま、問題に記録した学習のプロジェクトの雛形が読む場所
+        (config の data.dataset) にコピーします。ランキングの問題はレシピが無く、
+        分割は雛形が時刻で行います。
       </p>
       {data.dataset && (
         <p className="mt-2 truncate font-mono text-xs" title={data.dataset}>
@@ -272,7 +272,7 @@ function ExportPanel({ sourceId }: { sourceId: string }) {
       )}
       {data.state === 'file' && (
         <p className="text-xs text-ink-3">
-          前に置いたファイルがあります (書き出すと, 確認してから上書きします)
+          前に置いたファイルがあります (書き出すと、確認してから上書きします)
         </p>
       )}
       {data.reason && <p className="mt-1 text-xs text-warning-text">{data.reason}</p>}
@@ -299,9 +299,9 @@ function ExportPanel({ sourceId }: { sourceId: string }) {
         <p role="status" className="mt-3 text-sm text-good-text">
           {done.copied
             ? '学習のプロジェクトへ書き出しました: '
-            : '書き出し先は登録した反応の表そのものなので, コピーせずにそのまま使います: '}
+            : '書き出し先は登録した反応の表そのものなので、コピーせずにそのまま使います: '}
           <span title={done.path}>{short(done.path)}</span> (雛形が反応とみなす行{' '}
-          {formatNumber(done.reactions)}, 除く行 {formatNumber(done.dropped)})
+          {formatNumber(done.reactions)}、除く行 {formatNumber(done.dropped)})
         </p>
       )}
       {done && (

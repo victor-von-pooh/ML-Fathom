@@ -246,7 +246,7 @@ test('値段を変えた記録の要約に値段の幅, 弾力性, 商品ごと�
 test('学習用のデータに, 分割ごとの値段の範囲と販売数を出す', async () => {
   renderTab()
   const table = await screen.findByRole('table', {
-    name: '分割ごとの行と商品の数, 元の値段の範囲と種類の数, 販売数と原価の平均',
+    name: '分割ごとの行と商品の数、元の値段の範囲と種類の数、販売数と原価の平均',
   })
   expect(table.textContent).toContain('valid')
   expect(table.textContent).toContain('20.25')

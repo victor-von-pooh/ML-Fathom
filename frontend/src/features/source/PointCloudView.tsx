@@ -166,8 +166,8 @@ export function PointCloudView({ item, label }: { item: PointsItem; label: strin
         }}
       />
       <p id={helpId} className="mt-1 text-xs text-ink-3">
-        ドラッグか矢印キーで回し, ホイールか + と - で拡大, 0 で元に戻す.
-        色が無い点群は高さで色付け.
+        ドラッグか矢印キーで回し、ホイールか + と - で拡大、0 で元に戻す。
+        色が無い点群は高さで色付け。
       </p>
     </div>
   )
