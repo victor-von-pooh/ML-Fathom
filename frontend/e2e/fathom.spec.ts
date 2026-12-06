@@ -7,6 +7,13 @@ const TABLE = path.resolve(import.meta.dirname, '.work', 'people.csv')
 
 test.describe.configure({ mode: 'serial' })
 
+/** データの画面の補足の欄に, 種類と読み込みが出る (データの画面を開いた目印) */
+async function expectKind(page: Page, kind: string, loader: string) {
+  const aside = page.getByRole('complementary', { name: 'このデータの要点' })
+  await expect(aside.getByText(kind, { exact: true })).toBeVisible({ timeout: 20_000 })
+  await expect(aside.getByText(loader, { exact: true })).toBeVisible()
+}
+
 /** 一覧の閉じた「ほかの始め方」を開いて「問題から始める」を押す */
 async function openProblemDialog(page: Page) {
   const others = page.locator('details', { hasText: 'ほかの始め方' })
@@ -453,7 +460,7 @@ test('多視点の撮影を登録し, カメラの配置と各枚の深度を見
   await page.getByRole('button', { name: 'このフォルダを選ぶ' }).click()
   await expect(page.getByLabel('読み込み', { exact: true })).toHaveValue('capture')
   await page.getByRole('button', { name: '登録', exact: true }).click()
-  await expect(page.getByText('多視点の撮影 · capture')).toBeVisible({ timeout: 20_000 })
+  await expectKind(page, '多視点の撮影', 'capture')
 
   // 中身を見る: 一周 6 枚なので隙間は 60 度
   await page.getByRole('tab', { name: '中身を見る' }).click()
@@ -480,7 +487,7 @@ test('音声を登録し, 種類の名前と, 1 件ずつの再生と波形を�
   await page.getByRole('button', { name: 'このフォルダを選ぶ' }).click()
   await expect(page.getByLabel('読み込み', { exact: true })).toHaveValue('audio_folder')
   await page.getByRole('button', { name: '登録', exact: true }).click()
-  await expect(page.getByText('音声 · audio_folder')).toBeVisible({ timeout: 20_000 })
+  await expectKind(page, '音声', 'audio_folder')
 
   // 中身を見る: 長い録音は先頭の 30 秒だけを再生と波形にする
   await page.getByRole('tab', { name: '中身を見る' }).click()
@@ -505,7 +512,7 @@ test('音声で 1 件ごとの前処理を分析から作り, 数件で試して
   await page.getByRole('button', { name: '移動' }).click()
   await page.getByRole('button', { name: 'このフォルダを選ぶ' }).click()
   await page.getByRole('button', { name: '登録', exact: true }).click()
-  await expect(page.getByText('音声 · audio_folder')).toBeVisible({ timeout: 20_000 })
+  await expectKind(page, '音声', 'audio_folder')
 
   // 分析 (8000 Hz, 1 チャンネル, 長さの中央値 18 秒) から, 周波数, チャンネル, 長さの順の手順を作る
   await page.getByRole('tab', { name: '前処理と書き出し' }).click()
@@ -550,7 +557,7 @@ test('外を指すリンクの件は理由を出して読まず, 読み込みの
   await page.getByRole('button', { name: '移動' }).click()
   await page.getByRole('button', { name: 'このフォルダを選ぶ' }).click()
   await page.getByRole('button', { name: '登録', exact: true }).click()
-  await expect(page.getByText('音声 · audio_folder')).toBeVisible({ timeout: 20_000 })
+  await expectKind(page, '音声', 'audio_folder')
 
   // 既定では一覧に理由が出て, 1 件の中身も理由付きで読まない
   await page.getByRole('tab', { name: '中身を見る' }).click()
@@ -579,7 +586,7 @@ test('1 件ごとの前処理の引数が上限を超えると, 理由を出し�
   await page.getByRole('button', { name: '移動' }).click()
   await page.getByRole('button', { name: 'このフォルダを選ぶ' }).click()
   await page.getByRole('button', { name: '登録', exact: true }).click()
-  await expect(page.getByText('音声 · audio_folder')).toBeVisible({ timeout: 20_000 })
+  await expectKind(page, '音声', 'audio_folder')
 
   // 周波数を上限 (192000 Hz) より大きくすると, 理由が出て試すと書き出すを押せない
   await page.getByRole('tab', { name: '前処理と書き出し' }).click()

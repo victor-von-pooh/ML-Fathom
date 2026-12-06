@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { CircleHelp } from 'lucide-react'
+import { CircleHelp, ThumbsUp } from 'lucide-react'
 
 import { useApi } from '../../api/client'
 import type { Recipe } from '../../api/types'
@@ -73,7 +73,8 @@ export function DecisionsCard({
               {decision.choices.map((choice) => (
                 <Button
                   key={choice.label}
-                  variant={choice.primary ? 'primary' : 'secondary'}
+                  // 勧める選択肢は色でなく目印 (緑のボタンは 1 画面に 1 つ)
+                  icon={choice.primary ? ThumbsUp : undefined}
                   disabled={source.isPending}
                   onClick={() => choose(decision, choice)}
                 >

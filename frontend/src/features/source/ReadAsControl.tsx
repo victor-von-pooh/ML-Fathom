@@ -74,8 +74,8 @@ export function ReadAsControl({ source, profile }: { source: Source; profile: Pr
     ...strings.map((n) => `text:${n}`),
   ]
   return (
-    <div>
-      <label className="flex items-center gap-2 text-sm">
+    <div className="min-w-0 max-w-full">
+      <label className="flex min-w-0 max-w-full items-center gap-2 text-sm whitespace-nowrap">
         読み方
         <select
           value={value}
@@ -83,7 +83,7 @@ export function ReadAsControl({ source, profile }: { source: Source; profile: Pr
           aria-busy={change.isPending || fetching}
           aria-describedby={helpId}
           onChange={(event) => change.mutate(event.target.value)}
-          className="h-8 rounded-lg border border-line bg-surface px-2"
+          className="h-8 min-w-0 max-w-full rounded-lg border border-line bg-surface px-2"
         >
           <option value="auto">自動</option>
           <option value="table">表 (時系列にしない)</option>

@@ -62,7 +62,7 @@ import {
   suggestSteps,
   type AfterSteps,
 } from '../../lib/suggest'
-import { useStage } from '../../lib/stage'
+import { useMainVariant, useStage } from '../../lib/stage'
 import { stepName, stepSummary } from '../../lib/stepNames'
 import { useDecided } from '../../lib/useDecided'
 import { DecisionsCard } from './DecisionsCard'
@@ -483,6 +483,7 @@ export function RecipeTab({
   const queryClient = useQueryClient()
   // 保存したレシピは段階の次にすること (数値でない列の案内) を決めるので, ML-Studio に進みを読み直してもらう
   const { onProgressChange, project } = useStage()
+  const mainVariant = useMainVariant()
   // ML-Studio で選んだ問題の進捗 (次にすることが学習できる形にする手順なら, 開いたときに作る)
   const progress = useQuery({
     queryKey: ['progress', project],
@@ -1773,7 +1774,8 @@ export function RecipeTab({
               </p>
             )}
             <Button
-              variant="primary"
+              // 学習のプロジェクトの記録があれば, 主の書き出しは学習のプロジェクトへ
+              variant={recorded ? 'secondary' : mainVariant}
               icon={Upload}
               className="mt-3"
               disabled={

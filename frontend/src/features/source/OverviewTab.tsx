@@ -1,13 +1,6 @@
 import type { AnomalyProfile, Profile, TargetInfo } from '../../api/types'
 import { Card, StatTile } from '../../components/common'
-import {
-  formatBytes,
-  formatCount,
-  formatNumber,
-  formatPercent,
-  KIND_LABELS,
-  TYPE_LABELS,
-} from '../../lib/format'
+import { formatCount, formatNumber, formatPercent, TYPE_LABELS } from '../../lib/format'
 import { Findings } from './Findings'
 
 /** 異常の検知の正解の付いた行, 異常の行の数と割合 (全ての行で数えたもの) */
@@ -125,14 +118,6 @@ export function OverviewTab({
   const warnings = profile.findings.filter((item) => item.severity === 'warning').length
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-        <StatTile label="種類" value={KIND_LABELS[overview.kind] ?? overview.kind} />
-        <StatTile label="行" value={formatCount(overview.rows)} />
-        <StatTile label="列" value={formatCount(overview.columns)} />
-        <StatTile label="欠損したセル" value={formatCount(overview.missing_cells)} />
-        <StatTile label="重複した行" value={formatCount(overview.duplicate_rows)} />
-        <StatTile label="メモリ" value={formatBytes(overview.memory_bytes)} />
-      </div>
       {overview.sampled && (
         <p className="text-xs text-ink-3">
           行が多いので, 無作為に選んだ {formatCount(overview.sample_rows)} 行で分析しています.

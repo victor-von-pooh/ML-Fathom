@@ -1,6 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import clsx from 'clsx'
-import { ClipboardList } from 'lucide-react'
+import { Check, ClipboardList } from 'lucide-react'
 import { useId, useState } from 'react'
 import { Link } from 'react-router'
 
@@ -170,7 +170,8 @@ export function ProblemCard({
                 {choice.options.map((option) => (
                   <Button
                     key={option}
-                    variant={picked[choice.column] === option ? 'primary' : 'secondary'}
+                    // 選んだ答えは色でなく目印 (緑のボタンは 1 画面に 1 つ)
+                    icon={picked[choice.column] === option ? Check : undefined}
                     aria-pressed={picked[choice.column] === option}
                     onClick={() => setPicked({ ...picked, [choice.column]: option })}
                   >
@@ -184,7 +185,7 @@ export function ProblemCard({
             <p className="text-xs text-good-text">問題との食い違いはありません.</p>
           )}
           <div className="flex flex-wrap items-center gap-2">
-            <Button variant="primary" disabled={blocked} onClick={() => write.mutate()}>
+            <Button disabled={blocked} onClick={() => write.mutate()}>
               {write.isPending ? '反映しています…' : '問題の設定に反映する'}
             </Button>
             <span role="status" className="text-xs text-ink-3">

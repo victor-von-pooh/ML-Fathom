@@ -13,7 +13,7 @@ import type {
   Source,
 } from '../../api/types'
 import { Button, Card, ErrorBox, Spinner, StatTile } from '../../components/common'
-import { nextStepText, STAGE_NAMES, useStage } from '../../lib/stage'
+import { nextStepText, STAGE_NAMES, useMainVariant, useStage } from '../../lib/stage'
 import { defaultDatasetName, formatNumber, formatPercent, TYPE_LABELS } from '../../lib/format'
 import {
   answerColumns,
@@ -287,7 +287,6 @@ function GroupWriteBack({
             </section>
           )}
           <Button
-            variant="primary"
             icon={ClipboardCheck}
             disabled={blocked}
             onClick={() => {
@@ -386,7 +385,6 @@ function ProjectExportCard({
       )}
       {place.ready && (
         <Button
-          variant="primary"
           icon={FolderOutput}
           className="mt-3"
           // 書き出し先の様子を読み直す間は押せない (古い様子で置き換えを決めないように)
@@ -417,7 +415,7 @@ function ProjectExportCard({
           <p className="mt-2 text-xs text-ink-3">{nextStepText(stage)}</p>
           {onStageChange && nextStage && (
             <div className="mt-2">
-              <Button variant="primary" onClick={() => onStageChange(nextStage)}>
+              <Button onClick={() => onStageChange(nextStage)}>
                 {STAGE_NAMES[nextStage]}の段階へ
               </Button>
             </div>
@@ -574,7 +572,6 @@ function ExportCard({
         </p>
       )}
       <Button
-        variant="primary"
         icon={Upload}
         className="mt-3"
         disabled={exporter.isPending || !name || reason !== null}
@@ -678,6 +675,8 @@ function GroupsBody({
   onWritten: (result: GroupWritten) => void
 }) {
   const api = useApi()
+  // 緑のボタンは「グループを作る」だけ (反映と書き出しはほかの操作)
+  const mainVariant = useMainVariant()
   const all = Object.keys(profile.columns)
   const answers: GroupAnswers | null = problem?.group ?? null
   const [columns, setColumns] = useState(() =>
@@ -786,7 +785,7 @@ function GroupsBody({
             />
           </label>
           <Button
-            variant="primary"
+            variant={mainVariant}
             icon={Shapes}
             disabled={grouping.isPending || reason !== null || waiting !== null}
             aria-describedby={reason || waiting ? reasonId : undefined}

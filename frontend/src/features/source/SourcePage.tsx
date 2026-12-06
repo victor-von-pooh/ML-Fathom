@@ -3,9 +3,18 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 
 import { useApi } from '../../api/client'
 import { tabPanelProps } from '../../components/common-utils'
-import { Button, ErrorBox, PageHeader, Spinner, Tabs, type TabItem } from '../../components/common'
+import {
+  Badge,
+  Button,
+  Card,
+  ErrorBox,
+  PageHeader,
+  Spinner,
+  Tabs,
+  type TabItem,
+} from '../../components/common'
 import { readDraft, useRecipeDraft, writeDraft } from '../../lib/drafts'
-import { KIND_LABELS } from '../../lib/format'
+import { formatBytes, formatCount, KIND_LABELS } from '../../lib/format'
 import { ANOMALY_KINDS, untargetedDraft } from '../../lib/recipe'
 import { belongsToProject, hasUnknownPart, useStage } from '../../lib/stage'
 import { UnknownPartBanner } from '../sources/UnknownPart'
@@ -165,50 +174,117 @@ export function SourcePage() {
   ]
   // 読み方を変えて無くなったタブは概要に戻す
   const tab = data && !items.some((item) => item.id === requested) ? 'overview' : requested
+  const warnings = data?.findings.filter((item) => item.severity === 'warning').length ?? 0
   return (
     <>
       {banner}
       <PageHeader
         breadcrumb={<Link to="/">データの分析</Link>}
         title={source.name}
-        subtitle={
-          <span className="font-mono" title={source.path}>
-            {KIND_LABELS[source.kind] ?? source.kind} · {source.loader} · {short(source.path)}
-          </span>
-        }
-        actions={
-          // 読み込みの設定は, 分析に失敗した (設定が合わない) ときも直せるように出す
-          <div className="flex flex-wrap items-start gap-3">
+        subtitle="分析の結果を見て、学習の前に直す点を前処理で決める。"
+      />
+      <div className="mb-6 flex flex-wrap items-start gap-6">
+        <div className="flex min-w-0 flex-[999_1_560px] flex-col gap-4">
+          <Card title="要点">
+            <div className="flex flex-wrap items-start gap-x-6 gap-y-3">
+              {data && (
+                <>
+                  {/* 多視点の撮影は前処理と書き出しを扱わないので, 目的の列の選択は無し */}
+                  {source.kind !== 'capture' && (
+                    <label className="flex min-w-0 max-w-full items-center gap-2 text-sm whitespace-nowrap">
+                      目的変数
+                      <select
+                        value={source.target ?? ''}
+                        onChange={(event) => setTarget.mutate(event.target.value || null)}
+                        className="h-8 min-w-0 max-w-full rounded-lg border border-line bg-surface px-2 font-mono"
+                      >
+                        <option value="">-</option>
+                        {Object.keys(data.columns).map((name) => (
+                          <option key={name}>{name}</option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
+                  <ReadAsControl source={source} profile={data} />
+                </>
+              )}
+            </div>
+            {profile.isPending && !data && <p className="text-sm text-ink-3">分析しています。</p>}
+            {data && (
+              <dl className="mt-4 grid grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-x-6 gap-y-3">
+                <div>
+                  <dt className="text-[13px] text-ink-2">行</dt>
+                  <dd className="text-xl font-semibold tabular-nums">
+                    {formatCount(data.overview.rows)}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-[13px] text-ink-2">列</dt>
+                  <dd className="text-xl font-semibold tabular-nums">
+                    {formatCount(data.overview.columns)}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-[13px] text-ink-2">欠損したセル</dt>
+                  <dd className="text-xl font-semibold tabular-nums">
+                    {formatCount(data.overview.missing_cells)}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-[13px] text-ink-2">重複した行</dt>
+                  <dd className="text-xl font-semibold tabular-nums">
+                    {formatCount(data.overview.duplicate_rows)}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-[13px] text-ink-2">気付き</dt>
+                  <dd className="pt-1">
+                    {warnings > 0 ? (
+                      <Badge tone="warn">注意 {warnings} 件</Badge>
+                    ) : (
+                      <Badge tone="done">注意なし</Badge>
+                    )}
+                  </dd>
+                </div>
+              </dl>
+            )}
+          </Card>
+        </div>
+        <aside
+          aria-label="このデータの要点"
+          className="flex min-w-0 flex-[1_1_260px] flex-col gap-5 text-[15px]"
+        >
+          <div className="flex flex-col gap-1.5 border-b border-line pb-5">
+            <h2 className="text-[15px] font-bold">このデータ</h2>
+            <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 [&>dt]:whitespace-nowrap">
+              <dt className="text-ink-2">種類</dt>
+              <dd>{KIND_LABELS[source.kind] ?? source.kind}</dd>
+              <dt className="text-ink-2">読み込み</dt>
+              <dd className="font-mono">{source.loader}</dd>
+              {data && (
+                <>
+                  <dt className="text-ink-2">メモリ</dt>
+                  <dd className="tabular-nums">{formatBytes(data.overview.memory_bytes)}</dd>
+                </>
+              )}
+            </dl>
+            <p className="font-mono text-[13px] break-all text-ink-3" title={source.path}>
+              {short(source.path)}
+            </p>
+          </div>
+          <div className="flex flex-col items-start gap-1.5">
+            <h2 className="text-[15px] font-bold">読み込み</h2>
+            <p className="text-ink-2">分析が合わないときは、読み込みの設定を変えます。</p>
+            {/* 読み込みの設定は, 分析に失敗した (設定が合わない) ときも直せるように常に表示 */}
             <LoaderOptions
               key={`${source.id}:${JSON.stringify(source.options)}`}
               source={source}
               loader={info.data?.loaders.find((item) => item.name === source.loader)}
               sheets={profile.data?.overview.sheets}
             />
-            {data && (
-              <>
-                <ReadAsControl source={source} profile={data} />
-                {/* 多視点の撮影は前処理と書き出しを扱わないので, 目的の列は選ばない */}
-                {source.kind !== 'capture' && (
-                  <label className="flex items-center gap-2 text-sm">
-                    目的変数
-                    <select
-                      value={source.target ?? ''}
-                      onChange={(event) => setTarget.mutate(event.target.value || null)}
-                      className="h-8 rounded-lg border border-line bg-surface px-2 font-mono"
-                    >
-                      <option value="">-</option>
-                      {Object.keys(data.columns).map((name) => (
-                        <option key={name}>{name}</option>
-                      ))}
-                    </select>
-                  </label>
-                )}
-              </>
-            )}
           </div>
-        }
-      />
+        </aside>
+      </div>
       {setTarget.error && <ErrorBox error={setTarget.error} />}
       <Tabs items={items} value={tab} onChange={(next) => go(next)} idBase="source" label="分析" />
       <div {...tabPanelProps('source', tab)} tabIndex={0} className="pt-4">

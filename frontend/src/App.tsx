@@ -51,7 +51,7 @@ export function App() {
   const { embedded } = useStage()
   return (
     // キーの操作と portal の出し先を, この範囲の中に限る (ML-Studio の R9)
-    <div data-stage-root className="flex h-full">
+    <div data-stage-root className="flex h-full flex-col md:flex-row">
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded focus:bg-surface focus:px-3 focus:py-2"
@@ -60,11 +60,12 @@ export function App() {
       </a>
       <nav
         aria-label="移動"
-        className="flex w-56 shrink-0 flex-col gap-1 border-r border-line bg-surface p-3"
+        // 狭い画面では本文の幅を空けるため上に横並び
+        className="flex shrink-0 flex-row flex-wrap items-center gap-1 border-b border-line bg-surface p-2 md:w-56 md:flex-col md:flex-nowrap md:items-stretch md:border-r md:border-b-0 md:p-3"
       >
         {/* ML-Studio に載せたときは名前とライトモードとダークモードの切り替えを ML-Studio の上部のバーが持つ */}
         {!embedded && (
-          <div className="mb-3 flex items-center justify-between px-2">
+          <div className="flex items-center justify-between gap-2 px-2 md:mb-3">
             <span className="flex items-center gap-2 text-base font-semibold">
               <Telescope size={20} className="text-accent" aria-hidden />
               ML-Fathom
@@ -83,7 +84,7 @@ export function App() {
         <NavItem to="/datasets" icon={Database} label="データセット" />
       </nav>
       {/* relative: 見えない欄の名前 (sr-only, absolute) を本文の中に置き, ページ全体を伸ばさない */}
-      <main id="main" className="relative min-w-0 flex-1 overflow-auto px-8 py-6">
+      <main id="main" className="relative min-w-0 flex-1 overflow-auto px-4 py-4 md:px-8 md:py-6">
         <Routes>
           <Route path="/" element={<SourcesPage />} />
           <Route path="/sources/:id" element={<SourcePage />} />
