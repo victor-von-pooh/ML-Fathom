@@ -60,8 +60,8 @@ export function App() {
       </a>
       <nav
         aria-label="移動"
-        // 狭い画面では上に横に並べ, 本文の幅を空ける
-        className="flex shrink-0 flex-row flex-wrap items-center gap-1 border-b border-line bg-surface p-2 md:w-56 md:flex-col md:items-stretch md:border-r md:border-b-0 md:p-3"
+        // 狭い画面では本文の幅を空けるため上に横並び
+        className="flex shrink-0 flex-row flex-wrap items-center gap-1 border-b border-line bg-surface p-2 md:w-56 md:flex-col md:flex-nowrap md:items-stretch md:border-r md:border-b-0 md:p-3"
       >
         {/* ML-Studio に載せたときは名前とライトモードとダークモードの切り替えを ML-Studio の上部のバーが持つ */}
         {!embedded && (

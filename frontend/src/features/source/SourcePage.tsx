@@ -189,7 +189,7 @@ export function SourcePage() {
             <div className="flex flex-wrap items-start gap-x-6 gap-y-3">
               {data && (
                 <>
-                  {/* 多視点の撮影は前処理と書き出しを扱わないので, 目的の列は選ばない */}
+                  {/* 多視点の撮影は前処理と書き出しを扱わないので, 目的の列の選択は無し */}
                   {source.kind !== 'capture' && (
                     <label className="flex min-w-0 max-w-full items-center gap-2 text-sm whitespace-nowrap">
                       目的変数
@@ -275,7 +275,7 @@ export function SourcePage() {
           <div className="flex flex-col items-start gap-1.5">
             <h2 className="text-[15px] font-bold">読み込み</h2>
             <p className="text-ink-2">分析が合わないときは、読み込みの設定を変えます。</p>
-            {/* 読み込みの設定は, 分析に失敗した (設定が合わない) ときも直せるように出す */}
+            {/* 読み込みの設定は, 分析に失敗した (設定が合わない) ときも直せるように常に表示 */}
             <LoaderOptions
               key={`${source.id}:${JSON.stringify(source.options)}`}
               source={source}

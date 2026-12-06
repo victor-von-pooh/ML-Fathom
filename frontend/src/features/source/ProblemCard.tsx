@@ -170,7 +170,7 @@ export function ProblemCard({
                 {choice.options.map((option) => (
                   <Button
                     key={option}
-                    // 選んだ答えは目印で見せる (緑のボタンは 1 画面に 1 つ)
+                    // 選んだ答えは色でなく目印 (緑のボタンは 1 画面に 1 つ)
                     icon={picked[choice.column] === option ? Check : undefined}
                     aria-pressed={picked[choice.column] === option}
                     onClick={() => setPicked({ ...picked, [choice.column]: option })}

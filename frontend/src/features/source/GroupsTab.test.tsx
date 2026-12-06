@@ -688,7 +688,7 @@ test('緑のボタンは「グループを作る」の 1 つで, ML-Studio で�
       .filter((button) => button.className.includes('bg-primary-bg'))
       .map((button) => button.textContent)
   const view = renderLinked({ onStageChange: vi.fn(), nextStage: 'model' })
-  // 要約, 書き出し, 次の段階へのボタンを全て出した形で数える
+  // 要約, 書き出し, 次の段階へのボタンを全て出した形での数
   fireEvent.click(await screen.findByRole('button', { name: 'グループを作る' }))
   fireEvent.click(await screen.findByRole('button', { name: '学習のプロジェクトへ書き出す' }))
   await screen.findByRole('button', { name: 'モデルの作成・選定の段階へ' })
