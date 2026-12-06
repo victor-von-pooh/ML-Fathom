@@ -451,7 +451,7 @@ describe('StageApp', () => {
     await waitFor(() => expect(window.location.pathname).toBe('/data/sources/new'))
   })
 
-  it('主なボタンは 1 つ (選んだ問題があれば欄のボタン, 単独では「データを登録」)', async () => {
+  it('主なボタンは 1 つ (選んだ問題があれば画面の中に無く, 単独では「データを登録」)', async () => {
     stubApi()
     renderStage({ project: 'cccccccccccc' })
     await screen.findByText('データが入っていません')
@@ -459,19 +459,15 @@ describe('StageApp', () => {
       /bg-primary-bg/,
     )
     cleanup()
-    // 始められてデータが無い問題 (自動では始めない done) では, 欄のボタンだけが主なボタン
+    // 始められてデータが無い問題 (自動では始めない done) でも, 次にすることのバーが緑のボタンを
+    // 持つので, 欄のボタンも主なボタンにしない
     stubApi(undefined, { state: 'done', summary: '', back: null, next: null })
     renderStage({ project: 'eeeeeeeeeeee' })
     const card = await screen.findByRole('region', { name: '選んだ問題' })
     await within(card).findByRole('button', { name: 'この問題から始める' })
-    await waitFor(() =>
-      expect(
-        screen
-          .getAllByRole('button')
-          .filter((button) => button.className.includes('bg-primary-bg'))
-          .map((button) => button.textContent),
-      ).toEqual(['この問題から始める']),
-    )
+    expect(
+      screen.getAllByRole('button').filter((button) => button.className.includes('bg-primary-bg')),
+    ).toEqual([])
     cleanup()
     stubApi()
     renderStage()
@@ -665,6 +661,25 @@ describe('StageApp', () => {
       'href',
       '/data',
     )
+  })
+
+  it('一覧は登録したデータのカードと要点の欄を持ち, 見本と問題から始めるは「ほかの始め方」に畳む', async () => {
+    stubApi()
+    renderStage()
+    const list = await screen.findByRole('region', { name: '登録したデータ' })
+    expect(await within(list).findByRole('link', { name: '総菜の売上' })).toBeVisible()
+    expect(within(list).getAllByText('問題から')).toHaveLength(2)
+    const aside = screen.getByRole('complementary', { name: '登録したデータの要点' })
+    // 全体と表の件数
+    expect(within(aside).getAllByText('3 件')).toHaveLength(2)
+    const others = screen.getByText('ほかの始め方（見本のデータ、保存した問題）').closest('details')
+    expect(others).not.toHaveAttribute('open')
+    expect(
+      within(others as HTMLElement).getByRole('button', { name: '見本のデータを入れる' }),
+    ).toBeInTheDocument()
+    expect(
+      within(others as HTMLElement).getByRole('button', { name: '問題から始める' }),
+    ).toBeInTheDocument()
   })
 
   it('単独では名前とライトモードとダークモードの切り替えを出し, 絞らない', async () => {

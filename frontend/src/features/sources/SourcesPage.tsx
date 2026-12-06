@@ -1,12 +1,20 @@
 import { type QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { AlertTriangle, ClipboardList, FolderSearch, Plus, Sparkles, Trash2 } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { ClipboardList, FolderSearch, Plus, Sparkles, Trash2 } from 'lucide-react'
+import { Fragment, useEffect, useState } from 'react'
 import { Link } from 'react-router'
 
 import { useApi } from '../../api/client'
 import type { ProblemStarted, Source } from '../../api/types'
 import { clearDraft } from '../../lib/drafts'
-import { Button, Card, EmptyState, ErrorBox, PageHeader, Spinner } from '../../components/common'
+import {
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  ErrorBox,
+  PageHeader,
+  Spinner,
+} from '../../components/common'
 import { KIND_LABELS } from '../../lib/format'
 import {
   belongsToProject,
@@ -113,8 +121,6 @@ function ProjectProblem({
     onStartingChange(start.isPending)
     return () => onStartingChange(false)
   }, [start.isPending, onStartingChange])
-  // ほかに押すデータが無いときだけ, 始めるボタンを主なボタンにする (前のデータの物だけなら主に)
-  const primary = hasData !== true || replaced
   return (
     <Card title="選んだ問題" className="mb-4">
       {problems.isPending && <Spinner />}
@@ -138,7 +144,6 @@ function ProjectProblem({
           </div>
           {item.startable && (
             <Button
-              variant={primary ? 'primary' : 'secondary'}
               disabled={start.isPending}
               onClick={() => {
                 autoStartedOf(queryClient).add(project)
@@ -155,9 +160,7 @@ function ProjectProblem({
           <p className="text-sm text-warning-text">{blocked.summary}</p>
           {onStageChange && back && (
             <div className="mt-2">
-              <Button variant="primary" onClick={() => onStageChange(back)}>
-                {STAGE_NAMES[back]}の段階へ
-              </Button>
+              <Button onClick={() => onStageChange(back)}>{STAGE_NAMES[back]}の段階へ</Button>
             </div>
           )}
         </div>
@@ -239,127 +242,191 @@ export function SourcesPage() {
     project !== null && part != null && sources.data && !sources.isError
       ? sources.data.filter((source) => hasUnknownPart(source, project, part))
       : []
-  // 主なボタンは 1 つ. ML-Studio で問題を選んでいれば欄の「この問題から始める」で,
-  // 見出しのボタンは目立たせない. 単独では「データを登録」
-  const headerVariant = project === null ? 'secondary' : 'ghost'
-  // 操作を試すための見本 (表, 時系列, 画像, 文, 点群) を保存場所に作って登録
+  // 主なボタンは 1 つ. ML-Studio で問題を選んでいれば次にすることのバーが緑のボタンを持つので,
+  // 画面の中のボタンは全てほかの操作にする. 単独では「データを登録」
+  const registerVariant = project === null ? 'primary' : 'secondary'
+  const all = sources.data ?? []
+  const kinds = Object.entries(
+    all.reduce<Record<string, number>>((counts, source) => {
+      counts[source.kind] = (counts[source.kind] ?? 0) + 1
+      return counts
+    }, {}),
+  )
+  const missing = all.filter((source) => !source.exists).length
   return (
     <>
       <PageHeader
         title="データの分析"
-        subtitle="分析して前処理するデータ. 元のファイルは変えません"
+        subtitle="データを分析し、前処理して学習用に書き出す。"
         actions={
-          <>
-            <Button
-              variant="ghost"
-              icon={Sparkles}
-              disabled={samples.isPending}
-              onClick={() => samples.mutate()}
-            >
-              {samples.isPending ? '見本を作っています…' : '見本のデータを入れる'}
-            </Button>
-            <Button
-              variant={headerVariant}
-              icon={ClipboardList}
-              onClick={() => setAdding('problem')}
-            >
-              問題から始める
-            </Button>
-            <Button
-              variant={project === null ? 'primary' : headerVariant}
-              icon={Plus}
-              onClick={() => setAdding('data')}
-            >
-              データを登録
-            </Button>
-          </>
+          <Button variant={registerVariant} icon={Plus} onClick={() => setAdding('data')}>
+            データを登録
+          </Button>
         }
       />
-      {project !== null && (
-        <ProjectProblem
-          project={project}
-          hasData={hasData}
-          missingIds={missingIds}
-          onAdded={added}
-          onStartingChange={setStarting}
-        />
-      )}
-      {part != null && unknown.length > 0 && <UnknownPartCard sources={unknown} part={part} />}
-      {project !== null && (
-        <label className="mb-3 flex items-center gap-2 text-sm text-ink-2">
-          <input
-            type="checkbox"
-            checked={showAll}
-            onChange={(event) => setAllFor(event.target.checked ? project : null)}
-          />
-          全てのデータを出す (選んだ問題から始めていないものも)
-        </label>
-      )}
-      {sources.isPending && <Spinner />}
-      {sources.error && <ErrorBox live={false} error={sources.error} />}
-      {samples.error && <ErrorBox error={samples.error} />}
-      <p role="status" className="mb-3 text-sm text-ink-2 empty:hidden">
-        {samples.data &&
-          (samples.data.length === 0
-            ? '見本は登録済みです'
-            : `見本を ${samples.data.length} 件登録しました (保存場所の samples に作りました)`)}
-      </p>
-      {sources.data?.length === 0 && !starting && (
-        <EmptyState icon={FolderSearch} title="まだデータがありません">
-          「データを登録」で, 分析したいファイルかフォルダを選んでください.
-          まず操作を試すなら「見本のデータを入れる」で, 表, 時系列, 画像, 文,
-          点群の見本を登録できます
-        </EmptyState>
-      )}
-      {filtered && !starting && sources.data && sources.data.length > 0 && shown?.length === 0 && (
-        <p className="mb-3 text-sm text-ink-3">
-          選んだ問題から始めたデータはまだありません. 「この問題から始める」で始めるか,
-          「全てのデータを出す」で他のデータを開けます.
-        </p>
-      )}
-      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-        {shown?.map((source) => (
-          <Card key={source.id} className="relative">
-            <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0">
-                <Link
-                  to={`/sources/${source.id}`}
-                  className="block truncate font-semibold text-accent-text hover:underline"
-                >
-                  {source.name}
-                </Link>
-                <div className="truncate font-mono text-xs text-ink-3" title={source.path}>
-                  {short(source.path)}
-                </div>
-              </div>
-              <span className="shrink-0 rounded-full bg-surface-2 px-2 py-0.5 text-xs">
-                {KIND_LABELS[source.kind] ?? source.kind}
+      <div className="flex flex-wrap items-start gap-6">
+        <div className="flex min-w-0 flex-[999_1_560px] flex-col gap-4">
+          {project !== null && (
+            <ProjectProblem
+              project={project}
+              hasData={hasData}
+              missingIds={missingIds}
+              onAdded={added}
+              onStartingChange={setStarting}
+            />
+          )}
+          {part != null && unknown.length > 0 && <UnknownPartCard sources={unknown} part={part} />}
+          <Card
+            title={
+              <span className="flex items-baseline gap-2">
+                登録したデータ
+                {shown !== undefined && shown.length > 0 && (
+                  <span className="text-[15px] font-normal tabular-nums text-ink-2">
+                    {shown.length} 件
+                  </span>
+                )}
               </span>
-            </div>
-            <div className="mt-3 flex items-center gap-3 text-xs text-ink-3">
-              <span>読み込み {source.loader}</span>
-              <span>目的変数 {source.target ?? '-'}</span>
-              {source.problem && <span>問題から</span>}
-              {!source.exists && (
-                <span className="flex items-center gap-1 text-critical-text">
-                  <AlertTriangle size={12} aria-hidden /> ファイルがありません
-                </span>
+            }
+            name="登録したデータ"
+          >
+            {project !== null && (
+              <label className="mb-3 flex items-center gap-2 text-sm text-ink-2">
+                <input
+                  type="checkbox"
+                  checked={showAll}
+                  onChange={(event) => setAllFor(event.target.checked ? project : null)}
+                />
+                全てのデータを出す（選んだ問題から始めていないものも）
+              </label>
+            )}
+            {sources.isPending && <Spinner />}
+            {sources.error && <ErrorBox live={false} error={sources.error} />}
+            {sources.data?.length === 0 && !starting && (
+              <EmptyState icon={FolderSearch} title="まだデータがありません。" level={3}>
+                「データを登録」で、分析したいファイルかフォルダを選んでください。
+                操作を試すなら、下の「ほかの始め方」から見本のデータを入れられます。
+              </EmptyState>
+            )}
+            {filtered &&
+              !starting &&
+              sources.data &&
+              sources.data.length > 0 &&
+              shown?.length === 0 && (
+                <p className="text-sm text-ink-3">
+                  選んだ問題から始めたデータはまだありません。「この問題から始める」で始めるか、
+                  「全てのデータを出す」で他のデータを開けます。
+                </p>
               )}
-              <button
-                type="button"
-                aria-label={`${source.name} の登録を外す`}
-                onClick={() => {
-                  if (window.confirm(`${source.name} の登録を外しますか (ファイルは消えません)`)) {
-                    remove.mutate(source.id)
-                  }
-                }}
-                className="ml-auto rounded p-1 hover:bg-surface-2"
-              >
-                <Trash2 size={14} aria-hidden />
-              </button>
-            </div>
+            {shown !== undefined && shown.length > 0 && (
+              <ul className="divide-y divide-line">
+                {shown.map((source) => (
+                  <li key={source.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-3">
+                    <div className="min-w-0 flex-[1_1_280px]">
+                      <Link
+                        to={`/sources/${source.id}`}
+                        className="block truncate font-semibold text-accent-text hover:underline"
+                      >
+                        {source.name}
+                      </Link>
+                      <div className="truncate font-mono text-xs text-ink-3" title={source.path}>
+                        {short(source.path)}
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-3 text-[13px] text-ink-2">
+                      <span>{KIND_LABELS[source.kind] ?? source.kind}</span>
+                      <span>読み込み {source.loader}</span>
+                      <span>目的変数 {source.target ?? '-'}</span>
+                      {source.problem && <Badge tone="done">問題から</Badge>}
+                      {!source.exists && <Badge tone="fail">ファイル無し</Badge>}
+                    </div>
+                    <button
+                      type="button"
+                      aria-label={`${source.name} の登録を外す`}
+                      onClick={() => {
+                        if (
+                          window.confirm(
+                            `${source.name} の登録を外しますか。ファイルは消えません。`,
+                          )
+                        ) {
+                          remove.mutate(source.id)
+                        }
+                      }}
+                      className="ml-auto rounded p-1 text-ink-3 hover:bg-surface-2 hover:text-ink"
+                    >
+                      <Trash2 size={14} aria-hidden />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
           </Card>
-        ))}
+          <details className="rounded-xl border border-line bg-surface">
+            <summary className="cursor-pointer px-6 py-4 text-[15px] font-medium">
+              ほかの始め方（見本のデータ、保存した問題）
+            </summary>
+            <div className="space-y-3 px-6 pb-4 text-[15px]">
+              <p className="text-ink-2">
+                見本のデータは、表、時系列、画像、文、点群の 5
+                つです。どれも学習の前に直すべき点を含みます。
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  icon={Sparkles}
+                  disabled={samples.isPending}
+                  onClick={() => samples.mutate()}
+                >
+                  {samples.isPending ? '見本を作っています…' : '見本のデータを入れる'}
+                </Button>
+                <Button icon={ClipboardList} onClick={() => setAdding('problem')}>
+                  問題から始める
+                </Button>
+              </div>
+              {samples.error && <ErrorBox error={samples.error} />}
+              <p role="status" className="text-sm text-ink-2 empty:hidden">
+                {samples.data &&
+                  (samples.data.length === 0
+                    ? '見本は登録済みです。'
+                    : `見本を ${samples.data.length} 件登録しました。保存場所の samples に作りました。`)}
+              </p>
+            </div>
+          </details>
+        </div>
+        <aside
+          aria-label="登録したデータの要点"
+          className="flex min-w-0 flex-[1_1_260px] flex-col gap-5 text-[15px]"
+        >
+          <div className="flex flex-col gap-1.5 border-b border-line pb-5">
+            <h2 className="text-[15px] font-bold">登録したデータ</h2>
+            {sources.data ? (
+              all.length === 0 ? (
+                <p className="text-ink-2">まだありません。</p>
+              ) : (
+                <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
+                  <dt className="text-ink-2">全体</dt>
+                  <dd className="tabular-nums">{all.length} 件</dd>
+                  {kinds.map(([kind, count]) => (
+                    <Fragment key={kind}>
+                      <dt className="text-ink-2">{KIND_LABELS[kind] ?? kind}</dt>
+                      <dd className="tabular-nums">{count} 件</dd>
+                    </Fragment>
+                  ))}
+                  {missing > 0 && (
+                    <>
+                      <dt className="text-ink-2">ファイル無し</dt>
+                      <dd className="tabular-nums">{missing} 件</dd>
+                    </>
+                  )}
+                </dl>
+              )
+            ) : (
+              <p className="text-[13px] text-ink-3">読み込み中</p>
+            )}
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <h2 className="text-[15px] font-bold">元のファイル</h2>
+            <p className="text-ink-2">分析と前処理をしても、元のファイルは変えません。</p>
+          </div>
+        </aside>
       </div>
       {adding && <AddSourceDialog mode={adding} onClose={() => setAdding(null)} onAdded={added} />}
     </>
