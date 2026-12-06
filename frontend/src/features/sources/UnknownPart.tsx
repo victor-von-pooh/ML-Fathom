@@ -67,7 +67,7 @@ export function UnknownPartCard({ sources, part }: { sources: Source[]; part: st
 export function UnknownPartBanner({ source, part }: { source: Source; part: string }) {
   const setPart = useSetPart(part)
   return (
-    <div role="status" className="mb-4 text-sm text-ink-2">
+    <div role="status" className="mb-4 text-[15px] text-ink-2">
       <div className="flex flex-wrap items-center gap-3">
         <p>
           このデータはどの段のものか分かりません。「{part}」の段のものなら、段を決めてください。

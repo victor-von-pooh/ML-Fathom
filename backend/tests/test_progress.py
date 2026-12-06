@@ -1189,6 +1189,10 @@ def test_set_part(client: TestClient, tmp_path: Path) -> None:
     response = client.post(f"/api/sources/{single}/part",
                            json={"part": "1 段目"})
     assert response.status_code == 409
+    item, filled = store.fill(single, "problem_part", "1 段目")
+    assert not filled and item is not None
+    assert item["problem_part"] == "判定"
+    assert store.fill("missing", "problem_part", "判定") == (None, False)
 
     # 問題から始めていないデータと, 無いデータ
     plain = store.add(tmp_path, "見本", "csv", "table", {})
