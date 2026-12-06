@@ -3,6 +3,7 @@ import { defaultDatasetName } from './format'
 import {
   autoItemSteps,
   autoRecipe,
+  replacesSafely,
   keepAnswerSteps,
   suggestSteps,
   unreadableFilter,
@@ -337,4 +338,22 @@ test('今の手順に先へずらす手順があれば, 列の型から作った
 test('今の手順に正解の作り方を決める手順が無ければ, 列の型から作った手順をそのまま使う', () => {
   const made = [{ op: 'standardize', columns: 'auto' }]
   expect(keepAnswerSteps([{ op: 'drop_columns', columns: ['id'] }], made)).toBe(made)
+})
+
+describe('replacesSafely', () => {
+  it('雛形の列の削除と, 型から列を選ぶ標準化は置き換えても失わない', () => {
+    const current = [
+      { op: 'drop_columns', columns: ['id'] },
+      { op: 'standardize', columns: 'auto' },
+    ]
+    const made = [
+      { op: 'drop_columns', columns: ['id'] },
+      { op: 'one_hot', columns: ['plan'] },
+      { op: 'standardize', columns: ['age'] },
+    ]
+    expect(replacesSafely(current, made)).toBe(true)
+    // 作った手順に標準化が無いときと, 列を名前で選んだ標準化は失う
+    expect(replacesSafely(current, made.slice(0, 2))).toBe(false)
+    expect(replacesSafely([{ op: 'standardize', columns: ['age'] }], made)).toBe(false)
+  })
 })
