@@ -1,11 +1,20 @@
 import path from 'node:path'
 
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 
 // e2e/serve.sh が作った表
 const TABLE = path.resolve(import.meta.dirname, '.work', 'people.csv')
 
 test.describe.configure({ mode: 'serial' })
+
+/** 一覧の閉じた「ほかの始め方」を開いて「問題から始める」を押す */
+async function openProblemDialog(page: Page) {
+  const others = page.locator('details', { hasText: 'ほかの始め方' })
+  if (!(await others.evaluate((node) => (node as HTMLDetailsElement).open))) {
+    await others.locator('summary').click()
+  }
+  await others.getByRole('button', { name: '問題から始める', exact: true }).click()
+}
 
 // ML-Studio の共通の部品 (R12): 見出し, ダイアログの閉じ方と focus, 知らない経路と開けないデータ
 test('画面の頭の見出しは段階の名前で, ダイアログは Esc と外で閉じ, 知らない経路は一覧へ戻せる', async ({
@@ -342,7 +351,7 @@ test('分類の目的変数を選ぶと, 概要の気付きより先にクラス
 test('問題から始め, 分からない列を使うと選んで反映する', async ({ page }) => {
   // 問題の設定のディレクトリを選ぶと, 決めた状態で始まる
   await page.goto('/')
-  await page.getByRole('button', { name: '問題から始める' }).click()
+  await openProblemDialog(page)
   await page
     .getByLabel('フォルダのパス')
     .fill(path.resolve(import.meta.dirname, '.work', 'problem'))
@@ -379,7 +388,7 @@ test('保存した問題を一覧から開き, 学習のプロジェクトへ書
 
   // ML-Pathfinder の保存場所の問題の設定を一覧から選んで始める
   await page.goto('/')
-  await page.getByRole('button', { name: '問題から始める' }).click()
+  await openProblemDialog(page)
   const stored = page.getByRole('list', { name: '保存した問題' })
   await stored.getByRole('button', { name: /総菜の問題/ }).click()
   await page.getByRole('button', { name: 'この問題から始める' }).click()
@@ -815,7 +824,7 @@ test('撮影と点群の組を 1 件ごとの前処理でそろえ, グループ
 test('領域の問題から始め, 下書きのまま学習のプロジェクトへ書き出して反映する', async ({ page }) => {
   // 一覧から選ぶと, データを登録せずにファイルの組の書き出しへ移る
   await page.goto('/')
-  await page.getByRole('button', { name: '問題から始める' }).click()
+  await openProblemDialog(page)
   const stored = page.getByRole('list', { name: '保存した問題' })
   await stored.getByRole('button', { name: /領域の問題/ }).click()
   await page.getByRole('button', { name: 'この問題から始める' }).click()
@@ -1015,7 +1024,7 @@ test('作るものが表の問題から始め, 反映して学習のプロジェ
 
   // 一覧から始めると, 目的の列の無いレシピで始まり, 始めたときの知らせが出る
   await page.goto('/')
-  await page.getByRole('button', { name: '問題から始める' }).click()
+  await openProblemDialog(page)
   const stored = page.getByRole('list', { name: '保存した問題' })
   await stored.getByRole('button', { name: /合成の表の問題/ }).click()
   await page.getByRole('button', { name: 'この問題から始める' }).click()
@@ -1045,7 +1054,7 @@ test('ランキングの問題から始め, 反応の表の偏りを見て学習
 
   // 一覧から始めると, レシピを持たない反応の表の分析の画面が開く
   await page.goto('/')
-  await page.getByRole('button', { name: '問題から始める' }).click()
+  await openProblemDialog(page)
   const stored = page.getByRole('list', { name: '保存した問題' })
   await stored.getByRole('button', { name: /推薦の問題/ }).click()
   await page.getByRole('button', { name: 'この問題から始める' }).click()
@@ -1131,7 +1140,7 @@ test('クラスタリングの問題から始め, 答えの列で群を作って
 
   // 一覧から始めると, 群分けのタブが開き, 問題の設定の答えで欄を埋める
   await page.goto('/')
-  await page.getByRole('button', { name: '問題から始める' }).click()
+  await openProblemDialog(page)
   const stored = page.getByRole('list', { name: '保存した問題' })
   await stored.getByRole('button', { name: /客の群の問題/ }).click()
   await page.getByRole('button', { name: 'この問題から始める' }).click()
@@ -1321,7 +1330,7 @@ test('需要の予測と発注の問題から始め, 反映して学習のプロ
 
   // 一覧から始めると, 答えた列と先の期間の日数を入れたレシピで始まる
   await page.goto('/')
-  await page.getByRole('button', { name: '問題から始める' }).click()
+  await openProblemDialog(page)
   const stored = page.getByRole('list', { name: '保存した問題' })
   await stored.getByRole('button', { name: /発注の問題/ }).click()
   await page.getByRole('button', { name: 'この問題から始める' }).click()

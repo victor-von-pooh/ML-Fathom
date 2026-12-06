@@ -198,6 +198,43 @@ class SourceStore:
 
         return None
 
+    def fill(
+        self, source_id: str, key: str, value: Any
+    ) -> tuple[Optional[dict[str, Any]], bool]:
+        """
+        登録したデータの項目が空のときだけ値を書く関数
+
+        確かめと書き込みを同じロックの中で行う (同時に 2 回送っても, 先に
+        書いた値を上書きしないため)
+
+        Parameters
+        ----------
+        source_id: str
+            データの ID
+        key: str
+            書く項目
+        value: Any
+            書く値
+
+        Returns
+        ----------
+        filled: tuple[Optional[dict[str, Any]], bool]
+            データ (無ければ None) と, 書いたか (既に値があれば False)
+        """
+        # 値のある項目は替えない
+        with self.lock:
+            sources = self.read()
+            for item in sources:
+                if item.get("id") == source_id:
+                    if item.get(key) is not None:
+                        return item, False
+                    item[key] = value
+                    self.write(sources)
+                    return item, True
+        filled: tuple[Optional[dict[str, Any]], bool] = (None, False)
+
+        return filled
+
     def remove(self, source_id: str) -> bool:
         """
         データの登録を外す関数 (元のファイルは消さない)

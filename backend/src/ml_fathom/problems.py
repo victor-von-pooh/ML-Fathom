@@ -2297,11 +2297,16 @@ def set_part(
         raise HTTPException(422, f"{path} は段に分けた問題ではありません")
     if body.part not in names:
         raise HTTPException(422, f"段 {body.part} がありません")
-    updated = get_store(request).update(
-        source_id, {"problem_part": body.part}
+    # 確かめと書き込みは同じロックの中 (同時に送っても先の段を替えない)
+    updated, filled = get_store(request).fill(
+        source_id, "problem_part", body.part
     )
     if updated is None:
         raise HTTPException(404, f"データ {source_id} が見つかりません")
+    if not filled:
+        raise HTTPException(
+            409, f"データ {source_id} の段は始めたときに決まっています"
+        )
     viewed = source_view(updated)
 
     return viewed
