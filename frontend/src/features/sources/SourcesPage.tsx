@@ -8,8 +8,16 @@ import type { ProblemStarted, Source } from '../../api/types'
 import { clearDraft } from '../../lib/drafts'
 import { Button, Card, EmptyState, ErrorBox, PageHeader, Spinner } from '../../components/common'
 import { KIND_LABELS } from '../../lib/format'
-import { belongsToProject, problemIdOf, isStageKey, STAGE_NAMES, useStage } from '../../lib/stage'
+import {
+  belongsToProject,
+  hasUnknownPart,
+  problemIdOf,
+  isStageKey,
+  STAGE_NAMES,
+  useStage,
+} from '../../lib/stage'
 import { AddSourceDialog } from './AddSourceDialog'
+import { UnknownPartCard } from './UnknownPart'
 import { useOpenAdded } from './useOpenAdded'
 import { useStartFromProblem } from './useStartFromProblem'
 import { useShortPath } from '../../lib/useShortPath'
@@ -226,6 +234,11 @@ export function SourcesPage() {
     linked.length > 0 && linked.every((source) => !source.exists)
       ? linked.map((source) => source.id).sort()
       : null
+  // 選んだ問題から段を選ぶ前に始めた, 段の分からないデータ (段を選んでいるときだけ)
+  const unknown =
+    project !== null && part != null && sources.data && !sources.isError
+      ? sources.data.filter((source) => hasUnknownPart(source, project, part))
+      : []
   // 主なボタンは 1 つ. ML-Studio で問題を選んでいれば欄の「この問題から始める」で,
   // 見出しのボタンは目立たせない. 単独では「データを登録」
   const headerVariant = project === null ? 'secondary' : 'ghost'
@@ -271,6 +284,7 @@ export function SourcesPage() {
           onStartingChange={setStarting}
         />
       )}
+      {part != null && unknown.length > 0 && <UnknownPartCard sources={unknown} part={part} />}
       {project !== null && (
         <label className="mb-3 flex items-center gap-2 text-sm text-ink-2">
           <input

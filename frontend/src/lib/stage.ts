@@ -85,7 +85,28 @@ export function belongsToProject(
   project: string,
   part: string | null = null,
 ): boolean {
-  // 段に分けた問題では, 選んだ段から始めたデータだけ (段を覚えていないデータは段を選ぶ前のもの)
-  const samePart = part === null || source.problem_part == null || source.problem_part === part
+  // 段に分けた問題では, 選んだ段を記録に持つデータだけ (段の記録が無いデータは段を選ぶ前のもので,
+  // どの段のものか分からないので混ぜない)
+  const samePart = part === null || source.problem_part === part
   return source.problem != null && problemIdOf(source.problem) === project && samePart
+}
+
+/**
+ * データが選んだ問題から段を選ぶ前に始めたもので, どの段のものか分からないか
+ *
+ * @param source - 登録したデータ
+ * @param project - ML-Studio で選んだ問題の識別子
+ * @param part - ML-Studio で選んだ段の名前 (段に分けた問題のときだけ)
+ */
+export function hasUnknownPart(
+  source: Source,
+  project: string,
+  part: string | null = null,
+): boolean {
+  return (
+    part !== null &&
+    source.problem != null &&
+    problemIdOf(source.problem) === project &&
+    source.problem_part == null
+  )
 }

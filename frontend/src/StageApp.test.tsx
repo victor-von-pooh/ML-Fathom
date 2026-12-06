@@ -766,4 +766,79 @@ describe('StageApp', () => {
       await waitFor(() => expect(screen.queryByText(MISMATCH)).toBeNull())
     })
   })
+
+  describe('段の分からないデータ', () => {
+    /** 段に分けた問題 aaaaaaaaaaaa のデータ (段の記録あり 2 つ, 無し 1 つ) と, 段を記録する API */
+    function stubParts() {
+      let sources: Source[] = [
+        { ...sourceOf('p1', '判定の表', 'aaaaaaaaaaaa'), problem_part: '判定' },
+        { ...sourceOf('p2', '1 段目の表', 'aaaaaaaaaaaa'), problem_part: '1 段目' },
+        sourceOf('p3', '段を選ぶ前の表', 'aaaaaaaaaaaa'),
+      ]
+      const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const path = String(input).slice('/api/data'.length)
+        const method = init?.method ?? 'GET'
+        if (path === '/sources' && method === 'GET') return Response.json(sources)
+        if (path === '/problems') return Response.json(PROBLEMS)
+        const set = /^\/sources\/(\w+)\/part$/.exec(path)
+        if (set && method === 'POST') {
+          const { part } = JSON.parse(String(init?.body)) as { part: string }
+          sources = sources.map((item) =>
+            item.id === set[1] ? { ...item, problem_part: part } : item,
+          )
+          return Response.json(sources.find((item) => item.id === set[1]))
+        }
+        return new Response(null, { status: 404 })
+      })
+      vi.stubGlobal('fetch', fetchMock)
+      return fetchMock
+    }
+
+    it('選んだ段のデータだけを一覧に出し, 段の分からないデータは分けて出す', async () => {
+      const fetchMock = stubParts()
+      renderStage({ project: 'aaaaaaaaaaaa', part: '判定' })
+      expect(await screen.findByRole('link', { name: '判定の表' })).toBeVisible()
+      expect(screen.queryByRole('link', { name: '1 段目の表' })).toBeNull()
+      const card = screen.getByRole('region', { name: '段の分からないデータ' })
+      expect(within(card).getByRole('link', { name: '段を選ぶ前の表' })).toBeVisible()
+      // 選んだ段のデータにすると, 欄から一覧へ移る
+      fireEvent.click(
+        within(card).getByRole('button', { name: '段を選ぶ前の表 を「判定」の段のデータにする' }),
+      )
+      await waitFor(() =>
+        expect(screen.queryByRole('region', { name: '段の分からないデータ' })).toBeNull(),
+      )
+      const posted = fetchMock.mock.calls.find(([input]) => String(input).endsWith('/p3/part'))
+      expect(JSON.parse(String(posted?.[1]?.body))).toEqual({ part: '判定' })
+      expect(await screen.findByRole('link', { name: '段を選ぶ前の表' })).toBeVisible()
+    })
+
+    it('段を選んでいなければ欄を出さない', async () => {
+      stubParts()
+      renderStage({ project: 'aaaaaaaaaaaa' })
+      expect(await screen.findByRole('link', { name: '段を選ぶ前の表' })).toBeVisible()
+      expect(screen.queryByRole('region', { name: '段の分からないデータ' })).toBeNull()
+    })
+
+    it('段の分からないデータを開くと, 食い違いの代わりに段を決めるボタンを出す', async () => {
+      stubParts()
+      window.history.replaceState(null, '', '/data/sources/p3')
+      renderStage({ project: 'aaaaaaaaaaaa', part: '判定' })
+      expect(await screen.findByText(/このデータはどの段のものか分かりません。/)).toBeVisible()
+      expect(screen.queryByText('開いているデータは選んだ問題のものではありません')).toBeNull()
+      fireEvent.click(screen.getByRole('button', { name: 'この段のデータにする' }))
+      await waitFor(() =>
+        expect(screen.queryByText(/このデータはどの段のものか分かりません。/)).toBeNull(),
+      )
+    })
+
+    it('別の段のデータを開くと, 食い違いの文を出す', async () => {
+      stubParts()
+      window.history.replaceState(null, '', '/data/sources/p2')
+      renderStage({ project: 'aaaaaaaaaaaa', part: '判定' })
+      expect(
+        await screen.findByText('開いているデータは選んだ問題のものではありません'),
+      ).toBeVisible()
+    })
+  })
 })

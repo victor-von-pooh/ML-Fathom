@@ -1145,3 +1145,56 @@ def test_parts(client: TestClient, tmp_path: Path) -> None:
     }).status_code == 422
     linked = client.get(f"/api/sources/{source['id']}/project")
     assert linked.status_code == 200, linked.text
+
+
+def test_set_part(client: TestClient, tmp_path: Path) -> None:
+    """
+    段を選ぶ前に始めたデータに段を記録し, 記録済みのデータと段の無い
+    問題では断ることを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # 段が 1 つの問題から始めたデータは段を記録できない
+    path = save(tmp_path)
+    file = path / "problem.yaml"
+    store = SourceStore(tmp_path / "home")
+    single = started(store, file)
+    response = client.post(f"/api/sources/{single}/part",
+                           json={"part": "判定"})
+    assert response.status_code == 422
+    assert "段に分けた問題ではありません" in response.json()["detail"]
+
+    # 段に分けた後は, 記録の無いデータに選んだ段を記録する
+    chained = ml_quest.add_part(ml_quest.load_problem(file), "判定")
+    ml_quest.save_problem(chained, path)
+    response = client.post(f"/api/sources/{single}/part",
+                           json={"part": "無い段"})
+    assert response.status_code == 422
+    response = client.post(f"/api/sources/{single}/part",
+                           json={"part": "判定"})
+    assert response.status_code == 200, response.text
+    assert response.json()["problem_part"] == "判定"
+    assert store.read()[0]["problem_part"] == "判定"
+
+    # 記録済みの段は替えない
+    response = client.post(f"/api/sources/{single}/part",
+                           json={"part": "1 段目"})
+    assert response.status_code == 409
+
+    # 問題から始めていないデータと, 無いデータ
+    plain = store.add(tmp_path, "見本", "csv", "table", {})
+    response = client.post(f"/api/sources/{plain['id']}/part",
+                           json={"part": "判定"})
+    assert response.status_code == 404
+    response = client.post("/api/sources/missing/part",
+                           json={"part": "判定"})
+    assert response.status_code == 404

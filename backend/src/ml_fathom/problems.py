@@ -118,6 +118,10 @@ class ProblemCheck(BaseModel):
     recipe: dict[str, Any]
 
 
+class PartChoice(BaseModel):
+    part: str = Field(min_length=1, description="段の名前")
+
+
 class ProjectExport(BaseModel):
     recipe: dict[str, Any]
     overwrite: bool = Field(
@@ -2242,6 +2246,65 @@ def get_project(request: Request, source_id: str) -> dict[str, Any]:
     )
 
     return result
+
+
+@router.post("/sources/{source_id}/part")
+def set_part(
+    request: Request, source_id: str, body: PartChoice
+) -> dict[str, Any]:
+    """
+    段を選ぶ前に始めたデータに, 段の名前を記録する関数
+
+    Parameters
+    ----------
+    request: Request
+        リクエスト
+    source_id: str
+        データの ID
+    body: PartChoice
+        段の名前
+
+    Returns
+    ----------
+    source: dict[str, Any]
+        段を記録した後のデータ
+
+    Raises
+    ----------
+    HTTPException
+        問題から始めていない場合は 404, 段を記録済みの場合は 409, 段に
+        分けた問題でないか無い段の名前の場合は 422
+    """
+    # 記録の無いデータだけ (始めたときの段は替えない)
+    source = find_source(request, source_id)
+    text = source.get("problem")
+    if not isinstance(text, str):
+        raise HTTPException(
+            404, f"データ {source_id} は問題から始めたデータではありません"
+        )
+    if source_part(source) is not None:
+        raise HTTPException(
+            409, f"データ {source_id} の段は始めたときに決まっています"
+        )
+    path = problem_file(text)
+    try:
+        names = part_names(ml_quest.load_problem(path))
+    except (OSError, ValueError, TypeError, yaml.YAMLError) as error:
+        raise HTTPException(
+            422, f"問題を読めません: {error}"
+        ) from error
+    if not names:
+        raise HTTPException(422, f"{path} は段に分けた問題ではありません")
+    if body.part not in names:
+        raise HTTPException(422, f"段 {body.part} がありません")
+    updated = get_store(request).update(
+        source_id, {"problem_part": body.part}
+    )
+    if updated is None:
+        raise HTTPException(404, f"データ {source_id} が見つかりません")
+    viewed = source_view(updated)
+
+    return viewed
 
 
 def project_place_checked(
