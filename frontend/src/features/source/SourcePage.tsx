@@ -7,7 +7,8 @@ import { Button, ErrorBox, PageHeader, Spinner, Tabs, type TabItem } from '../..
 import { readDraft, useRecipeDraft, writeDraft } from '../../lib/drafts'
 import { KIND_LABELS } from '../../lib/format'
 import { ANOMALY_KINDS, untargetedDraft } from '../../lib/recipe'
-import { belongsToProject, useStage } from '../../lib/stage'
+import { belongsToProject, hasUnknownPart, useStage } from '../../lib/stage'
+import { UnknownPartBanner } from '../sources/UnknownPart'
 import { ColumnsTab } from './ColumnsTab'
 import { DataTab } from './DataTab'
 import { GroupsTab } from './GroupsTab'
@@ -47,12 +48,26 @@ export function SourcePage() {
     !sources.isError &&
     source !== undefined &&
     !belongsToProject(source, project, part)
-  const banner = mismatch && (
-    <div role="status" className="mb-4 flex flex-wrap items-center gap-3 text-sm text-ink-2">
-      <p>開いているデータは選んだ問題のものではありません</p>
-      <Button onClick={() => void navigate('/')}>データの一覧へ</Button>
-    </div>
-  )
+  // 段を選ぶ前に始めたデータは, 食い違いの代わりに段を決めるボタンを出す
+  const unknownPart =
+    project !== null &&
+    part != null &&
+    !sources.isError &&
+    source !== undefined &&
+    hasUnknownPart(source, project, part)
+      ? part
+      : null
+  const banner =
+    unknownPart !== null && source !== undefined ? (
+      <UnknownPartBanner source={source} part={unknownPart} />
+    ) : (
+      mismatch && (
+        <div role="status" className="mb-4 flex flex-wrap items-center gap-3 text-sm text-ink-2">
+          <p>開いているデータは選んだ問題のものではありません</p>
+          <Button onClick={() => void navigate('/')}>データの一覧へ</Button>
+        </div>
+      )
+    )
   // 前処理のタスク (編集中のレシピ, 無ければ保存したレシピ) が異常の検知なら,
   // 分析で異常の正解の数も数える
   const [draft] = useRecipeDraft(id)

@@ -112,6 +112,8 @@ export function createApi(base: string, part: string | null = null) {
       body: Partial<Pick<Source, 'name' | 'target' | 'loader' | 'options'>>,
     ) => call<Source>(`${base}/sources/${id}`, json('PATCH', body)),
     deleteSource: (id: string) => call<void>(`${base}/sources/${id}`, { method: 'DELETE' }),
+    setSourcePart: (id: string, part: string) =>
+      call<Source>(`${base}/sources/${id}/part`, json('POST', { part })),
     profile: (id: string, task?: 'anomaly') =>
       call<Profile>(`${base}/sources/${id}/profile${task ? `?task=${task}` : ''}`),
     trajectory: (id: string) => call<TrajectorySummary>(`${base}/sources/${id}/trajectory`),
