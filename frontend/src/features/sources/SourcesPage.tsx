@@ -184,14 +184,14 @@ export function SourcesPage() {
   // 選んだ問題から始めている間 (空の一覧の案内を出さない)
   const [starting, setStarting] = useState(false)
   const queryClient = useQueryClient()
-  const { project, onProgressChange } = useStage()
+  const { project, part, onProgressChange } = useStage()
   // ML-Studio で問題の設定を選んでいれば, そこから始めたデータに絞る (外すと全てを出す). 外したのは
   // そのときの問題の設定だけ (ML-Studio で選び直したら, また絞るため)
   const [allFor, setAllFor] = useState<string | null>(null)
   const showAll = project !== null && allFor === project
   const filtered = project !== null && !showAll
   const shown = filtered
-    ? sources.data?.filter((source) => belongsToProject(source, project))
+    ? sources.data?.filter((source) => belongsToProject(source, project, part))
     : sources.data
   // 登録したら一覧を読み直してから, そのデータの画面へ (読み直す間はダイアログを開いたままにし,
   // 登録のボタンを読み込み中のままにする)
@@ -215,12 +215,12 @@ export function SourcesPage() {
   // この問題から始めたデータがあるか (一覧を読み終えるまでと, 読めないときは分からない)
   const hasData =
     project !== null && sources.data && !sources.isError
-      ? sources.data.some((source) => belongsToProject(source, project))
+      ? sources.data.some((source) => belongsToProject(source, project, part))
       : undefined
   // この問題から始めたデータが全てファイルの無い物なら, その ID (問題の設定でデータを入れ直した後)
   const linked =
     project !== null && sources.data && !sources.isError
-      ? sources.data.filter((source) => belongsToProject(source, project))
+      ? sources.data.filter((source) => belongsToProject(source, project, part))
       : []
   const missingIds =
     linked.length > 0 && linked.every((source) => !source.exists)

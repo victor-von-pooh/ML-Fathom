@@ -28,6 +28,11 @@ export interface StageAppProps {
   nextStage?: StageKey | null
   /** 書き出す, 答えを反映するときに呼ぶ. 単独では渡さない */
   onProgressChange?: () => void
+  /**
+   * ML-Studio で選んだ段の名前 (段に分けた問題のときだけ). 全ての API の呼び出しで送り, サーバーが
+   * その段の問題として読む. ML-Studio は段を替えると部品を作り直す. 単独では渡さない
+   */
+  part?: string | null
 }
 
 /** 部品ごとの TanStack Query の client */
@@ -92,9 +97,10 @@ export function StageApp({
   onStageChange,
   nextStage,
   onProgressChange,
+  part = null,
 }: StageAppProps) {
   const [queryClient] = useState(makeQueryClient)
-  const api = useMemo(() => createApi(apiBase), [apiBase])
+  const api = useMemo(() => createApi(apiBase, part), [apiBase, part])
   // 部品が ML-Studio の画面に知らせた値 (返ってきたときに一覧へ移さないため)
   const reported = useRef<string | null | undefined>(undefined)
   const report = useCallback(
@@ -118,8 +124,9 @@ export function StageApp({
       onStageChange,
       nextStage,
       onProgressChange: progressChange,
+      part,
     }),
-    [project, report, embedded, onStageChange, nextStage, progressChange],
+    [project, report, embedded, onStageChange, nextStage, progressChange, part],
   )
   return (
     <ThemeProvider readOnly={embedded}>

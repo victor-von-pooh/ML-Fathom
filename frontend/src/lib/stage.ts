@@ -47,6 +47,8 @@ export interface StageValue {
   nextStage?: StageKey | null
   /** 段階の物が変わったときに呼ぶ (単独では何もしない) */
   onProgressChange: () => void
+  /** ML-Studio で選んだ段の名前 (段に分けた問題のときだけ. 単独では無い) */
+  part?: string | null
 }
 
 export const StageContext = createContext<StageValue>({
@@ -76,7 +78,14 @@ export function problemIdOf(path: string): string | null {
  *
  * @param source - 登録したデータ
  * @param project - ML-Studio で選んだ問題の識別子
+ * @param part - ML-Studio で選んだ段の名前 (段に分けた問題のときだけ)
  */
-export function belongsToProject(source: Source, project: string): boolean {
-  return source.problem != null && problemIdOf(source.problem) === project
+export function belongsToProject(
+  source: Source,
+  project: string,
+  part: string | null = null,
+): boolean {
+  // 段に分けた問題では, 選んだ段から始めたデータだけ (段を覚えていないデータは段を選ぶ前のもの)
+  const samePart = part === null || source.problem_part == null || source.problem_part === part
+  return source.problem != null && problemIdOf(source.problem) === project && samePart
 }

@@ -183,7 +183,8 @@ class SourceStore:
         # 決まった項目だけを書き換える
         allowed = {
             "name", "target", "loader", "options", "kind", "problem",
-            "problem_created", "problem_notes", "project_dataset",
+            "problem_part", "problem_created", "problem_notes",
+            "project_dataset",
         }
         with self.lock:
             sources = self.read()

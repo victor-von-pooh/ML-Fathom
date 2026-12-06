@@ -40,13 +40,13 @@ export function SourcePage() {
   const source = sources.data?.find((item) => item.id === id)
   // 開いたデータが選んだ問題から始めたものでなければ食い違いを出す. 一覧を読めなかったとき
   // (失敗でも前の値が残るので isError を見る) と, 選んでいないときは出さない
-  const { project } = useStage()
+  const { project, part } = useStage()
   const navigate = useNavigate()
   const mismatch =
     project !== null &&
     !sources.isError &&
     source !== undefined &&
-    !belongsToProject(source, project)
+    !belongsToProject(source, project, part)
   const banner = mismatch && (
     <div role="status" className="mb-4 flex flex-wrap items-center gap-3 text-sm text-ink-2">
       <p>開いているデータは選んだ問題のものではありません</p>

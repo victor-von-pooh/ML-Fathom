@@ -1154,8 +1154,10 @@ def test_group_write_back_same_read(
     before = file.read_bytes()
     original = problems.read_problem_bytes
 
-    def racing(place: Path) -> tuple[dict[str, Any], str]:
-        read = original(place)
+    def racing(place: Path, *args: Any, **kwargs: Any) -> tuple[
+        dict[str, Any], str
+    ]:
+        read = original(place, *args, **kwargs)
         changed = ml_quest.answer(
             ml_quest.load_problem(place), f"{PART}.group.k", 6
         )

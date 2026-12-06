@@ -15,6 +15,7 @@ from fastapi.staticfiles import StaticFiles
 from ml_fathom.api import router
 from ml_fathom.demand import router as demand_router
 from ml_fathom.groups import router as group_router
+from ml_fathom.parts import PartMiddleware
 from ml_fathom.price import router as price_router
 from ml_fathom.problems import router as problem_router
 from ml_fathom.settings import get_data_dir, get_problems_dir
@@ -365,6 +366,10 @@ def create_api(
     # API の登録
     for part in ROUTERS:
         app.include_router(part)
+
+    # 画面が送る段の名前 (段に分けた問題. ヘッダー x-ml-part) を, リクエストの
+    # 間の値にする
+    app.add_middleware(PartMiddleware)
 
     return app
 
