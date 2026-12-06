@@ -323,13 +323,15 @@ function typical(
 /**
  * 今の手順を, 列の型から作った手順に置き換えても失うものが無いか
  *
- * 今の手順が列を削除する手順だけで, 削除する列が全て作った手順でも削除されるときに限る
- * (問題から始めたときの雛形の, 予測の時点で分からない列などの削除を失わないため)
+ * 今の手順が列を削除する手順と, 型から列を選ぶ標準化 (`columns: auto`) だけで, 削除する列が全て
+ * 作った手順でも削除され, 作った手順にも標準化があるときに限る (問題から始めたときの雛形の,
+ * 予測の時点で分からない列などの削除を失わないため. 雛形は最後に数の列を標準化する)
  *
  * @param current - 今の手順
  * @param made - 列の型から作った手順
  */
 export function replacesSafely(current: RecipeStep[], made: RecipeStep[]): boolean {
+  const standardized = made.some((step) => step.op === 'standardize')
   const dropped = new Set(
     made.flatMap((step) =>
       step.op === 'drop_columns' && Array.isArray(step.columns) ? (step.columns as string[]) : [],
@@ -337,9 +339,10 @@ export function replacesSafely(current: RecipeStep[], made: RecipeStep[]): boole
   )
   return current.every(
     (step) =>
-      step.op === 'drop_columns' &&
-      Array.isArray(step.columns) &&
-      (step.columns as string[]).every((name) => dropped.has(name)),
+      (step.op === 'standardize' && step.columns === 'auto' && standardized) ||
+      (step.op === 'drop_columns' &&
+        Array.isArray(step.columns) &&
+        (step.columns as string[]).every((name) => dropped.has(name))),
   )
 }
 
