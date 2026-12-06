@@ -191,12 +191,12 @@ export function SourcePage() {
                 <>
                   {/* 多視点の撮影は前処理と書き出しを扱わないので, 目的の列は選ばない */}
                   {source.kind !== 'capture' && (
-                    <label className="flex items-center gap-2 text-sm">
+                    <label className="flex min-w-0 max-w-full items-center gap-2 text-sm whitespace-nowrap">
                       目的変数
                       <select
                         value={source.target ?? ''}
                         onChange={(event) => setTarget.mutate(event.target.value || null)}
-                        className="h-8 rounded-lg border border-line bg-surface px-2 font-mono"
+                        className="h-8 min-w-0 max-w-full rounded-lg border border-line bg-surface px-2 font-mono"
                       >
                         <option value="">-</option>
                         {Object.keys(data.columns).map((name) => (
@@ -256,7 +256,7 @@ export function SourcePage() {
         >
           <div className="flex flex-col gap-1.5 border-b border-line pb-5">
             <h2 className="text-[15px] font-bold">このデータ</h2>
-            <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
+            <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 [&>dt]:whitespace-nowrap">
               <dt className="text-ink-2">種類</dt>
               <dd>{KIND_LABELS[source.kind] ?? source.kind}</dd>
               <dt className="text-ink-2">読み込み</dt>
