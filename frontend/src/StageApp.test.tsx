@@ -711,7 +711,7 @@ describe('StageApp', () => {
   })
 
   describe('開いているデータと選んだ問題の食い違い', () => {
-    const MISMATCH = '開いているデータは選んだ問題のものではありません'
+    const MISMATCH = '開いているデータは選んだ問題のものではありません。'
     const listCalls = (fetchMock: ReturnType<typeof stubApi>) =>
       fetchMock.mock.calls.filter(
         ([i, init]) => String(i) === '/api/data/sources' && (init?.method ?? 'GET') === 'GET',
@@ -840,7 +840,7 @@ describe('StageApp', () => {
       window.history.replaceState(null, '', '/data/sources/p3')
       renderStage({ project: 'aaaaaaaaaaaa', part: '判定' })
       expect(await screen.findByText(/このデータはどの段のものか分かりません。/)).toBeVisible()
-      expect(screen.queryByText('開いているデータは選んだ問題のものではありません')).toBeNull()
+      expect(screen.queryByText('開いているデータは選んだ問題のものではありません。')).toBeNull()
       fireEvent.click(screen.getByRole('button', { name: 'この段のデータにする' }))
       await waitFor(() =>
         expect(screen.queryByText(/このデータはどの段のものか分かりません。/)).toBeNull(),
@@ -852,7 +852,7 @@ describe('StageApp', () => {
       window.history.replaceState(null, '', '/data/sources/p2')
       renderStage({ project: 'aaaaaaaaaaaa', part: '判定' })
       expect(
-        await screen.findByText('開いているデータは選んだ問題のものではありません'),
+        await screen.findByText('開いているデータは選んだ問題のものではありません。'),
       ).toBeVisible()
     })
   })

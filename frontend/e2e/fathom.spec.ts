@@ -1120,7 +1120,7 @@ test('正解の無い表で群を作る列と群の数を選び, 群の要約を
   await page.getByRole('button', { name: 'グループを作る' }).click()
 
   // 3 つの群が 40 行ずつで, 種を変えても同じ群になる
-  const table = page.getByRole('table', { name: 'グループごとの行の数, 割合, 安定性と列の特徴' })
+  const table = page.getByRole('table', { name: 'グループごとの行の数、割合、安定性と列の特徴' })
   await expect(table.getByRole('row')).toHaveCount(5, { timeout: 20_000 })
   await expect(table.getByRole('row').last()).toContainText('全体')
   await expect(table.getByText('40', { exact: true })).toHaveCount(3)
@@ -1177,7 +1177,7 @@ test('クラスタリングの問題から始め, 答えの列で群を作って
   // 答えの列で群を作ると, 40 行ずつの 3 つの群になり, 行の 8 割を引き直して数える.
   // はっきりした群なので, 引き直しても同じ群になる
   await page.getByRole('button', { name: 'グループを作る' }).click()
-  const table = page.getByRole('table', { name: 'グループごとの行の数, 割合, 安定性と列の特徴' })
+  const table = page.getByRole('table', { name: 'グループごとの行の数、割合、安定性と列の特徴' })
   await expect(table.getByText('40', { exact: true })).toHaveCount(3, { timeout: 20_000 })
   await expect(page.getByText(/全ての行から 80% の行を引き直し/)).toBeVisible()
   const ari = page.getByText('調整ランド指数 (安定性)').locator('..').locator('div').nth(1)
@@ -1193,7 +1193,7 @@ test('クラスタリングの問題から始め, 答えの列で群を作って
   await expect(page.getByText(/group_project\/data\/segments\.csv$/)).toBeVisible()
   await page.getByRole('button', { name: '学習のプロジェクトへ書き出す' }).click()
   await expect(page.getByText(/学習のプロジェクトへ書き出しました/)).toContainText(
-    '120 行. 雛形がグループを作る列 spend, visits, 行を見分ける列 member',
+    '120 行。雛形がグループを作る列 spend, visits、行を見分ける列 member',
     { timeout: 20_000 },
   )
 
@@ -1220,7 +1220,7 @@ test('クラスタリングの問題から始め, 答えの列で群を作って
     timeout: 20_000,
   })
   await page.getByRole('button', { name: '問題の設定に反映する' }).click()
-  await expect(page.getByText('問題の設定に反映しました.')).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByText('問題の設定に反映しました。')).toBeVisible({ timeout: 20_000 })
   await expect(page.getByText(/問題の答えと違います/)).toHaveCount(0)
   await expect(page.getByRole('button', { name: '問題の設定に反映する' })).toHaveCount(0)
   await expect(page.getByLabel('グループの数', { exact: true })).toHaveValue('4')

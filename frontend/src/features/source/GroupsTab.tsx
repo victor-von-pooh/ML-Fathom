@@ -37,7 +37,7 @@ import { useShortPath } from '../../lib/useShortPath'
 /** 返した数え方での作り直し方 (標本を変えるなら, 引く行の割合も) */
 function remade(stability: GroupSummary['stability']): string {
   if (stability?.method !== 'sample') return '乱数の種を変えて'
-  return `乱数の種を変えて全ての行から ${formatPercent(stability.fraction, 0)} の行を引き直し, 引いた行で`
+  return `乱数の種を変えて全ての行から ${formatPercent(stability.fraction, 0)} の行を引き直し、引いた行で`
 }
 
 /** 群の数, 安定性, まとまりの数と, 指標の意味 */
@@ -57,9 +57,9 @@ function Measures({ summary }: { summary: GroupSummary }) {
       </div>
       <p className="text-xs text-ink-3">
         調整ランド指数は{remade(stability)}グループを {formatNumber(stability?.repeats ?? null)}{' '}
-        回作り直したときに, 行の分かれ方が今のグループとどれだけ一致するかの平均です. 1
-        で全く同じ分かれ方, 0 で偶然と同じ程度です. シルエット係数はグループのまとまりで, -1 から 1
-        の値を取り, 1 に近いほど同じグループの行どうしが近く, 他のグループから離れています.
+        回作り直したときに、行の分かれ方が今のグループとどれだけ一致するかの平均です。1
+        で全く同じ分かれ方、0 で偶然と同じ程度です。シルエット係数はグループのまとまりで、-1 から 1
+        の値を取り、1 に近いほど同じグループの行どうしが近く、他のグループから離れています。
       </p>
     </div>
   )
@@ -73,7 +73,7 @@ function SummaryTable({ summary }: { summary: GroupSummary }) {
     <Card title="グループの要約">
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
-          <caption className="sr-only">グループごとの行の数, 割合, 安定性と列の特徴</caption>
+          <caption className="sr-only">グループごとの行の数、割合、安定性と列の特徴</caption>
           <thead className="text-xs text-ink-3">
             <tr>
               <th scope="col" className="py-1 pr-3 text-left font-normal">
@@ -127,10 +127,10 @@ function SummaryTable({ summary }: { summary: GroupSummary }) {
         </table>
       </div>
       <p className="mt-2 text-xs text-ink-3">
-        安定性とは, 作り直したグループのうち最も重なるグループとの重なり (Jaccard 係数. 1
-        で同じ行の集まり) の平均です. 数の列はグループの中の平均を,
-        他の列は最も多い値と割合を出します. 最後の行は全ての行です. グループは学習に通さず,
-        選んだ列をそのまま k 平均法で分けたもので, 学習のプロジェクトが比べる相手と同じ作り方です.
+        安定性とは、作り直したグループのうち最も重なるグループとの重なり (Jaccard 係数。1
+        で同じ行の集まり) の平均です。数の列はグループの中の平均を、
+        他の列は最も多い値と割合を出します。最後の行は全ての行です。グループは学習に通さず、
+        選んだ列をそのまま k 平均法で分けたもので、学習のプロジェクトが比べる相手と同じ作り方です。
       </p>
     </Card>
   )
@@ -182,28 +182,28 @@ function ProblemAnswersCard({
           />
           {!answers.id && (
             <p id="answer-id-help" className="text-xs text-ink-3">
-              行を見分ける列が「-」なら, 行の番号で見分けます.
+              行を見分ける列が「-」なら、行の番号で見分けます。
             </p>
           )}
           <Stat label="グループの数" value={answers.k === null ? '未回答' : String(answers.k)} />
           <Stat label="安定性の算出方法" value={answers.stability_label ?? '未回答'} />
           {answers.stability === 'sample' && (
             <p className="mt-2 text-xs text-ink-3">
-              ここの調整ランド指数も雛形と同じく標本を変えて数えます. 雛形は学習用の行から引き,
-              ここは全ての行から引きます.
+              ここの調整ランド指数も雛形と同じく標本を変えて数えます。雛形は学習用の行から引き、
+              ここは全ての行から引きます。
             </p>
           )}
           {/* 読み上げに知らせるため, 枠は常に置いて中身だけ変える (空の間は見た目だけ隠し, 読み上げの木に残す) */}
           <p role="status" className="mt-2 text-xs text-warning-text empty:sr-only">
             {differs &&
-              'グループを作る列, 行を見分ける列かグループの数が問題の答えと違います. 学習のプロジェクトの雛形は問題の答えでグループを作ります. この選び方にするなら, 問題の設定に反映してください.'}
+              'グループを作る列、行を見分ける列かグループの数が問題の答えと違います。学習のプロジェクトの雛形は問題の答えでグループを作ります。この選び方にするなら、問題の設定に反映してください。'}
           </p>
           {children}
         </>
       ) : (
         <p className="mt-2 text-xs text-warning-text">
-          この問題はクラスタリングで学習する役割ではなくなりました. 問題の答えで欄を埋めず,
-          学習のプロジェクトへも書き出しません.
+          この問題はクラスタリングで学習する役割ではなくなりました。問題の答えで欄を埋めず、
+          学習のプロジェクトへも書き出しません。
         </p>
       )}
     </Card>
@@ -270,7 +270,7 @@ function GroupWriteBack({
       {differs && (
         <>
           {!choice && (
-            <p className="text-xs text-ink-3">欄のエラーを直すと, 問題の設定に反映できます</p>
+            <p className="text-xs text-ink-3">欄のエラーを直すと、問題の設定に反映できます。</p>
           )}
           {check.isPending && check.fetchStatus !== 'idle' && (
             <Spinner label="問題と比べています" />
@@ -302,7 +302,7 @@ function GroupWriteBack({
       <div role="status" className="text-xs text-good-text empty:sr-only">
         {written && (
           <>
-            問題の設定に反映しました.
+            問題の設定に反映しました。
             {written.changes.length > 0 && (
               <ul className="mt-1 list-disc pl-5">
                 {written.changes.map((text) => (
@@ -349,7 +349,10 @@ function ProjectExportCard({
   if (!place) return null
   const run = () => {
     const replace = place.state === 'file'
-    if (replace && !window.confirm(`${place.dataset} には前に置いた表があります. 上書きしますか`)) {
+    if (
+      replace &&
+      !window.confirm(`${place.dataset} には前に置いた表があります。上書きしますか。`)
+    ) {
       return
     }
     exporter.mutate(replace)
@@ -361,11 +364,11 @@ function ProjectExportCard({
   return (
     <Card title="学習のプロジェクトへ書き出す">
       <p className="text-sm text-ink-2">
-        表を前処理せず, ファイル 1 つのまま, 問題に記録した学習のプロジェクトの雛形が読む場所
-        (config の data.dataset) にコピーします. 雛形は問題の読み方で表を読み,
-        答えたグループを作る列と行を見分ける列だけを使い, 学習用と検証用に分けます.
+        表を前処理せず、ファイル 1 つのまま、問題に記録した学習のプロジェクトの雛形が読む場所
+        (config の data.dataset) にコピーします。雛形は問題の読み方で表を読み、
+        答えたグループを作る列と行を見分ける列だけを使い、学習用と検証用に分けます。
         学習のプロジェクトへ渡すのはこの書き出しです (下の「クラスタリングの表を分析用に書き出す」は
-        分析用の書き出しで, 雛形は読みません).
+        分析用の書き出しで、雛形は読みません)。
       </p>
       {place.dataset && (
         <p className="mt-2 truncate font-mono text-xs" title={place.dataset}>
@@ -374,7 +377,7 @@ function ProjectExportCard({
       )}
       {place.state === 'file' && (
         <p className="text-xs text-ink-3">
-          前に置いたファイルがあります (書き出すと, 確認してから上書きします)
+          前に置いたファイルがあります。書き出すと、確認してから上書きします。
         </p>
       )}
       {place.reason && <p className="mt-1 text-xs text-warning-text">{place.reason}</p>}
@@ -402,10 +405,10 @@ function ProjectExportCard({
           <>
             {done.copied
               ? '学習のプロジェクトへ書き出しました: '
-              : '書き出し先は登録した表そのものなので, コピーせずにそのまま使います: '}
+              : '書き出し先は登録した表そのものなので、コピーせずにそのまま使います: '}
             <span title={done.path}>{short(done.path)}</span>
-            {` (${formatNumber(done.rows)} 行. 雛形がグループを作る列 ${done.columns.join(', ')}${
-              done.id ? `, 行を見分ける列 ${done.id}` : ''
+            {` (${formatNumber(done.rows)} 行。雛形がグループを作る列 ${done.columns.join(', ')}${
+              done.id ? `、行を見分ける列 ${done.id}` : ''
             })`}
           </>
         )}
@@ -479,10 +482,10 @@ function ExportCard({
   return (
     <Card title="クラスタリングの表を分析用に書き出す">
       <p className="text-sm text-ink-2">
-        選んだ列を, 後でグループの要約を見直すために, 分析用として書き出します. 学習には使えません.
-        学習のプロジェクトへ表を渡すには, クラスタリングの問題から始めて
-        「学習のプロジェクトへ書き出す」を使います. 書き出すのはグループを作る列 (上で選んだ列) と
-        行を見分ける列だけで, データセットの一覧にクラスタリングの表として並びます.
+        選んだ列を、後でグループの要約を見直すために、分析用として書き出します。学習には使えません。
+        学習のプロジェクトへ表を渡すには、クラスタリングの問題から始めて
+        「学習のプロジェクトへ書き出す」を使います。書き出すのはグループを作る列 (上で選んだ列) と
+        行を見分ける列だけで、データセットの一覧にクラスタリングの表として並びます。
       </p>
       <div className="mt-3 grid grid-cols-[9rem_1fr] items-center gap-2 text-sm">
         <label htmlFor="group-id" className="text-ink-3">
@@ -504,7 +507,7 @@ function ExportCard({
           ))}
         </select>
         <p id="group-id-help" className="col-span-2 text-xs text-ink-3">
-          「-」なら行の位置で見分けます.
+          「-」なら行の位置で見分けます。
         </p>
         <label htmlFor="group-split" className="text-ink-3">
           分割
@@ -584,7 +587,7 @@ function ExportCard({
         <ErrorBox error={exporter.error}>
           {String(exporter.error).includes('既にあります') && (
             <p className="mt-1 text-xs">
-              上書きする場合は「同じ名前があれば上書きする」にチェックを入れてください.
+              上書きする場合は「同じ名前があれば上書きする」にチェックを入れてください。
             </p>
           )}
         </ErrorBox>
@@ -736,9 +739,9 @@ function GroupsBody({
       )}
       <Card title="グループを作る列とグループの数">
         <p className="text-sm text-ink-2">
-          正解の無い表を, 選んだ列の値の近さでグループに分けます. 学習に通さずに,
-          グループごとの行の数と特徴, グループがどれだけ安定しているかを見ます. 行を見分ける列,
-          文と日時の列は初めは外しています.
+          正解の無い表を、選んだ列の値の近さでグループに分けます。学習に通さずに、
+          グループごとの行の数と特徴、グループがどれだけ安定しているかを見ます。行を見分ける列、
+          文と日時の列は初めは外しています。
         </p>
         <fieldset className="mt-3">
           <legend className="text-xs text-ink-3">グループを作る列</legend>
