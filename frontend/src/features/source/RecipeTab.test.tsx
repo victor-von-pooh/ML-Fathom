@@ -632,11 +632,11 @@ test('ML-Studio で開き, 次にすることが学習できる形にする手�
   await waitFor(() => expect(onProgressChange).toHaveBeenCalledTimes(1))
 })
 
-test('置き換えると失う手順があるときと, 次にすることが別のときは自動で作らない', async () => {
+test('雛形の列の削除は残して自動で作り, 次にすることが別のときは自動で作らない', async () => {
   vi.spyOn(api, 'groupProblem').mockResolvedValue(linked(null))
   trainableProgress()
   const saved = vi.spyOn(api, 'saveRecipe').mockResolvedValue(RECIPE)
-  // 列の型から作った手順は visits を削除しないので, 雛形の削除を失う
+  // 列の型から作った手順は visits を削除しないが, 雛形の削除を先に残すので失わない
   const steps = [{ op: 'drop_columns', columns: ['visits'] }]
   renderTab(
     { project: 'p1' },
@@ -646,9 +646,9 @@ test('置き換えると失う手順があるときと, 次にすることが別
     { ...RECIPE, steps },
     previewWith(['plan']),
   )
-  await screen.findByRole('button', { name: '学習できる形にする手順を作る' })
-  await new Promise((resolve) => setTimeout(resolve, 50))
-  expect(saved).not.toHaveBeenCalled()
+  await waitFor(() => expect(saved).toHaveBeenCalled())
+  expect(saved.mock.calls[0]![1].steps[0]).toEqual(steps[0])
+  saved.mockClear()
   cleanup()
   trainableProgress('学習のプロジェクトへ書き出す')
   renderTab(

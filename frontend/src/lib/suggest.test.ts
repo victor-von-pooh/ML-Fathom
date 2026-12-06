@@ -335,9 +335,24 @@ test('今の手順に先へずらす手順があれば, 列の型から作った
   ])
 })
 
-test('今の手順に正解の作り方を決める手順が無ければ, 列の型から作った手順をそのまま使う', () => {
-  const made = [{ op: 'standardize', columns: 'auto' }]
-  expect(keepAnswerSteps([{ op: 'drop_columns', columns: ['id'] }], made)).toBe(made)
+test('今の手順に正解の作り方を決める手順が無ければ, 列の削除だけを残して列の型から作った手順を続ける', () => {
+  const made = [
+    { op: 'lag', columns: ['rain', 'temp'], lags: [1] },
+    { op: 'drop_missing' },
+    { op: 'standardize', columns: 'auto' },
+  ]
+  const current = [
+    { op: 'drop_columns', columns: ['rain'] },
+    { op: 'standardize', columns: 'auto' },
+  ]
+  expect(keepAnswerSteps(current, made)).toEqual([
+    current[0],
+    { op: 'lag', columns: ['temp'], lags: [1] },
+    made[1],
+    made[2],
+  ])
+  // 残す手順が無ければ, 作った手順をそのまま使う
+  expect(keepAnswerSteps([{ op: 'standardize', columns: 'auto' }], made)).toBe(made)
 })
 
 describe('replacesSafely', () => {
