@@ -37,7 +37,7 @@ export function ModelHintsView({
     rows.push([
       '語彙の大きさ',
       String(hints.vocabulary),
-      '埋め込み層の num_embeddings. 0 は埋め草、1 は語彙に無い語。[CLS] などの特殊トークンを足す場合はその数も足す',
+      '埋め込み層の num_embeddings。0 は埋め草、1 は語彙に無い語。[CLS] などの特殊トークンを足す場合は、その数も足す。',
     ])
   }
   if (hints.outputs !== null) {
