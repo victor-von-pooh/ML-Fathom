@@ -242,8 +242,8 @@ export function SourcesPage() {
     project !== null && part != null && sources.data && !sources.isError
       ? sources.data.filter((source) => hasUnknownPart(source, project, part))
       : []
-  // 主なボタンは 1 つ. ML-Studio で問題を選んでいれば次にすることのバーが緑のボタンを持つので,
-  // 画面の中のボタンは全てほかの操作にする. 単独では「データを登録」
+  // 主なボタンは 1 つ. ML-Studio で問題を選んでいる間は次にすることのバーの緑のボタンで,
+  // 画面の中は全てほかの操作. 単独では「データを登録」
   const registerVariant = project === null ? 'primary' : 'secondary'
   const all = sources.data ?? []
   const kinds = Object.entries(
