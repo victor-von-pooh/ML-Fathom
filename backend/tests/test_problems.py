@@ -3,13 +3,14 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+import ml_eda
 import ml_quest
 import pandas as pd
 import pytest
 import yaml
 from fastapi.testclient import TestClient
 from ml_quest import example_problem
-from samples import FORECAST_SAMPLE
+from samples import CLASSIFICATION_SAMPLE, FORECAST_SAMPLE
 
 from ml_fathom import problems
 from ml_fathom.app import create_app
@@ -1144,3 +1145,42 @@ def test_answer_records(
         assert store.read_answers() == {}
         assert ledger.with_suffix(".bak").read_text("utf-8") == text
         assert not ledger.exists()
+
+
+def test_known_text_column(tmp_path: Path) -> None:
+    """
+    問題で学習に使ってよい列を文の列 1 つだけにした表は, その列を文として
+    読むことを確かめる関数
+
+    Parameters
+    ----------
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # 迷惑メッセージの表 (目的の列 label, 文の列 text, 数の列 hour)
+    words = ["free", "prize", "call", "meeting", "lunch", "today", "win"]
+    frame = pd.DataFrame({
+        "label": ["spam", "ham"] * 30,
+        "text": [" ".join(words[(i + j) % 7] for j in range(i % 5 + 8))
+                 + f" message number {i}" for i in range(60)],
+        "hour": list(range(60)),
+    })
+    source = tmp_path / "sms.csv"
+    frame.to_csv(source, index=False)
+    data = ml_eda.load_data(source)
+    problem = ml_quest.answer(
+        example_problem(CLASSIFICATION_SAMPLE), "information.columns",
+        ["label", "text", "hour"]
+    )
+    key = "information.known"
+
+    # 文の列 1 つだけなら文として読み, 他の答えでは読まない
+    texted = ml_quest.answer(problem, key, ["text"])
+    assert problems.known_text_column(texted, data, "label") == "text"
+    for known in (["text", "hour"], ["hour"], ["label"]):
+        other = ml_quest.answer(problem, key, known)
+        assert problems.known_text_column(other, data, "label") is None
