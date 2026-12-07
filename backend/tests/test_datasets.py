@@ -681,14 +681,14 @@ def test_check_step_limits() -> None:
     assert caught.value.status_code == 422
     assert caught.value.detail == (
         "1 件ごとの前処理の手順 3 の resample の rate (200000) は "
-        "192000 以下にしてください"
+        "192000 以下にしてください。"
     )
     with pytest.raises(HTTPException) as caught:
         check_step_limits({"image": [{"op": "resize", "width": 8,
                                       "height": 4097}]})
     assert caught.value.detail == (
         "image の手順 1 の resize の height (4097) は 4096 以下に"
-        "してください"
+        "してください。"
     )
 
     # 同じ名前の引数はどの手順でも同じ上限

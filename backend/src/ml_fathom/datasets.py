@@ -120,7 +120,7 @@ def items_model(
         model: dict[str, Any] = {
             "model": None,
             "model_error": (
-                "クラスタリングの表は学習に使わないので、モデルの入力はありません"
+                "クラスタリングの表は学習に使わないので、モデルの入力はありません。"
             ),
         }
         return model
@@ -227,7 +227,7 @@ def dataset_summary(path: Path) -> Optional[dict[str, Any]]:
             form="unreadable", unknown_version=False,
             error=(
                 "dataset.yaml はデータセットのフォルダの外を指すリンク"
-                "なので読みません"
+                "なので読みません。"
             )
         )
         return summary
@@ -242,7 +242,7 @@ def dataset_summary(path: Path) -> Optional[dict[str, Any]]:
     if not isinstance(info, dict):
         summary.update(
             form="unreadable", unknown_version=False,
-            error="dataset.yaml が辞書ではありません"
+            error="dataset.yaml が辞書ではありません。"
         )
         return summary
     version = info.get("format_version")
@@ -261,7 +261,7 @@ def dataset_summary(path: Path) -> Optional[dict[str, Any]]:
             form="unreadable", unknown_version=True,
             error=(
                 f"format_version {version} は組み込んだ ML-EDA が"
-                f"読めるバージョン ({', '.join(str(v) for v in known)}) ではありません"
+                f"読めるバージョン ({', '.join(str(v) for v in known)}) ではありません。"
             )
         )
         return summary

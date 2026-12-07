@@ -240,10 +240,10 @@ def problem_file(text: str) -> Path:
             422, f"問題の場所として読めません: {error}"
         ) from error
     if not found:
-        raise HTTPException(404, f"問題 {path} が見つかりません")
+        raise HTTPException(404, f"問題 {path} が見つかりません。")
     if path.suffix.lower() not in SUFFIXES:
         raise HTTPException(
-            422, f"{path.name} は YAML のファイル (.yaml) ではありません"
+            422, f"{path.name} は YAML のファイル (.yaml) ではありません。"
         )
 
     return path
@@ -314,7 +314,7 @@ def read_problem_bytes(
         if not isinstance(loaded, dict):
             raise ValueError(
                 f"{path.name} は問題のファイルではありません "
-                "(format_version がありません)"
+                "(format_version がありません)。"
             )
         problem: dict[str, Any] = ml_quest.upgrade_problem(
             loaded, path.name
@@ -327,7 +327,7 @@ def read_problem_bytes(
         "created_at"
     ):
         raise HTTPException(
-            422, f"{path.name} は問題のファイルではありません"
+            422, f"{path.name} は問題のファイルではありません。"
         )
     # 段を選ぶ前に始めたデータ (part が None) は, 元の段 (1 段目) のもの
     names = part_names(problem)
@@ -665,12 +665,13 @@ def require_recipe(problem: dict[str, Any]) -> None:
         422,
         f"この問題の役割 {choice_text(ml_quest.ROLES, role)} "
         f"(正解の種類 {choice_text(ml_quest.TARGET_KINDS, kind)}) は"
-        f"問題から始めることと反映に使えません ({why})。使えるのは"
-        "次の場合です: 「予測する」の役割で、正解の種類が表の列、画像の領域、"
-        "点群、異常、予測期間の需要のどれか。「作る」の役割で、正解の種類が"
-        "画像か表。"
-        "ランキングかクラスタリングで学習する。今ある記録から効果を見積もる "
-        "(価格の最適化を含む)。"
+        f"「問題から始める」と問題の設定への反映には使えません ({why})。"
+        "使えるのは次の 4 つの場合です。"
+        "「予測する」で、正解の種類が表の列、画像の領域、点群、異常、"
+        "予測期間の需要のどれかの場合。"
+        "「作る」で、正解の種類が画像か表の場合。"
+        "「ランキング」か「クラスタリング」の場合。"
+        "「効果を見積もる」の場合 (価格の最適化を含む)。"
         "データは「データを登録」から入れて分析できます。"
     )
 
@@ -771,7 +772,7 @@ def linked_versioned(
     text = source.get("problem")
     if not isinstance(text, str):
         raise HTTPException(
-            404, f"データ {source_id} は問題から始めたデータではありません"
+            404, f"データ {source_id} は問題から始めたデータではありません。"
         )
     path = problem_file(text)
     # 始めたときの段 (段に分けた問題から始めたデータだけが持つ)
@@ -781,7 +782,7 @@ def linked_versioned(
     created = source.get("problem_created")
     if created and str(problem.get("created_at")) != created:
         raise HTTPException(
-            422, f"{path} が始めたときと別の問題に替わっています"
+            422, f"{path} が始めたときと別の問題に替わっています。"
         )
     linked = (source, path, problem, version)
 
@@ -978,7 +979,7 @@ def start_from_problem(
     if load is None:
         raise HTTPException(
             422, "問題にデータが入っていません (問題の設定の段階の "
-            "「手元のデータはどこにありますか」で入れてください)"
+            "「手元のデータはどこにありますか」で入れてください)。"
         )
 
     # 読めること, 目的の列があること (画像か表の生成は目的の列が無く,
@@ -991,14 +992,14 @@ def start_from_problem(
     # レシピを保存
     data_path = Path(load["path"])
     if not data_path.exists():
-        raise HTTPException(404, f"データ {data_path} が見つかりません")
+        raise HTTPException(404, f"データ {data_path} が見つかりません。")
     options = dict(load.get("options") or {})
     loader = load.get("loader")
     if not loader:
         candidates = ml_eda.detect(data_path)
         if not candidates:
             raise HTTPException(
-                422, f"{data_path.name} を読める読み込みがありません"
+                422, f"{data_path.name} を読める読み込みがありません。"
             )
         loader = candidates[0]["loader"]
     data = load_source(
@@ -1032,7 +1033,7 @@ def start_from_problem(
         check_demand_start(data, data_path, recipe)
     elif target not in [str(name) for name in data.frame.columns]:
         raise HTTPException(
-            422, f"目的変数 {target} がデータにありません"
+            422, f"目的変数 {target} がデータにありません。"
         )
     store = get_store(request)
     source = store.add(data_path, problem["name"], loader, data.kind, options)
@@ -1136,7 +1137,7 @@ def check_anomaly_start(
         name = recipe.get(key)
         if name is not None and name not in columns:
             raise HTTPException(
-                422, f"{title} {name} がデータにありません"
+                422, f"{title} {name} がデータにありません。"
             )
 
 
@@ -1179,7 +1180,7 @@ def check_uplift_start(
         name = recipe.get(key)
         if name is not None and name not in columns:
             raise HTTPException(
-                422, f"{title} {name} がデータにありません"
+                422, f"{title} {name} がデータにありません。"
             )
 
 
@@ -1224,7 +1225,7 @@ def check_price_start(
         name = recipe.get(key)
         if name is not None and name not in columns:
             raise HTTPException(
-                422, f"{title} {name} がデータにありません"
+                422, f"{title} {name} がデータにありません。"
             )
 
 
@@ -1270,7 +1271,7 @@ def check_demand_start(
         name = recipe.get(key)
         if name is not None and name not in columns:
             raise HTTPException(
-                422, f"{title} {name} がデータにありません"
+                422, f"{title} {name} がデータにありません。"
             )
 
 
@@ -1318,7 +1319,7 @@ def skeleton_reason(problem: dict[str, Any]) -> Optional[str]:
     if reason_text is None and data_place(problem) is None:
         reason_text = (
             "データが入っていません (問題の設定の段階の「手元のデータはどこにありますか」で"
-            "入れてください)"
+            "入れてください)。"
         )
 
     return reason_text
@@ -1357,7 +1358,7 @@ def load_place(
         raise HTTPException(422, reason)
     data_path = Path(place["path"])
     if not data_path.exists():
-        raise HTTPException(404, f"データ {data_path} が見つかりません")
+        raise HTTPException(404, f"データ {data_path} が見つかりません。")
     if not data_path.is_file():
         raise HTTPException(
             422, f"{data_path.name} はファイルではありません。{what}は"
@@ -1368,7 +1369,7 @@ def load_place(
         candidates = ml_eda.detect(data_path)
         if not candidates:
             raise HTTPException(
-                422, f"{data_path.name} を読める読み込みがありません"
+                422, f"{data_path.name} を読める読み込みがありません。"
             )
         loader = candidates[0]["loader"]
     options = place["options"]
@@ -1679,7 +1680,7 @@ def export_problem_pairs(
     settings = ml_quest.get_value(updated, "data.export")
     if not settings["inputs"] or not settings["targets"]:
         raise HTTPException(
-            422, "入力と正解のフォルダを選んでください"
+            422, "入力と正解のフォルダを選んでください。"
         )
 
     # 書き出し先と, 置き換えてよいか (書き出しと同じ鍵の中で)
@@ -1690,7 +1691,7 @@ def export_problem_pairs(
             state = opened_state(parent)
             if state == "occupied":
                 raise HTTPException(
-                    409, f"{target} はデータセットではないので上書きしません"
+                    409, f"{target} はデータセットではないので上書きしません。"
                 )
             if state == "dataset" and not body.overwrite:
                 raise HTTPException(
@@ -1807,7 +1808,7 @@ def write_problem(
     missing = [name for name in columns if name not in body.choices]
     if missing:
         raise HTTPException(
-            409, f"{'、'.join(missing)} をどう扱うかを選んでください"
+            409, f"{'、'.join(missing)} をどう扱うかを選んでください。"
         )
     errors = [item["message"] for item in trial["conflicts"]
               if item["level"] == "error"]
@@ -2021,7 +2022,7 @@ def problem_entry(path: Path) -> dict[str, Any]:
     elif load is None:
         entry["reason"] = (
             "データが入っていません (問題の設定の段階の「手元のデータはどこにありますか」で"
-            "入れてください)"
+            "入れてください)。"
         )
     else:
         entry["startable"] = True
@@ -2343,11 +2344,11 @@ def set_part(
     text = source.get("problem")
     if not isinstance(text, str):
         raise HTTPException(
-            404, f"データ {source_id} は問題から始めたデータではありません"
+            404, f"データ {source_id} は問題から始めたデータではありません。"
         )
     if source_part(source) is not None:
         raise HTTPException(
-            409, f"データ {source_id} の段は始めたときに決まっています"
+            409, f"データ {source_id} の段は始めたときに決まっています。"
         )
     path = problem_file(text)
     try:
@@ -2357,18 +2358,18 @@ def set_part(
             422, f"問題を読めません: {error}"
         ) from error
     if not names:
-        raise HTTPException(422, f"{path} は段に分けた問題ではありません")
+        raise HTTPException(422, f"{path} は段に分けた問題ではありません。")
     if body.part not in names:
-        raise HTTPException(422, f"段 {body.part} がありません")
+        raise HTTPException(422, f"段 {body.part} がありません。")
     # 確かめと書き込みは同じロックの中 (同時に送っても先の段を替えない)
     updated, filled = get_store(request).fill(
         source_id, "problem_part", body.part
     )
     if updated is None:
-        raise HTTPException(404, f"データ {source_id} が見つかりません")
+        raise HTTPException(404, f"データ {source_id} が見つかりません。")
     if not filled:
         raise HTTPException(
-            409, f"データ {source_id} の段は始めたときに決まっています"
+            409, f"データ {source_id} の段は始めたときに決まっています。"
         )
     viewed = source_view(updated)
 
@@ -2407,7 +2408,7 @@ def project_place_checked(
         LOGGER.warning("書き出し先を調べられません", exc_info=error)
         raise HTTPException(
             422, "書き出し先を調べられません (権限と、循環したリンクが無い"
-            "ことを確認してください)"
+            "ことを確認してください)。"
         ) from error
 
     return place
@@ -2448,8 +2449,8 @@ def project_place(
     result["state"] = state
     if state == "occupied":
         result["reason"] = (
-            f"{target} はファイルではないので上書きしません" if single
-            else f"{target} はデータセットではないので上書きしません"
+            f"{target} はファイルではないので上書きしません。" if single
+            else f"{target} はデータセットではないので上書きしません。"
         )
     else:
         result["ready"] = True
@@ -2483,7 +2484,7 @@ def progress_problem(
         422
     """
     # 形の違う識別子と, ファイルでないか保存場所の外を指すものは無い物と同じ
-    missing = HTTPException(404, f"問題 {problem_id} が見つかりません")
+    missing = HTTPException(404, f"問題 {problem_id} が見つかりません。")
     if not ID_PATTERN.fullmatch(problem_id):
         raise missing
     root: Path = request.app.state.problems_dir
@@ -2503,7 +2504,7 @@ def progress_problem(
         LOGGER.warning("問題の場所を調べられません", exc_info=error)
         raise HTTPException(
             422, "問題の場所を調べられません (権限と、循環したリンクが無い"
-            "ことを確認してください)"
+            "ことを確認してください)。"
         ) from error
     problem = read_problem(path)
 
@@ -2568,13 +2569,13 @@ def progress_of(
     if ml_quest.stage_needs(problem)["data"]["needed"] is False:
         return {
             "state": "skip", "back": None, "next": None,
-            "summary": "この問題ではデータの分析の段階は必要ありません",
+            "summary": "この問題ではデータの分析の段階は必要ありません。",
         }
     if has_no_data(problem):
         return {
             "state": "blocked", "back": "problem", "next": None,
             "summary": "データが入っていません (問題の設定の段階の"
-            "「手元のデータはどこにありますか」で入れてください)",
+            "「手元のデータはどこにありますか」で入れてください)。",
         }
     single = is_rank(problem) or is_group(problem)
     record = project_record(problem)
@@ -2589,12 +2590,12 @@ def progress_of(
                 "next": text_next(request, problem, path) or progress_next(
                     request, problem, path, again=False
                 ),
-                "summary": f"{thing}をまだ書き出していません"}
+                "summary": f"{thing}をまだ書き出していません。"}
     if state == "occupied":
         # 書き出し先を空けるのは画面の外の操作
         return {"state": "none", "back": None, "next": None,
                 "summary": f"書き出し先 {place['dataset']} が{thing}でない"
-                "ので、空けてから書き出してください"}
+                "ので、空けてから書き出してください。"}
 
     # 残したバージョンと今のバージョン (目印が無い, 読めない, 別の問題の目印は
     # 新しさ不明)
@@ -2607,7 +2608,7 @@ def progress_of(
             "state": "done", "back": None,
             "next": text_next(request, problem, path),
             "summary": f"{thing}を書き出しています (いつの問題の答えで書き"
-            "出したかは分かりません)",
+            "出したかは分かりません)。",
         }
     if answer == "stale":
         return {"state": "stale", "back": "problem",
@@ -2617,7 +2618,7 @@ def progress_of(
                 "summary": stale_summary(thing)}
     progress = {"state": "done", "back": None,
                 "next": text_next(request, problem, path),
-                "summary": f"{thing}を書き出しています"}
+                "summary": f"{thing}を書き出しています。"}
 
     return progress
 
@@ -3170,7 +3171,7 @@ def get_progress(
         LOGGER.warning("書き出し先を調べられません", exc_info=error)
         raise HTTPException(
             422, "書き出し先を調べられません (権限と、循環したリンクが無い"
-            "ことを確認してください)"
+            "ことを確認してください)。"
         ) from error
 
     return progress
@@ -3231,7 +3232,7 @@ def export_project(
             state = opened_state(parent)
             if state == "occupied":
                 raise HTTPException(
-                    409, f"{target} はデータセットではないので上書きしません"
+                    409, f"{target} はデータセットではないので上書きしません。"
                 )
             if state == "dataset" and not body.overwrite:
                 raise HTTPException(
@@ -3309,7 +3310,7 @@ def copy_to_project(
             state = opened_state(parent, single=True)
             if state == "occupied":
                 raise HTTPException(
-                    409, f"{target} はファイルではないので上書きしません"
+                    409, f"{target} はファイルではないので上書きしません。"
                 )
             if state == "file" and not overwrite:
                 raise HTTPException(

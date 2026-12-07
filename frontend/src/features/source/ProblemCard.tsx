@@ -190,9 +190,9 @@ export function ProblemCard({
             </Button>
             <span role="status" className="text-xs text-ink-3">
               {errors.length > 0
-                ? 'エラーの食い違いを直すと反映できます'
+                ? 'エラーの食い違いを直すと反映できます。'
                 : unanswered.length > 0
-                  ? `${unanswered.map((choice) => choice.column).join('、')} の扱いを選んでください`
+                  ? `${unanswered.map((choice) => choice.column).join('、')} の扱いを選んでください。`
                   : ''}
             </span>
           </div>

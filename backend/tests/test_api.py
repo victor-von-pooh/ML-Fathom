@@ -175,7 +175,7 @@ def test_standalone_checks(
         assert client.get(path).status_code == 404, path
     # 頭だけの API の経路は, 経路の名前を入れた文で返す
     assert client.get("/api").json()["detail"] == (
-        "API の経路 /api が見つかりません"
+        "API の経路 /api が見つかりません。"
     )
     for path in ["/docs", "/openapi.json"]:
         assert client.get(path).text == "画面", path
@@ -368,7 +368,7 @@ def test_not_found_messages(client: TestClient, tmp_path: Path) -> None:
         pytest が用意する一時ディレクトリ
     """
     cases = {
-        "/api/sources/nope/profile": "データ nope が見つかりません",
+        "/api/sources/nope/profile": "データ nope が見つかりません。",
     }
     for path, message in cases.items():
         response = client.get(path)
@@ -379,17 +379,17 @@ def test_not_found_messages(client: TestClient, tmp_path: Path) -> None:
     response = client.get("/api/browse", params={"path": str(missing)})
     assert response.status_code == 404
     assert response.json()["detail"] == (
-        f"フォルダ {missing.resolve()} が見つかりません"
+        f"フォルダ {missing.resolve()} が見つかりません。"
     )
     response = client.post("/api/sources", json={"path": str(missing)})
     assert response.status_code == 404
     assert response.json()["detail"] == (
-        f"場所 {missing.resolve()} が見つかりません"
+        f"場所 {missing.resolve()} が見つかりません。"
     )
     response = client.get("/api/problems/pairs", params={"path": str(missing)})
     assert response.status_code == 404
     assert response.json()["detail"] == (
-        f"問題 {missing.resolve()} が見つかりません"
+        f"問題 {missing.resolve()} が見つかりません。"
     )
 
     # 問題から始めていないデータの問題の操作
@@ -399,7 +399,7 @@ def test_not_found_messages(client: TestClient, tmp_path: Path) -> None:
     response = client.get(f"/api/sources/{sid}/project")
     assert response.status_code == 404
     assert response.json()["detail"] == (
-        f"データ {sid} は問題から始めたデータではありません"
+        f"データ {sid} は問題から始めたデータではありません。"
     )
 
 

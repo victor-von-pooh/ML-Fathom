@@ -164,7 +164,7 @@ def check_group_columns(
     if not names:
         raise HTTPException(
             422, "問題にグループを作る列の答えがありません (問題の設定の段階の"
-            "「グループを作るのに使う列はどれですか」で答えてください)"
+            "「グループを作るのに使う列はどれですか」で答えてください)。"
         )
     wanted = names + ([answers["id"]] if answers["id"] else [])
     present = {str(name) for name in data.frame.columns}
@@ -278,7 +278,7 @@ def export_groups(
                 name=body.name, overwrite=body.overwrite
             )
     except FileExistsError as error:
-        detail = str(error) if body.overwrite else f"{body.name} は既にあります"
+        detail = str(error) if body.overwrite else f"{body.name} は既にあります。"
         raise HTTPException(409, detail) from error
     except INPUT_ERRORS as error:
         raise HTTPException(422, str(error)) from error

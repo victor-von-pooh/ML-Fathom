@@ -107,7 +107,7 @@ export function PriceSummaryCard({ sourceId, recipe }: { sourceId: string; recip
               (elasticity < 0
                 ? ` (この記録では、値段を 1 % 上げると販売数がおよそ ${formatNumber(Math.abs(elasticity))} % 減ります)`
                 : ' (この記録では、値段を上げても販売数が減っていません。値段の変え方を確認してください)')}
-            。負なら値段を上げると販売数が減ります。順位の相関は -1 から 1 で、
+            。弾力性が負なら、値段を上げると販売数が減ります。順位の相関は -1 から 1 で、
             負なら値段の高い行ほど販売数が少なめです。値段の幅は (最大 − 最小) / 中央値で
             {data.products ? '、商品ごとの幅の中央値です' : ''}。使う行は値段 (0 より大きい数)
             と販売数 (0 以上の数){data.products ? 'と商品の id ' : ''}が分かる行で、
