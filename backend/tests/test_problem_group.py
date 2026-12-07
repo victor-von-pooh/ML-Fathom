@@ -882,7 +882,7 @@ def test_group_write_back(client: TestClient, tmp_path: Path) -> None:
     assert result["path"] == str(file)
     changes = result["changes"]
     assert len(changes) == 4
-    assert "spend, visits" in changes[0] and "4" in changes[2]
+    assert "spend、visits" in changes[0] and "4" in changes[2]
     assert "書き出し直してください" in changes[3]
     assert file.read_bytes() == before
 

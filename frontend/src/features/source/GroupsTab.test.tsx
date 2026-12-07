@@ -277,7 +277,7 @@ const CHECKED = {
   name: '顧客のグループ',
   path: '/problems/group/problem.yaml',
   version: 'v1',
-  changes: ['グループを作る列を spend, region に反映した'],
+  changes: ['グループを作る列を spend、region に反映した'],
 }
 
 function renderLinked(shell: Partial<StageValue> = {}) {
@@ -496,10 +496,10 @@ test('答えと違う選び方は, 変わる点を確かめてから反映し, �
   const check = vi.spyOn(api, 'checkGroupProblem').mockResolvedValue({
     ...CHECKED,
     changes: [
-      'グループを作る列を spend, region に反映した',
+      'グループを作る列を spend、region に反映した',
       '行を見分ける列を外した',
       'グループの数を 5 に反映した',
-      '書き出した学習のプロジェクトの config の group は変わらないので, 雛形を書き出し直してください',
+      '書き出した学習のプロジェクトの config の group は変わらないので、雛形を書き出し直してください',
     ],
   })
   const write = vi.spyOn(api, 'writeGroupProblem').mockResolvedValue({
