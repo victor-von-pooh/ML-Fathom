@@ -79,14 +79,14 @@ test('外を指すリンクの先は既定でコピーせず, チェックを入
   // 既定は目印なしで, コピーしないと案内し, 要求に follow_links を入れない
   const links = panel.getByRole('checkbox', { name: '外を指すリンクの先もコピーする' })
   expect(links).not.toBeChecked()
-  expect(panel.getByText(/先はコピーせず, 数と例を書き出しの注意に書きます/)).toBeInTheDocument()
+  expect(panel.getByText(/先はコピーせず、数と例を書き出しの注意に書きます/)).toBeInTheDocument()
   fireEvent.click(panel.getByRole('button', { name: 'ファイルの組を書き出す' }))
   expect(await panel.findByText(/外を指すリンクが 1 件あり/)).toBeInTheDocument()
   expect(exporter.mock.calls[0]![0]).not.toHaveProperty('follow_links')
   // 結果にモデルに要るもの (入力の形と型, 背景を含むクラスの数)
   expect(panel.getByText('[バッチ, 3, 64, 64] float32')).toBeInTheDocument()
   expect(
-    panel.getByText(/2 \(背景を含む領域のクラスの数: background, circle\)/),
+    panel.getByText(/2 \(背景を含む領域のクラスの数: background、circle\)/),
   ).toBeInTheDocument()
   expect(panel.getByText(/にチェックを入れて書き出し直してください/)).toBeInTheDocument()
 
@@ -98,7 +98,7 @@ test('外を指すリンクの先は既定でコピーせず, チェックを入
   expect(panel.getByText(/データセットの中にコピーします/)).toBeInTheDocument()
   exporter.mockResolvedValue({ ...SKIPPED, notes: [], notices: [] })
   fireEvent.click(panel.getByRole('button', { name: 'ファイルの組を書き出す' }))
-  expect(await panel.findByText('書き出しの注意はありません.')).toBeInTheDocument()
+  expect(await panel.findByText('書き出しの注意はありません。')).toBeInTheDocument()
   expect(exporter.mock.calls[1]![0]).toMatchObject({ follow_links: true })
 })
 
@@ -138,7 +138,7 @@ test('問題から始めた書き出しはハッシュ値なしで始め, ハッ
   expect(links).not.toBeChecked()
   fireEvent.click(links)
   fireEvent.click(screen.getByRole('button', { name: '学習のプロジェクトへ書き出す' }))
-  expect(await screen.findByText('問題の設定に反映しました.')).toBeInTheDocument()
+  expect(await screen.findByText('問題の設定に反映しました。')).toBeInTheDocument()
   const body = exporter.mock.calls[0]![0]
   expect(body.follow_links).toBe(true)
   expect(body.export.options).not.toHaveProperty('follow_links')
@@ -208,7 +208,7 @@ test('手で始めた書き出しを終えると下書きを捨て, 開き直す
   fireEvent.change(panel.getByLabelText('データセットの名前'), { target: { value: 'shapes' } })
   expect(window.localStorage.getItem('ml-fathom:pairs:image_masks')).not.toBeNull()
   fireEvent.click(panel.getByRole('button', { name: 'ファイルの組を書き出す' }))
-  expect(await panel.findByText('書き出しの注意はありません.')).toBeInTheDocument()
+  expect(await panel.findByText('書き出しの注意はありません。')).toBeInTheDocument()
   expect(window.localStorage.getItem('ml-fathom:pairs:image_masks')).toBeNull()
   first.unmount()
 

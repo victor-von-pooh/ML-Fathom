@@ -29,7 +29,7 @@ export function ModelHintsView({
   const rows: [string, string, string][] = [
     [
       '入力の形',
-      `[バッチ、${hints.input_shape.join(', ')}]`,
+      `[バッチ, ${hints.input_shape.join(', ')}]`,
       hints.input_dtype === 'int64' ? 'int64 (語の番号)' : 'float32',
     ],
   ]

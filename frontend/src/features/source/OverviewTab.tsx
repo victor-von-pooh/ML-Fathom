@@ -37,7 +37,7 @@ function AnomalyCounts({ anomaly }: { anomaly: AnomalyProfile }) {
       {!anomaly.valid && (
         <p className="text-sm text-warning-text">
           0 と 1 か真偽値に収まらない値の行が {formatNumber(anomaly.invalid)} 行あります (例:{' '}
-          {anomaly.invalid_examples.join(', ')})。
+          {anomaly.invalid_examples.join('、')})。
         </p>
       )}
     </div>
@@ -157,7 +157,7 @@ export function OverviewTab({
             役割:{' '}
             {Object.entries(overview.roles)
               .map(([role, column]) => `${role} = ${column}`)
-              .join(', ')}
+              .join('、')}
           </p>
         )}
       </Card>

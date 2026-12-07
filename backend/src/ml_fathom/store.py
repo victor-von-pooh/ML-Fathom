@@ -512,8 +512,8 @@ class SourceStore:
         # 名前を確かめてから場所を作る
         if not NAME_PATTERN.fullmatch(name):
             raise ValueError(
-                "データセットの名前は英数字, _, -, . (64 文字まで) にして"
-                "ください"
+                "データセットの名前は英数字か「_」「-」「.」 (64 文字まで) にして"
+                "ください。"
             )
         path = self.home / "datasets" / name
 

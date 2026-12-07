@@ -27,7 +27,7 @@ import { useShortPath } from '../../lib/useShortPath'
 function splitText(splits: Record<string, number>, unit: string): string {
   return Object.entries(splits)
     .map(([split, count]) => `${splitLabel(split)} ${formatNumber(count)}${unit}`)
-    .join(', ')
+    .join('、')
 }
 
 /** 場所と作った時刻 (どのバージョンにも共通) */
@@ -222,7 +222,7 @@ function ItemsCard({ item }: { item: ItemsDataset }) {
         {item.normalization && (
           <>
             <dt className="text-ink-3">正規化</dt>
-            <dd>{item.normalization} (表の shift の列. 推論のときは同じ正規化をかけます)</dd>
+            <dd>{item.normalization} (表の shift の列。推論のときは同じ正規化をかけます)</dd>
           </>
         )}
         {item.notes.length > 0 && (
@@ -288,9 +288,9 @@ export function DatasetsPage() {
         breadcrumb={<Link to="/">データの分析</Link>}
         title="書き出したデータセット"
         subtitle={
-          <span title="表は load_dataset, ファイルの組 (バージョン 2, 3) は load_items で読み込めます">
-            表とファイルの組は, 学習のプロジェクトの学習スクリプトで読み込めます
-            (クラスタリングの表は分析用)
+          <span title="表は load_dataset、ファイルの組 (バージョン 2, 3) は load_items で読み込めます">
+            表とファイルの組は、学習のプロジェクトの学習スクリプトで読み込めます
+            (クラスタリングの表は分析用です)。
           </span>
         }
         actions={
@@ -307,8 +307,8 @@ export function DatasetsPage() {
       {datasets.error && <ErrorBox live={false} error={datasets.error} />}
       {datasets.data?.length === 0 && (
         <EmptyState icon={Database} title="まだ書き出していません">
-          データの「前処理と書き出し」で学習用に書き出すか, 「ファイルの組を書き出す」で 画像と領域,
-          撮影と点群の組を書き出すと, ここに並びます.
+          データの「前処理と書き出し」で学習用に書き出すか、「ファイルの組を書き出す」で画像と領域、
+          撮影と点群の組を書き出すと、ここに並びます。
         </EmptyState>
       )}
       <div className="grid gap-3 md:grid-cols-2">

@@ -88,7 +88,7 @@ export function parseSettings(text: string): Parsed<Record<string, unknown>> {
     return { value: null, error: `YAML を読めません: ${(error as Error).message}` }
   }
   if (loaded === null || typeof loaded !== 'object' || Array.isArray(loaded)) {
-    return { value: null, error: '設定は「名前: 値」の辞書にしてください' }
+    return { value: null, error: '設定は「名前: 値」の辞書にしてください。' }
   }
   return { value: loaded as Record<string, unknown>, error: null }
 }
@@ -100,7 +100,7 @@ export function parseSettings(text: string): Parsed<Record<string, unknown>> {
 export function originNote(origin: PairOrigin | null | undefined): string | null {
   if (origin?.type !== 'process') return null
   const name = origin.name ? `処理 ${origin.name} ` : 'その処理'
-  return `正解は${name}の出力です. 測れるのは${name}との一致で, モデルは${name}を超えられません.`
+  return `正解は${name}の出力です。測れるのは${name}との一致で、モデルは${name}を超えられません。`
 }
 
 /** 深度から点に戻すための決まりの鍵 (撮影の convention. 座標の決まりとは別の行に出す) */
@@ -141,7 +141,7 @@ export function depthConventionText(
     parts.push(`深度 ${depth}${label ? ` (${label})` : ''}`)
   }
   if (typeof center === 'number') {
-    parts.push(`画素の中心 +${center} (行 r, 列 c の画素は (c + ${center}, r + ${center}))`)
+    parts.push(`画素の中心 +${center} (行 r、列 c の画素は (c + ${center}, r + ${center}))`)
   }
   const text = parts.length > 0 ? parts.join(' · ') : null
   return text

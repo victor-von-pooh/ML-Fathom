@@ -325,7 +325,7 @@ def test_none_done_stale(client: TestClient, tmp_path: Path) -> None:
     assert body["next"]["label"] == "学習のプロジェクトへ書き出す"
     assert body["next"]["path"] == f"/sources/{source}?tab=recipe"
     assert body["next"]["detail"] == (
-        "学習・評価の段階が読むデータを, 「保存と書き出し」の欄で書き出します"
+        "学習・評価の段階が読むデータを、「保存と書き出し」の欄で書き出します。"
     )
 
     # 始めた問題の場所を解決できない記録は飛ばす
@@ -547,7 +547,7 @@ def test_next_after_data_replaced(
     body = progress(client)
     assert body["next"] == {
         "label": "この問題から始める",
-        "detail": "問題の設定でデータを入れ直したので、新しいデータで始め直します",
+        "detail": "問題の設定でデータを入れ直したので、新しいデータで始め直します。",
         "path": None,
     }
 
@@ -561,7 +561,7 @@ def test_next_after_data_replaced(
     for source in store.read():
         store.remove(source["id"])
     assert progress(client)["next"]["detail"] == (
-        "問題のデータを登録して, 分析と前処理を始めます"
+        "問題のデータを登録して、分析と前処理を始めます。"
     )
 
 
@@ -596,7 +596,7 @@ def test_next_text_columns(client: TestClient, tmp_path: Path) -> None:
     assert body["state"] == "none"
     assert body["next"] == {
         "label": "学習できる形にする手順を作る",
-        "detail": "store などの数値でない列を, 学習できる形にして保存します",
+        "detail": "store などの数値でない列を、学習できる形にして保存します。",
         "path": f"/sources/{source}?tab=recipe",
     }
 
@@ -618,7 +618,7 @@ def test_next_text_columns(client: TestClient, tmp_path: Path) -> None:
         f"/api/sources/{source}/export_project", json={"recipe": recipe}
     )
     assert refused.status_code == 422
-    assert "数値でない列 (store, item)" in refused.json()["detail"]
+    assert "数値でない列 (store、item)" in refused.json()["detail"]
     assert not dataset.exists()
     body = progress(client)
     assert body["state"] == "none"
@@ -628,7 +628,7 @@ def test_next_text_columns(client: TestClient, tmp_path: Path) -> None:
     steps = [*recipe["steps"], {"op": "one_hot", "columns": ["store"]}]
     store.write_recipe(source, {**recipe, "steps": steps})
     assert progress(client)["next"]["detail"] == (
-        "item が数値でないので, 学習できる形にして保存します"
+        "item が数値でないので、学習できる形にして保存します。"
     )
 
     # 符号化しても, 過去の値の列に欠損が残れば同じ案内にし, 書き出しも断る
@@ -642,7 +642,7 @@ def test_next_text_columns(client: TestClient, tmp_path: Path) -> None:
     assert progress(client)["next"] == {
         "label": "学習できる形にする手順を作る",
         "detail": f"{shifted} に欠損が残っているので、学習できる形にして保存し"
-        "ます",
+        "ます。",
         "path": f"/sources/{source}?tab=recipe",
     }
     preview = client.post(

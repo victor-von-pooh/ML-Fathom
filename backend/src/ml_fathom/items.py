@@ -306,7 +306,7 @@ def audio_response(data: ml_eda.Data, index: int) -> Response:
     """
     # 先頭だけを読んで WAVE にする
     if data.kind != "audio":
-        raise HTTPException(422, "音声のデータではありません")
+        raise HTTPException(422, "音声のデータではありません。")
     response = Response(
         wav_bytes(audio_clip(data, index)), media_type="audio/wav"
     )
@@ -393,7 +393,7 @@ def capture_layer(
     from PIL import Image
 
     if not 0 <= frame < len(item["frames"]):
-        raise HTTPException(404, f"フレーム {frame} が見つかりません")
+        raise HTTPException(404, f"フレーム {frame} が見つかりません。")
     entry = item["frames"][frame]
     place = {
         "image": entry.get("image"),
@@ -402,7 +402,7 @@ def capture_layer(
     }.get(layer)
     if not place:
         raise HTTPException(
-            404, f"フレーム {frame} の層 {layer} が見つかりません"
+            404, f"フレーム {frame} の層 {layer} が見つかりません。"
         )
     if layer == "image":
         array: np.ndarray = read_image(Path(place))

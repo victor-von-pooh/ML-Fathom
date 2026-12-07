@@ -73,7 +73,7 @@ export function UpliftSummaryCard({
           {posts.length > 0 && (
             <div className="flex flex-wrap items-center gap-2">
               <Button icon={Plus} onClick={() => onDrop(posts)}>
-                処置の後に決まる列 ({posts.join(', ')}) を削除する手順を足す
+                処置の後に決まる列 ({posts.join('、')}) を削除する手順を足す
               </Button>
             </div>
           )}

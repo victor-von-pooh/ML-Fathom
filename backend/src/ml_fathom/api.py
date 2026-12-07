@@ -292,7 +292,7 @@ def find_source(request: Request, source_id: str) -> dict[str, Any]:
     """
     source = get_store(request).get(source_id)
     if source is None:
-        raise HTTPException(404, f"データ {source_id} が見つかりません")
+        raise HTTPException(404, f"データ {source_id} が見つかりません。")
 
     return source
 
@@ -407,8 +407,8 @@ def load_keyed(source: dict[str, Any]) -> tuple[ml_eda.Data, str]:
     # 記録した軌跡は表として読まず, 軌跡の要約だけを返す
     if source["loader"] == TRAJECTORY_LOADER:
         raise HTTPException(
-            422, "記録した軌跡は表として読みません. 「データを登録」から"
-            "読み込み trajectory で登録し, 軌跡の分析で見てください"
+            422, "記録した軌跡は表として読みません。「データを登録」"
+            "で「読み込み」を「trajectory」にして登録し、軌跡の分析で見てください。"
         )
     # 覚えていれば使い, 無ければ読み込む
     key = source_key(source)
@@ -552,7 +552,7 @@ def check_step_limits(item_steps: Any) -> None:
                 if value > highest:
                     raise HTTPException(
                         422, f"{label}手順 {number} の {spec.get('op')} の "
-                        f"{name} ({value}) は {highest} 以下にしてください"
+                        f"{name} ({value}) は {highest} 以下にしてください。"
                     )
 
 
@@ -637,16 +637,16 @@ def browse(path: str = "~") -> dict[str, Any]:
     # 隠しファイルを除いて, ディレクトリを先に名前の順で並べる
     target = Path(path).expanduser().resolve()
     if not target.exists():
-        raise HTTPException(404, f"フォルダ {target} が見つかりません")
+        raise HTTPException(404, f"フォルダ {target} が見つかりません。")
     if not target.is_dir():
-        raise HTTPException(404, f"{target} はフォルダではありません")
+        raise HTTPException(404, f"{target} はフォルダではありません。")
     entries = []
     try:
         children = sorted(
             target.iterdir(), key=lambda p: (not p.is_dir(), p.name.lower())
         )
     except PermissionError as error:
-        raise HTTPException(403, "読む権限がありません") from error
+        raise HTTPException(403, "読む権限がありません。") from error
     visible = [c for c in children if not c.name.startswith(".")]
     for child in visible[:1000]:
         try:
@@ -692,7 +692,7 @@ def detect(body: DetectRequest) -> list[dict[str, Any]]:
         candidates = candidates_of(Path(body.path).expanduser())
     except FileNotFoundError as error:
         raise HTTPException(
-            404, f"場所 {Path(body.path).expanduser()} が見つかりません"
+            404, f"場所 {Path(body.path).expanduser()} が見つかりません。"
         ) from error
 
     return candidates
@@ -777,12 +777,12 @@ def create_source(request: Request, body: SourceCreate) -> dict[str, Any]:
     # 読み込みを決めて, 実際に読めることを確かめる
     path = Path(body.path).expanduser().resolve()
     if not path.exists():
-        raise HTTPException(404, f"場所 {path} が見つかりません")
+        raise HTTPException(404, f"場所 {path} が見つかりません。")
     loader = body.loader
     if loader is None:
         candidates = candidates_of(path)
         if not candidates:
-            raise HTTPException(422, f"{path.name} を読める読み込みがありません")
+            raise HTTPException(422, f"{path.name} を読める読み込みがありません。")
         loader = candidates[0]["loader"]
     store = get_store(request)
     # 記録した軌跡は, 読めることを確かめて設定なしで登録する
@@ -905,10 +905,10 @@ def update_source(
     if target:
         data = load_source(merged)
         if target not in data.frame.columns:
-            raise HTTPException(422, f"列 {target} がありません")
+            raise HTTPException(422, f"列 {target} がありません。")
     updated = get_store(request).update(source_id, changes)
     if updated is None:
-        raise HTTPException(404, f"データ {source_id} が見つかりません")
+        raise HTTPException(404, f"データ {source_id} が見つかりません。")
 
     return source_view(updated)
 
@@ -936,7 +936,7 @@ def delete_source(request: Request, source_id: str) -> Response:
         無い場合は 404
     """
     if not get_store(request).remove(source_id):
-        raise HTTPException(404, f"データ {source_id} が見つかりません")
+        raise HTTPException(404, f"データ {source_id} が見つかりません。")
     response = Response(status_code=204)
 
     return response
@@ -1019,7 +1019,7 @@ def get_trajectory(request: Request, source_id: str) -> dict[str, Any]:
     source = find_source(request, source_id)
     if source["loader"] != TRAJECTORY_LOADER:
         raise HTTPException(
-            422, f"{source['name']} は記録した軌跡ではありません"
+            422, f"{source['name']} は記録した軌跡ではありません。"
         )
     summary = trajectory_summary(Path(source["path"]))
 
@@ -1146,7 +1146,7 @@ def get_item(
     """
     data = load_source(find_source(request, source_id))
     if not 0 <= index < len(data.frame):
-        raise HTTPException(404, f"行 {index} が見つかりません")
+        raise HTTPException(404, f"行 {index} が見つかりません。")
     response = item_response(data, index, size)
 
     return response
@@ -1175,7 +1175,7 @@ def get_item_audio(
     """
     data = load_source(find_source(request, source_id))
     if not 0 <= index < len(data.frame):
-        raise HTTPException(404, f"行 {index} が見つかりません")
+        raise HTTPException(404, f"行 {index} が見つかりません。")
     response = audio_response(data, index)
 
     return response
@@ -1249,7 +1249,7 @@ def get_capture_cloud(
     # 撮影のディレクトリの中の点群だけ
     item = capture_of(request, source_id, index)
     if not item.get("point_cloud"):
-        raise HTTPException(404, f"撮影の点群 {index} が見つかりません")
+        raise HTTPException(404, f"撮影の点群 {index} が見つかりません。")
     try:
         cloud = ml_eda.read_cloud(Path(item["point_cloud"]))
     except Exception as error:
@@ -1288,9 +1288,9 @@ def capture_of(
     source = find_source(request, source_id)
     data = load_source(source)
     if data.kind != "capture":
-        raise HTTPException(422, "多視点の撮影のデータではありません")
+        raise HTTPException(422, "多視点の撮影のデータではありません。")
     if not 0 <= index < len(data.frame):
-        raise HTTPException(404, f"行 {index} が見つかりません")
+        raise HTTPException(404, f"行 {index} が見つかりません。")
     key = f"{source_key(source)}:{index}"
     item: Optional[dict[str, Any]] = CAPTURE_CACHE.get(key)
     if item is not None:
@@ -1746,7 +1746,7 @@ def export(
                 overwrite=body.overwrite
             )
     except FileExistsError as error:
-        raise HTTPException(409, f"{body.name} は既にあります") from error
+        raise HTTPException(409, f"{body.name} は既にあります。") from error
     except (ValueError, KeyError, TypeError, AttributeError) as error:
         raise HTTPException(422, str(error)) from error
     store.write_recipe(source_id, ml_eda.load_recipe(body.recipe))
@@ -1999,7 +1999,7 @@ def exists_error(
         409 (置き換えを指定した場合は ML-EDA の理由)
     """
     # 置き換えを指定していなければ名前で, していればデータセットでない場所
-    detail = str(error) if body.overwrite else f"{body.name} は既にあります"
+    detail = str(error) if body.overwrite else f"{body.name} は既にあります。"
     result = HTTPException(409, detail)
 
     return result

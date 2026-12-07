@@ -246,8 +246,8 @@ function LinksField({
       </label>
       <p id={`${prefix}-links-note`} className="col-start-2 text-xs text-ink-3">
         {fields.followLinks
-          ? 'フォルダの外を指すリンクの先 (共有の保存先など) もデータセットの中にコピーします. 書き出し先は変わりません.'
-          : 'フォルダの外を指すリンクの先はコピーせず, 数と例を書き出しの注意に書きます.'}
+          ? 'フォルダの外を指すリンクの先 (共有の保存先など) もデータセットの中にコピーします。書き出し先は変わりません。'
+          : 'フォルダの外を指すリンクの先はコピーせず、数と例を書き出しの注意に書きます。'}
       </p>
     </>
   )
@@ -287,7 +287,7 @@ function CommonCard({
               onChange={(event) => set('method', event.target.value as CommonFields['method'])}
               className="h-8 rounded border border-line bg-surface px-2"
             >
-              <option value="">自動 (グループがあればグループごと, 無ければ無作為)</option>
+              <option value="">自動 (グループがあればグループごと、無ければ無作為)</option>
               <option value="random">無作為</option>
               <option value="group">グループごと</option>
               <option value="none">分けない (全て学習用)</option>
@@ -308,10 +308,10 @@ function CommonCard({
             </select>
           </Row>
           <p id={`${prefix}-unlabeled-note`} className="col-start-2 text-xs text-ink-3">
-            正解の無い件は{unlabeledHint}です.{' '}
+            正解の無い件は{unlabeledHint}です。
             {fields.unlabeled === 'keep'
-              ? '除かずに unlabeled という名前の分割に書きます (正解の項目は空). 半教師ありの学習や推論の確認に使えます. 正解の付いた件の分割と中身は除く場合と同じで, 分割の割合とグループの確認にも入りません.'
-              : '書き出さず, 数と例を書き出しの注意に書きます.'}
+              ? '除かずに unlabeled という名前の分割に書きます (正解の項目は空)。半教師ありの学習や推論の確認に使えます。正解の付いた件の分割と中身は除く場合と同じで、分割の割合とグループの確認にも入りません。'
+              : '書き出さず、数と例を書き出しの注意に書きます。'}
           </p>
           <Row id={`${prefix}-valid`} label="検証用の割合">
             <input
@@ -353,9 +353,9 @@ function CommonCard({
           </Row>
         </div>
         <p className="mt-2 text-xs text-ink-3">
-          1 行に「件の id,グループ」.
-          同じ物や現場の件が学習用と検証用に分かれると性能を実際より高く見積もるので,
-          グループごとに分けます.
+          1 行に「件の id,グループ」の形で書きます。
+          同じ物や現場の件が学習用と検証用に分かれると性能を実際より高く見積もるので、
+          グループごとに分けます。
         </p>
       </Card>
       <Card title="正解の出どころ">
@@ -509,10 +509,10 @@ function StepsCard({
   return (
     <Card title="1 件ごとの前処理 (任意)">
       <p className="mb-2 text-xs text-ink-3">
-        1 件ずつのファイルにかける手順 (足した順にかけます). 足すとバージョン 3 で書き出し,
-        かけた手順をデータセットに残す (推論で新しい 1 件に同じ手順をかけるため).
+        1 件ずつのファイルにかける手順です (足した順にかけます)。足すとバージョン 3 で書き出し、
+        かけた手順をデータセットに残します (推論で新しい 1 件に同じ手順をかけるため)。
         {form === 'image_masks' &&
-          ' 領域には, 「画像のリサイズ」と同じ大きさの「マスクのリサイズ」(最も近い画素) を書き出すときに自動でかけます.'}
+          '領域には、「画像のリサイズ」と同じ大きさの「マスクのリサイズ」(最も近い画素) を書き出すときに自動でかけます。'}
       </p>
       {pairSteps ? (
         <div className="space-y-3">
@@ -596,7 +596,7 @@ function ExportCard({
             {project?.state === 'dataset' && (
               <>
                 <span />
-                <span className="text-xs text-ink-2">前に書き出したデータセットがあります.</span>
+                <span className="text-xs text-ink-2">前に書き出したデータセットがあります。</span>
               </>
             )}
             {showStale && (
@@ -654,7 +654,7 @@ function ExportCard({
             mutation.error.status === 409 &&
             !fields.overwrite && (
               <p className="mt-1 text-xs">
-                上書きする場合は「{replace}」にチェックを入れてください.
+                上書きする場合は「{replace}」にチェックを入れてください。
               </p>
             )}
         </ErrorBox>
@@ -668,7 +668,7 @@ function ExportCard({
             </p>
             {written && (
               <>
-                <p className="text-good-text">問題の設定に反映しました.</p>
+                <p className="text-good-text">問題の設定に反映しました。</p>
                 <ul className="list-disc pl-5 text-xs">
                   {written.changes.map((change) => (
                     <li key={change}>{change}</li>
@@ -700,7 +700,7 @@ function ExportCard({
                   ([split, value]) =>
                     `${splitLabel(split)} ${formatNumber(value?.items ?? null)} 件`,
                 )
-                .join(', ')}
+                .join('、')}
             </p>
             {result.model !== undefined && (
               <div>
@@ -718,13 +718,13 @@ function ExportCard({
                 </ul>
                 {!fields.followLinks && skippedLinks(result.notices ?? []) && (
                   <p className="text-xs text-ink-3">
-                    外を指すリンクの先もコピーするなら,
-                    「外を指すリンクの先もコピーする」にチェックを入れて書き出し直してください.
+                    外を指すリンクの先もコピーするなら、
+                    「外を指すリンクの先もコピーする」にチェックを入れて書き出し直してください。
                   </p>
                 )}
               </>
             ) : (
-              <p className="text-xs text-ink-3">書き出しの注意はありません.</p>
+              <p className="text-xs text-ink-3">書き出しの注意はありません。</p>
             )}
           </>
         )}
@@ -882,8 +882,8 @@ function ImageMasksForm({ linked }: { linked?: Linked }) {
             </Row>
           </div>
           <p className="mt-2 text-xs text-ink-3">
-            画像と領域はファイルの名前 (拡張子を除く) で組にします (それぞれ 2 階層まで). 領域は 1
-            チャンネルの整数の画像です. EXIF の向きの付いた画像は向きを直して保存してから渡します.
+            画像と領域はファイルの名前 (拡張子を除く) で組にします (それぞれ 2 階層まで)。領域は 1
+            チャンネルの整数の画像です。EXIF の向きの付いた画像は向きを直して保存してから渡します。
           </p>
         </Card>
         <StepsCard form="image_masks" pairSteps={pairSteps} drafts={steps} setDrafts={setSteps} />
@@ -1003,9 +1003,9 @@ function CaptureCloudsForm({ linked }: { linked?: Linked }) {
             </Row>
           </div>
           <p className="mt-2 text-xs text-ink-3">
-            撮影 (transforms.json が入ったフォルダか, それを並べたフォルダ) と,
-            点群のフォルダの直下の 「撮影の名前.拡張子」を組にします. 撮影の姿勢と点群に同じ平行移動
-            (姿勢から求めた物の中心を原点に) をかけ, 実寸 (メートル) を残します.
+            撮影 (transforms.json が入ったフォルダか、それを並べたフォルダ) と、
+            点群のフォルダの直下の「撮影の名前.拡張子」を組にします。撮影の姿勢と点群に同じ平行移動
+            (姿勢から求めた物の中心を原点に) をかけ、実寸 (メートル) を残します。
           </p>
         </Card>
         <StepsCard
@@ -1073,8 +1073,8 @@ function ProblemPairsView({ path }: { path: string }) {
           {short(data.path)}
         </p>
         <p className="mt-2 text-sm text-ink-2">
-          問題の答えで欄を埋めました. 書き出すと, 学習のプロジェクトの書き出し先に書き出し,
-          欄の値を問題の設定に反映します.
+          問題の答えで欄を埋めました。書き出すと、学習のプロジェクトの書き出し先に書き出し、
+          欄の値を問題の設定に反映します。
         </p>
         {data.notes.length > 0 && (
           <ul className="mt-2 list-disc pl-5 text-xs text-warning-text">
@@ -1112,7 +1112,7 @@ export function PairExportPage() {
       <>
         <PageHeader
           title="ファイルの組を書き出す"
-          subtitle="問題から始めた書き出し. 問題の答えで埋め, 書き出した設定を問題の設定に反映します"
+          subtitle="問題から始めた書き出しです。問題の答えで埋め、書き出した設定を問題の設定に反映します。"
           breadcrumb={<DatasetsCrumb />}
         />
         <ProblemPairsView key={problem} path={problem} />
@@ -1123,7 +1123,7 @@ export function PairExportPage() {
     <>
       <PageHeader
         title="ファイルの組を書き出す"
-        subtitle="正解が列でなくファイルのデータを, 学習のプロジェクトで読める形 (dataset.yaml のバージョン 2. 1 件ごとの前処理を足すとバージョン 3) に書き出します"
+        subtitle="正解が列でなくファイルのデータを、学習のプロジェクトで読める形 (dataset.yaml のバージョン 2。1 件ごとの前処理を足すとバージョン 3) に書き出します。"
         breadcrumb={<DatasetsCrumb />}
       />
       <div className="mb-4">

@@ -103,12 +103,12 @@ export function ProjectExport({
   const textId = `project-text-${sourceId}`
   const hasText = textColumns.length > 0
   // 列が多いときは先頭の 5 つ
-  const shownText = textColumns.slice(0, 5).join(', ') + (textColumns.length > 5 ? ' など' : '')
+  const shownText = textColumns.slice(0, 5).join('、') + (textColumns.length > 5 ? ' など' : '')
   const missingId = `project-missing-${sourceId}`
   // 数値でない列を先に知らせる (学習できる形にする手順が欠損も埋めるため)
   const hasMissing = !hasText && missingColumns.length > 0
   const shownMissing =
-    missingColumns.slice(0, 5).join(', ') + (missingColumns.length > 5 ? ' など' : '')
+    missingColumns.slice(0, 5).join('、') + (missingColumns.length > 5 ? ' など' : '')
   // 前に書き出したデータセットがあれば, 置き換えてよいかを確かめる
   const run = () => {
     const replace = data.state === 'dataset'

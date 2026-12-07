@@ -1055,7 +1055,7 @@ export function RecipeTab({
             {/* 表として読むと日時の列を時刻に使わないので, 時刻で分けるなら読み方を案内する */}
             {timeSplit && datetimes.length > 0 && (
               <p className="col-start-2 text-xs text-warning-text">
-                時刻で分けるには日時の列が必要です。日時に見える列 ({datetimes.join(', ')})
+                時刻で分けるには日時の列が必要です。日時に見える列 ({datetimes.join('、')})
                 があるので、上の「読み方」を「時系列 (時刻: {datetimes[0]})」にすると使えます
               </p>
             )}
@@ -1153,7 +1153,7 @@ export function RecipeTab({
                       ? `${uplift ? '結果' : '販売数'}に欠損のある行を、削除するか unlabeled の分割に残すかを選びます。残した行は学習・評価に使わず、推論と同じ前処理をかけて取っておきます。`
                       : anomaly
                         ? '「正常と見なす」は正解の列が空の行を正常 (正解 0) として扱い、正常の行と同じく学習用、検証用、テスト用に分けます。異常の行にだけ 1 を入れた表で選びます。空の行を学習に使わずに別に取っておく場合は「unlabeled の分割に残す」を選びます。'
-                        : '半教師あり学習や異常の検知のように、正解の無い行も学習に使う場合は残します。train, valid, test の中身は変わらず、残した行には学習用で当てはめた前処理をかけます。'}
+                        : '半教師あり学習や異常の検知のように、正解の無い行も学習に使う場合は残します。train、valid、test の中身は変わらず、残した行には学習用で当てはめた前処理をかけます。'}
                 </p>
               </>
             )}
@@ -1464,7 +1464,7 @@ export function RecipeTab({
           )}
           {demanded && (
             <p className="mt-2 text-xs text-ink-3">
-              {`過去の販売数は「ラグと移動平均」で列にします (by に商品の id の列 (${recipe.product ?? '未選択'}), time に日付の列 (${recipe.date ?? '未選択'}), freq に 1D を書き、値を学ぶ手順より前に置きます)。手順は日ごとの行にかけ、その後で発注を決める日の行に絞ります。商品の id と在庫の数の列は、「列の削除」と行を絞る手順の他の候補に出しません。`}
+              {`過去の販売数は「ラグと移動平均」で列にします (by に商品の id の列 (${recipe.product ?? '未選択'})、time に日付の列 (${recipe.date ?? '未選択'})、freq に 1D を書き、値を学ぶ手順より前に置きます)。手順は日ごとの行にかけ、その後で発注を決める日の行に絞ります。商品の id と在庫の数の列は、「列の削除」と行を絞る手順の他の候補に出しません。`}
             </p>
           )}
           {recipe.steps.length === 0 && (
@@ -1633,7 +1633,7 @@ export function RecipeTab({
                   <span className="text-good-text">足した列 {result.added.length}</span>
                 )}
                 {result.removed.length > 0 && (
-                  <span className="text-critical-text">消えた列: {result.removed.join(', ')}</span>
+                  <span className="text-critical-text">消えた列: {result.removed.join('、')}</span>
                 )}
               </div>
               {!isFinal || recipe.steps.length > 0 ? (
@@ -1659,11 +1659,11 @@ export function RecipeTab({
                     分割:{' '}
                     {Object.entries(result.splits)
                       .map(([split, count]) => `${splitLabel(split)} ${formatNumber(count)} 行`)
-                      .join(', ')}
+                      .join('、')}
                   </div>
                   <div>学習に使う列: {result.features?.length ?? 0}</div>
                   {result.classes && result.classes.length > 0 && (
-                    <div>クラス: {result.classes.join(', ')}</div>
+                    <div>クラス: {result.classes.join('、')}</div>
                   )}
                   {result.anomaly && (
                     <div className="mt-2">

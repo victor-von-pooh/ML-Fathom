@@ -379,8 +379,8 @@ def test_group_progress_next(client: TestClient, tmp_path: Path) -> None:
     body = progress()
     assert body["next"] == {
         "label": "学習のプロジェクトへ書き出す",
-        "detail": "学習・評価の段階が読むデータを, 下の同じ名前の欄で"
-        "書き出します",
+        "detail": "学習・評価の段階が読むデータを、下の同じ名前の欄で"
+        "書き出します。",
         "path": f"/sources/{source}?tab=groups",
     }
 

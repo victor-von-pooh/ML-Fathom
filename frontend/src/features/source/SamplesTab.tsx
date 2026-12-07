@@ -97,7 +97,7 @@ function breakdown(counts: Record<string, number>, unit: string): string {
   return Object.entries(counts)
     .sort((a, b) => b[1] - a[1])
     .map(([value, count]) => `${value}${unit} (${count})`)
-    .join(', ')
+    .join('、')
 }
 
 /** 画像, 文, 点群, 多視点の撮影, 音声の中身を 1 件ずつ見る */
@@ -134,7 +134,7 @@ export function SamplesTab({ source, profile }: { source: Source; profile: Profi
               hint={`${items.sizes.length} 種類`}
             />
           )}
-          {items.modes && <StatTile label="色の形式" value={Object.keys(items.modes).join(', ')} />}
+          {items.modes && <StatTile label="色の形式" value={Object.keys(items.modes).join('、')} />}
           {items.brightness !== undefined && (
             <StatTile
               label="明るさの平均"

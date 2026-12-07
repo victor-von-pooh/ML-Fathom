@@ -185,7 +185,7 @@ def read_summary(path: Path) -> dict[str, Any]:
         trajectory = ml_eda.load_trajectory(path)
     except FileNotFoundError as error:
         raise HTTPException(
-            404, f"軌跡のファイル {path} が見つかりません"
+            404, f"軌跡のファイル {path} が見つかりません。"
         ) from error
     except (OSError, ValueError, ImportError) as error:
         raise HTTPException(

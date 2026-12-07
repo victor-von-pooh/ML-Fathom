@@ -219,7 +219,7 @@ test('バージョン 3 は項目と 1 件ごとの前処理と出どころ, バ
   expect(
     card.getByText(/深度 z \(カメラの前の軸に沿った距離\) · 画素の中心 \+0\.5/),
   ).toBeInTheDocument()
-  expect(card.getByText(/train 3 件, valid 1 件 \(全て 4 件\)/)).toBeInTheDocument()
+  expect(card.getByText(/train 3 件、valid 1 件 \(全て 4 件\)/)).toBeInTheDocument()
   expect(card.getByText(/今ある処理の出力 \(process\)/)).toBeInTheDocument()
   expect(card.getByText('{"voxel":0.01}')).toBeInTheDocument()
   expect(card.getByText(/処理 fusion を超えられません/)).toBeInTheDocument()
@@ -232,7 +232,7 @@ test('バージョン 3 は項目と 1 件ごとの前処理と出どころ, バ
   const shapes = within(screen.getByText('shapes').closest('section')!)
   expect(shapes.getByText('[バッチ, 3, 不定, 不定] float32')).toBeInTheDocument()
   expect(
-    shapes.getByText(/3 \(背景を含む領域のクラスの数: background, circle, square\)/),
+    shapes.getByText(/3 \(背景を含む領域のクラスの数: background、circle、square\)/),
   ).toBeInTheDocument()
 
   // バージョン 1 は表と, モデルに要るもの (入力の形と型, 出す値の数)
@@ -410,7 +410,7 @@ test('「効果を見積もる」のデータセットは, 分割ごとの処置
   renderPage()
   const card = within((await screen.findByText('coupons')).closest('section')!)
   expect(card.getByText(/効果を見積もる/)).toBeInTheDocument()
-  expect(card.getByText(/1 \(処置したときの予測と, しないときの予測で/)).toBeInTheDocument()
+  expect(card.getByText(/1 \(処置したときの予測と、しないときの予測で/)).toBeInTheDocument()
   const table = card.getByRole('table', {
     name: '分割ごとの処置群と対照群の行の数、処置群と対照群それぞれの結果の平均と差',
   })
@@ -529,5 +529,5 @@ test('需要の予測と発注のデータセットは, 分割ごとの発注を
   const table = card.getByRole('table', { name: /分割ごとの行と商品の数、発注を決める日/ })
   expect(table.textContent).toContain('2025-02-17')
   expect(table.textContent).toContain('78.95')
-  expect(card.getByText(/在庫の数の列:/).textContent).toMatch(/在庫の数の列: -\. 行の id の列/)
+  expect(card.getByText(/在庫の数の列:/).textContent).toMatch(/在庫の数の列: -。行の id の列/)
 })

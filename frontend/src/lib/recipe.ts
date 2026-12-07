@@ -169,8 +169,8 @@ export function priceStepErrors(recipe: Recipe): string[] {
     for (const name of blocked) {
       errors.push(
         name === recipe.price
-          ? `手順 ${index + 1} (${step.op}) は値段の列 ${name} を変えられません。値段の列を変えられるのは ${PRICE_STEPS.join(', ')} だけです (候補の値段にも同じ手順をかけ直すため)`
-          : `手順 ${index + 1} (${step.op}) には ${name} を書けません (原価と商品の id の列は学習に使わず、元の値のまま残すため。削除する drop_columns だけは書けます)`,
+          ? `手順 ${index + 1} (${step.op}) は値段の列 ${name} を変えられません。値段の列を変えられるのは ${PRICE_STEPS.join('、')} だけです (候補の値段にも同じ手順をかけ直すため)。`
+          : `手順 ${index + 1} (${step.op}) には ${name} を書けません (原価と商品の id の列は学習に使わず、元の値のまま残すため。削除する drop_columns だけは書けます)。`,
       )
     }
   })
@@ -254,7 +254,7 @@ export function demandStepErrors(recipe: Recipe, fits: (op: string) => boolean):
     const named = Array.isArray(step.columns) ? (step.columns as string[]) : []
     for (const name of demandBlockedColumns(recipe, step.op).filter((item) => named.includes(item)))
       errors.push(
-        `${label} には ${name} を書けません (商品の id と在庫の数の列は学習に使わず、元の値のまま残すため。削除する drop_columns だけは書けます)`,
+        `${label} には ${name} を書けません (商品の id と在庫の数の列は学習に使わず、元の値のまま残すため。削除する drop_columns だけは書けます)。`,
       )
     if (step.op !== 'lag') return
     if (head >= 0 && index > head)

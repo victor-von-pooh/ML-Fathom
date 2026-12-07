@@ -385,7 +385,7 @@ test('前に置いた表は確かめてから置き換え, 写した場所と雛
   await waitFor(() => expect(exporter).toHaveBeenCalledWith('s1', true))
   await waitFor(() =>
     expect(screen.getByText(/学習のプロジェクトへ書き出しました/)).toHaveTextContent(
-      '学習のプロジェクトへ書き出しました: /projects/group/data/customers.csv (120 行。雛形がグループを作る列 region, spend、行を見分ける列 member)',
+      '学習のプロジェクトへ書き出しました: /projects/group/data/customers.csv (120 行。雛形がグループを作る列 region、spend、行を見分ける列 member)',
     ),
   )
 })

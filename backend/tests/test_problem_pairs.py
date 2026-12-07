@@ -409,7 +409,7 @@ def test_progress_next(client: TestClient, tmp_path: Path) -> None:
     assert body["state"] == "none"
     assert body["next"] == {
         "label": "学習のプロジェクトへ書き出す",
-        "detail": "学習・評価の段階が読むデータをまだ書き出していません",
+        "detail": "学習・評価の段階が読むデータをまだ書き出していません。",
         "path": f"/datasets/export?{query}",
     }
 
