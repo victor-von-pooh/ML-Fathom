@@ -88,8 +88,8 @@ READ_ERRORS = (OSError, ValueError, yaml.YAMLError)
 
 # 確かめた後に問題の設定が他で変わったときの断りの文
 CHANGED = (
-    "問題が他で変わりました. 読み込み直したので, 見直してからもう一度"
-    "反映してください"
+    "問題が他で変わりました。読み込み直したので、見直してからもう一度"
+    "反映してください。"
 )
 
 # 問題の設定の形が崩れているときに ML-Quest から出る例外
@@ -616,8 +616,8 @@ def require_recipe(problem: dict[str, Any]) -> None:
             return
         raise HTTPException(
             422, "問題を渡せません: 価格の最適化の問題です"
-            "が, 同梱の ML-Quest は価格の最適化に対応していないバージョンです. ML-Quest "
-            "を価格の最適化に対応するバージョンに更新してください"
+            "が、同梱の ML-Quest は価格の最適化に対応していないバージョンです。ML-Quest "
+            "を価格の最適化に対応するバージョンに更新してください。"
         )
     # 需要の予測と発注も, 受け付けるバージョンの ML-Quest でだけ
     if is_demand(problem):
@@ -625,8 +625,8 @@ def require_recipe(problem: dict[str, Any]) -> None:
             return
         raise HTTPException(
             422, "問題を渡せません: 需要の予測と発注の問題"
-            "ですが, 同梱の ML-Quest は需要の予測と発注に対応していないバージョンです. "
-            "ML-Quest を需要の予測と発注に対応するバージョンに更新してください"
+            "ですが、同梱の ML-Quest は需要の予測と発注に対応していないバージョンです。"
+            "ML-Quest を需要の予測と発注に対応するバージョンに更新してください。"
         )
     # 使えない役割と正解の種類を, 画面の選択肢と同じ言葉で
     if is_column_part(problem) or is_generate(problem) or (
@@ -639,25 +639,25 @@ def require_recipe(problem: dict[str, Any]) -> None:
     if is_rank(problem):
         raise HTTPException(
             422, "ランキングの問題にはレシピがありません (反応の表をファイル "
-            "1 つのまま雛形に渡し, 分割は雛形が時刻で行うため). 反応の表"
-            "の分析の画面から, そのまま学習のプロジェクトへ書き出してください"
+            "1 つのまま雛形に渡し、分割は雛形が時刻で行うため)。反応の表"
+            "の分析の画面から、そのまま学習のプロジェクトへ書き出してください。"
         )
     if is_group(problem):
         raise HTTPException(
             422, "クラスタリングの問題にはレシピがありません (表をファイル 1 つ"
-            "のまま雛形に渡し, 分割は雛形が行うため). グループ分けのタブから, "
-            "そのまま学習のプロジェクトへ書き出してください"
+            "のまま雛形に渡し、分割は雛形が行うため)。グループ分けのタブから、"
+            "そのまま学習のプロジェクトへ書き出してください。"
         )
     if role == "effect" and ml_quest.active_value(
         problem, f"{part}.autonomous"
     ) is True:
-        why = ("方策は行動の結果を環境とのやり取りで集めるので, データの"
+        why = ("方策は行動の結果を環境とのやり取りで集めるので、データの"
                "分析の段階を通りません")
     elif role in ("predict", "rank", "group") and ml_quest.active_value(
         problem, f"{part}.method"
     ) == "pretrained":
         name = {"predict": "予測", "rank": "ランキング", "group": "クラスタリング"}[role]
-        why = (f"既製のモデルをそのまま使う{name}は学習しないので, データの"
+        why = (f"既製のモデルをそのまま使う{name}は学習しないので、データの"
                "分析の段階を通りません")
     else:
         why = "この役割と正解の種類はまだ扱えません"
@@ -665,13 +665,13 @@ def require_recipe(problem: dict[str, Any]) -> None:
         422,
         f"この問題の役割 {choice_text(ml_quest.ROLES, role)} "
         f"(正解の種類 {choice_text(ml_quest.TARGET_KINDS, kind)}) は"
-        f"問題から始めることと反映に使えません ({why}). 使えるのは"
-        "次の場合です: 「予測する」の役割で, 正解の種類が表の列, 画像の領域, "
-        "点群, 異常, 予測期間の需要のどれか. 「作る」の役割で, 正解の種類が"
-        "画像か表. "
-        "ランキングかクラスタリングで学習する. 今ある記録から効果を見積もる "
-        "(価格の最適化を含む). "
-        "データは「データを登録」から入れて分析できます"
+        f"問題から始めることと反映に使えません ({why})。使えるのは"
+        "次の場合です: 「予測する」の役割で、正解の種類が表の列、画像の領域、"
+        "点群、異常、予測期間の需要のどれか。「作る」の役割で、正解の種類が"
+        "画像か表。"
+        "ランキングかクラスタリングで学習する。今ある記録から効果を見積もる "
+        "(価格の最適化を含む)。"
+        "データは「データを登録」から入れて分析できます。"
     )
 
 
@@ -703,10 +703,10 @@ def require_items(problem: dict[str, Any]) -> None:
         or is_price(problem) or is_demand(problem)
     ):
         raise HTTPException(
-            422, "この問題は列の予測か, 画像か表の生成か, 異常の検知か, "
-            "効果の見積もりか, 価格の最適化か, 需要の予測と発注か, "
-            "ランキングか, クラスタリングです. "
-            "データの画面の「問題から始める」で始めてください"
+            422, "この問題は列の予測か、画像か表の生成か、異常の検知か、"
+            "効果の見積もりか、価格の最適化か、需要の予測と発注か、"
+            "ランキングか、クラスタリングです。"
+            "データの画面の「問題から始める」で始めてください。"
         )
     require_recipe(problem)
 
@@ -1018,9 +1018,9 @@ def start_from_problem(
         name = KIND_NAMES[kind]
         if data.kind not in GENERATE_KINDS[kind]:
             raise HTTPException(
-                422, f"{data_path.name} は{name}のデータではありません. "
-                f"作るものが{name}の問題には, 問題の設定の段階の「手元"
-                f"のデータは」で{name}のデータを入れてください"
+                422, f"{data_path.name} は{name}のデータではありません。"
+                f"作るものが{name}の問題には、問題の設定の段階の「手元"
+                f"のデータは」で{name}のデータを入れてください。"
             )
     elif is_anomaly(problem):
         check_anomaly_start(data, data_path, recipe)
@@ -1127,9 +1127,9 @@ def check_anomaly_start(
     # (答えたときだけレシピにある)
     if data.kind not in ANOMALY_KINDS:
         raise HTTPException(
-            422, f"{data_path.name} は表ではありません (種類 {data.kind}). "
-            "異常の検知の問題には, 問題の設定の段階の「手元のデータはどこにありますか」"
-            "で異常スコアに使う列がある表を入れてください"
+            422, f"{data_path.name} は表ではありません (種類 {data.kind})。"
+            "異常の検知の問題には、問題の設定の段階の「手元のデータはどこにありますか」"
+            "で異常スコアに使う列がある表を入れてください。"
         )
     columns = [str(name) for name in data.frame.columns]
     for key, title in (("target", "異常の正解の列"), ("id", "行の id の列")):
@@ -1169,9 +1169,9 @@ def check_uplift_start(
     # (必ずある) と, 行の id の列 (答えたときだけレシピにある)
     if data.kind not in UPLIFT_KINDS:
         raise HTTPException(
-            422, f"{data_path.name} は表ではありません (種類 {data.kind}). "
-            "効果の見積もりの問題には, 問題の設定の段階の「手元のデータ"
-            "は」で処置の列と結果の列がある表を入れてください"
+            422, f"{data_path.name} は表ではありません (種類 {data.kind})。"
+            "効果の見積もりの問題には、問題の設定の段階の「手元のデータ"
+            "は」で処置の列と結果の列がある表を入れてください。"
         )
     columns = [str(name) for name in data.frame.columns]
     for key, title in (("target", "結果の列"), ("treatment", "処置の列"),
@@ -1213,9 +1213,9 @@ def check_price_start(
     # レシピにある)
     if data.kind not in PRICE_KINDS:
         raise HTTPException(
-            422, f"{data_path.name} は表ではありません (種類 {data.kind}). "
-            "価格の最適化の問題には, 問題の設定の段階の「手元のデータ"
-            "は」で値段の列と販売数の列がある表を入れてください"
+            422, f"{data_path.name} は表ではありません (種類 {data.kind})。"
+            "価格の最適化の問題には、問題の設定の段階の「手元のデータ"
+            "は」で値段の列と販売数の列がある表を入れてください。"
         )
     columns = [str(name) for name in data.frame.columns]
     for key, title in (("target", "販売数の列"), ("price", "値段の列"),
@@ -1258,10 +1258,10 @@ def check_demand_start(
     # レシピにある)
     if data.kind not in DEMAND_KINDS:
         raise HTTPException(
-            422, f"{data_path.name} は表ではありません (種類 {data.kind}). "
-            "需要の予測と発注の問題には, 問題の設定の段階の「手元の"
-            "データは」で商品の id, 日付と日ごとの販売数の列がある表を入れ"
-            "てください"
+            422, f"{data_path.name} は表ではありません (種類 {data.kind})。"
+            "需要の予測と発注の問題には、問題の設定の段階の「手元の"
+            "データは」で商品の id、日付と日ごとの販売数の列がある表を入れ"
+            "てください。"
         )
     columns = [str(name) for name in data.frame.columns]
     for key, title in (("target", "日ごとの販売数の列"),
@@ -1360,8 +1360,8 @@ def load_place(
         raise HTTPException(404, f"データ {data_path} が見つかりません")
     if not data_path.is_file():
         raise HTTPException(
-            422, f"{data_path.name} はファイルではありません. {what}は"
-            "ファイル 1 つで入れてください"
+            422, f"{data_path.name} はファイルではありません。{what}は"
+            "ファイル 1 つで入れてください。"
         )
     loader = place["loader"]
     if not loader:
@@ -1497,8 +1497,8 @@ def start_group(
     if data.kind not in GROUP_KINDS:
         raise HTTPException(
             422, f"{loaded[0].name} は表として読めません (読み込みの種類 "
-            f"{data.kind}). クラスタリングの問題には, 問題の設定の段階の「手元"
-            "のデータは」で 1 行が 1 つの対象の表を入れてください"
+            f"{data.kind})。クラスタリングの問題には、問題の設定の段階の「手元"
+            "のデータは」で 1 行が 1 つの対象の表を入れてください。"
         )
     check_group_columns(data, group_answers(problem))
     source = register_linked(request, path, problem, loaded, data.kind)
@@ -1694,8 +1694,8 @@ def export_problem_pairs(
                 )
             if state == "dataset" and not body.overwrite:
                 raise HTTPException(
-                    409, f"{target} には既にデータセットがあります. 上書きし"
-                    "てよいかを確認してから書き出してください"
+                    409, f"{target} には既にデータセットがあります。上書きし"
+                    "てよいかを確認してから書き出してください。"
                 )
             info = pair_call(
                 settings, parent, body.overwrite, body.follow_links
@@ -1716,8 +1716,8 @@ def export_problem_pairs(
     # 保存の直前にも変わっていないこと (変わっていれば反映しない)
     if version_of(path) != body.version:
         raise HTTPException(
-            409, f"{target} に書き出しましたが, 問題が他で変わったので"
-            "反映していません. 開き直して書き出し直してください"
+            409, f"{target} に書き出しましたが、問題が他で変わったので"
+            "反映していません。開き直して書き出し直してください。"
         )
     try:
         save_scoped(updated, path, CURRENT_PART.get())
@@ -1807,7 +1807,7 @@ def write_problem(
     missing = [name for name in columns if name not in body.choices]
     if missing:
         raise HTTPException(
-            409, f"{', '.join(missing)} をどう扱うかを選んでください"
+            409, f"{'、'.join(missing)} をどう扱うかを選んでください"
         )
     errors = [item["message"] for item in trial["conflicts"]
               if item["level"] == "error"]
@@ -2172,30 +2172,30 @@ def export_place(record: Optional[dict[str, str]]) -> Path:
     text = (record or {}).get("dataset")
     if not text:
         raise HTTPException(
-            422, "学習のプロジェクトのデータセットの場所が記録されていません. "
-            "問題の設定の段階で学習のプロジェクトを書き出してください"
+            422, "学習のプロジェクトのデータセットの場所が記録されていません。"
+            "問題の設定の段階で学習のプロジェクトを書き出してください。"
         )
     project = (record or {}).get("path")
     if not project:
         raise HTTPException(
-            422, "学習のプロジェクトの場所が記録されていません. 問題の設定の"
-            "段階で学習のプロジェクトを書き出し直してください"
+            422, "学習のプロジェクトの場所が記録されていません。問題の設定の"
+            "段階で学習のプロジェクトを書き出し直してください。"
         )
     target = Path(text)
     root = Path(project)
     if not target.is_absolute() or not root.is_absolute():
         raise HTTPException(
             422, "記録された学習のプロジェクトとデータセットの場所が絶対パス"
-            "ではありません. 問題の設定の段階で学習のプロジェクトを書き出し"
-            "直してください"
+            "ではありません。問題の設定の段階で学習のプロジェクトを書き出し"
+            "直してください。"
         )
 
     # プロジェクトがあること (消したか動かしたプロジェクトの場所に作らない
     # ように)
     if not root.is_dir():
         raise HTTPException(
-            404, f"学習のプロジェクト {project} が見つかりません. 消したか動かした"
-            "場合は, 問題の設定の段階で学習のプロジェクトを書き出し直してください"
+            404, f"学習のプロジェクト {project} が見つかりません。消したか動かした"
+            "場合は、問題の設定の段階で学習のプロジェクトを書き出し直してください。"
         )
 
     # 書き出し先はプロジェクトの中だけ (.. と途中のリンクをたどった後で
@@ -2210,8 +2210,8 @@ def export_place(record: Optional[dict[str, str]]) -> Path:
     ):
         raise HTTPException(
             422, f"書き出し先 {target} が学習のプロジェクト {project} の中に"
-            "ありません. 外には書き出さないので, 問題の設定の段階で"
-            "学習のプロジェクトを書き出し直してください"
+            "ありません。外には書き出さないので、問題の設定の段階で"
+            "学習のプロジェクトを書き出し直してください。"
         )
 
     return target
@@ -2237,9 +2237,9 @@ def changed_message(target: Path, parent: Parent) -> str:
     place = opened_path(parent.fd) or parent.place.parent
     message = (
         f"書いている最中に {target} の途中のフォルダが別の場所に"
-        f"替わりました. データセットは {place / target.name} に書き, "
-        f"今の {target} の先には書いていません. 確認してからもう一度"
-        "書き出してください"
+        f"替わりました。データセットは {place / target.name} に書き、"
+        f"今の {target} の先には書いていません。確認してからもう一度"
+        "書き出してください。"
     )
 
     return message
@@ -2406,7 +2406,7 @@ def project_place_checked(
     except (OSError, RuntimeError) as error:
         LOGGER.warning("書き出し先を調べられません", exc_info=error)
         raise HTTPException(
-            422, "書き出し先を調べられません (権限と, 循環したリンクが無い"
+            422, "書き出し先を調べられません (権限と、循環したリンクが無い"
             "ことを確認してください)"
         ) from error
 
@@ -2502,7 +2502,7 @@ def progress_problem(
         # 画面に出さない例外の文のログ
         LOGGER.warning("問題の場所を調べられません", exc_info=error)
         raise HTTPException(
-            422, "問題の場所を調べられません (権限と, 循環したリンクが無い"
+            422, "問題の場所を調べられません (権限と、循環したリンクが無い"
             "ことを確認してください)"
         ) from error
     problem = read_problem(path)
@@ -2594,7 +2594,7 @@ def progress_of(
         # 書き出し先を空けるのは画面の外の操作
         return {"state": "none", "back": None, "next": None,
                 "summary": f"書き出し先 {place['dataset']} が{thing}でない"
-                "ので, 空けてから書き出してください"}
+                "ので、空けてから書き出してください"}
 
     # 残したバージョンと今のバージョン (目印が無い, 読めない, 別の問題の目印は
     # 新しさ不明)
@@ -2854,15 +2854,15 @@ def text_next(
     names, missing = issues["names"], issues["missing"]
     if names:
         detail = (
-            f"{names[0]} が数値でないので, 学習できる形にして保存します"
+            f"{names[0]} が数値でないので、学習できる形にして保存します。"
             if len(names) == 1
-            else f"{names[0]} などの数値でない列を, 学習できる形にして保存します"
+            else f"{names[0]} などの数値でない列を、学習できる形にして保存します。"
         )
     elif missing:
         detail = (
-            f"{missing[0]} に欠損が残っているので、学習できる形にして保存します"
+            f"{missing[0]} に欠損が残っているので、学習できる形にして保存します。"
             if len(missing) == 1
-            else f"{missing[0]} などの欠損が残る列を、学習できる形にして保存します"
+            else f"{missing[0]} などの欠損が残る列を、学習できる形にして保存します。"
         )
     else:
         return None
@@ -2890,7 +2890,7 @@ def text_refusal(names: list[str], missing: bool = False) -> str:
         残る列と, 学習できる形にする手順を作る案内
     """
     # 列が多いときは先頭の 5 つ
-    shown = ", ".join(names[:5]) + (" など" if len(names) > 5 else "")
+    shown = "、".join(names[:5]) + (" など" if len(names) > 5 else "")
     if missing:
         message = (
             f"学習に使う列 ({shown}) に欠損が残っているので書き出しません。"
@@ -2901,8 +2901,8 @@ def text_refusal(names: list[str], missing: bool = False) -> str:
     else:
         message = (
             f"学習に使う列に数値でない列 ({shown}) が残っているので書き出しま"
-            "せん. 学習・評価の段階の学習が失敗するためです. 「学習できる形に"
-            "する手順を作る」で学習できる形にしてから書き出してください"
+            "せん。学習・評価の段階の学習が失敗するためです。「学習できる形に"
+            "する手順を作る」で学習できる形にしてから書き出してください。"
         )
 
     return message
@@ -2942,8 +2942,8 @@ def progress_next(
     # ンの文と同じにし, 書き出し直すことは detail で伝える
     label = "学習のプロジェクトへ書き出す"
     detail = (
-        "書き出した後に問題の答えが変わりました. 書き出し直します" if again
-        else "学習・評価の段階が読むデータをまだ書き出していません"
+        "書き出した後に問題の答えが変わりました。書き出し直します。" if again
+        else "学習・評価の段階が読むデータをまだ書き出していません。"
     )
     if is_items_part(problem):
         # ファイルの組はデータを登録せず, 始めたときと同じ書き出しの画面
@@ -2969,10 +2969,10 @@ def progress_next(
     start = {
         "label": "この問題から始める",
         "detail": (
-            "問題の設定でデータを入れ直したので、新しいデータで始め直します"
+            "問題の設定でデータを入れ直したので、新しいデータで始め直します。"
             if data_replaced(request, problem, path)
-            else "答えが変わりました. 始め直してから書き出し直します" if again
-            else "問題のデータを登録して, 分析と前処理を始めます"
+            else "答えが変わりました。始め直してから書き出し直します。" if again
+            else "問題のデータを登録して、分析と前処理を始めます。"
         ),
         "path": None,
     }
@@ -3004,8 +3004,8 @@ def export_detail(group: bool, again: bool) -> str:
     # 群分けの欄の見出しはボタンの文と同じなので「同じ名前の欄」と呼ぶ
     where = "下の同じ名前の欄" if group else "「保存と書き出し」の欄"
     detail = (
-        f"答えが変わりました. {where}で書き出し直します" if again
-        else f"学習・評価の段階が読むデータを, {where}で書き出します"
+        f"答えが変わりました。{where}で書き出し直します。" if again
+        else f"学習・評価の段階が読むデータを、{where}で書き出します。"
     )
 
     return detail
@@ -3030,8 +3030,8 @@ def stale_summary(thing: str) -> str:
     """
     # バージョンは答え全体の sha256 なので, どの問いかは分からない
     summary = (
-        f"{thing}を書き出した後に, 問題の答え (問いへの答え) が変わりました"
-        " (どの問いかは記録していません). 上書きして書き出し直してください"
+        f"{thing}を書き出した後に、問題の答え (問いへの答え) が変わりました"
+        " (どの問いかは記録していません)。上書きして書き出し直してください。"
     )
 
     return summary
@@ -3169,7 +3169,7 @@ def get_progress(
     except (OSError, RuntimeError) as error:
         LOGGER.warning("書き出し先を調べられません", exc_info=error)
         raise HTTPException(
-            422, "書き出し先を調べられません (権限と, 循環したリンクが無い"
+            422, "書き出し先を調べられません (権限と、循環したリンクが無い"
             "ことを確認してください)"
         ) from error
 
@@ -3235,8 +3235,8 @@ def export_project(
                 )
             if state == "dataset" and not body.overwrite:
                 raise HTTPException(
-                    409, f"{target} には既にデータセットがあります. 上書きし"
-                    "てよいかを確認してから書き出してください"
+                    409, f"{target} には既にデータセットがあります。上書きし"
+                    "てよいかを確認してから書き出してください。"
                 )
             info = ml_eda.export_dataset(
                 data, body.recipe, parent.place, name=target.name,
@@ -3313,14 +3313,14 @@ def copy_to_project(
                 )
             if state == "file" and not overwrite:
                 raise HTTPException(
-                    409, f"{target} には既にファイルがあります. 上書きして"
-                    "よいかを確認してから書き出してください"
+                    409, f"{target} には既にファイルがあります。上書きして"
+                    "よいかを確認してから書き出してください。"
                 )
             if target.suffix.lower() != data_path.suffix.lower():
                 raise HTTPException(
                     422, f"書き出し先 {target.name} と{what} "
-                    f"{data_path.name} の拡張子が違います. 問題の設定の段階で"
-                    "学習のプロジェクトを書き出し直してください"
+                    f"{data_path.name} の拡張子が違います。問題の設定の段階で"
+                    "学習のプロジェクトを書き出し直してください。"
                 )
             done = copy_file(data_path, parent)
     except OSError as error:
@@ -3359,8 +3359,8 @@ def linked_rank(
     linked = linked_problem(request, source_id)
     if not is_rank(linked[2]):
         raise HTTPException(
-            422, "この問題はランキングで学習する役割ではありません. "
-            "問題から始め直してください"
+            422, "この問題はランキングで学習する役割ではありません。"
+            "問題から始め直してください。"
         )
 
     return linked
@@ -3509,8 +3509,8 @@ def require_group(problem: dict[str, Any]) -> None:
     # 始めた後に役割を答え直した場合
     if not is_group(problem):
         raise HTTPException(
-            422, "この問題はクラスタリングで学習する役割ではありません. "
-            "問題から始め直してください"
+            422, "この問題はクラスタリングで学習する役割ではありません。"
+            "問題から始め直してください。"
         )
 
 

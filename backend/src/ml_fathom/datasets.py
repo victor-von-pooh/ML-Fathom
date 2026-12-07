@@ -120,7 +120,7 @@ def items_model(
         model: dict[str, Any] = {
             "model": None,
             "model_error": (
-                "クラスタリングの表は学習に使わないので, モデルの入力はありません"
+                "クラスタリングの表は学習に使わないので、モデルの入力はありません"
             ),
         }
         return model

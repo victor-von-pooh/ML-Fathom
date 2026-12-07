@@ -51,7 +51,7 @@ test('設定は YAML の辞書だけを受け取る', () => {
 
 test('出どころが今ある処理の出力なら, その処理を超えられないと添える', () => {
   expect(originNote({ type: 'process', name: 'fusion' })).toMatch(
-    /処理 fusion との一致で, モデルは処理 fusion を超えられません/,
+    /処理 fusion との一致で、モデルは処理 fusion を超えられません/,
   )
   expect(originNote({ type: 'process' })).toMatch(/その処理を超えられません/)
   expect(originNote({ type: 'annotation', name: 'x' })).toBeNull()
@@ -71,7 +71,7 @@ test('座標の決まりを 1 行にし, 空の値を除く', () => {
 
 test('撮影の深度の測り方と画素の中心を 1 行にし, 欄の無い撮影は書き出し直しを勧める', () => {
   expect(depthConventionText('capture', { depth: 'z', pixel_center: 0.5 })).toBe(
-    '深度 z (カメラの前の軸に沿った距離) · 画素の中心 +0.5 (行 r, 列 c の画素は (c + 0.5, r + 0.5))',
+    '深度 z (カメラの前の軸に沿った距離) · 画素の中心 +0.5 (行 r、列 c の画素は (c + 0.5, r + 0.5))',
   )
   expect(depthConventionText('capture', { depth: 'ray' })).toBe('深度 ray (光線に沿った距離)')
   expect(depthConventionText('capture', { pose: 'camera_to_world' })).toMatch(

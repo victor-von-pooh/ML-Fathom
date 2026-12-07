@@ -141,8 +141,8 @@ function UsedColumns({ summary }: { summary: GroupSummary }) {
   const { numeric, categorical } = summary.columns
   return (
     <Card title="グループを作った列">
-      <Stat label="数の列 (平均 0、散らばり 1 にそろえる)" value={numeric.join(', ') || '-'} />
-      <Stat label="種類の列 (値ごとに 0 と 1 の列にする)" value={categorical.join(', ') || '-'} />
+      <Stat label="数の列 (平均 0、散らばり 1 にそろえる)" value={numeric.join('、') || '-'} />
+      <Stat label="種類の列 (値ごとに 0 と 1 の列にする)" value={categorical.join('、') || '-'} />
       <Stat label="そろえた後の列の数" value={formatNumber(summary.width)} />
       <Stat label="乱数の種" value={formatNumber(summary.seed)} />
     </Card>
@@ -173,7 +173,7 @@ function ProblemAnswersCard({
         <>
           <Stat
             label="グループを作る列"
-            value={answers.columns.length > 0 ? answers.columns.join(', ') : '未回答'}
+            value={answers.columns.length > 0 ? answers.columns.join('、') : '未回答'}
           />
           <Stat
             label="行を見分ける列"
@@ -407,7 +407,7 @@ function ProjectExportCard({
               ? '学習のプロジェクトへ書き出しました: '
               : '書き出し先は登録した表そのものなので、コピーせずにそのまま使います: '}
             <span title={done.path}>{short(done.path)}</span>
-            {` (${formatNumber(done.rows)} 行。雛形がグループを作る列 ${done.columns.join(', ')}${
+            {` (${formatNumber(done.rows)} 行。雛形がグループを作る列 ${done.columns.join('、')}${
               done.id ? `、行を見分ける列 ${done.id}` : ''
             })`}
           </>

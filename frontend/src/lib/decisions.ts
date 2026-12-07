@@ -362,7 +362,7 @@ export function findDecisions({
       found.push({
         id: `tokenizer:${current}->${wanted}`,
         title: `文の区切り方は${UNITS[wanted] ?? wanted}を勧めます`,
-        message: `今の手順は${UNITS[current] ?? current}で区切ります。${comparison.reason}.`,
+        message: `今の手順は${UNITS[current] ?? current}で区切ります。${comparison.reason}。`,
         choices: [
           {
             label: `${UNITS[wanted] ?? wanted}にする`,

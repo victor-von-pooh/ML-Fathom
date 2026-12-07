@@ -4,22 +4,22 @@ import type { ModelInputs } from '../../api/types'
 function outputsText(model: ModelInputs): string {
   if (model.target_kind === 'mask') {
     if (model.outputs === null) return '-'
-    const names = (model.classes ?? []).map(String).join(', ')
+    const names = (model.classes ?? []).map(String).join('、')
     return `${model.outputs} (背景を含む領域のクラスの数${names ? `: ${names}` : ''})`
   }
   if (model.target_kind === 'point_cloud') {
     if (model.outputs === null) return '-'
-    return `${model.outputs} (出す点の数. 1 点に x, y, z の 3 つの値)`
+    return `${model.outputs} (出す点の数。1 点に x、y、z の 3 つの値)`
   }
   if (model.outputs === null) return '-'
   if (model.task === 'classification') return `${model.outputs} (クラスの数)`
   if (model.task === 'anomaly')
-    return `${model.outputs} (モデルが入力を作り直す値の数. 学習に使う列の数と同じ)`
+    return `${model.outputs} (モデルが入力を作り直す値の数。学習に使う列の数と同じ)`
   if (model.task === 'uplift')
-    return `${model.outputs} (処置したときの予測と, しないときの予測で, それぞれ 1 つの値)`
-  if (model.task === 'price') return `${model.outputs} (販売数の予測. 値段の列は入力の最後)`
+    return `${model.outputs} (処置したときの予測と、しないときの予測で、それぞれ 1 つの値)`
+  if (model.task === 'price') return `${model.outputs} (販売数の予測。値段の列は入力の最後)`
   if (model.task === 'demand')
-    return `${model.outputs} (予測期間の需要の, 分位点の水準 1 つあたりの値. 学ぶ水準の数をかけた数)`
+    return `${model.outputs} (予測期間の需要の、分位点の水準 1 つあたりの値。学ぶ水準の数をかけた数)`
   return `${model.outputs} (値)`
 }
 
@@ -52,7 +52,7 @@ export function ModelNeeds({ model, error }: { model: ModelInputs | null; error?
           <span className="font-mono">
             [{input.shape.map(sizeText).join(', ')}] {input.dtype}
           </span>
-          {input.vocabulary !== undefined && <>, 語彙の大きさ {input.vocabulary}</>}
+          {input.vocabulary !== undefined && <>、語彙の大きさ {input.vocabulary}</>}
         </li>
       ))}
       <li>出す値: {model.outputs === null ? `- (${outputsReason(model)})` : outputsText(model)}</li>

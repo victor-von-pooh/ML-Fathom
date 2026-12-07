@@ -169,9 +169,9 @@ def changed_reason(part: Path, fd: int, name: str) -> str:
         linked = False
     what = "シンボリックリンク" if linked else "フォルダでないもの"
     reason = (
-        f"書き出し先の途中 {part} が{what}になっているので書き出しません. "
-        "学習のプロジェクトの外に書かないように, 確認してからもう一度書き出して"
-        "ください"
+        f"書き出し先の途中 {part} が{what}になっているので書き出しません。"
+        "学習のプロジェクトの外に書かないように、確認してからもう一度書き出して"
+        "ください。"
     )
 
     return reason
@@ -235,8 +235,8 @@ def pinned_parent(root: Path, target: Path) -> Iterator[Parent]:
     if not real.is_relative_to(base):
         raise HTTPException(
             422, f"書き出し先の途中 {target.parent} が学習のプロジェクト {root} の"
-            "外を指すように替わったので書き出しません. 確認してからもう一度"
-            "書き出してください"
+            "外を指すように替わったので書き出しません。確認してからもう一度"
+            "書き出してください。"
         )
 
     # プロジェクトから一段ずつ, リンクをたどらずに開く (作ったものを覚える)

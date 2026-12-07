@@ -407,8 +407,8 @@ def load_keyed(source: dict[str, Any]) -> tuple[ml_eda.Data, str]:
     # 記録した軌跡は表として読まず, 軌跡の要約だけを返す
     if source["loader"] == TRAJECTORY_LOADER:
         raise HTTPException(
-            422, "記録した軌跡は表として読みません. 「データを登録」から"
-            "読み込み trajectory で登録し, 軌跡の分析で見てください"
+            422, "記録した軌跡は表として読みません。「データを登録」から"
+            "読み込み trajectory で登録し、軌跡の分析で見てください。"
         )
     # 覚えていれば使い, 無ければ読み込む
     key = source_key(source)

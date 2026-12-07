@@ -23,11 +23,11 @@ export function DemandRows({ summary }: { summary: DemandSplits }) {
         <span className="font-mono">{summary.previous}</span> はその日の前の{' '}
         {formatNumber(summary.horizon)} 日 (直前の期間) の合計です。発注を決める日は{' '}
         {formatNumber(summary.interval)} 日ごと。商品の id の列:{' '}
-        <span className="font-mono">{summary.product}</span>. 日付の列:{' '}
-        <span className="font-mono">{summary.date}</span>. 日ごとの販売数の列:{' '}
-        <span className="font-mono">{summary.units}</span>. 在庫の数の列:{' '}
-        <span className="font-mono">{summary.stock ?? '-'}</span>. 行の id の列:{' '}
-        <span className="font-mono">{summary.id}</span>. 予測期間の合計の分からない行:{' '}
+        <span className="font-mono">{summary.product}</span>。日付の列:{' '}
+        <span className="font-mono">{summary.date}</span>。日ごとの販売数の列:{' '}
+        <span className="font-mono">{summary.units}</span>。在庫の数の列:{' '}
+        <span className="font-mono">{summary.stock ?? '-'}</span>。行の id の列:{' '}
+        <span className="font-mono">{summary.id}</span>。予測期間の合計の分からない行:{' '}
         {UNLABELED_TEXT[summary.unlabeled] ?? summary.unlabeled}。削除した行: 直前の期間が揃わない{' '}
         {formatNumber(summary.skipped.previous)} 行、予測期間が分割の境目をまたぐ{' '}
         {formatNumber(summary.skipped.boundary)} 行 (unlabeled

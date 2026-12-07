@@ -207,7 +207,7 @@ test('グループと時刻の組とグループの層化で分け, 使えない
   })
   await group.selectOption('customer')
   await grouped
-  await expect(page.getByText(/分割: train \d+ 行, valid \d+ 行/)).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByText(/分割: train \d+ 行、valid \d+ 行/)).toBeVisible({ timeout: 20_000 })
   // 時刻の順に分けるので, 時刻の順を勧めない
   await expect(page.getByText('時系列の分割が時刻の順ではありません')).toHaveCount(0, {
     timeout: 20_000,
@@ -220,7 +220,7 @@ test('グループと時刻の組とグループの層化で分け, 使えない
   // 分類なら分けられる
   await page.getByRole('combobox', { name: '目的変数' }).selectOption('returned')
   await page.getByRole('combobox', { name: 'タスク' }).selectOption('classification')
-  await expect(page.getByText(/分割: train \d+ 行, valid \d+ 行/)).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByText(/分割: train \d+ 行、valid \d+ 行/)).toBeVisible({ timeout: 20_000 })
 
   // 回帰にすると, 選択肢は選べなくなり, 残った指定にはエラーを出す
   await page.getByRole('combobox', { name: '目的変数' }).selectOption('amount')
@@ -270,14 +270,14 @@ test('正解の無い行を unlabeled の分割に残し, 保存して読み直�
   await expect(unlabeled).toHaveValue('drop')
   await expect(unlabeled).toBeEnabled()
   await expect(page.getByText(/目的変数の無い行: 40 行/)).toBeVisible()
-  await expect(page.getByText(/分割: train 48 行, valid 12 行$/)).toBeVisible({
+  await expect(page.getByText(/分割: train 48 行、valid 12 行$/)).toBeVisible({
     timeout: 20_000,
   })
 
   // 残すと, 正解の付いた分割は同じまま unlabeled の分割が足される
   await unlabeled.selectOption('keep')
   await expect(page.getByText(/unlabeled \(正解なし\) 40 行/)).toBeVisible({ timeout: 20_000 })
-  await expect(page.getByText(/train 48 行, valid 12 行/)).toBeVisible()
+  await expect(page.getByText(/train 48 行、valid 12 行/)).toBeVisible()
   // レシピの YAML は閉じた「YAML を見る」の中にある
   await page.getByText('YAML を見る', { exact: true }).click()
   await expect(page.getByText(/unlabeled: keep/)).toBeVisible()
@@ -409,7 +409,7 @@ test('保存した問題を一覧から開き, 学習のプロジェクトへ書
   // 店と品の文字の列が学習に使う列に残る間は書き出せず, その場の道で学習できる形にして保存する
   await expect(button).toBeDisabled({ timeout: 20_000 })
   await expect(
-    page.getByText(/数値でない列 \(store, item\) が残っているので書き出せません/),
+    page.getByText(/数値でない列 \(store、item\) が残っているので書き出せません/),
   ).toBeVisible()
   await page.getByRole('button', { name: '学習できる形にする手順を作る' }).click()
   await expect(page.getByText('保存しました')).toBeVisible({ timeout: 20_000 })
@@ -628,7 +628,7 @@ test('正解の無い件は既定で除き, unlabeled の分割に書くこと�
   // 既定は除く. 何が正解の無い件で, どうなるかを添える
   const unlabeled = form.getByRole('combobox', { name: '正解の無い件' })
   await expect(unlabeled).toHaveValue('drop')
-  await expect(unlabeled).toHaveAccessibleDescription(/領域の無い画像です. 書き出さず/)
+  await expect(unlabeled).toHaveAccessibleDescription(/領域の無い画像です。書き出さず/)
   await form.getByLabel('データセットの名前').fill('partial_drop')
   await button.click()
   await expect(page.getByText(/書き出しました/)).toBeVisible({ timeout: 20_000 })
@@ -697,7 +697,7 @@ test('画像と領域の組をバージョン 2 で書き出し, 注意と使い
   const status = page.getByRole('status')
   await expect(status.getByText(/^\[バッチ, 3, \d+, \d+\] float32$/)).toBeVisible()
   await expect(
-    status.getByText('出す値: 3 (背景を含む領域のクラスの数: background, circle, square)'),
+    status.getByText('出す値: 3 (背景を含む領域のクラスの数: background、circle、square)'),
   ).toBeVisible()
 
   // 一覧にバージョン 2 として並ぶ
@@ -708,7 +708,7 @@ test('画像と領域の組をバージョン 2 で書き出し, 注意と使い
   await expect(card.getByText(/今ある処理の出力 \(process\)/)).toBeVisible()
   await expect(card.getByText(/全て 8 件/)).toBeVisible()
   await expect(
-    card.getByText('出す値: 3 (背景を含む領域のクラスの数: background, circle, square)'),
+    card.getByText('出す値: 3 (背景を含む領域のクラスの数: background、circle、square)'),
   ).toBeVisible()
 })
 
@@ -795,7 +795,7 @@ test('撮影と点群の組を 1 件ごとの前処理でそろえ, グループ
   await page.getByRole('button', { name: 'ファイルの組を書き出す' }).click()
 
   await expect(page.getByText(/書き出しました/)).toBeVisible({ timeout: 30_000 })
-  await expect(page.getByText(/train 2 件, valid 2 件/)).toBeVisible()
+  await expect(page.getByText(/train 2 件、valid 2 件/)).toBeVisible()
   // モデルの入力は既定の 512 点, 出す点の数は sample_points の後の 50 点
   await expect(page.getByRole('status').getByText('[バッチ, 512, 3] float32')).toBeVisible()
   await expect(page.getByRole('status').getByText(/出す値: 50 \(出す点の数/)).toBeVisible()
@@ -858,7 +858,7 @@ test('領域の問題から始め, 下書きのまま学習のプロジェクト
   await page.getByLabel('前に書き出したデータセットを上書きする').check()
   await page.getByRole('button', { name: '学習のプロジェクトへ書き出す' }).click()
   await expect(page.getByText(/書き出しました: .*mask_project/)).toBeVisible({ timeout: 20_000 })
-  await expect(page.getByText('問題の設定に反映しました.')).toBeVisible()
+  await expect(page.getByText('問題の設定に反映しました。')).toBeVisible()
   await expect(page.getByText(/orphan/)).toBeVisible()
   await expect(page.getByText('image: grayscale')).toBeVisible()
 
@@ -1193,7 +1193,7 @@ test('クラスタリングの問題から始め, 答えの列で群を作って
   await expect(page.getByText(/group_project\/data\/segments\.csv$/)).toBeVisible()
   await page.getByRole('button', { name: '学習のプロジェクトへ書き出す' }).click()
   await expect(page.getByText(/学習のプロジェクトへ書き出しました/)).toContainText(
-    '120 行。雛形がグループを作る列 spend, visits、行を見分ける列 member',
+    '120 行。雛形がグループを作る列 spend、visits、行を見分ける列 member',
     { timeout: 20_000 },
   )
 

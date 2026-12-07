@@ -192,7 +192,7 @@ export function ProblemCard({
               {errors.length > 0
                 ? 'エラーの食い違いを直すと反映できます'
                 : unanswered.length > 0
-                  ? `${unanswered.map((choice) => choice.column).join(', ')} の扱いを選んでください`
+                  ? `${unanswered.map((choice) => choice.column).join('、')} の扱いを選んでください`
                   : ''}
             </span>
           </div>

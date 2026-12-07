@@ -171,8 +171,8 @@ def check_group_columns(
     missing = [name for name in wanted if name not in present]
     if missing:
         raise HTTPException(
-            422, f"表に {', '.join(missing)} の列がありません. 問題の設定の段階"
-            "でグループを作る列か行を見分ける列を答え直してください"
+            422, f"表に {'、'.join(missing)} の列がありません。問題の設定の段階"
+            "でグループを作る列か行を見分ける列を答え直してください。"
         )
     # 骨組みが使えない名前 (群の要約と 1 件の鍵, 群の割り当ての表の列)
     taken = [name for name in names if name in ml_quest.GROUP_TAKEN]
@@ -181,18 +181,18 @@ def check_group_columns(
                    if name not in ROW_KEYS]
         row = [name for name in ml_quest.GROUP_TAKEN if name in ROW_KEYS]
         raise HTTPException(
-            422, f"グループを作る列 {', '.join(taken)} は, グループの要約の列 ("
-            f"{', '.join(summary)}) か 1 件の行の決まった列 ("
-            f"{', '.join(row)}) と同じ名前なのでグループを作るのに使えません. "
-            "名前を変えた列がある表を入れ直すか, 問題の設定の段階でグループを作る"
-            "列に別の列を答え直してください"
+            422, f"グループを作る列 {'、'.join(taken)} は、グループの要約の列 ("
+            f"{'、'.join(summary)}) か 1 件の行の決まった列 ("
+            f"{'、'.join(row)}) と同じ名前なのでグループを作るのに使えません。"
+            "名前を変えた列がある表を入れ直すか、問題の設定の段階でグループを作る"
+            "列に別の列を答え直してください。"
         )
     if answers["id"] in ml_quest.GROUP_ASSIGNED:
         raise HTTPException(
             422, f"行を見分ける列 {answers['id']} はグループの割り当ての表の列 ("
-            f"{', '.join(ml_quest.GROUP_ASSIGNED)}) と同じ名前なので行を"
-            "見分けるのに使えません. 名前を変えた列がある表を入れ直すか, "
-            "問題の設定の段階で行を見分ける列に別の列を答え直してください"
+            f"{'、'.join(ml_quest.GROUP_ASSIGNED)}) と同じ名前なので行を"
+            "見分けるのに使えません。名前を変えた列がある表を入れ直すか、"
+            "問題の設定の段階で行を見分ける列に別の列を答え直してください。"
         )
 
 

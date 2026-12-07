@@ -137,9 +137,9 @@ function OverviewPanel({ summary }: { summary: TrajectorySummary }) {
     ['削除したエピソード', summary.dropped_episodes],
     ['観測の空間', summary.observation_space],
     ['行動の空間', summary.action_space],
-    ['観測の列', summary.observation_columns.join(', ')],
-    ['行動の列', summary.action_columns.join(', ')],
-    ['その他の列', summary.extra_columns.join(', ') || null],
+    ['観測の列', summary.observation_columns.join('、')],
+    ['行動の列', summary.action_columns.join('、')],
+    ['その他の列', summary.extra_columns.join('、') || null],
   ]
   return (
     <div className="space-y-4">
