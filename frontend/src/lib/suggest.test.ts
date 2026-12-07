@@ -372,3 +372,16 @@ describe('replacesSafely', () => {
     expect(replacesSafely([{ op: 'standardize', columns: ['age'] }], made)).toBe(false)
   })
 })
+
+describe('autoRecipe の文の列', () => {
+  it('文として読んだ列 (役割 text) は削除しない', () => {
+    const table: Record<string, ColumnInfo> = {
+      label: column('categorical', { unique: 2 }),
+      text: column('text', { unique: 90 }),
+      memo: column('text', { unique: 90 }),
+    }
+    const steps = autoRecipe(table, 'label', [], { text: 'text' })
+    const drops = steps.filter((step) => step.op === 'drop_columns')
+    expect(drops).toEqual([{ op: 'drop_columns', columns: ['memo'] }])
+  })
+})

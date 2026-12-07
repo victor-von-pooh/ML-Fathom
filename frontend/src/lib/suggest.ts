@@ -132,7 +132,8 @@ export function autoRecipe(
   const numeric: string[] = []
   if (target && columns[target]?.type === 'numeric') numeric.push(target)
   for (const [name, info] of Object.entries(columns)) {
-    if (name === target || name === roles.time) continue
+    // 文として読んだ列 (役割 text) は文のモデルが読むので落とさない
+    if (name === target || name === roles.time || name === roles.text) continue
     // 系列を分ける列は, 落とさず埋めず, ずらした後に符号化する (文字の場合.
     // 商品ごとのように系列が多ければ, 列が増えすぎないように番号付け)
     if (name === seriesBy) {

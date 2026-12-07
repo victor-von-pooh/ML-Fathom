@@ -1,3 +1,4 @@
+import dataclasses
 import datetime as dt
 import errno
 import hashlib
@@ -72,6 +73,12 @@ router = APIRouter()
 PRICE_KINDS = ("table", "timeseries")
 
 LOGGER = logging.getLogger(__name__)
+
+# 問題の答えから文の列を文として読んだときの知らせ
+TEXT_NOTE = (
+    "問題で学習に使う列を文の列 {name} だけにしたので、文として読みます。"
+    "表として読むときは、データの「読み方」で文の列を外します。"
+)
 
 # ML-Pathfinder の問題の識別子 (12 桁の 16 進)
 ID_PATTERN = re.compile(r"[0-9a-f]{12}")
@@ -998,6 +1005,14 @@ def start_from_problem(
         {"path": str(data_path), "loader": loader, "options": options}
     )
     target = recipe.get("target")
+    notes = [str(note) for note in start["notes"]]
+    text = known_text_column(problem, data, target)
+    if text is not None:
+        options = {**options, "text_column": text}
+        data = load_source(
+            {"path": str(data_path), "loader": loader, "options": options}
+        )
+        notes.append(TEXT_NOTE.format(name=text))
     if is_generate(problem):
         kind = ml_quest.active_value(problem, f"{ml_quest.PART}.target.kind")
         name = KIND_NAMES[kind]
@@ -1027,13 +1042,61 @@ def start_from_problem(
         "target": target, "problem": str(path),
         "problem_part": chosen_part(path),
         "problem_created": str(problem["created_at"]),
-        "problem_notes": [str(note) for note in start["notes"]],
+        "problem_notes": notes,
     }) or source
     store.write_recipe(source["id"], recipe)
     started = {"source": source_view(source), "problem": str(path),
-               "form": None, "notes": start["notes"], "tab": None}
+               "form": None, "notes": notes, "tab": None}
 
     return started
+
+
+def known_text_column(
+    problem: dict[str, Any], data: ml_eda.Data, target: Any
+) -> Optional[str]:
+    """
+    問題で学習に使ってよいと答えた列が文の列 1 つだけなら, その列の名前を
+    返す関数
+
+    表のまま読むと, 列の型から作る手順が文の列を削除し, 学習に使う列が
+    無くなる. 問題の答えから文として読むことが決まるので, データの分析の
+    段階で同じことを聞き直さないため
+
+    Parameters
+    ----------
+    problem: dict[str, Any]
+        問題の設定
+    data: ml_eda.Data
+        表として読んだデータ
+    target: Any
+        目的の列の名前
+
+    Returns
+    ----------
+    name: Optional[str]
+        文として読む列 (表でない, 既に文として読む, 列が 1 つでない, 文の列
+        でない場合は None)
+    """
+    # 表で, 予測の時点で分かる列が目的の列でない 1 つだけ
+    if data.kind not in ("table", "timeseries"):
+        return None
+    known = ml_quest.active_value(problem, "information.known")
+    columns = [str(name) for name in data.frame.columns]
+    if (not isinstance(known, list) or len(known) != 1
+            or str(known[0]) == str(target) or str(known[0]) not in columns):
+        return None
+
+    # ML-EDA の分析と同じ型の推定で文の列か (その列だけを分析する)
+    name = str(known[0])
+    column = data.frame.columns[columns.index(name)]
+    single = dataclasses.replace(data, frame=data.frame[[column]])
+    try:
+        info = ml_eda.profile(single)["columns"].get(name) or {}
+    except (ValueError, TypeError):
+        return None
+    found = name if info.get("type") == "text" else None
+
+    return found
 
 
 def check_anomaly_start(
