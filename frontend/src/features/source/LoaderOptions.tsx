@@ -12,7 +12,7 @@ import { useStage } from '../../lib/stage'
 const READ_AS = new Set(['kind', 'time_column', 'text_column'])
 
 // 表に整える設定 (ML-EDA の csv). 問題の設定の段階 (ML-Pathfinder) の「読み方を決める」で
-// 選ぶので, ここでは出さずにそのまま残す (位置の並びや作る列の辞書を JSON で書かせないため)
+// 選ぶので, ここでは出さずにそのまま残す (列の番号の並びや作る列の辞書を JSON で書かせないため)
 const SHAPED = new Set(['header_row', 'data_start', 'columns', 'names', 'headers', 'derive'])
 
 // 整数と null を値として読む設定 (それ以外は書いたとおりの文字)
@@ -93,9 +93,11 @@ export function LoaderOptions({
   const box = useRef<HTMLDivElement>(null)
   // 表に整える設定で読んでいるか (読み方を決めた CSV). header は表に整える設定と一緒には
   // 使えない (ML-EDA のエラー) ので, そのときは出さない
-  const shaped = Object.keys(source.options).some((key) => SHAPED.has(key))
+  // 同じ名前の設定を持つ他の読み込み (npy の columns) は今までどおり出す
+  const csv = loader?.name === 'csv'
+  const shaped = csv && Object.keys(source.options).some((key) => SHAPED.has(key))
   const keys = Object.keys(loader?.options ?? {}).filter(
-    (key) => !READ_AS.has(key) && !SHAPED.has(key) && !(shaped && key === 'header'),
+    (key) => !READ_AS.has(key) && !(csv && SHAPED.has(key)) && !(shaped && key === 'header'),
   )
   const initial = Object.fromEntries(keys.map((key) => [key, toText(key, source.options[key])]))
   const [open, setOpen] = useState(false)

@@ -139,3 +139,24 @@ test('読み方を決めた CSV は, 表に整える設定を出さずにその�
     expect(update).toHaveBeenCalledWith('s1', { options: { ...shaped, sep: ';' } }),
   )
 })
+
+test('npy の columns は, 表に整える設定と同じ名前でも欄に出す', () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  render(
+    <QueryClientProvider client={client}>
+      <LoaderOptions
+        source={{ ...SOURCE, loader: 'npy', kind: 'table', options: { columns: ['a', 'b'] } }}
+        loader={{
+          name: 'npy',
+          kind: 'table',
+          extensions: ['.npy'],
+          options: { columns: '列の名前' },
+          description: '配列',
+        }}
+      />
+    </QueryClientProvider>,
+  )
+  fireEvent.click(screen.getByRole('button', { name: '読み込みの設定' }))
+  expect(screen.getByLabelText('columns')).toHaveValue('["a","b"]')
+  expect(screen.queryByText(/「読み方を決める」で決めたまま読みます/)).not.toBeInTheDocument()
+})
