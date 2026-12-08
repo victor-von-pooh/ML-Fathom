@@ -77,15 +77,24 @@ describe('決めてほしいこと', () => {
       { severity: 'warning', code: 'target_leak', message: '列 a は…', columns: ['a', 'y'] },
     ]
     const profile = profileOf({ a: column('numeric'), y: column('numeric') }, findings)
+    const withOther = {
+      ...recipe,
+      steps: [{ op: 'drop_columns', columns: ['b'] }, { op: 'standardize' }],
+    }
+    const [decision] = findDecisions({ ...base, profile, recipe: withOther, target: 'y' })
+    expect(decision!.id).toBe('leak:y:a')
+    const [drop, keep] = decision!.choices
+    expect(drop!.action).toMatchObject({
+      kind: 'recipe',
+      recipe: { steps: [{ op: 'drop_columns', columns: ['b', 'a'] }, { op: 'standardize' }] },
+    })
+    expect(keep!.action).toMatchObject({ kind: 'recipe', recipe: withOther })
+    // レシピで既に削除している列は聞き直さない
     const withDrop = {
       ...recipe,
       steps: [{ op: 'drop_columns', columns: ['a'] }, { op: 'standardize' }],
     }
-    const [decision] = findDecisions({ ...base, profile, recipe: withDrop, target: 'y' })
-    expect(decision!.id).toBe('leak:y:a')
-    const [drop, keep] = decision!.choices
-    expect(drop!.action).toMatchObject({ kind: 'recipe', recipe: withDrop })
-    expect(keep!.action).toMatchObject({ recipe: { steps: [{ op: 'standardize' }] } })
+    expect(ids({ ...base, profile, recipe: withDrop, target: 'y' })).toEqual([])
     // 前の目的の列の気付き (目的の列を含まない) と, 役割の列は出さない
     expect(ids({ ...base, profile, recipe, target: 'z' })).toEqual([])
     const timed = profileOf({ a: column('numeric'), y: column('numeric') }, findings, {

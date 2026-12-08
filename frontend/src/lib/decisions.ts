@@ -234,11 +234,17 @@ export function findDecisions({
   // 目的の列ごとに覚える (自動の手順は疑いの列を落とすので, 条件では消せない)
   if (target) {
     const roles = new Set(Object.values(profile.overview.roles ?? {}))
+    // レシピで既に削除している列 (問題の雛形が削除する列など) は聞き直さない
+    const dropped = new Set(
+      recipe.steps.flatMap((step) =>
+        step.op === 'drop_columns' && Array.isArray(step.columns) ? (step.columns as string[]) : [],
+      ),
+    )
     for (const item of codes('target_leak')) {
       if (!item.columns.includes(target)) continue
       for (const name of item.columns) {
         // 目的の列を決める列は上のカードで聞く
-        if (name === target || roles.has(name) || deciding.has(name)) continue
+        if (name === target || roles.has(name) || deciding.has(name) || dropped.has(name)) continue
         found.push({
           id: `leak:${target}:${name}`,
           title: `列 ${name} は目的変数とほぼ同じです`,
