@@ -1208,8 +1208,8 @@ def test_next_decisive_columns(
     client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """
-    学習に使う列に目的変数を決める列が残る間は, 次にすることを書き出しでなく
-    その列を削除する案内にすることを確かめる関数
+    学習に使う列に目的変数を決める列が残る間は, 次にすることを, 書き出しの
+    案内でなく, その列を削除する案内にすることを確かめる関数
 
     Parameters
     ----------
@@ -1240,12 +1240,12 @@ def test_next_decisive_columns(
     monkeypatch.setattr(problems, "feature_issues", lambda *args: found)
     assert progress(client)["next"] == {
         "label": "目的変数を決める列を削除する",
-        "detail": "rain の値で目的変数が決まるので、削除します。",
+        "detail": "rain の値で目的変数が決まるので、この列を削除します。",
         "path": f"/sources/{source}?tab=recipe",
     }
     found["decisive"] = ["rain", "rain_flag"]
     assert progress(client)["next"]["detail"] == (
-        "rain などの値で目的変数が決まるので、削除します。"
+        "rain などの列の値で目的変数が決まるので、これらの列を削除します。"
     )
 
     # 目的変数を決める列が無くなれば, 数値でない列の案内に戻る
