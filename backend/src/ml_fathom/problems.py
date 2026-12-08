@@ -21,6 +21,8 @@ from pydantic import BaseModel, ConfigDict, Field
 from ml_fathom.api import (
     ANOMALY_KINDS,
     EXPORT_LOCK,
+    FEATURE_KINDS,
+    all_decisive,
     check_recipe_limits,
     check_step_limits,
     export_message,
@@ -63,6 +65,11 @@ from ml_fathom.reactions import (
 )
 from ml_fathom.store import SourceStore
 from ml_fathom.uplift import UPLIFT_KINDS
+from ml_fathom.usage import (
+    chain_gap,
+    known_dropped,
+    to_unknown,
+)
 
 # 頭なしの router (頭は mount する側が決める)
 router = APIRouter()
@@ -203,7 +210,9 @@ class PairsExport(BaseModel):
 
 class ProblemWrite(BaseModel):
     recipe: dict[str, Any]
-    choices: dict[str, Literal["known", "drop"]] = Field(default_factory=dict)
+    choices: dict[str, Literal["known", "drop", "unknown"]] = Field(
+        default_factory=dict
+    )
     version: str = Field(
         description="確認したときの問題のファイルの中身のハッシュ値"
     )
@@ -918,6 +927,103 @@ def trial_of(
         raise HTTPException(422, str(error)) from error
 
     return trial
+
+
+# 列の使い方を確かめる, 列の予測のタスク (決めていないレシピも)
+COLUMN_TASKS = (None, "", "classification", "regression", "forecasting")
+
+
+def checked_trial(
+    source: dict[str, Any], path: Path, problem: dict[str, Any],
+    recipe: dict[str, Any]
+) -> dict[str, Any]:
+    """
+    レシピを問題の設定に試しに反映し, 学習に使う列の確認を足す関数
+
+    ML-Quest の apply_recipe の結果に, 次のものを足す. 目的変数を決める列を
+    学習に使う (エラー), 問題で分かる列をレシピで削除している (選ぶ問い),
+    前の段が予測しない列を後ろの段で使う (注意). 目的変数を決める列は,
+    分かる列に移す答えを選べなくする
+
+    Parameters
+    ----------
+    source: dict[str, Any]
+        登録したデータ
+    path: Path
+        problem.yaml
+    problem: dict[str, Any]
+        段だけを持つ問題の設定
+    recipe: dict[str, Any]
+        編集中のレシピ
+
+    Returns
+    ----------
+    trial: dict[str, Any]
+        trial_of と同じ形 (problem, changes, conflicts, choices)
+
+    Raises
+    ----------
+    HTTPException
+        trial_of と同じ
+    """
+    # 列の予測のレシピだけ
+    trial = trial_of(problem, recipe)
+    if recipe.get("task") not in COLUMN_TASKS:
+        return trial
+
+    # 元の表で目的変数を決める列と, そのうち学習に使う列 (読めなければ
+    # 確かめない. 読めない理由は前処理の欄に出る)
+    decisive: dict[str, dict[str, str]] = {}
+    used: list[str] = []
+    if source.get("kind") in FEATURE_KINDS:
+        try:
+            data, data_key = load_keyed(source)
+        except HTTPException:
+            data = None
+        if data is not None:
+            decisive = {item["column"]: item for item in all_decisive(
+                data, data_key, recipe,
+                ml_quest.active_value(problem, "ml.parts.0.task")
+            )}
+            issues = feature_issues(source, recipe, (data, data_key))
+            used = list((issues or {}).get("decisive") or [])
+    target = recipe.get("target")
+    conflicts = list(trial["conflicts"])
+    conflicts += [{
+        "level": "error", "id": "information.known",
+        "message": f"{name} の値だけで目的変数 {target} が決まるので、学習"
+                   f"に使えません。レシピで {name} を削除してください。理由は"
+                   "下の「決めてほしいこと」にあります。",
+    } for name in used if name in decisive]
+
+    # ML-Quest の選ぶ問いのうち, 目的変数を決める列は削除だけ
+    choices = []
+    for choice in trial["choices"]:
+        found = decisive.get(choice["column"])
+        if found is not None:
+            asked = str(choice["message"]).rstrip("。")
+            choice = {
+                **choice, "options": ["drop"],
+                "message": f"{asked}。{found['rule']}{found['guess']}"
+                           + ("その場合、学習には使えません。"
+                              if found["guess"] else "学習には使えません。"),
+            }
+        choices.append(choice)
+    choices += known_dropped(problem, recipe, decisive)
+
+    # 前の段が予測しない列
+    try:
+        whole = ml_quest.load_problem(path)
+    except READ_ERRORS:
+        whole = None
+    gap = None if whole is None else chain_gap(
+        whole, source_part(source), problem, recipe
+    )
+    if gap is not None:
+        conflicts.append(gap)
+    checked = {**trial, "conflicts": conflicts, "choices": choices}
+
+    return checked
 
 
 @router.post("/problems/start", status_code=201)
@@ -1757,8 +1863,8 @@ def check_problem(
         中身のハッシュ値), changes, conflicts, choices
     """
     # 保存はしない
-    _, path, problem = linked_problem(request, source_id)
-    trial = trial_of(problem, body.recipe)
+    source, path, problem = linked_problem(request, source_id)
+    trial = checked_trial(source, path, problem, body.recipe)
     result = {
         "name": problem.get("name"), "path": str(path),
         "version": version_of(path),
@@ -1802,13 +1908,20 @@ def write_problem(
     source, path, problem = linked_problem(request, source_id)
     unchanged(path, body.version)
 
-    # 選ぶ問いに全て答え, エラーが無いこと
-    trial = trial_of(problem, body.recipe)
+    # 選ぶ問いに全て, 選べる答えで答え, エラーが無いこと
+    trial = checked_trial(source, path, problem, body.recipe)
     columns = [choice["column"] for choice in trial["choices"]]
     missing = [name for name in columns if name not in body.choices]
     if missing:
         raise HTTPException(
             409, f"{'、'.join(missing)} をどう扱うかを選んでください。"
+        )
+    wrong = [choice["column"] for choice in trial["choices"]
+             if body.choices[choice["column"]] not in choice["options"]]
+    if wrong:
+        raise HTTPException(
+            409, f"{'、'.join(wrong)} は、その答えを選べません。他の答えを"
+            "選び直してください。"
         )
     errors = [item["message"] for item in trial["conflicts"]
               if item["level"] == "error"]
@@ -1820,6 +1933,10 @@ def write_problem(
     changes = list(trial["changes"])
     for name in columns:
         option = body.choices[name]
+        if option == "unknown":
+            updated = to_unknown(updated, name)
+            changes.append(f"{name} を予測の時点で分からない列にした")
+            continue
         updated = ml_quest.resolve_choice(updated, name, option)
         changes.append(
             f"{name} を予測の時点で分かる列にした" if option == "known"
@@ -2873,6 +2990,32 @@ def text_next(
     return step
 
 
+def decisive_refusal(names: list[str]) -> str:
+    """
+    学習に使う列に目的変数を決める列があるときの, 書き出しを断る理由を返す
+    関数
+
+    Parameters
+    ----------
+    names: list[str]
+        目的変数を決める列の名前
+
+    Returns
+    ----------
+    message: str
+        列と, 削除する案内
+    """
+    # 列が多いときは先頭の 5 つ
+    shown = "、".join(names[:5]) + (" など" if len(names) > 5 else "")
+    message = (
+        f"学習に使う列 ({shown}) の値で目的変数が決まるので、書き出せません。"
+        "前処理と書き出しのタブの「決めてほしいこと」で "
+        f"{shown} を削除してください。"
+    )
+
+    return message
+
+
 def text_refusal(names: list[str], missing: bool = False) -> str:
     """
     学習に使う列に数値でない列か欠損が残るときの, 書き出しを断る理由を返す
@@ -3222,6 +3365,9 @@ def export_project(
     issues = None if is_generate(problem) else feature_issues(
         source, body.recipe, (data, data_key)
     )
+    # 目的変数を決める列は答えそのものなので, 学習に使わせない
+    if issues and issues.get("decisive"):
+        raise HTTPException(422, decisive_refusal(issues["decisive"]))
     if issues and issues["names"]:
         raise HTTPException(422, text_refusal(issues["names"]))
     # 欠損が残れば, 学習の loss が nan になるので同じく書き出さない

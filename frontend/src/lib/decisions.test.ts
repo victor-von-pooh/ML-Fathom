@@ -99,6 +99,25 @@ describe('決めてほしいこと', () => {
     })
   })
 
+  test('目的変数を決める列は, 削除するだけを聞き, 同じ列のリークの疑いは聞かない', () => {
+    const findings: Finding[] = [
+      { severity: 'warning', code: 'target_leak', message: '列 a は…', columns: ['a', 'y'] },
+    ]
+    const profile = profileOf({ a: column('numeric'), y: column('numeric') }, findings)
+    const decisive = [
+      { column: 'a', rule: 'a が 1 以上なら y は 1、0.5 以下なら 0 です。', message: '理由' },
+    ]
+    const found = findDecisions({ ...base, profile, recipe, target: 'y', decisive })
+    expect(found.map((item) => item.id)).toEqual(['decisive:y:a'])
+    const [decision] = found
+    expect(decision!.title).toBe('a の値で目的変数 y が決まります')
+    expect(decision!.choices).toHaveLength(1)
+    expect(decision!.choices[0]!.remember).toBeUndefined()
+    expect(decision!.choices[0]!.action).toMatchObject({
+      recipe: { steps: [{ op: 'drop_columns', columns: ['a'] }] },
+    })
+  })
+
   test('時系列の分割, 偏ったクラスの分割, 時刻の欠損と過去の値の列', () => {
     const findings: Finding[] = [
       { severity: 'info', code: 'irregular_interval', message: '', columns: ['date'] },

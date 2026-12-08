@@ -1,0 +1,552 @@
+from pathlib import Path
+from typing import Any
+from urllib.parse import quote
+
+import ml_quest
+import numpy as np
+import pandas as pd
+import pytest
+from fastapi.testclient import TestClient
+
+from ml_fathom.api import feature_issues
+from ml_fathom.app import create_app
+from ml_fathom.store import SourceStore
+from ml_fathom.usage import (
+    chain_gap,
+    decisive_columns,
+    decisive_rule,
+    number_text,
+)
+
+# テストで使うトークン
+TOKEN = "test-token"
+
+# 2 段目の名前
+PART = "傘"
+
+
+@pytest.fixture
+def client(tmp_path: Path) -> TestClient:
+    """
+    一時ディレクトリを保存場所にしたアプリのクライアントを作る関数
+
+    Parameters
+    ----------
+    tmp_path: Path
+        pytest が用意する一時ディレクトリ
+
+    Returns
+    ----------
+    client: TestClient
+        トークンを送り, 2 段目を選んだクライアント
+    """
+    app = create_app(
+        data_dir=tmp_path / "home", token=TOKEN, allowed_hosts=["testserver"]
+    )
+    client = TestClient(app, headers={
+        "x-fathom-token": TOKEN, "x-ml-part": quote(PART)
+    })
+
+    return client
+
+
+def weather(rows: int = 300) -> pd.DataFrame:
+    """
+    日ごとの天気の表を作る関数 (umbrella は rain が 1 以上なら 1)
+
+    Parameters
+    ----------
+    rows: int = 300
+        日の数
+
+    Returns
+    ----------
+    frame: pd.DataFrame
+        date, temp_mean, humidity, pressure, rain, umbrella の表
+    """
+    # 雨の量は 0 の日が多く, 0.5 刻み
+    generator = np.random.default_rng(0)
+    rain = np.where(generator.random(rows) < 0.6, 0.0,
+                    np.round(generator.exponential(4, rows) * 2) / 2)
+    frame = pd.DataFrame({
+        "date": pd.date_range("2024-01-01", periods=rows).strftime(
+            "%Y-%m-%d"
+        ),
+        "temp_mean": np.round(generator.normal(15, 5, rows), 1),
+        "humidity": generator.integers(30, 95, rows),
+        "pressure": np.round(generator.normal(1010, 5, rows), 1),
+        "rain": rain,
+        "umbrella": (rain >= 1).astype(int),
+    })
+
+    return frame
+
+
+def part(
+    name: str, target: str, task: str, known: list[str],
+    unknown: list[str]
+) -> dict[str, Any]:
+    """
+    段の答えを作る関数
+
+    Parameters
+    ----------
+    name: str
+        段の名前
+    target: str
+        目的変数
+    task: str
+        タスク
+    known: list[str]
+        予測の時点で分かる列
+    unknown: list[str]
+        予測の時点で分からない列
+
+    Returns
+    ----------
+    entry: dict[str, Any]
+        段の答え
+    """
+    # 1 段目は 3 日先の値, 2 段目はその日の分類
+    entry: dict[str, Any] = {
+        "id": name, "role": "predict", "method": "scratch",
+        "target": {"source": "column", "kind": "column", "column": target},
+        "task": task, "item": "日ごとの 1 行", "what": f"{target} の予測",
+        "baseline": "前の日と同じと答える",
+        "information": {"known": known, "unknown": unknown},
+    }
+    if task == "forecasting":
+        entry.update({
+            "unit": "window", "output": "value", "time_column": "date",
+            "available_lag": 1, "horizon": 3, "horizon_mode": "point",
+            "evaluation": {"metric": "mae"},
+            "current": {"type": "lag", "periods": 4},
+        })
+    else:
+        entry.update({
+            "unit": "row", "output": "class", "positive": "1",
+            "split_time_column": "date",
+            "evaluation": {"metric": "accuracy"},
+            "from": [{"part": "1 段目", "output": name, "column": name}
+                     for name in ("temp_mean", "humidity", "pressure")],
+        })
+
+    return entry
+
+
+def umbrella_problem(tmp_path: Path, known: list[str]) -> Path:
+    """
+    2 段の傘の問題を, 天気の表を入れて保存する関数
+
+    Parameters
+    ----------
+    tmp_path: Path
+        一時ディレクトリ
+    known: list[str]
+        2 段目の予測の時点で分かる列
+
+    Returns
+    ----------
+    file: Path
+        problem.yaml
+    """
+    # 2 段目の分からない列は, 分かる列でも目的変数でもない列
+    data = tmp_path / "weather.csv"
+    weather().to_csv(data, index=False)
+    columns = ["date", "temp_mean", "humidity", "pressure", "rain"]
+    problem: dict[str, Any] = {
+        "format_version": 3, "name": "傘を持っていくか",
+        "created_at": "2026-12-08T21:30:19+09:00",
+        "issue": {
+            "owner": "自分", "pain": "傘を持っていくかを決められない",
+            "current": "前の日の天気予報を見て決める",
+            "kpi": {"name": "濡れた日の数", "unit": "日 / 月",
+                    "better": "lower"},
+        },
+        "decomposition": [{
+            "cause": "3 日後の天気が分からない",
+            "lever": "3 日後の天気を予測し、傘が要るかを決める", "ml": True,
+        }],
+        "action": {
+            "what": "3 日後に傘を持っていくか", "who": "自分",
+            "when": "その日の朝",
+            "decision": {"type": "triage", "miss_cost": 5,
+                         "false_alarm_cost": 1},
+            "terms": {"action": "に傘を持っていく", "unit": "日"},
+            "part": PART,
+        },
+        "verification": {
+            "method": "backtest", "backtest": "テスト用と同じ期間",
+            "success": "持っていかない場合より損が小さい",
+        },
+        "operation": {"review": "月に 1 回", "approver": "自分",
+                      "stop": "損が大きければやめる"},
+        "ml": {"use": True, "reason": "過去の観測から予測できそう", "parts": [
+            part("1 段目", "temp_mean", "forecasting", ["date"],
+                 [n for n in columns if n not in ("date", "temp_mean")]),
+            part(PART, "umbrella", "classification", known,
+                 [n for n in columns if n not in known]),
+        ]},
+    }
+    for name in ("1 段目", PART):
+        single = ml_quest.attach_data(
+            ml_quest.part_problem(problem, name), data
+        )
+        problem = ml_quest.merge_part(problem, name, single)
+    path = tmp_path / "problem"
+    ml_quest.save_problem(problem, path)
+    file = path / "problem.yaml"
+
+    return file
+
+
+def test_decisive_rule() -> None:
+    """
+    1 つの列の値の範囲で目的変数が決まるかを調べることを確かめる関数
+
+    Returns
+    ----------
+    None
+    """
+    # rain で決まる umbrella. 境目の値と, 他の列は決めない
+    frame = weather()
+    rule = decisive_rule(frame["rain"], frame["umbrella"])
+    assert rule is not None and rule["misses"] == 0
+    assert [run["label"] for run in rule["runs"]] == ["0", "1"]
+    assert rule["runs"][0]["high"] == 0.5 and rule["runs"][1]["low"] == 1.0
+    assert decisive_rule(frame["temp_mean"], frame["umbrella"]) is None
+
+    # 文の列, 少ない行, 偏ったクラスの少ないクラスを外すだけの列は調べない
+    assert decisive_rule(frame["date"], frame["umbrella"]) is None
+    assert decisive_rule(frame["rain"][:20], frame["umbrella"][:20]) is None
+    rare = pd.Series([0] * 997 + [1] * 3)
+    assert decisive_rule(pd.Series(range(1000)) % 7, rare) is None
+
+    # 表から求める文. 回帰と先へずらすレシピでは調べない
+    recipe = {"target": "umbrella", "task": "classification", "steps": []}
+    found = decisive_columns(frame, recipe)
+    assert [item["column"] for item in found] == ["rain"]
+    assert found[0]["rule"].startswith(
+        "rain が 1 以上なら umbrella は 1、0.5 以下なら 0 です。"
+    )
+    assert "300 行の全てで一致します。" in found[0]["rule"]
+    assert decisive_columns(frame, {**recipe, "task": "regression"}) == []
+    assert decisive_columns(
+        frame, {**recipe, "steps": [{"op": "lead", "horizon": 3}]}
+    ) == []
+
+
+def start(client: TestClient, file: Path) -> tuple[str, dict[str, Any]]:
+    """
+    2 段目から始め, データの ID と保存したレシピを返す関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    file: Path
+        problem.yaml
+
+    Returns
+    ----------
+    started: tuple[str, dict[str, Any]]
+        データの ID とレシピ
+    """
+    response = client.post("/api/problems/start", json={"path": str(file)})
+    assert response.status_code == 201, response.text
+    source = response.json()["source"]["id"]
+    recipe = client.get(f"/api/sources/{source}/recipe").json()
+
+    return source, recipe
+
+
+def test_known_but_dropped(client: TestClient, tmp_path: Path) -> None:
+    """
+    問題で分かる列にした rain をレシピで削除していれば食い違いとして聞き,
+    rain は目的変数を決めるので分からない列に戻す答えだけを出し, 反映で
+    分からない列に移すことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # 分からない列だった rain を削除する雛形から始め, 問題で分かる列にする
+    links = ["temp_mean", "humidity", "pressure"]
+    file = umbrella_problem(tmp_path, links)
+    source, recipe = start(client, file)
+    assert "rain" in recipe["steps"][0]["columns"]
+    umbrella_problem(tmp_path, [*links, "rain"])
+    url = f"/api/sources/{source}/problem"
+    checked = client.post(f"{url}/check", json={"recipe": recipe}).json()
+    choices = {item["column"]: item for item in checked["choices"]}
+    assert choices["rain"]["options"] == ["unknown"]
+    assert "rain が 1 以上なら umbrella は 1" in choices["rain"]["message"]
+
+    # 選べない答えと, 選ばない反映は 409. 分からない列にすると問題が変わる
+    version = checked["version"]
+    assert client.post(f"{url}/write", json={
+        "recipe": recipe, "choices": {"rain": "known"}, "version": version,
+    }).status_code == 409
+    written = client.post(f"{url}/write", json={
+        "recipe": recipe, "choices": {"rain": "unknown"}, "version": version,
+    })
+    assert written.status_code == 200, written.text
+    assert "rain を予測の時点で分からない列にした" in written.json()["changes"]
+    saved = ml_quest.part_problem(ml_quest.load_problem(file), PART)
+    assert "rain" not in ml_quest.active_value(saved, "information.known")
+    assert "rain" in ml_quest.active_value(saved, "information.unknown")
+    checked = client.post(f"{url}/check", json={"recipe": recipe}).json()
+    assert checked["choices"] == []
+
+
+def test_known_but_dropped_plain(
+    client: TestClient, tmp_path: Path
+) -> None:
+    """
+    目的変数を決めない分かる列を削除していれば, レシピで使うか分からない
+    列に戻すかを聞くことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # 分かる列の humidity を削除するレシピ
+    file = umbrella_problem(tmp_path, ["temp_mean", "humidity", "pressure"])
+    source, recipe = start(client, file)
+    recipe["steps"][0]["columns"].append("humidity")
+    checked = client.post(
+        f"/api/sources/{source}/problem/check", json={"recipe": recipe}
+    ).json()
+    choices = {item["column"]: item for item in checked["choices"]}
+    assert choices["humidity"]["options"] == ["use", "unknown"]
+    assert "レシピで削除しているので" in choices["humidity"]["message"]
+
+
+def test_decisive_used(client: TestClient, tmp_path: Path) -> None:
+    """
+    目的変数を決める列を学習に使うレシピは, 前と後の様子で知らせ,
+    問題の反映と学習のプロジェクトへの書き出しを止め, 前の段が予測しない
+    列であることも知らせることを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # rain を分かる列にした問題で, rain の削除を外したレシピ
+    links = ["temp_mean", "humidity", "pressure"]
+    file = umbrella_problem(tmp_path, [*links, "rain"])
+    source, recipe = start(client, file)
+    for step in recipe["steps"]:
+        if step["op"] == "drop_columns":
+            step["columns"] = [n for n in step["columns"] if n != "rain"]
+
+    # 前と後の様子
+    steps = len(recipe["steps"])
+    preview = client.post(f"/api/sources/{source}/preview", json={
+        "recipe": recipe, "upto": steps
+    }).json()
+    assert [item["column"] for item in preview["decisive_columns"]] == [
+        "rain"
+    ]
+    assert "学習に使う列から rain を削除してください。" in (
+        preview["decisive_columns"][0]["message"]
+    )
+
+    # 問題との食い違い (エラーと, 前の段が予測しない列の注意)
+    checked = client.post(
+        f"/api/sources/{source}/problem/check", json={"recipe": recipe}
+    ).json()
+    levels = {item["level"]: item["message"] for item in checked["conflicts"]}
+    assert "rain の値だけで目的変数 umbrella が決まるので" in levels["error"]
+    assert "rain は「1 段目」が予測しない列です。" in levels["warning"]
+    assert client.post(f"/api/sources/{source}/problem/write", json={
+        "recipe": recipe, "version": checked["version"],
+    }).status_code == 409
+
+    # 学習のプロジェクトへの書き出し
+    project = tmp_path / "proj"
+    project.mkdir()
+    whole = ml_quest.load_problem(file)
+    whole["ml"]["parts"][1]["project"] = {
+        "path": str(project), "dataset": str(project / "data" / "dataset")
+    }
+    ml_quest.save_problem(whole, file.parent)
+    refused = client.post(f"/api/sources/{source}/export_project", json={
+        "recipe": recipe
+    })
+    assert refused.status_code == 422
+    assert "学習に使う列 (rain) の値で目的変数が決まる" in (
+        refused.json()["detail"]
+    )
+    assert not (project / "data" / "dataset").exists()
+
+
+def test_decisive_kinds() -> None:
+    """
+    2 値の列は止め, 近いが一致しない列, 行番号, 年の列は止めず, タスクが
+    空なら渡したタスクを使うことを確かめる関数
+
+    Returns
+    ----------
+    None
+    """
+    # 目的変数で並べた表 (行番号と年は, 並べた順に増える)
+    frame = weather().sort_values("umbrella").reset_index(drop=True)
+    frame["no"] = range(1, len(frame) + 1)
+    frame["year"] = [2020 + index * 5 // len(frame)
+                     for index in range(len(frame))]
+    frame["flag"] = frame["umbrella"] * 1
+    noisy = frame["umbrella"].copy()
+    noisy.iloc[: len(frame) // 10] = 1 - noisy.iloc[: len(frame) // 10]
+    frame["near"] = noisy
+    recipe = {"target": "umbrella", "task": "classification", "steps": []}
+    found = [item["column"] for item in decisive_columns(frame, recipe)]
+    assert found == ["rain", "flag"]
+
+    # 行番号を混ぜても, ほぼ全て異なる 1 刻みなら連番
+    shuffled = frame.sample(frac=1, random_state=1).reset_index(drop=True)
+    found = [item["column"] for item in decisive_columns(shuffled, recipe)]
+    assert "no" not in found and "rain" in found
+
+    # タスクを決めていない (空か none) なら, 渡したタスク (問題のタスク)
+    # を使い, 無ければ調べない
+    empty = {**recipe, "task": None}
+    assert decisive_columns(frame, empty) == []
+    assert decisive_columns(frame, {**recipe, "task": "none"}) == []
+    assert decisive_columns(
+        frame, {**recipe, "task": "none"}, "classification"
+    ) != []
+    assert decisive_columns(frame, empty, "regression") == []
+    assert decisive_columns(frame, empty, "classification") != []
+
+    # 目的変数を条件の手順で作るなら, 元の列
+    made = {**recipe, "target": "wet", "steps": [{
+        "op": "condition", "column": "rain", "compare": ">=", "value": 1,
+        "name": "wet",
+    }]}
+    found_made = decisive_columns(frame, made)
+    assert [item["column"] for item in found_made] == ["rain"]
+    assert "レシピの手順で rain から作っています" in found_made[0]["rule"]
+    assert "かもしれません" not in found_made[0]["message"]
+
+
+def test_number_text() -> None:
+    """
+    境目の値を指数の形にせずに書くことを確かめる関数
+
+    Returns
+    ----------
+    None
+    """
+    assert number_text(1000000.0) == "1000000"
+    assert number_text(1.0) == "1"
+    assert number_text(0.5) == "0.5"
+    assert number_text(-2.25) == "-2.25"
+
+
+def test_chain_gap(tmp_path: Path) -> None:
+    """
+    前の段が予測しない列を後ろの段で使うときだけ注意を返すことを
+    確かめる関数
+
+    Parameters
+    ----------
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # つなぎのある 2 段目で rain を使うレシピ
+    file = umbrella_problem(tmp_path, ["temp_mean", "humidity", "pressure"])
+    whole = ml_quest.load_problem(file)
+    problem = ml_quest.part_problem(whole, PART)
+    recipe = {"target": "umbrella",
+              "steps": [{"op": "drop_columns", "columns": ["date"]}]}
+    found = chain_gap(whole, PART, problem, recipe)
+    assert found is not None and found["level"] == "warning"
+    assert found["message"].startswith(
+        "rain は「1 段目」が予測しない列です。"
+    )
+
+    # 削除すれば出さない. 1 段目と, 段を選んでいないときも出さない
+    dropped = {**recipe, "steps": [
+        {"op": "drop_columns", "columns": ["date", "rain"]}
+    ]}
+    assert chain_gap(whole, PART, problem, dropped) is None
+    first = ml_quest.part_problem(whole, "1 段目")
+    assert chain_gap(whole, "1 段目", first, recipe) is None
+    assert chain_gap(whole, None, problem, recipe) is None
+
+
+def test_task_from_problem(client: TestClient, tmp_path: Path) -> None:
+    """
+    レシピのタスクが空なら問題の設定のタスクで調べ, 問題のタスクだけを
+    変えても, 前と後の様子と学習に使う列の確認が古い結果を返さないことを
+    確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # rain を使い, タスクを空にしたレシピ
+    links = ["temp_mean", "humidity", "pressure"]
+    file = umbrella_problem(tmp_path, [*links, "rain"])
+    source_id, recipe = start(client, file)
+    recipe["task"] = "none"
+    for step in recipe["steps"]:
+        if step["op"] == "drop_columns":
+            step["columns"] = [n for n in step["columns"] if n != "rain"]
+    steps = len(recipe["steps"])
+    source = SourceStore(tmp_path / "home").get(source_id)
+    assert source is not None
+
+    def found() -> tuple[list[str], list[str]]:
+        # 書き出しと進捗が使う確認を先に (前と後の様子は覚えた結果を
+        # 書き直すので), 次に前と後の様子
+        issues = feature_issues(source, recipe) or {}
+        preview = client.post(f"/api/sources/{source_id}/preview", json={
+            "recipe": recipe, "upto": steps
+        }).json()
+        shown = [item["column"] for item in preview["decisive_columns"]]
+        return shown, list(issues.get("decisive") or [])
+
+    # 問題のタスクが分類なら止め, 回帰に変えると両方とも止めない (読み
+    # 込んだデータを覚えるために, 先に前と後の様子を 1 回求める)
+    client.post(f"/api/sources/{source_id}/preview", json={
+        "recipe": recipe, "upto": steps
+    })
+    assert found() == (["rain"], ["rain"])
+    whole = ml_quest.load_problem(file)
+    whole["ml"]["parts"][1]["task"] = "regression"
+    ml_quest.save_problem(whole, file.parent)
+    assert found() == ([], [])

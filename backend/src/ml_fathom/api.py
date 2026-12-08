@@ -39,6 +39,7 @@ from ml_fathom.trajectories import (
     read_summary,
     trajectory_files,
 )
+from ml_fathom.usage import decisive_columns, effective_task
 
 # ログ
 LOGGER = logging.getLogger(__name__)
@@ -158,6 +159,10 @@ TRAJECTORY_CACHE = Cache(CACHE_SIZE * 4)
 # 残る列 (missing). 前と後の様子の注意, 書き出しの断り, 進みの次にすること
 # で同じ結果を使う. 前処理の失敗も両方を None にして覚える
 TEXT_CACHE = Cache(CACHE_SIZE * 4)
+
+# 元の表で目的変数を決める列を覚える (読み込んだ結果の鍵, 目的変数, タスク,
+# 調べ方に関わる手順ごと. 問題のカードの確認と, 学習に使う列の確認で使い回す)
+DECISIVE_CACHE = Cache(CACHE_SIZE * 4)
 
 # 学習に使う列を持つデータの種類 (他は中身の配列を使い, 列が必ず空)
 FEATURE_KINDS = ("table", "timeseries")
@@ -1368,7 +1373,9 @@ def put_recipe(
     return recipe
 
 
-def text_key(data_key: str, recipe: dict[str, Any]) -> str:
+def text_key(
+    data_key: str, recipe: dict[str, Any], task: Optional[str] = None
+) -> str:
     """
     数値でない列を覚える鍵を作る関数
 
@@ -1378,11 +1385,14 @@ def text_key(data_key: str, recipe: dict[str, Any]) -> str:
         読み込んだ結果の鍵 (source_key. 読み込みに使った鍵をそのまま渡す)
     recipe: dict[str, Any]
         レシピ (形を整えてから鍵にする)
+    task: Optional[str] = None
+        問題の設定のタスク (レシピのタスクが空のとき, 目的変数を決める列が
+        これで変わるため)
 
     Returns
     ----------
     key: str
-        読み込んだ結果の鍵とレシピから作った鍵
+        読み込んだ結果の鍵, レシピ, 問題の設定のタスクから作った鍵
 
     Raises
     ----------
@@ -1391,7 +1401,7 @@ def text_key(data_key: str, recipe: dict[str, Any]) -> str:
     """
     # 保存したレシピと画面の下書きで, 同じ中身なら同じ鍵
     loaded = ml_eda.load_recipe(recipe)
-    key = json.dumps([data_key, loaded], sort_keys=True, default=str)
+    key = json.dumps([data_key, loaded, task], sort_keys=True, default=str)
 
     return key
 
@@ -1483,6 +1493,116 @@ def prepared_missing(prepared: ml_eda.Prepared) -> list[str]:
     return names
 
 
+def source_task(source: dict[str, Any]) -> Optional[str]:
+    """
+    問題から始めたデータの, 問題の設定のタスクを返す関数
+
+    Parameters
+    ----------
+    source: dict[str, Any]
+        登録したデータ
+
+    Returns
+    ----------
+    task: Optional[str]
+        問題の設定 (段に分けた問題では始めた段) のタスク. 問題から始めて
+        いないか, 読めなければ None
+    """
+    # 問題の場所と段 (読めなくても他の確認は止めない)
+    place = source.get("problem")
+    if not isinstance(place, str):
+        return None
+    try:
+        problem = ml_quest.load_problem(Path(place))
+        part = source.get("problem_part")
+        if ml_quest.is_chained(problem) and isinstance(part, str):
+            problem = ml_quest.part_problem(problem, part)
+        task = ml_quest.active_value(problem, "ml.parts.0.task")
+    except (OSError, ValueError, KeyError, TypeError, AttributeError,
+            yaml.YAMLError):
+        return None
+
+    return task if isinstance(task, str) else None
+
+
+def all_decisive(
+    data: ml_eda.Data, data_key: str, recipe: dict[str, Any],
+    task: Optional[str]
+) -> list[dict[str, str]]:
+    """
+    元の表で目的変数を決める列を, 覚えた結果か新しく求めて返す関数
+
+    Parameters
+    ----------
+    data: ml_eda.Data
+        読み込んだデータ
+    data_key: str
+        読み込んだ結果の鍵
+    recipe: dict[str, Any]
+        レシピ
+    task: Optional[str]
+        レシピのタスクが空のときに使うタスク (問題の設定のタスク)
+
+    Returns
+    ----------
+    found: list[dict[str, str]]
+        usage.decisive_columns の結果 (表と時系列の他は空)
+    """
+    # 調べ方に関わるのは目的変数, タスク, 先へずらす手順と条件の手順だけ
+    if data.kind not in FEATURE_KINDS:
+        return []
+    steps = [step for step in recipe.get("steps") or []
+             if step.get("op") in ("lead", "condition")]
+    key = json.dumps(
+        [data_key, recipe.get("target"), effective_task(recipe, task),
+         steps],
+        sort_keys=True, default=str
+    )
+    cached: Optional[list[dict[str, str]]] = DECISIVE_CACHE.get(key)
+    if cached is None:
+        cached = decisive_columns(data.frame, recipe, task)
+        DECISIVE_CACHE.put(key, cached)
+
+    return cached
+
+
+def decisive_used(
+    data: ml_eda.Data, data_key: str, recipe: dict[str, Any],
+    prepared: ml_eda.Prepared, task: Optional[str]
+) -> list[dict[str, str]]:
+    """
+    前処理した後に学習に使う列のうち, 目的変数を決める列を返す関数
+
+    決まりは元の表の値で調べる (画面の文の境目の値を, 標準化する前の値に
+    するため). 表と時系列の他は調べない
+
+    Parameters
+    ----------
+    data: ml_eda.Data
+        読み込んだデータ
+    data_key: str
+        読み込んだ結果の鍵
+    recipe: dict[str, Any]
+        レシピ
+    prepared: ml_eda.Prepared
+        前処理の結果
+    task: Optional[str]
+        レシピのタスクが空のときに使うタスク (問題の設定のタスク)
+
+    Returns
+    ----------
+    found: list[dict[str, str]]
+        column, rule, message の並び (all_decisive の結果のうち, 学習に
+        使う列)
+    """
+    # 学習に使う列と同じ名前の元の列
+    features = {str(name) for name in prepared.features}
+    found = [item for item in all_decisive(data, data_key, recipe, task)
+             if item["column"] in features]
+
+    return found
+
+
 def feature_issues(
     source: dict[str, Any], recipe: dict[str, Any],
     loaded: Optional[tuple[ml_eda.Data, str]] = None
@@ -1506,19 +1626,20 @@ def feature_issues(
     Returns
     ----------
     issues: Optional[dict[str, list[str]]]
-        数値でない列 (names) と欠損のある列 (missing) の名前. 読み込んで
-        いないか, 前処理できなければ None
+        数値でない列 (names), 欠損のある列 (missing), 目的変数を決める列
+        (decisive) の名前. 読み込んでいないか, 前処理できなければ None
     """
     # 表と時系列のほかは学習に使う列が無い (中身の配列を使う)
     if source.get("kind") not in FEATURE_KINDS:
-        return {"names": [], "missing": []}
+        return {"names": [], "missing": [], "decisive": []}
     try:
         if loaded is None:
             data_key = source_key(source)
             data = DATA_CACHE.get(data_key)
         else:
             data, data_key = loaded
-        key = text_key(data_key, recipe)
+        task = source_task(source)
+        key = text_key(data_key, recipe, task)
         cached: Optional[dict[str, Any]] = TEXT_CACHE.get(key)
         if cached is None:
             if data is None:
@@ -1528,9 +1649,12 @@ def feature_issues(
                 cached = {
                     "names": prepared_text(prepared),
                     "missing": prepared_missing(prepared),
+                    "decisive": decisive_used(
+                        data, data_key, recipe, prepared, task
+                    ),
                 }
             except (ValueError, KeyError, TypeError, AttributeError):
-                cached = {"names": None, "missing": None}
+                cached = {"names": None, "missing": None, "decisive": None}
             TEXT_CACHE.put(key, cached)
     except Exception as error:
         # 想定外のエラーでも進みの応答を落とさない (ログに残す)
@@ -1538,7 +1662,10 @@ def feature_issues(
         return None
     if cached["names"] is None:
         return None
-    issues = {"names": cached["names"], "missing": cached["missing"]}
+    issues = {
+        "names": cached["names"], "missing": cached["missing"],
+        "decisive": [item["column"] for item in cached["decisive"]],
+    }
 
     return issues
 
@@ -1591,12 +1718,14 @@ def preview(
     result: dict[str, Any]
         前と後の行数, 列, 先頭の行, 足した列と消えた列,
         upto が全ての手順なら学習に使う列, 数値でない列, 欠損の残る列,
+        目的変数を決める列 (decisive_columns),
         注意, 分割の後の気付き,
         異常の検知の行の数 (anomaly), 効果の見積もりの群の数 (uplift),
         価格の最適化の値段の範囲 (price), 需要の予測の発注を決める日の
         範囲と期間の合計 (demand)
     """
-    data, data_key = load_keyed(find_source(request, source_id))
+    source = find_source(request, source_id)
+    data, data_key = load_keyed(source)
     try:
         result = ml_eda.preview(data, body.recipe, body.upto)
         if body.upto >= len(body.recipe.get("steps", [])):
@@ -1608,10 +1737,17 @@ def preview(
             # 学習に使う列に残る欠損 (数値でない列と同じく書き出しを押せなく
             # する. 学習の loss が nan になるため)
             result["missing_columns"] = prepared_missing(prepared)
+            # 学習に使う列のうち, 目的変数を決める列 (答えそのものなので,
+            # 書き出しを押せなくする)
+            task = source_task(source)
+            result["decisive_columns"] = decisive_used(
+                data, data_key, body.recipe, prepared, task
+            )
             TEXT_CACHE.put(
-                text_key(data_key, body.recipe),
+                text_key(data_key, body.recipe, task),
                 {"names": result["text_columns"],
-                 "missing": result["missing_columns"]}
+                 "missing": result["missing_columns"],
+                 "decisive": result["decisive_columns"]}
             )
             result["features"] = prepared.features
             result["notes"] = prepared.notes

@@ -1,4 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 
 import { useApi } from '../../api/client'
@@ -43,6 +44,12 @@ export function SourcePage() {
   const short = useShortPath()
   const api = useApi()
   const { id = '' } = useParams()
+  // 前処理のタブで分かった, 学習に使う列のうち目的変数を決める列 (データごと. 前処理のタブを
+  // 離れても, 最後に分かった数を出し続ける. 編集中のレシピは残るため)
+  const [decisive, setDecisive] = useState<{ id: string; columns: string[] }>({
+    id,
+    columns: [],
+  })
   const [search, setSearch] = useSearchParams()
   const queryClient = useQueryClient()
   const sources = useQuery({ queryKey: ['sources'], queryFn: api.listSources })
@@ -175,6 +182,7 @@ export function SourcePage() {
   // 読み方を変えて無くなったタブは概要に戻す
   const tab = data && !items.some((item) => item.id === requested) ? 'overview' : requested
   const warnings = data?.findings.filter((item) => item.severity === 'warning').length ?? 0
+  const decisiveCount = decisive.id === id ? decisive.columns.length : 0
   return (
     <>
       {banner}
@@ -239,10 +247,13 @@ export function SourcePage() {
                 <div>
                   <dt className="text-[13px] text-ink-2">気付き</dt>
                   <dd className="pt-1">
+                    {decisiveCount > 0 && (
+                      <Badge tone="fail">学習に使う列に注意 {decisiveCount} 件</Badge>
+                    )}
                     {warnings > 0 ? (
                       <Badge tone="warn">注意 {warnings} 件</Badge>
                     ) : (
-                      <Badge tone="done">注意なし</Badge>
+                      decisiveCount === 0 && <Badge tone="done">注意なし</Badge>
                     )}
                   </dd>
                 </div>
@@ -339,6 +350,13 @@ export function SourcePage() {
             problem={source.problem}
             problemNotes={source.problem_notes ?? []}
             stale={profile.isPlaceholderData}
+            onDecisive={(columns) =>
+              setDecisive((prev) =>
+                prev.id === id && prev.columns.join('\n') === columns.join('\n')
+                  ? prev
+                  : { id, columns },
+              )
+            }
           />
         )}
       </div>

@@ -5,8 +5,9 @@ import { useId, useState } from 'react'
 import { Link } from 'react-router'
 
 import { ApiError, useApi } from '../../api/client'
-import type { GroupProblem, ProblemFinding, Recipe } from '../../api/types'
+import type { GroupProblem, ProblemChoice, ProblemFinding, Recipe } from '../../api/types'
 import { Button, Card, ErrorBox, Spinner } from '../../components/common'
+import { removeDrop } from '../../lib/decisions'
 import { useStage } from '../../lib/stage'
 import { useShortPath } from '../../lib/useShortPath'
 
@@ -21,7 +22,12 @@ const LEVELS: Record<ProblemFinding['level'], { label: string; className: string
 const OPTIONS = {
   known: '予測の時点で分かる列にする',
   drop: 'レシピで削除する',
+  use: 'レシピで使う',
+  unknown: '予測の時点で分からない列にする',
 } as const
+
+/** 反映するときに送る答え (use はその場で編集中のレシピを変えるので送らない) */
+type Picked = Exclude<ProblemChoice['options'][number], 'use'>
 
 /**
  * 問題の設定から始めたデータで, 編集中のレシピと問題の設定の食い違いを出し,
@@ -33,6 +39,7 @@ export function ProblemCard({
   recipe,
   latest,
   paused = false,
+  onRecipe,
   onWritten,
 }: {
   sourceId: string
@@ -44,6 +51,8 @@ export function ProblemCard({
   latest: Recipe | null
   /** 問題の設定の役割を読み直している間は確かめない (読み直した後に確かめ直す) */
   paused?: boolean
+  /** 編集中のレシピを置き換える (分かる列の削除を外す「レシピで使う」で使う) */
+  onRecipe: (recipe: Recipe) => void
   onWritten: (recipe: Recipe) => void
 }) {
   const short = useShortPath()
@@ -51,7 +60,7 @@ export function ProblemCard({
   const queryClient = useQueryClient()
   const { onProgressChange } = useStage()
   const idBase = useId()
-  const [picked, setPicked] = useState<Record<string, 'known' | 'drop'>>({})
+  const [picked, setPicked] = useState<Record<string, Picked>>({})
   // 編集のたびにカードが消えないように, 確かめ直す間は前の結果を出す
   const check = useQuery({
     queryKey: ['problem-check', sourceId, JSON.stringify(recipe)],
@@ -173,7 +182,15 @@ export function ProblemCard({
                     // 選んだ答えは色でなく目印 (緑のボタンは 1 画面に 1 つ)
                     icon={picked[choice.column] === option ? Check : undefined}
                     aria-pressed={picked[choice.column] === option}
-                    onClick={() => setPicked({ ...picked, [choice.column]: option })}
+                    onClick={() => {
+                      // レシピで使うは, その場で削除を外す (学習に使う列が変わるので, 確認し直した
+                      // 結果を見てから反映する)
+                      if (option === 'use') {
+                        if (latest) onRecipe(removeDrop(latest, choice.column))
+                        return
+                      }
+                      setPicked({ ...picked, [choice.column]: option })
+                    }}
                   >
                     {OPTIONS[option]}
                   </Button>

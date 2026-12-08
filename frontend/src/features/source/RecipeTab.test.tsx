@@ -81,6 +81,7 @@ function renderTab(
   preview?: PreviewResult,
   infos: StepInfo[] = [],
   target: string | null = null,
+  onDecisive?: (columns: string[]) => void,
 ) {
   vi.spyOn(api, 'recipe').mockResolvedValue(recipe)
   vi.spyOn(api, 'preview').mockReturnValue(
@@ -112,6 +113,7 @@ function renderTab(
             loader="csv"
             options={{}}
             problem={problem ?? undefined}
+            onDecisive={onDecisive}
           />
         </Shell>
       </MemoryRouter>
@@ -453,6 +455,26 @@ test('学習に使う列に欠損が残る間は, 学習のプロジェクトへ
     expect.stringContaining('学習に使う列 (spend) に欠損が残っているので書き出せません'),
   )
   expect(screen.getAllByRole('button', { name: '学習できる形にする手順を作る' })).toHaveLength(1)
+})
+
+test('学習に使う列で目的変数が決まる間は, 学習のプロジェクトへ書き出せず, 削除するカードを出す', async () => {
+  vi.spyOn(api, 'groupProblem').mockResolvedValue(linked(null))
+  const decisive = {
+    ...previewWith([]),
+    decisive_columns: [
+      { column: 'spend', rule: 'spend が 1 以上なら y は 1 です。', message: '理由の文' },
+    ],
+  }
+  const onDecisive = vi.fn()
+  renderTab({}, PLACE, '/work/problem/problem.yaml', 'table', RECIPE, decisive, [], 'y', onDecisive)
+  const button = await screen.findByRole('button', { name: '学習のプロジェクトへ書き出す' })
+  await waitFor(() => expect((button as HTMLButtonElement).disabled).toBe(true))
+  expect(button).toHaveAccessibleDescription(
+    expect.stringContaining('学習に使う列 (spend) の値で目的変数が決まるので、書き出せません'),
+  )
+  await waitFor(() => expect(onDecisive).toHaveBeenCalledWith(['spend']))
+  expect(screen.getByText('spend の値で目的変数 y が決まります')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'spend を削除する' })).toBeInTheDocument()
 })
 
 test('書き出しの欄の「学習できる形にする手順を作る」は, 作った手順を保存して進みを知らせる', async () => {

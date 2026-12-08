@@ -31,7 +31,7 @@ const CHECKED: ProblemCheck = {
 }
 
 /** カードを描く */
-function renderCard(notes?: string[]) {
+function renderCard(notes?: string[], onRecipe: (recipe: Recipe) => void = () => undefined) {
   const client = new QueryClient()
   render(
     <QueryClientProvider client={client}>
@@ -40,6 +40,7 @@ function renderCard(notes?: string[]) {
         notes={notes}
         recipe={RECIPE}
         latest={RECIPE}
+        onRecipe={onRecipe}
         onWritten={() => undefined}
       />
     </QueryClientProvider>,
@@ -62,6 +63,35 @@ test('知らせが無ければ知らせの欄を出さない', async () => {
   renderCard()
   expect(await screen.findByText('問題との食い違いはありません。')).toBeTruthy()
   expect(screen.queryByRole('region', { name: '始めたときのお知らせ' })).toBeNull()
+})
+
+test('分かる列をレシピで削除していれば, 食い違いとして聞き, レシピで使うはその場で削除を外す', async () => {
+  vi.spyOn(api, 'checkProblem').mockResolvedValue({
+    ...CHECKED,
+    choices: [
+      {
+        column: 'id',
+        options: ['use', 'unknown'],
+        message:
+          'id は問題では予測の時点で分かる列ですが、レシピで削除しているので、学習に使いません。',
+      },
+    ],
+  })
+  const onRecipe = vi.fn()
+  renderCard(undefined, onRecipe)
+  expect(await screen.findByText(/レシピで削除しているので/)).toBeTruthy()
+  expect(screen.queryByText('問題との食い違いはありません。')).toBeNull()
+  const button = screen.getByRole('button', { name: '問題の設定に反映する' })
+  expect((button as HTMLButtonElement).disabled).toBe(true)
+
+  // レシピで使うは編集中のレシピから削除を外す (答えとしては覚えない)
+  fireEvent.click(screen.getByRole('button', { name: 'レシピで使う' }))
+  expect(onRecipe).toHaveBeenCalledWith({ ...RECIPE, steps: [] })
+  expect((button as HTMLButtonElement).disabled).toBe(true)
+
+  // 分からない列にするは答えとして選び, 反映できるようになる
+  fireEvent.click(screen.getByRole('button', { name: '予測の時点で分からない列にする' }))
+  await waitFor(() => expect((button as HTMLButtonElement).disabled).toBe(false))
 })
 
 /** クラスタリングの問題の設定 (群分けのタブが読むもの) */
@@ -114,7 +144,13 @@ test('反映できたら onProgressChange を呼び, 失敗したら呼ばない
   render(
     <QueryClientProvider client={new QueryClient()}>
       <Shell onProgressChange={onProgressChange}>
-        <ProblemCard sourceId="s1" recipe={RECIPE} latest={RECIPE} onWritten={() => undefined} />
+        <ProblemCard
+          sourceId="s1"
+          recipe={RECIPE}
+          latest={RECIPE}
+          onRecipe={() => undefined}
+          onWritten={() => undefined}
+        />
       </Shell>
     </QueryClientProvider>,
   )

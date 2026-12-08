@@ -214,7 +214,7 @@ export function createApi(base: string, part: string | null = null) {
     writeProblem: (
       id: string,
       recipe: Recipe,
-      choices: Record<string, 'known' | 'drop'>,
+      choices: Record<string, 'known' | 'drop' | 'unknown'>,
       version?: string,
     ) =>
       call<ProblemWritten>(
