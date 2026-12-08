@@ -95,3 +95,47 @@ test('知らない文字は書いてある文字のまま選択肢に出し, 変
     }),
   )
 })
+
+test('読み方を決めた CSV は, 表に整える設定を出さずにそのまま残して読み直す', async () => {
+  const update = vi.spyOn(api, 'updateSource').mockResolvedValue(SOURCE)
+  const shaped = {
+    header_row: 3,
+    data_start: 6,
+    columns: [0, 4],
+    names: ['date', 'rain'],
+    headers: ['年月日', '降水量の合計(mm)'],
+    derive: [{ name: 'umbrella', column: 'rain', compare: '>=', value: '1' }],
+  }
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  render(
+    <QueryClientProvider client={client}>
+      <LoaderOptions
+        source={{ ...SOURCE, loader: 'csv', kind: 'table', options: shaped }}
+        loader={{
+          name: 'csv',
+          kind: 'table',
+          extensions: ['.csv'],
+          options: {
+            sep: '区切り文字',
+            header: 'ヘッダーの行',
+            header_row: '列の名前の行',
+            columns: '使う列',
+            derive: '作る列',
+          },
+          description: '表',
+        }}
+      />
+    </QueryClientProvider>,
+  )
+  fireEvent.click(screen.getByRole('button', { name: '読み込みの設定' }))
+  expect(screen.queryByLabelText('header_row')).not.toBeInTheDocument()
+  expect(screen.queryByLabelText('derive')).not.toBeInTheDocument()
+  // 表に整える設定と一緒に使えない header も出さない
+  expect(screen.queryByLabelText('header')).not.toBeInTheDocument()
+  expect(screen.getByText(/「読み方を決める」で決めたまま読みます/)).toBeInTheDocument()
+  fireEvent.change(screen.getByLabelText('sep'), { target: { value: ';' } })
+  fireEvent.click(screen.getByRole('button', { name: '読み込み直す' }))
+  await waitFor(() =>
+    expect(update).toHaveBeenCalledWith('s1', { options: { ...shaped, sep: ';' } }),
+  )
+})

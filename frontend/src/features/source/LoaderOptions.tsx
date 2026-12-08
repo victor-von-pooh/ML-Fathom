@@ -11,6 +11,10 @@ import { useStage } from '../../lib/stage'
 // 「読み方」で選ぶ設定 (ここでは出さない)
 const READ_AS = new Set(['kind', 'time_column', 'text_column'])
 
+// 表に整える設定 (ML-EDA の csv). 問題の設定の段階 (ML-Pathfinder) の「読み方を決める」で
+// 選ぶので, ここでは出さずにそのまま残す (位置の並びや作る列の辞書を JSON で書かせないため)
+const SHAPED = new Set(['header_row', 'data_start', 'columns', 'names', 'headers', 'derive'])
+
 // 整数と null を値として読む設定 (それ以外は書いたとおりの文字)
 const NUMERIC = new Set(['header', 'sheet'])
 
@@ -87,7 +91,12 @@ export function LoaderOptions({
   const { onProgressChange } = useStage()
   const id = useId()
   const box = useRef<HTMLDivElement>(null)
-  const keys = Object.keys(loader?.options ?? {}).filter((key) => !READ_AS.has(key))
+  // 表に整える設定で読んでいるか (読み方を決めた CSV). header は表に整える設定と一緒には
+  // 使えない (ML-EDA のエラー) ので, そのときは出さない
+  const shaped = Object.keys(source.options).some((key) => SHAPED.has(key))
+  const keys = Object.keys(loader?.options ?? {}).filter(
+    (key) => !READ_AS.has(key) && !SHAPED.has(key) && !(shaped && key === 'header'),
+  )
   const initial = Object.fromEntries(keys.map((key) => [key, toText(key, source.options[key])]))
   const [open, setOpen] = useState(false)
   const [texts, setTexts] = useState<Record<string, string>>(initial)
@@ -152,6 +161,11 @@ export function LoaderOptions({
             {loader?.name} の読み込みの設定。空の欄は読み込みの既定 (推定か最初のシートなど) です。
             区切り文字のタブは \t、シートの番号は数 (0 が最初)、数の名前のシートは名前のままです。
           </p>
+          {shaped && (
+            <p className="text-xs text-ink-3">
+              列の名前の行、使う列、列の名前、作る列は、問題の設定の段階の「読み方を決める」で決めたまま読みます。
+            </p>
+          )}
           {keys.map((key, index) => (
             <div key={key} className="grid grid-cols-[6rem_1fr] items-start gap-2 text-sm">
               <label htmlFor={`${id}-${key}`} className="pt-1 font-mono text-xs">
