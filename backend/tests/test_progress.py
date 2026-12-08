@@ -1202,3 +1202,52 @@ def test_set_part(client: TestClient, tmp_path: Path) -> None:
     response = client.post("/api/sources/missing/part",
                            json={"part": "判定"})
     assert response.status_code == 404
+
+
+def test_next_decisive_columns(
+    client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    学習に使う列に目的変数を決める列が残る間は, 次にすることを, 書き出しの
+    案内でなく, その列を削除する案内にすることを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+    monkeypatch: pytest.MonkeyPatch
+        目的変数を決める列が残る様子にするための差し替え
+
+    Returns
+    ----------
+    None
+    """
+    project = tmp_path / "proj"
+    project.mkdir()
+    dataset = project / "data" / "dataset"
+    path = save(tmp_path, project, dataset)
+    response = client.post(
+        "/api/problems/start", json={"path": str(path / "problem.yaml")}
+    )
+    assert response.status_code == 201, response.text
+    source = response.json()["source"]["id"]
+
+    # 数値でない列より先に, 目的変数を決める列を削除する案内 (書き出しで
+    # 断る順と同じ)
+    found = {"names": ["store"], "missing": [], "decisive": ["rain"]}
+    monkeypatch.setattr(problems, "feature_issues", lambda *args: found)
+    assert progress(client)["next"] == {
+        "label": "目的変数を決める列を削除する",
+        "detail": "rain の値で目的変数が決まるので、この列を削除します。",
+        "path": f"/sources/{source}?tab=recipe",
+    }
+    found["decisive"] = ["rain", "rain_flag"]
+    assert progress(client)["next"]["detail"] == (
+        "rain などの列の値で目的変数が決まるので、これらの列を削除します。"
+    )
+
+    # 目的変数を決める列が無くなれば, 数値でない列の案内に戻る
+    found["decisive"] = []
+    assert progress(client)["next"]["label"] == "学習できる形にする手順を作る"
