@@ -28,6 +28,7 @@ export function ProjectExport({
   emptyItemsReason,
   textColumns = [],
   missingColumns = [],
+  decisiveColumns = [],
   onMakeTrainable,
   makingTrainable = false,
 }: {
@@ -42,6 +43,8 @@ export function ProjectExport({
   textColumns?: string[]
   /** 学習に使う列に欠損の残る列 (あれば押せず, 理由と学習できる形にする道を出す) */
   missingColumns?: string[]
+  /** 学習に使う列のうち, 目的変数を決める列 (あれば押せず, 決めてほしいことへ導く) */
+  decisiveColumns?: string[]
   /** 学習できる形にする手順を作って保存する (作れないときは渡さない) */
   onMakeTrainable?: () => void
   /** 学習できる形にする手順を保存している間 (二度押ししないように押せなくする) */
@@ -104,6 +107,8 @@ export function ProjectExport({
   const hasText = textColumns.length > 0
   // 列が多いときは先頭の 5 つ
   const shownText = textColumns.slice(0, 5).join('、') + (textColumns.length > 5 ? ' など' : '')
+  const decisiveId = `project-decisive-${sourceId}`
+  const hasDecisive = decisiveColumns.length > 0
   const missingId = `project-missing-${sourceId}`
   // 数値でない列を先に知らせる (学習できる形にする手順が欠損も埋めるため)
   const hasMissing = !hasText && missingColumns.length > 0
@@ -160,11 +165,13 @@ export function ProjectExport({
             reasons !== undefined ||
             emptyItemsReason !== undefined ||
             hasText ||
-            hasMissing
+            hasMissing ||
+            hasDecisive
           }
           aria-describedby={describedBy(
             reasons,
             emptyItemsReason && emptyId,
+            hasDecisive && decisiveId,
             hasText && textId,
             hasMissing && missingId,
             showStale && staleId,
@@ -173,6 +180,12 @@ export function ProjectExport({
         >
           {exporter.isPending ? '書き出し中…' : '学習のプロジェクトへ書き出す'}
         </Button>
+      )}
+      {data.ready && hasDecisive && (
+        <p id={decisiveId} className="mt-1 text-xs text-critical-text">
+          学習に使う列 ({decisiveColumns.join('、')}) で目的変数が決まるので書き出せません
+          (答えそのものを学習に使うことになるため)。上の「決めてほしいこと」で削除してください。
+        </p>
       )}
       {data.ready && hasText && (
         <div className="mt-1 space-y-1">

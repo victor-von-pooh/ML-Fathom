@@ -1,4 +1,4 @@
-import type { Profile, Recipe, RecipeStep } from '../api/types'
+import type { DecisiveColumn, Profile, Recipe, RecipeStep } from '../api/types'
 import { autoItemSteps, ITEM_KINDS, unreadableFilter } from './suggest'
 
 /** 選んだときにすること (レシピを置き換える, データの設定を変える, このままにする) */
@@ -84,7 +84,7 @@ function addDrop(recipe: Recipe, column: string): Recipe {
 }
 
 /** 列を落とす手順から列を外す (空になった手順は消す) */
-function removeDrop(recipe: Recipe, column: string): Recipe {
+export function removeDrop(recipe: Recipe, column: string): Recipe {
   const steps: RecipeStep[] = []
   for (const step of recipe.steps) {
     if (step.op !== 'drop_columns' || !Array.isArray(step.columns)) {
@@ -125,6 +125,7 @@ export function findDecisions({
   loader,
   options,
   decided,
+  decisive = [],
 }: {
   profile: Profile
   recipe: Recipe
@@ -133,6 +134,8 @@ export function findDecisions({
   loader: string
   options: Record<string, unknown>
   decided: ReadonlySet<string>
+  /** 学習に使う列のうち, 目的変数を決める列 (全ての手順の後の様子から. 届くまでは空) */
+  decisive?: DecisiveColumn[]
 }): Decision[] {
   const found: Decision[] = []
   const codes = (code: string) => profile.findings.filter((item) => item.code === code)
@@ -206,6 +209,26 @@ export function findDecisions({
     }
   }
 
+  // 目的の列を決める列 (rain が 1 以上なら umbrella が 1 など). 答えそのものなので,
+  // 残す選択肢を出さず, 覚えもしない (削除すると, 全ての手順の後の様子から消える)
+  if (target) {
+    for (const item of decisive) {
+      found.push({
+        id: `decisive:${target}:${item.column}`,
+        title: `列 ${item.column} で目的変数 ${target} が決まります`,
+        message: item.message,
+        choices: [
+          {
+            label: `${item.column} を削除する`,
+            primary: true,
+            action: { kind: 'recipe', recipe: addDrop(recipe, item.column) },
+          },
+        ],
+      })
+    }
+  }
+  const deciding = new Set(decisive.map((item) => item.column))
+
   // 目的の列とほぼ同じ情報を持つ列 (今の目的の列についての気付きだけ.
   // 時刻や系列のような役割の列は落とせないので出さない). どちらを選んでも
   // 目的の列ごとに覚える (自動の手順は疑いの列を落とすので, 条件では消せない)
@@ -214,7 +237,8 @@ export function findDecisions({
     for (const item of codes('target_leak')) {
       if (!item.columns.includes(target)) continue
       for (const name of item.columns) {
-        if (name === target || roles.has(name)) continue
+        // 目的の列を決める列は上のカードで聞く
+        if (name === target || roles.has(name) || deciding.has(name)) continue
         found.push({
           id: `leak:${target}:${name}`,
           title: `列 ${name} は目的変数とほぼ同じです`,

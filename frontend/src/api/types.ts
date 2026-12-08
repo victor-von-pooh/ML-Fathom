@@ -95,10 +95,13 @@ export interface ProblemFinding {
   message: string
 }
 
-/** 反映で利用者が選ぶ問い (分からない列をレシピで使った) */
+/**
+ * 反映で利用者が選ぶ問い. 分からない列をレシピで使った (known か drop), 分かる列を
+ * レシピで削除した (use か unknown. use はその場で編集中のレシピから削除を外す)
+ */
 export interface ProblemChoice {
   column: string
-  options: ('known' | 'drop')[]
+  options: ('known' | 'drop' | 'use' | 'unknown')[]
   message: string
 }
 
@@ -701,6 +704,15 @@ export interface AnomalySummary {
   rows: Record<string, AnomalySplitRows>
 }
 
+/** 目的変数を決める列 (rain が 1 以上なら umbrella が 1 など) */
+export interface DecisiveColumn {
+  column: string
+  /** 決まりと, 一致する行の数の文 */
+  rule: string
+  /** 学習に使うとまずい理由と, すること */
+  message: string
+}
+
 export interface FrameView {
   rows: number
   columns: { name: string; dtype: string }[]
@@ -718,6 +730,8 @@ export interface PreviewResult {
   text_columns?: string[]
   /** 学習に使う列に欠損の残る数値の列 (全ての手順の後だけ. 残る間は学習のプロジェクトへ書き出せない) */
   missing_columns?: string[]
+  /** 学習に使う列のうち, 目的変数を決める列 (全ての手順の後だけ. 残る間は学習のプロジェクトへ書き出せない) */
+  decisive_columns?: DecisiveColumn[]
   /** 分割の後に分かる気付き (分割をまたぐグループや画像の重なり. 文は notes にも入る) */
   findings?: Finding[]
   splits?: Record<string, number>

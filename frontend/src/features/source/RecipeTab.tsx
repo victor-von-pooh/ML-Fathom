@@ -653,11 +653,21 @@ export function RecipeTab({
     ).filter((step) => !present.has(keyOf(step)))
   }, [profile, target, recipe, after])
   const infoOf = (op: string) => steps.find((item) => item.op === op)
+  // 学習に使う列のうち, 目的変数を決める列 (今のレシピの全ての手順の後の様子が届いたときだけ.
+  // 残る間は決めてほしいことに出し, 学習のプロジェクトへ書き出せない)
+  const decisive = useMemo(() => {
+    const data = finalPreview.data
+    if (!data || finalPreview.isPlaceholderData) return []
+    if (JSON.stringify(pending.recipe) !== JSON.stringify(recipe)) return []
+    return data.decisive_columns ?? []
+  }, [finalPreview.data, finalPreview.isPlaceholderData, pending.recipe, recipe])
   const [decided, decide] = useDecided(sourceId)
   const decisions = useMemo(
     () =>
-      recipe ? findDecisions({ profile, recipe, kind, target, loader, options, decided }) : [],
-    [profile, recipe, kind, target, loader, options, decided],
+      recipe
+        ? findDecisions({ profile, recipe, kind, target, loader, options, decided, decisive })
+        : [],
+    [profile, recipe, kind, target, loader, options, decided, decisive],
   )
 
   if (saved.error) return <ErrorBox error={saved.error} />
@@ -869,6 +879,10 @@ export function RecipeTab({
               recipe={pending.recipe}
               latest={recipe}
               paused={waiting}
+              onRecipe={(next) => {
+                setSelected(null)
+                update(next)
+              }}
               onWritten={() => {
                 // 反映したレシピはここにも保存したので, 編集中の目印を外す
                 setSelected(null)
@@ -1736,6 +1750,7 @@ export function RecipeTab({
                 emptyItemsReason={emptyItemsReason}
                 textColumns={textColumns}
                 missingColumns={missingColumns}
+                decisiveColumns={decisive.map((item) => item.column)}
                 onMakeTrainable={canMakeTrainable ? () => makeTrainable(true) : undefined}
                 makingTrainable={save.isPending}
                 onExported={() => {

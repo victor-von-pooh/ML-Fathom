@@ -683,7 +683,7 @@ def test_next_text_columns(client: TestClient, tmp_path: Path) -> None:
     store.write_recipe(source, broken)
     assert progress(client)["next"] is None
     remembered = list(api.TEXT_CACHE.items.values())
-    assert {"names": None, "missing": None} in remembered
+    assert {"names": None, "missing": None, "decisive": None} in remembered
     store.write_recipe(source, recipe)
 
     # 中身の配列を使う種類は学習に使う列が無いので, 読まずに空

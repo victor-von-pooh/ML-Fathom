@@ -39,6 +39,7 @@ from ml_fathom.trajectories import (
     read_summary,
     trajectory_files,
 )
+from ml_fathom.usage import decisive_columns
 
 # ログ
 LOGGER = logging.getLogger(__name__)
@@ -1483,6 +1484,40 @@ def prepared_missing(prepared: ml_eda.Prepared) -> list[str]:
     return names
 
 
+def decisive_used(
+    data: ml_eda.Data, recipe: dict[str, Any], prepared: ml_eda.Prepared
+) -> list[dict[str, str]]:
+    """
+    前処理した後に学習に使う列のうち, 目的変数を決める列を返す関数
+
+    決まりは元の表の値で調べる (画面の文の境目の値を, 標準化する前の値に
+    するため). 表と時系列の他は調べない
+
+    Parameters
+    ----------
+    data: ml_eda.Data
+        読み込んだデータ
+    recipe: dict[str, Any]
+        レシピ
+    prepared: ml_eda.Prepared
+        前処理の結果
+
+    Returns
+    ----------
+    found: list[dict[str, str]]
+        column, rule, message の並び (usage.decisive_columns の結果のうち,
+        学習に使う列)
+    """
+    # 学習に使う列と同じ名前の元の列
+    if data.kind not in FEATURE_KINDS:
+        return []
+    features = {str(name) for name in prepared.features}
+    found = [item for item in decisive_columns(data.frame, recipe)
+             if item["column"] in features]
+
+    return found
+
+
 def feature_issues(
     source: dict[str, Any], recipe: dict[str, Any],
     loaded: Optional[tuple[ml_eda.Data, str]] = None
@@ -1506,12 +1541,12 @@ def feature_issues(
     Returns
     ----------
     issues: Optional[dict[str, list[str]]]
-        数値でない列 (names) と欠損のある列 (missing) の名前. 読み込んで
-        いないか, 前処理できなければ None
+        数値でない列 (names), 欠損のある列 (missing), 目的変数を決める列
+        (decisive) の名前. 読み込んでいないか, 前処理できなければ None
     """
     # 表と時系列のほかは学習に使う列が無い (中身の配列を使う)
     if source.get("kind") not in FEATURE_KINDS:
-        return {"names": [], "missing": []}
+        return {"names": [], "missing": [], "decisive": []}
     try:
         if loaded is None:
             data_key = source_key(source)
@@ -1528,9 +1563,10 @@ def feature_issues(
                 cached = {
                     "names": prepared_text(prepared),
                     "missing": prepared_missing(prepared),
+                    "decisive": decisive_used(data, recipe, prepared),
                 }
             except (ValueError, KeyError, TypeError, AttributeError):
-                cached = {"names": None, "missing": None}
+                cached = {"names": None, "missing": None, "decisive": None}
             TEXT_CACHE.put(key, cached)
     except Exception as error:
         # 想定外のエラーでも進みの応答を落とさない (ログに残す)
@@ -1538,7 +1574,10 @@ def feature_issues(
         return None
     if cached["names"] is None:
         return None
-    issues = {"names": cached["names"], "missing": cached["missing"]}
+    issues = {
+        "names": cached["names"], "missing": cached["missing"],
+        "decisive": [item["column"] for item in cached["decisive"]],
+    }
 
     return issues
 
@@ -1591,6 +1630,7 @@ def preview(
     result: dict[str, Any]
         前と後の行数, 列, 先頭の行, 足した列と消えた列,
         upto が全ての手順なら学習に使う列, 数値でない列, 欠損の残る列,
+        目的変数を決める列 (decisive_columns),
         注意, 分割の後の気付き,
         異常の検知の行の数 (anomaly), 効果の見積もりの群の数 (uplift),
         価格の最適化の値段の範囲 (price), 需要の予測の発注を決める日の
@@ -1608,10 +1648,16 @@ def preview(
             # 学習に使う列に残る欠損 (数値でない列と同じく書き出しを押せなく
             # する. 学習の loss が nan になるため)
             result["missing_columns"] = prepared_missing(prepared)
+            # 学習に使う列のうち, 目的変数を決める列 (答えそのものなので,
+            # 書き出しを押せなくする)
+            result["decisive_columns"] = decisive_used(
+                data, body.recipe, prepared
+            )
             TEXT_CACHE.put(
                 text_key(data_key, body.recipe),
                 {"names": result["text_columns"],
-                 "missing": result["missing_columns"]}
+                 "missing": result["missing_columns"],
+                 "decisive": result["decisive_columns"]}
             )
             result["features"] = prepared.features
             result["notes"] = prepared.notes
