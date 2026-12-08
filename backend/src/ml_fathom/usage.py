@@ -263,10 +263,41 @@ def made_from(
         ):
             continue
         rule = f"{target} は、レシピの手順で {column} から作っています。"
-        found.append({"column": column, "rule": rule,
-                      "message": reason_text(column, target, rule)})
+        message = (
+            f"{rule}予測するときに {column} の値がまだ分からないなら、学習に"
+            "使うと検証では良く当たって見えても、実際の予測には使えません。"
+            "分かるなら、モデルを使わなくても、この手順で答えが出ます。"
+            f"どちらの場合も、学習に使う列から {column} を削除してください。"
+        )
+        found.append({"column": column, "rule": rule, "guess": "",
+                      "message": message})
 
     return found
+
+
+def effective_task(
+    recipe: dict[str, Any], task: Optional[str]
+) -> Optional[str]:
+    """
+    目的変数を決める列を調べるときのタスクを返す関数
+
+    Parameters
+    ----------
+    recipe: dict[str, Any]
+        レシピ
+    task: Optional[str]
+        レシピのタスクを決めていないときに使うタスク (問題の設定のタスク)
+
+    Returns
+    ----------
+    chosen: Optional[str]
+        レシピのタスク. 決めていない (空か none) なら task
+    """
+    # ML-EDA は決めていないタスクを none にする
+    written = recipe.get("task")
+    chosen = task if written in (None, "", "none") else str(written)
+
+    return chosen
 
 
 def decisive_columns(
@@ -276,8 +307,8 @@ def decisive_columns(
     元の表で, 分類の目的変数を決める列を求める関数
 
     タスクが分類で, 目的変数を先へずらさないレシピだけを調べる (先へ
-    ずらすと, 同じ行の値は答えにならないため). レシピのタスクが空なら
-    task を使い, それも無ければ調べない. 行番号や年のような整数の連番の
+    ずらすと, 同じ行の値は答えにならないため). レシピのタスクを決めて
+    いない (空か none) なら task を使い, それも無ければ調べない. 行番号や年のような整数の連番の
     列は除く. 目的変数を条件の手順で別の列から作るなら, その列を返す
 
     Parameters
@@ -292,13 +323,14 @@ def decisive_columns(
     Returns
     ----------
     found: list[dict[str, str]]
-        column (列), rule (決まりの文), message (学習に使うとまずい理由と,
-        すること) の並び (表の列の順)
+        column (列), rule (決まりの文), guess (目的変数をその列から作った
+        と推す文. 手順で作ったと分かるときは空), message (学習に使うと
+        まずい理由と, すること) の並び (表の列の順)
     """
     # 分類で, 先へずらさないこと. 目的変数を手順で作るなら元の列
     target = recipe.get("target")
     steps = recipe.get("steps") or []
-    if (recipe.get("task") or task) != "classification" or not isinstance(
+    if effective_task(recipe, task) != "classification" or not isinstance(
         target, str
     ) or any(step.get("op") == "lead" for step in steps):
         return []
@@ -322,8 +354,11 @@ def decisive_columns(
         if rule is None:
             continue
         text = rule_text(column, target, rule)
-        found.append({"column": column, "rule": text,
-                      "message": reason_text(column, target, text)})
+        found.append({
+            "column": column, "rule": text,
+            "guess": f"{target} は {column} から作った列かもしれません。",
+            "message": reason_text(column, target, text),
+        })
 
     return found
 
@@ -431,8 +466,7 @@ def known_dropped(
                 "column": column, "options": ["unknown"],
                 "message": f"{column} は問題では予測の時点で分かる列ですが、"
                            f"レシピで削除しています。{found['rule']}"
-                           f"{target} は {column} から作った列かもしれません。"
-                           f"予測するときに {column} の値が分からないなら、"
+                           f"{found['guess']}予測するときに {column} の値が分からないなら、"
                            "学習に使っても実際の予測には使えません。分かる"
                            "なら、モデルを使わなくても、この条件で答えが"
                            "出ます。どちらの場合も、問題で予測の時点で"

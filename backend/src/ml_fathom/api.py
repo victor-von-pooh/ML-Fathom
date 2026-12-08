@@ -39,7 +39,7 @@ from ml_fathom.trajectories import (
     read_summary,
     trajectory_files,
 )
-from ml_fathom.usage import decisive_columns
+from ml_fathom.usage import decisive_columns, effective_task
 
 # ログ
 LOGGER = logging.getLogger(__name__)
@@ -1373,7 +1373,9 @@ def put_recipe(
     return recipe
 
 
-def text_key(data_key: str, recipe: dict[str, Any]) -> str:
+def text_key(
+    data_key: str, recipe: dict[str, Any], task: Optional[str] = None
+) -> str:
     """
     数値でない列を覚える鍵を作る関数
 
@@ -1383,11 +1385,14 @@ def text_key(data_key: str, recipe: dict[str, Any]) -> str:
         読み込んだ結果の鍵 (source_key. 読み込みに使った鍵をそのまま渡す)
     recipe: dict[str, Any]
         レシピ (形を整えてから鍵にする)
+    task: Optional[str] = None
+        問題の設定のタスク (レシピのタスクが空のとき, 目的変数を決める列が
+        これで変わるため)
 
     Returns
     ----------
     key: str
-        読み込んだ結果の鍵とレシピから作った鍵
+        読み込んだ結果の鍵, レシピ, 問題の設定のタスクから作った鍵
 
     Raises
     ----------
@@ -1396,7 +1401,7 @@ def text_key(data_key: str, recipe: dict[str, Any]) -> str:
     """
     # 保存したレシピと画面の下書きで, 同じ中身なら同じ鍵
     loaded = ml_eda.load_recipe(recipe)
-    key = json.dumps([data_key, loaded], sort_keys=True, default=str)
+    key = json.dumps([data_key, loaded, task], sort_keys=True, default=str)
 
     return key
 
@@ -1549,7 +1554,8 @@ def all_decisive(
     steps = [step for step in recipe.get("steps") or []
              if step.get("op") in ("lead", "condition")]
     key = json.dumps(
-        [data_key, recipe.get("target"), recipe.get("task") or task, steps],
+        [data_key, recipe.get("target"), effective_task(recipe, task),
+         steps],
         sort_keys=True, default=str
     )
     cached: Optional[list[dict[str, str]]] = DECISIVE_CACHE.get(key)
@@ -1632,7 +1638,8 @@ def feature_issues(
             data = DATA_CACHE.get(data_key)
         else:
             data, data_key = loaded
-        key = text_key(data_key, recipe)
+        task = source_task(source)
+        key = text_key(data_key, recipe, task)
         cached: Optional[dict[str, Any]] = TEXT_CACHE.get(key)
         if cached is None:
             if data is None:
@@ -1643,8 +1650,7 @@ def feature_issues(
                     "names": prepared_text(prepared),
                     "missing": prepared_missing(prepared),
                     "decisive": decisive_used(
-                        data, data_key, recipe, prepared,
-                        source_task(source)
+                        data, data_key, recipe, prepared, task
                     ),
                 }
             except (ValueError, KeyError, TypeError, AttributeError):
@@ -1733,11 +1739,12 @@ def preview(
             result["missing_columns"] = prepared_missing(prepared)
             # 学習に使う列のうち, 目的変数を決める列 (答えそのものなので,
             # 書き出しを押せなくする)
+            task = source_task(source)
             result["decisive_columns"] = decisive_used(
-                data, data_key, body.recipe, prepared, source_task(source)
+                data, data_key, body.recipe, prepared, task
             )
             TEXT_CACHE.put(
-                text_key(data_key, body.recipe),
+                text_key(data_key, body.recipe, task),
                 {"names": result["text_columns"],
                  "missing": result["missing_columns"],
                  "decisive": result["decisive_columns"]}

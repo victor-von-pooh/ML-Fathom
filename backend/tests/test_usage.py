@@ -8,7 +8,9 @@ import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 
+from ml_fathom.api import feature_issues
 from ml_fathom.app import create_app
+from ml_fathom.store import SourceStore
 from ml_fathom.usage import (
     chain_gap,
     decisive_columns,
@@ -427,9 +429,14 @@ def test_decisive_kinds() -> None:
     found = [item["column"] for item in decisive_columns(shuffled, recipe)]
     assert "no" not in found and "rain" in found
 
-    # タスクが空なら, 渡したタスク (問題のタスク) を使い, 無ければ調べない
+    # タスクを決めていない (空か none) なら, 渡したタスク (問題のタスク)
+    # を使い, 無ければ調べない
     empty = {**recipe, "task": None}
     assert decisive_columns(frame, empty) == []
+    assert decisive_columns(frame, {**recipe, "task": "none"}) == []
+    assert decisive_columns(
+        frame, {**recipe, "task": "none"}, "classification"
+    ) != []
     assert decisive_columns(frame, empty, "regression") == []
     assert decisive_columns(frame, empty, "classification") != []
 
@@ -441,6 +448,7 @@ def test_decisive_kinds() -> None:
     found_made = decisive_columns(frame, made)
     assert [item["column"] for item in found_made] == ["rain"]
     assert "レシピの手順で rain から作っています" in found_made[0]["rule"]
+    assert "かもしれません" not in found_made[0]["message"]
 
 
 def test_number_text() -> None:
@@ -491,3 +499,54 @@ def test_chain_gap(tmp_path: Path) -> None:
     first = ml_quest.part_problem(whole, "1 段目")
     assert chain_gap(whole, "1 段目", first, recipe) is None
     assert chain_gap(whole, None, problem, recipe) is None
+
+
+def test_task_from_problem(client: TestClient, tmp_path: Path) -> None:
+    """
+    レシピのタスクが空なら問題の設定のタスクで調べ, 問題のタスクだけを
+    変えても, 前と後の様子と学習に使う列の確認が古い結果を返さないことを
+    確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # rain を使い, タスクを空にしたレシピ
+    links = ["temp_mean", "humidity", "pressure"]
+    file = umbrella_problem(tmp_path, [*links, "rain"])
+    source_id, recipe = start(client, file)
+    recipe["task"] = "none"
+    for step in recipe["steps"]:
+        if step["op"] == "drop_columns":
+            step["columns"] = [n for n in step["columns"] if n != "rain"]
+    steps = len(recipe["steps"])
+    source = SourceStore(tmp_path / "home").get(source_id)
+    assert source is not None
+
+    def found() -> tuple[list[str], list[str]]:
+        # 書き出しと進捗が使う確認を先に (前と後の様子は覚えた結果を
+        # 書き直すので), 次に前と後の様子
+        issues = feature_issues(source, recipe) or {}
+        preview = client.post(f"/api/sources/{source_id}/preview", json={
+            "recipe": recipe, "upto": steps
+        }).json()
+        shown = [item["column"] for item in preview["decisive_columns"]]
+        return shown, list(issues.get("decisive") or [])
+
+    # 問題のタスクが分類なら止め, 回帰に変えると両方とも止めない (読み
+    # 込んだデータを覚えるために, 先に前と後の様子を 1 回求める)
+    client.post(f"/api/sources/{source_id}/preview", json={
+        "recipe": recipe, "upto": steps
+    })
+    assert found() == (["rain"], ["rain"])
+    whole = ml_quest.load_problem(file)
+    whole["ml"]["parts"][1]["task"] = "regression"
+    ml_quest.save_problem(whole, file.parent)
+    assert found() == ([], [])

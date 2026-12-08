@@ -709,6 +709,8 @@ export interface DecisiveColumn {
   column: string
   /** 決まりと, 一致する行の数の文 */
   rule: string
+  /** 目的変数をその列から作ったと推す文 (手順で作ったと分かるときは空) */
+  guess?: string
   /** 学習に使うとまずい理由と, すること */
   message: string
 }

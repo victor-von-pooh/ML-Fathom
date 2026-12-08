@@ -1004,9 +1004,9 @@ def checked_trial(
             asked = str(choice["message"]).rstrip("。")
             choice = {
                 **choice, "options": ["drop"],
-                "message": f"{asked}。{found['rule']}{target} は "
-                           f"{choice['column']} から作った列かもしれません。"
-                           "その場合、学習には使えません。",
+                "message": f"{asked}。{found['rule']}{found['guess']}"
+                           + ("その場合、学習には使えません。"
+                              if found["guess"] else "学習には使えません。"),
             }
         choices.append(choice)
     choices += known_dropped(problem, recipe, decisive)
