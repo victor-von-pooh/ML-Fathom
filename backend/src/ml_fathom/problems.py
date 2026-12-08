@@ -2928,12 +2928,14 @@ def text_next(
     request: Request, problem: dict[str, Any], path: Path
 ) -> Optional[dict[str, Any]]:
     """
-    学習に使う列に数値でない列か欠損が残るときの, 次にすることを返す関数
+    学習に使う列に目的変数を決める列, 数値でない列か欠損が残るときの,
+    次にすることを返す関数
 
     始めたデータの保存したレシピで前処理した後の列を, 前処理と書き出しの
     タブの注意 (「… は数値ではありません」「… に欠損が残っています」) と
-    同じ判定で見る. 数値でない列を先に知らせる. 読み込んで
-    いないデータは読まない (進みの GET を重くしないため)
+    同じ判定で見る. 書き出しで断る順 (目的変数を決める列, 数値でない列,
+    欠損) に知らせる. 読み込んでいないデータは読まない (進みの GET を重く
+    しないため)
 
     Parameters
     ----------
@@ -2947,9 +2949,10 @@ def text_next(
     Returns
     ----------
     next: Optional[dict[str, Any]]
-        前処理と書き出しのタブで学習できる形にする手順を作る案内. 前処理
-        と書き出しのタブを使わない問題, 始めたデータかレシピが無い,
-        読み込んでいない, 数値でない列も欠損のある列も無いときは None
+        前処理と書き出しのタブで, 目的変数を決める列を削除する案内か,
+        学習できる形にする手順を作る案内. 前処理と書き出しのタブを使わない
+        問題, 始めたデータかレシピが無い, 読み込んでいない, どの列も
+        残らないときは None
 
     Raises
     ----------
@@ -2970,6 +2973,17 @@ def text_next(
     if not issues:
         return None
     names, missing = issues["names"], issues["missing"]
+    decisive = issues.get("decisive") or []
+    # 目的変数を決める列は, 書き出しで最初に断るので先に案内する
+    if decisive:
+        detail = (
+            f"{decisive[0]} の値で目的変数が決まるので、削除します。"
+            if len(decisive) == 1
+            else f"{decisive[0]} などの値で目的変数が決まるので、削除します。"
+        )
+        step = {"label": "目的変数を決める列を削除する", "detail": detail,
+                "path": f"/sources/{source['id']}?tab=recipe"}
+        return step
     if names:
         detail = (
             f"{names[0]} が数値でないので、学習できる形にして保存します。"
