@@ -28,6 +28,9 @@ DECISIVE_MINORITY = 0.05
 # 調べる行の上限 (大きな表は無作為に選んだ行で調べる)
 DECISIVE_SAMPLE = 200_000
 
+# 連番とみなす, 値の異なる割合と 1 刻みの割合の下限
+SEQUENCE_UNIQUE = 0.95
+
 # 段の問題の列の使い方の場所 (段だけを持つ問題の設定では 0 番の段)
 PART = "ml.parts.0"
 
@@ -44,10 +47,12 @@ def number_text(value: float) -> str:
     Returns
     ----------
     text: str
-        有効数字 6 桁までの数 (整数は小数点を付けない)
+        小数点以下 10 桁までの数 (指数の形にせず, 整数は小数点を付けない)
     """
-    # 整数は 1.0 でなく 1
-    text = f"{value:.6g}"
+    # 1000000 を 1e+06 にせず, 1.0 を 1 に
+    text = f"{value:.10f}".rstrip("0").rstrip(".")
+    if text in ("-0", ""):
+        text = "0"
 
     return text
 
@@ -58,7 +63,7 @@ def decisive_rule(
     """
     1 つの数の列の値の範囲で, 分類の目的変数が決まるかを調べる関数
 
-    列の値で並べ, 同じ値の行の多いクラスを値のクラスとする. 隣り合う同じ
+    列の値で並べ, その値の行で一番多いクラスを, その値のクラスとする. 隣り合う同じ
     クラスの値をまとめた範囲が, クラスの数の 2 倍までに収まり, 全ての
     クラスが現れ, 一致しない行がわずかなら, 決まるとする
 
@@ -116,6 +121,51 @@ def decisive_rule(
     return rule
 
 
+def is_sequence(values: pd.Series, classes: int) -> bool:
+    """
+    行番号や年のような, 整数の連番の列かを返す関数
+
+    目的変数で並べた表では, 行番号や年の列も値の範囲で目的変数が決まって
+    見えるので, 目的変数を決める列から外す. 次のどちらかなら連番とする.
+    整数の値が表の行の順に増えるか減るだけで, 値の種類がクラスの数より
+    多い (目的変数と同じ 2 値の列は外さない). または, 値がほぼ全て異なり,
+    並べると 1 ずつ増える
+
+    Parameters
+    ----------
+    values: pd.Series
+        元の表の行の順の列
+    classes: int
+        目的変数のクラスの数
+
+    Returns
+    ----------
+    sequence: bool
+        整数の連番なら True
+    """
+    # 欠損を除いた数の列で, 全て整数の値
+    if not pd.api.types.is_numeric_dtype(values) or (
+        pd.api.types.is_bool_dtype(values)
+    ):
+        return False
+    numbers = values.dropna().astype(float)
+    if len(numbers) < 2 or not bool((numbers % 1 == 0).all()):
+        return False
+
+    # 行の順に単調で値の種類がクラスより多いか, ほぼ全て異なる 1 刻み
+    unique = numbers.drop_duplicates().sort_values()
+    if len(unique) > classes and (
+        numbers.is_monotonic_increasing or numbers.is_monotonic_decreasing
+    ):
+        return True
+    steps = unique.diff().dropna()
+    sequence = len(unique) >= SEQUENCE_UNIQUE * len(numbers) and bool(
+        (steps == 1).mean() >= SEQUENCE_UNIQUE
+    )
+
+    return sequence
+
+
 def rule_text(column: str, target: str, rule: dict[str, Any]) -> str:
     """
     目的変数を決める列の決まりを, 画面の文にする関数
@@ -154,15 +204,81 @@ def rule_text(column: str, target: str, rule: dict[str, Any]) -> str:
     return text
 
 
+def reason_text(column: str, target: str, rule: str) -> str:
+    """
+    目的変数を決める列を学習に使うとまずい理由の, 画面の文を作る関数
+
+    Parameters
+    ----------
+    column: str
+        列
+    target: str
+        目的変数
+    rule: str
+        決まりの文
+
+    Returns
+    ----------
+    message: str
+        決まり, 理由, することの文
+    """
+    message = (
+        f"{rule}{target} は {column} から作った列かもしれません。予測する"
+        f"ときに {column} の値がまだ分からないなら、学習に使うと検証では"
+        "良く当たって見えても、実際の予測には使えません。分かるなら、"
+        "モデルを使わなくても、この条件で答えが出ます。どちらの場合も、学習"
+        f"に使う列から {column} を削除してください。"
+    )
+
+    return message
+
+
+def made_from(
+    frame: pd.DataFrame, target: str, steps: list[dict[str, Any]]
+) -> list[dict[str, str]]:
+    """
+    レシピの条件の手順 (condition) で目的変数を作る元の列を返す関数
+
+    Parameters
+    ----------
+    frame: pd.DataFrame
+        元の表
+    target: str
+        目的変数
+    steps: list[dict[str, Any]]
+        レシピの手順
+
+    Returns
+    ----------
+    found: list[dict[str, str]]
+        decisive_columns と同じ形 (元の表にある元の列だけ)
+    """
+    # 目的変数を名前にして, 別の列から作る手順
+    found = []
+    for step in steps:
+        column = step.get("column")
+        if step.get("op") != "condition" or step.get("name") != target or (
+            not isinstance(column, str) or column == target
+            or column not in frame.columns
+        ):
+            continue
+        rule = f"{target} は、レシピの手順で {column} から作っています。"
+        found.append({"column": column, "rule": rule,
+                      "message": reason_text(column, target, rule)})
+
+    return found
+
+
 def decisive_columns(
-    frame: pd.DataFrame, recipe: dict[str, Any]
+    frame: pd.DataFrame, recipe: dict[str, Any], task: Optional[str] = None
 ) -> list[dict[str, str]]:
     """
     元の表で, 分類の目的変数を決める列を求める関数
 
-    タスクが分類 (決めていないときは目的変数のクラスが少ない) で, 目的変数
-    を先へずらさないレシピだけを調べる (先へずらすと, 同じ行の値は答えに
-    ならないため)
+    タスクが分類で, 目的変数を先へずらさないレシピだけを調べる (先へ
+    ずらすと, 同じ行の値は答えにならないため). レシピのタスクが空なら
+    task を使い, それも無ければ調べない. 行番号や年のような整数の連番の
+    列は除く. 目的変数を条件の手順で別の列から作るなら, その列を返す
 
     Parameters
     ----------
@@ -170,6 +286,8 @@ def decisive_columns(
         元の表
     recipe: dict[str, Any]
         レシピ (target, task, steps を見る)
+    task: Optional[str] = None
+        レシピのタスクが空のときに使うタスク (問題の設定のタスク)
 
     Returns
     ----------
@@ -177,46 +295,35 @@ def decisive_columns(
         column (列), rule (決まりの文), message (学習に使うとまずい理由と,
         すること) の並び (表の列の順)
     """
-    # 分類で, 目的変数が表にあり, 先へずらさないこと
+    # 分類で, 先へずらさないこと. 目的変数を手順で作るなら元の列
     target = recipe.get("target")
-    task = recipe.get("task")
     steps = recipe.get("steps") or []
-    if not isinstance(target, str) or target not in frame.columns:
+    if (recipe.get("task") or task) != "classification" or not isinstance(
+        target, str
+    ) or any(step.get("op") == "lead" for step in steps):
         return []
-    if any(step.get("op") == "lead" for step in steps):
-        return []
-    labels = frame[target]
-    if task and task != "classification":
-        return []
-    if not task and (
-        pd.api.types.is_float_dtype(labels)
-        or labels.nunique() > DECISIVE_CLASSES
-    ):
-        return []
+    made = made_from(frame, target, steps)
+    if made or target not in frame.columns:
+        return made
 
-    # 大きな表は無作為に選んだ行で
+    # 連番の列は, 並べ替える前の行の順で除く. 大きな表は無作為に選んだ行で
+    classes = int(frame[target].nunique())
+    names = [name for name in frame.columns
+             if str(name) != target and not is_sequence(frame[name], classes)]
     if len(frame) > DECISIVE_SAMPLE:
         frame = frame.sample(n=DECISIVE_SAMPLE, random_state=0)
-        labels = frame[target]
+    labels = frame[target]
 
     # 列ごとに
     found = []
-    for name in frame.columns:
+    for name in names:
         column = str(name)
-        if column == target:
-            continue
         rule = decisive_rule(frame[name], labels)
         if rule is None:
             continue
         text = rule_text(column, target, rule)
-        message = (
-            f"{text}{target} は {column} から作った列かもしれません。予測する"
-            f"ときに {column} の値がまだ分からないなら、学習に使うと検証では"
-            "良く当たって見えても、実際の予測には使えません。分かるなら、"
-            "モデルを使わずにこの決まりで答えられます。どちらの場合も、学習に"
-            f"使う列から {column} を削除してください。"
-        )
-        found.append({"column": column, "rule": text, "message": message})
+        found.append({"column": column, "rule": text,
+                      "message": reason_text(column, target, text)})
 
     return found
 
@@ -325,10 +432,11 @@ def known_dropped(
                 "message": f"{column} は問題では予測の時点で分かる列ですが、"
                            f"レシピで削除しています。{found['rule']}"
                            f"{target} は {column} から作った列かもしれません。"
-                           f"予測するときに {column} が分かるなら、モデルを"
-                           "使わずにこの決まりで答えられます。分からないなら、"
-                           "学習に使っても実際の予測には使えません。問題でも"
-                           "予測の時点で分からない列にしてください。",
+                           f"予測するときに {column} の値が分からないなら、"
+                           "学習に使っても実際の予測には使えません。分かる"
+                           "なら、モデルを使わなくても、この条件で答えが"
+                           "出ます。どちらの場合も、問題で予測の時点で"
+                           "分からない列にしてください。",
             })
             continue
         choices.append({
@@ -398,14 +506,13 @@ def chain_gap(
     names = "、".join(extra)
     before = "」「".join(dict.fromkeys(str(link.get("part"))
                                       for link in linked))
-    given = "、".join(str(link.get("column")) for link in linked)
     found = {
         "level": "warning", "id": "information.known",
-        "message": f"{names} は「{before}」の段が予測しない列です。推論で段を"
-                   f"つなぐと、「{part}」の段には「{before}」の段の予測 "
-                   f"({given}) が入りますが、{names} には推論するファイルの"
-                   "値がそのまま入り、予測する時点の値にはなりません。段を"
-                   f"つないで使うなら、{names} をレシピで削除してください。",
+        "message": f"{names} は「{before}」が予測しない列です。推論で段を"
+                   f"つなぐと、「{part}」の段に入る {names} は、推論する"
+                   "ファイルの値そのままになります。学習で使った "
+                   f"{names} とは意味が違うので、段をつないで使うなら、"
+                   f"レシピで {names} を削除してください。",
     }
 
     return found

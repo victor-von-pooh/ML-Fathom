@@ -110,7 +110,7 @@ describe('決めてほしいこと', () => {
     const found = findDecisions({ ...base, profile, recipe, target: 'y', decisive })
     expect(found.map((item) => item.id)).toEqual(['decisive:y:a'])
     const [decision] = found
-    expect(decision!.title).toBe('列 a で目的変数 y が決まります')
+    expect(decision!.title).toBe('a の値で目的変数 y が決まります')
     expect(decision!.choices).toHaveLength(1)
     expect(decision!.choices[0]!.remember).toBeUndefined()
     expect(decision!.choices[0]!.action).toMatchObject({

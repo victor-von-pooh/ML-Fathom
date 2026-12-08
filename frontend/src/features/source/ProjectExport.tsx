@@ -109,6 +109,7 @@ export function ProjectExport({
   const shownText = textColumns.slice(0, 5).join('、') + (textColumns.length > 5 ? ' など' : '')
   const decisiveId = `project-decisive-${sourceId}`
   const hasDecisive = decisiveColumns.length > 0
+  const decisiveNames = decisiveColumns.join('、')
   const missingId = `project-missing-${sourceId}`
   // 数値でない列を先に知らせる (学習できる形にする手順が欠損も埋めるため)
   const hasMissing = !hasText && missingColumns.length > 0
@@ -183,8 +184,7 @@ export function ProjectExport({
       )}
       {data.ready && hasDecisive && (
         <p id={decisiveId} className="mt-1 text-xs text-critical-text">
-          学習に使う列 ({decisiveColumns.join('、')}) で目的変数が決まるので書き出せません
-          (答えそのものを学習に使うことになるため)。上の「決めてほしいこと」で削除してください。
+          {`学習に使う列 (${decisiveNames}) の値で目的変数が決まるので、書き出せません。上の「決めてほしいこと」で ${decisiveNames} を削除してください。`}
         </p>
       )}
       {data.ready && hasText && (

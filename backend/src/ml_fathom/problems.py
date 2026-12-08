@@ -22,6 +22,7 @@ from ml_fathom.api import (
     ANOMALY_KINDS,
     EXPORT_LOCK,
     FEATURE_KINDS,
+    all_decisive,
     check_recipe_limits,
     check_step_limits,
     export_message,
@@ -66,7 +67,6 @@ from ml_fathom.store import SourceStore
 from ml_fathom.uplift import UPLIFT_KINDS
 from ml_fathom.usage import (
     chain_gap,
-    decisive_columns,
     known_dropped,
     to_unknown,
 )
@@ -981,8 +981,9 @@ def checked_trial(
         except HTTPException:
             data = None
         if data is not None:
-            decisive = {item["column"]: item for item in decisive_columns(
-                data.frame, recipe
+            decisive = {item["column"]: item for item in all_decisive(
+                data, data_key, recipe,
+                ml_quest.active_value(problem, "ml.parts.0.task")
             )}
             issues = feature_issues(source, recipe, (data, data_key))
             used = list((issues or {}).get("decisive") or [])
@@ -990,9 +991,9 @@ def checked_trial(
     conflicts = list(trial["conflicts"])
     conflicts += [{
         "level": "error", "id": "information.known",
-        "message": f"{name} で目的変数 {target} が決まるので、学習に使え"
-                   f"ません (理由は「決めてほしいこと」にあります)。レシピで "
-                   f"{name} を削除してください。",
+        "message": f"{name} の値だけで目的変数 {target} が決まるので、学習"
+                   f"に使えません。レシピで {name} を削除してください。理由は"
+                   "下の「決めてほしいこと」にあります。",
     } for name in used if name in decisive]
 
     # ML-Quest の選ぶ問いのうち, 目的変数を決める列は削除だけ
@@ -1000,11 +1001,12 @@ def checked_trial(
     for choice in trial["choices"]:
         found = decisive.get(choice["column"])
         if found is not None:
+            asked = str(choice["message"]).rstrip("。")
             choice = {
                 **choice, "options": ["drop"],
-                "message": f"{choice['message']} ただし、{found['rule']}"
-                           f"{target} は {choice['column']} から作った列"
-                           "かもしれず、学習には使えません。",
+                "message": f"{asked}。{found['rule']}{target} は "
+                           f"{choice['column']} から作った列かもしれません。"
+                           "その場合、学習には使えません。",
             }
         choices.append(choice)
     choices += known_dropped(problem, recipe, decisive)
@@ -1918,8 +1920,8 @@ def write_problem(
              if body.choices[choice["column"]] not in choice["options"]]
     if wrong:
         raise HTTPException(
-            409, f"{'、'.join(wrong)} には、その扱いを選べません。選び直して"
-            "ください。"
+            409, f"{'、'.join(wrong)} は、その答えを選べません。他の答えを"
+            "選び直してください。"
         )
     errors = [item["message"] for item in trial["conflicts"]
               if item["level"] == "error"]
@@ -3006,9 +3008,9 @@ def decisive_refusal(names: list[str]) -> str:
     # 列が多いときは先頭の 5 つ
     shown = "、".join(names[:5]) + (" など" if len(names) > 5 else "")
     message = (
-        f"学習に使う列 ({shown}) で目的変数が決まるので書き出しません。答え"
-        "そのものを学習に使うことになるためです。前処理と書き出しのタブの"
-        "「決めてほしいこと」で削除してから書き出してください。"
+        f"学習に使う列 ({shown}) の値で目的変数が決まるので、書き出せません。"
+        "前処理と書き出しのタブの「決めてほしいこと」で "
+        f"{shown} を削除してください。"
     )
 
     return message

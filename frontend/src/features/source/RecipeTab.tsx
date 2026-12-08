@@ -452,6 +452,7 @@ export function RecipeTab({
   problem,
   problemNotes = [],
   stale = false,
+  onDecisive,
 }: {
   sourceId: string
   sourceName: string
@@ -475,6 +476,8 @@ export function RecipeTab({
    * その間は前の気付きで手順を組まないように, 手順を作る押しボタンを止める
    */
   stale?: boolean
+  /** 学習に使う列のうち, 目的変数を決める列が分かるたびに呼ぶ (要点の気付きに出すため) */
+  onDecisive?: (columns: string[]) => void
 }) {
   const short = useShortPath()
   const api = useApi()
@@ -661,6 +664,21 @@ export function RecipeTab({
     if (JSON.stringify(pending.recipe) !== JSON.stringify(recipe)) return []
     return data.decisive_columns ?? []
   }, [finalPreview.data, finalPreview.isPlaceholderData, pending.recipe, recipe])
+  // 全ての手順の後の様子が届いたときだけ, 要点に知らせる (届くまでは前の数のまま)
+  const decisiveKey =
+    finalPreview.data &&
+    !finalPreview.isPlaceholderData &&
+    JSON.stringify(pending.recipe) === JSON.stringify(recipe)
+      ? JSON.stringify(decisive.map((item) => item.column))
+      : null
+  // 親が描き直すたびに関数が替わっても, 数が変わったときだけ知らせる
+  const decisiveReport = useRef(onDecisive)
+  useEffect(() => {
+    decisiveReport.current = onDecisive
+  })
+  useEffect(() => {
+    if (decisiveKey !== null) decisiveReport.current?.(JSON.parse(decisiveKey) as string[])
+  }, [decisiveKey])
   const [decided, decide] = useDecided(sourceId)
   const decisions = useMemo(
     () =>

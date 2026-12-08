@@ -215,7 +215,7 @@ export function findDecisions({
     for (const item of decisive) {
       found.push({
         id: `decisive:${target}:${item.column}`,
-        title: `列 ${item.column} で目的変数 ${target} が決まります`,
+        title: `${item.column} の値で目的変数 ${target} が決まります`,
         message: item.message,
         choices: [
           {

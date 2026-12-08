@@ -9,7 +9,12 @@ import pytest
 from fastapi.testclient import TestClient
 
 from ml_fathom.app import create_app
-from ml_fathom.usage import decisive_columns, decisive_rule
+from ml_fathom.usage import (
+    chain_gap,
+    decisive_columns,
+    decisive_rule,
+    number_text,
+)
 
 # テストで使うトークン
 TOKEN = "test-token"
@@ -371,8 +376,8 @@ def test_decisive_used(client: TestClient, tmp_path: Path) -> None:
         f"/api/sources/{source}/problem/check", json={"recipe": recipe}
     ).json()
     levels = {item["level"]: item["message"] for item in checked["conflicts"]}
-    assert "rain で目的変数 umbrella が決まるので" in levels["error"]
-    assert "rain は「1 段目」の段が予測しない列です。" in levels["warning"]
+    assert "rain の値だけで目的変数 umbrella が決まるので" in levels["error"]
+    assert "rain は「1 段目」が予測しない列です。" in levels["warning"]
     assert client.post(f"/api/sources/{source}/problem/write", json={
         "recipe": recipe, "version": checked["version"],
     }).status_code == 409
@@ -389,5 +394,100 @@ def test_decisive_used(client: TestClient, tmp_path: Path) -> None:
         "recipe": recipe
     })
     assert refused.status_code == 422
-    assert "学習に使う列 (rain) で目的変数が決まる" in refused.json()["detail"]
+    assert "学習に使う列 (rain) の値で目的変数が決まる" in (
+        refused.json()["detail"]
+    )
     assert not (project / "data" / "dataset").exists()
+
+
+def test_decisive_kinds() -> None:
+    """
+    2 値の列は止め, 近いが一致しない列, 行番号, 年の列は止めず, タスクが
+    空なら渡したタスクを使うことを確かめる関数
+
+    Returns
+    ----------
+    None
+    """
+    # 目的変数で並べた表 (行番号と年は, 並べた順に増える)
+    frame = weather().sort_values("umbrella").reset_index(drop=True)
+    frame["no"] = range(1, len(frame) + 1)
+    frame["year"] = [2020 + index * 5 // len(frame)
+                     for index in range(len(frame))]
+    frame["flag"] = frame["umbrella"] * 1
+    noisy = frame["umbrella"].copy()
+    noisy.iloc[: len(frame) // 10] = 1 - noisy.iloc[: len(frame) // 10]
+    frame["near"] = noisy
+    recipe = {"target": "umbrella", "task": "classification", "steps": []}
+    found = [item["column"] for item in decisive_columns(frame, recipe)]
+    assert found == ["rain", "flag"]
+
+    # 行番号を混ぜても, ほぼ全て異なる 1 刻みなら連番
+    shuffled = frame.sample(frac=1, random_state=1).reset_index(drop=True)
+    found = [item["column"] for item in decisive_columns(shuffled, recipe)]
+    assert "no" not in found and "rain" in found
+
+    # タスクが空なら, 渡したタスク (問題のタスク) を使い, 無ければ調べない
+    empty = {**recipe, "task": None}
+    assert decisive_columns(frame, empty) == []
+    assert decisive_columns(frame, empty, "regression") == []
+    assert decisive_columns(frame, empty, "classification") != []
+
+    # 目的変数を条件の手順で作るなら, 元の列
+    made = {**recipe, "target": "wet", "steps": [{
+        "op": "condition", "column": "rain", "compare": ">=", "value": 1,
+        "name": "wet",
+    }]}
+    found_made = decisive_columns(frame, made)
+    assert [item["column"] for item in found_made] == ["rain"]
+    assert "レシピの手順で rain から作っています" in found_made[0]["rule"]
+
+
+def test_number_text() -> None:
+    """
+    境目の値を指数の形にせずに書くことを確かめる関数
+
+    Returns
+    ----------
+    None
+    """
+    assert number_text(1000000.0) == "1000000"
+    assert number_text(1.0) == "1"
+    assert number_text(0.5) == "0.5"
+    assert number_text(-2.25) == "-2.25"
+
+
+def test_chain_gap(tmp_path: Path) -> None:
+    """
+    前の段が予測しない列を後ろの段で使うときだけ注意を返すことを
+    確かめる関数
+
+    Parameters
+    ----------
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # つなぎのある 2 段目で rain を使うレシピ
+    file = umbrella_problem(tmp_path, ["temp_mean", "humidity", "pressure"])
+    whole = ml_quest.load_problem(file)
+    problem = ml_quest.part_problem(whole, PART)
+    recipe = {"target": "umbrella",
+              "steps": [{"op": "drop_columns", "columns": ["date"]}]}
+    found = chain_gap(whole, PART, problem, recipe)
+    assert found is not None and found["level"] == "warning"
+    assert found["message"].startswith(
+        "rain は「1 段目」が予測しない列です。"
+    )
+
+    # 削除すれば出さない. 1 段目と, 段を選んでいないときも出さない
+    dropped = {**recipe, "steps": [
+        {"op": "drop_columns", "columns": ["date", "rain"]}
+    ]}
+    assert chain_gap(whole, PART, problem, dropped) is None
+    first = ml_quest.part_problem(whole, "1 段目")
+    assert chain_gap(whole, "1 段目", first, recipe) is None
+    assert chain_gap(whole, None, problem, recipe) is None
