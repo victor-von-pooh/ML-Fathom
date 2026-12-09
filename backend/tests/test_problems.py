@@ -1,3 +1,4 @@
+import dataclasses
 import hashlib
 from collections.abc import Callable
 from pathlib import Path
@@ -1502,10 +1503,66 @@ def test_reading_text_and_loader(client: TestClient, tmp_path: Path) -> None:
     assert client.get(f"{url}/problem/reading").json() == {"changed": True}
 
 
-def test_kept_reading() -> None:
+def test_reread_keeps_loader(
+    client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    画面で変えた読み込みの名前が, 続けて 2 回読み直しても残ることを確認する
+    関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+    monkeypatch: pytest.MonkeyPatch
+        csv と同じく読む別の名前の読み込みを登録するもの
+
+    Returns
+    ----------
+    None
+    """
+    # csv と同じく読み, 推定の候補には出ない読み込み
+    loaders = ml_eda.loaders.LOADERS
+    monkeypatch.setitem(loaders, "csv_copy", dataclasses.replace(
+        loaders["csv"], name="csv_copy", sniff=lambda *args, **kwargs: 0.0
+    ))
+
+    # 始めた後に, 画面で読み込みを替える
+    path = write_problem(tmp_path)
+    derived_reading(path, "12")
+    source = client.post(
+        "/api/problems/start", json={"path": str(path)}
+    ).json()["source"]
+    url = f"/api/sources/{source['id']}"
+    assert client.patch(
+        url, json={"loader": "csv_copy"}
+    ).json()["loader"] == "csv_copy"
+
+    # 問題の設定の読み方を 2 回変えて, そのたびに読み直す
+    for value in ("14", "16"):
+        derived_reading(path, value)
+        assert client.get(
+            f"{url}/problem/reading"
+        ).json() == {"changed": True}
+        reread = client.post(f"{url}/problem/reread")
+        assert reread.status_code == 200
+        updated = reread.json()["source"]
+        assert updated["loader"] == "csv_copy"
+        assert updated["options"]["derive"][0]["value"] == value
+        assert updated["problem_load"]["used_loader"] == "csv"
+
+
+def test_kept_reading(tmp_path: Path) -> None:
     """
     読み直しで, 画面で変えた設定を残し, 問題の設定が同じ項目を変えたら
     問題の設定の値にすることを確認する関数
+
+    Parameters
+    ----------
+    tmp_path: Path
+        一時ディレクトリ
 
     Returns
     ----------
@@ -1549,6 +1606,28 @@ def test_kept_reading() -> None:
     assert problems.kept_reading(
         other, {**load, "loader": "excel"}
     )[0] == "excel"
+
+    # 実際に使った読み込みの記録が無い前の記録では, 問題の設定の読み込みと
+    # 比べる
+    older = {**other, "problem_load": {
+        key: value for key, value in mark.items() if key != "used_loader"
+    }}
+    assert problems.kept_reading(older, load)[0] == "json"
+    assert problems.kept_reading(
+        {**older, "loader": "csv"}, load
+    )[0] == "csv"
+
+    # 問題の設定に読み込みが無ければ, 推定した読み込みと比べる
+    data = tmp_path / "data.csv"
+    pd.DataFrame({"rain": [0.0, 3.0]}).to_csv(data, index=False)
+    guessed = {**older, "path": str(data), "problem_load": {
+        **older["problem_load"], "loader": None,
+    }}
+    unnamed = {**load, "loader": None}
+    assert problems.kept_reading(guessed, unnamed)[0] == "json"
+    assert problems.kept_reading(
+        {**guessed, "loader": "csv"}, unnamed
+    )[0] is None
 
     # 記録が無ければ問題の設定のまま
     assert problems.kept_reading(

@@ -1248,13 +1248,14 @@ def reading_mark(load: dict[str, Any], loader: str) -> dict[str, Any]:
     load: dict[str, Any]
         ML-Quest の recipe_from が返した読み方 (path, loader, options)
     loader: str
-        実際に使った読み込みの名前 (問題の設定に無ければ推定したもの)
+        問題の設定の読み方で使った読み込みの名前 (問題の設定に無ければ推定
+        したもの. 画面で変えて残した読み込みではない)
 
     Returns
     ----------
     mark: dict[str, Any]
-        loader (問題の設定の読み込み. 無ければ None), used_loader (実際に
-        使った読み込み), options (問題の設定の読み込みの設定)
+        loader (問題の設定の読み込み. 無ければ None), used_loader (問題の
+        設定の読み方で使った読み込み), options (問題の設定の読み込みの設定)
     """
     # JSON に書けない値は文字にそろえる
     mark = {
@@ -1382,6 +1383,30 @@ def reading_changed(source: dict[str, Any]) -> bool:
     return changed
 
 
+def detected_loader(source: dict[str, Any]) -> Optional[str]:
+    """
+    登録したデータのファイルを読める読み込みの候補の先頭を返す関数
+
+    Parameters
+    ----------
+    source: dict[str, Any]
+        登録したデータ
+
+    Returns
+    ----------
+    loader: Optional[str]
+        読み込みの名前 (候補が無いか調べられなければ None)
+    """
+    # 始めるときと同じ推定
+    try:
+        candidates = ml_eda.detect(Path(str(source.get("path"))))
+    except (OSError, ValueError, TypeError):
+        return None
+    loader = str(candidates[0]["loader"]) if candidates else None
+
+    return loader
+
+
 def kept_reading(
     source: dict[str, Any], load: dict[str, Any]
 ) -> tuple[Optional[str], dict[str, Any]]:
@@ -1390,7 +1415,9 @@ def kept_reading(
 
     始めたときの記録と今の値が違う項目は, データの分析の画面で変えたものと
     見なす. 問題の設定がその項目を変えていなければ, 画面で変えた値を残す.
-    画面で消した項目は消したままにする. 読み込みの名前も同じように扱う
+    画面で消した項目は消したままにする. 読み込みの名前も同じように扱う.
+    比べる相手は実際に使った読み込み (used_loader) で, 記録が無ければ問題の
+    設定の読み込みか, 推定したもの
 
     Parameters
     ----------
@@ -1414,8 +1441,11 @@ def kept_reading(
     ):
         return loader, options
 
-    # 読み込みの名前 (画面の「別の形式で読む」で変えたもの)
+    # 読み込みの名前 (画面の「別の形式で読む」で変えたもの). 実際に使った
+    # 読み込みの記録が無ければ, 問題の設定の読み込みか推定したものと比べる
     used = mark.get("used_loader")
+    if not isinstance(used, str):
+        used = mark.get("loader") or detected_loader(source)
     if isinstance(used, str) and source.get("loader") != used and (
         loader == mark.get("loader")
     ):
@@ -1534,7 +1564,10 @@ def reread_problem(request: Request, source_id: str) -> dict[str, Any]:
         )
 
     # 画面で変えた読み方を残して, 同じ確認をし直す (読めないか目的の列が
-    # 無くなれば, 問題の設定の読み方に戻す)
+    # 無くなれば, 問題の設定の読み方に戻す). 記録には, 残した読み込みで
+    # なく問題の設定の読み方で使った読み込みを持つ (次の読み直しでも, 画面で
+    # 変えたものと見分けるため)
+    problem_loader = loader
     kept_loader, kept_options = kept_reading(source, load)
     if (kept_loader, comparable(kept_options)) != (
         load.get("loader") or None, comparable(load.get("options") or {})
@@ -1547,14 +1580,14 @@ def reread_problem(request: Request, source_id: str) -> dict[str, Any]:
                 kept_notes,
             )
             notes = kept_notes
-        except HTTPException:
+        except (HTTPException, OSError, RuntimeError, *SHAPE_ERRORS):
             notes.append(READING_KEPT_DROPPED)
     columns = [str(name) for name in data.frame.columns]
     target = source.get("target")
     changes = {
         "loader": loader, "options": options,
         "kind": data.kind, "problem_notes": notes,
-        "problem_load": reading_mark(load, loader),
+        "problem_load": reading_mark(load, problem_loader),
         "target": target if target in columns else recipe.get("target"),
     }
     updated = get_store(request).update(source_id, changes)
