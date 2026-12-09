@@ -37,13 +37,13 @@ function OverviewPanel({ result }: { result: ReactionsResult }) {
         <StatTile label="反応" value={formatCount(summary.reactions)} hint="除いた後の行" />
         <StatTile label="行" value={formatCount(summary.rows)} hint="除く前" />
         <StatTile label="除いた行" value={formatCount(dropped.total)} />
-        <StatTile label="利用者" value={formatCount(summary.users)} />
+        <StatTile label="ユーザー" value={formatCount(summary.users)} />
         <StatTile label="アイテム" value={formatCount(summary.items)} />
-        <StatTile label="利用者とアイテムの組" value={formatCount(summary.pairs)} />
+        <StatTile label="ユーザーとアイテムの組" value={formatCount(summary.pairs)} />
         <StatTile
           label="密度"
           value={formatPercent(summary.density, 2)}
-          hint="組 ÷ (利用者 × アイテム)"
+          hint="組 ÷ (ユーザー × アイテム)"
         />
         <StatTile label="ランキングの件数 (K)" value={formatNumber(result.k)} />
       </div>
@@ -52,7 +52,7 @@ function OverviewPanel({ result }: { result: ReactionsResult }) {
       </Card>
       <div className="grid gap-4 xl:grid-cols-2">
         <Card title="読んだ列 (問題の答え)">
-          <Stat label="利用者" value={columns.user} />
+          <Stat label="ユーザー" value={columns.user} />
           <Stat label="アイテム" value={columns.item} />
           <Stat label="時刻" value={columns.time} />
           <Stat label="反応の強さ" value={columns.reaction ?? '-'} />
@@ -71,8 +71,8 @@ function OverviewPanel({ result }: { result: ReactionsResult }) {
           <Stat
             label={
               columns.presentation
-                ? '利用者、アイテム、時刻、提示のどれかの欠損'
-                : '利用者、アイテム、時刻のどれかの欠損'
+                ? 'ユーザー、アイテム、時刻、提示のどれかの欠損'
+                : 'ユーザー、アイテム、時刻のどれかの欠損'
             }
             value={formatNumber(dropped.missing)}
           />
@@ -114,15 +114,15 @@ function OverviewPanel({ result }: { result: ReactionsResult }) {
         {shown && (
           <Card title="表示だけの記録">
             <Stat label="残した表示だけの行 (負例)" value={formatNumber(shown.negatives)} />
-            <Stat label="利用者" value={formatNumber(shown.users)} />
+            <Stat label="ユーザー" value={formatNumber(shown.users)} />
             <Stat label="アイテム" value={formatNumber(shown.items)} />
             <Stat label="提示" value={formatNumber(shown.presentations)} />
             <Stat label="選んだ反応のある提示" value={formatNumber(shown.chosen_presentations)} />
             <Stat label="反応の表に無いアイテムの行" value={formatNumber(shown.unseen_items)} />
             <p className="mt-2 text-xs text-ink-3">
               {shown.by === 'presentation'
-                ? '同じ利用者と提示の行を 1 回の提示とみなします。'
-                : '提示の列が無いので、同じ利用者と時刻の行を 1 回の提示とみなします。'}{' '}
+                ? '同じユーザーと提示の行を 1 回の提示とみなします。'
+                : '提示の列が無いので、同じユーザーと時刻の行を 1 回の提示とみなします。'}{' '}
               雛形は表示だけのアイテムを学習の負例にし、1
               回の提示の中で選んだアイテムを上に並べられたかも確認します。
             </p>
@@ -156,7 +156,7 @@ function CountsCard({ title, counts }: { title: string; counts: ReactionCounts }
           <Stat label="1 回だけ" value={formatNumber(counts.once)} />
         </div>
         <div className="min-w-0">
-          <Chart label={`${title}の区切りごとの数`} option={countsOption(binCounts(counts))} />
+          <Chart label={`${title}の分布`} option={countsOption(binCounts(counts))} />
         </div>
       </div>
     </Card>
@@ -208,8 +208,8 @@ function BiasPanel({ summary }: { summary: ReactionsSummary }) {
         )}
       </Card>
       <div className="grid gap-4 xl:grid-cols-2">
-        <CountsCard title="利用者ごとの反応の数" counts={summary.per_user} />
-        <CountsCard title="アイテムごとの反応の数" counts={summary.per_item} />
+        <CountsCard title="ユーザーごとの反応数" counts={summary.per_user} />
+        <CountsCard title="アイテムごとの反応数" counts={summary.per_item} />
       </div>
     </div>
   )

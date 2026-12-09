@@ -210,7 +210,7 @@ test('表示だけのフラグの列があれば, 表示だけの記録の要約
   expect(within(columns).getByText(/学習の負例/)).toBeInTheDocument()
   const dropped = card('除いた行')
   expect(
-    within(dropped).getByText('利用者、アイテム、時刻、提示のどれかの欠損').nextSibling,
+    within(dropped).getByText('ユーザー、アイテム、時刻、提示のどれかの欠損').nextSibling,
   ).toHaveTextContent('1')
   expect(within(dropped).getByText('表示だけのフラグが読めない').nextSibling).toHaveTextContent('1')
   expect(
@@ -223,7 +223,7 @@ test('表示だけのフラグの列があれば, 表示だけの記録の要約
   expect(within(shown).getByText('残した表示だけの行 (負例)').nextSibling).toHaveTextContent('12')
   expect(within(shown).getByText('選んだ反応のある提示').nextSibling).toHaveTextContent('4')
   expect(within(shown).getByText('反応の表に無いアイテムの行').nextSibling).toHaveTextContent('2')
-  expect(within(shown).getByText(/同じ利用者と提示の行を 1 回の提示/)).toBeInTheDocument()
+  expect(within(shown).getByText(/同じユーザーと提示の行を 1 回の提示/)).toBeInTheDocument()
 })
 
 test('表示だけのフラグの列が無ければ, 表示だけの記録と内訳を出さない', async () => {
@@ -234,7 +234,7 @@ test('表示だけのフラグの列が無ければ, 表示だけの記録と内
   expect(screen.queryByText('提示')).not.toBeInTheDocument()
 })
 
-test('偏りに人気の偏りと多いアイテム, 利用者ごととアイテムごとの分布を出す', async () => {
+test('偏りに人気の偏りと多いアイテム, ユーザーごととアイテムごとの分布を出す', async () => {
   renderView(summaryOf(), 'bias')
   const popularity = (await screen.findByText('アイテムの人気の偏り')).closest('section')!
   expect(within(popularity).getByText('ジニ係数').nextSibling).toHaveTextContent('0.25')
@@ -243,12 +243,8 @@ test('偏りに人気の偏りと多いアイテム, 利用者ごととアイテ
   )
   const table = within(popularity).getByRole('table', { name: '反応の多いアイテム' })
   expect(within(table).getAllByRole('row')).toHaveLength(3)
-  expect(
-    screen.getByRole('img', { name: '利用者ごとの反応の数の区切りごとの数' }),
-  ).toBeInTheDocument()
-  expect(
-    screen.getByRole('img', { name: 'アイテムごとの反応の数の区切りごとの数' }),
-  ).toBeInTheDocument()
+  expect(screen.getByRole('img', { name: 'ユーザーごとの反応数の分布' })).toBeInTheDocument()
+  expect(screen.getByRole('img', { name: 'アイテムごとの反応数の分布' })).toBeInTheDocument()
 })
 
 test('前に置いたファイルは確かめてから置き換えて書き出す', async () => {

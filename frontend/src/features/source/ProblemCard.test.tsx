@@ -50,7 +50,7 @@ function renderCard(notes?: string[], onRecipe: (recipe: Recipe) => void = () =>
 test('始めたときの知らせを並べ, 食い違いが無ければ反映できる', async () => {
   const call = vi.spyOn(api, 'checkProblem').mockResolvedValue(CHECKED)
   renderCard(['書き出した列を全て作ります。ID のような列は drop_columns で削除してください'])
-  const notes = screen.getByRole('region', { name: '始めたときのお知らせ' })
+  const notes = screen.getByRole('region', { name: '始めたときの通知' })
   expect(within(notes).getByText(/ID のような列は drop_columns/)).toBeTruthy()
   expect(await screen.findByText('問題との食い違いはありません。')).toBeTruthy()
   expect(call).toHaveBeenCalledWith('s1', RECIPE)
@@ -62,7 +62,7 @@ test('知らせが無ければ知らせの欄を出さない', async () => {
   vi.spyOn(api, 'checkProblem').mockResolvedValue(CHECKED)
   renderCard()
   expect(await screen.findByText('問題との食い違いはありません。')).toBeTruthy()
-  expect(screen.queryByRole('region', { name: '始めたときのお知らせ' })).toBeNull()
+  expect(screen.queryByRole('region', { name: '始めたときの通知' })).toBeNull()
 })
 
 test('分かる列をレシピで削除していれば, 食い違いとして聞き, レシピで使うはその場で削除を外す', async () => {
