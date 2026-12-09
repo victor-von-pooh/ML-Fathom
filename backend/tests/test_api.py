@@ -173,7 +173,7 @@ def test_standalone_checks(
     assert client.get("/assets/a.js").text == "1"
     for path in ["/api", "/api/nothing", "/api/openapi.json", "/api/docs"]:
         assert client.get(path).status_code == 404, path
-    # 頭だけの API の経路は, 経路の名前を入れた文で返す
+    # 頭だけの API のエンドポイントは, エンドポイントの名前を入れた文で返す
     assert client.get("/api").json()["detail"] == (
         "API のエンドポイント /api が見つかりません。"
     )
