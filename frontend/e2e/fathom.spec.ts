@@ -1037,7 +1037,7 @@ test('作るものが表の問題から始め, 反映して学習のプロジェ
   await page.getByRole('button', { name: 'この問題から始める' }).click()
   await expect(page.getByRole('heading', { name: '合成の表の問題', exact: true })).toBeVisible()
   await page.getByRole('tab', { name: '前処理と書き出し' }).click()
-  const notes = page.getByRole('region', { name: '始めたときのお知らせ' })
+  const notes = page.getByRole('region', { name: '始めたときの通知' })
   await expect(notes.getByText(/drop_columns で削除/)).toBeVisible({ timeout: 20_000 })
   await expect(page.getByText('問題との食い違いはありません。')).toBeVisible()
 
@@ -1087,7 +1087,7 @@ test('ランキングの問題から始め, 反応の表の偏りを見て学習
   const popular = page.getByRole('table', { name: '反応の多いアイテム' })
   await expect(popular.getByRole('row')).toHaveCount(11)
   await expect(
-    page.getByRole('img', { name: '利用者ごとの反応の数の区切りごとの数' }),
+    page.getByRole('img', { name: 'ユーザーごとの反応の数の区切りごとの数' }),
   ).toBeVisible()
 
   // 骨組みの読む場所 (data/reactions.csv) へ, ファイル 1 つのまま写す
@@ -1343,7 +1343,7 @@ test('需要の予測と発注の問題から始め, 反映して学習のプロ
   await page.getByRole('button', { name: 'この問題から始める' }).click()
   await expect(page.getByRole('heading', { name: '発注の問題', exact: true })).toBeVisible()
   await page.getByRole('tab', { name: '前処理と書き出し' }).click()
-  const notes = page.getByRole('region', { name: '始めたときのお知らせ' })
+  const notes = page.getByRole('region', { name: '始めたときの通知' })
   await expect(notes.getByText(/one_hot で数の列にして/)).toBeVisible({ timeout: 20_000 })
   await expect(page.getByLabel('タスク')).toHaveValue('demand')
   await expect(page.getByLabel('商品の id の列')).toHaveValue('product_id')

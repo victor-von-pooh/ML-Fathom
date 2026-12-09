@@ -175,7 +175,7 @@ def test_standalone_checks(
         assert client.get(path).status_code == 404, path
     # 頭だけの API の経路は, 経路の名前を入れた文で返す
     assert client.get("/api").json()["detail"] == (
-        "API の経路 /api が見つかりません。"
+        "API のエンドポイント /api が見つかりません。"
     )
     for path in ["/docs", "/openapi.json"]:
         assert client.get(path).text == "画面", path

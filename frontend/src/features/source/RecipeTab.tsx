@@ -431,7 +431,7 @@ function AutoTrainable({
   return (
     <p role="status" className="mt-2 text-sm text-ink-2">
       学習に使う列を学習できる形にする手順を作って保存しました。
-      下の「レシピ」の欄の手順の一覧を確かめてから、
+      下の「レシピ」の欄の手順の一覧を確認してから、
       「学習のプロジェクトへ書き出す」を押してください。
     </p>
   )

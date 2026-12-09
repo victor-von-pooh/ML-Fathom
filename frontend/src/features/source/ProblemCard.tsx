@@ -15,7 +15,7 @@ import { useShortPath } from '../../lib/useShortPath'
 const LEVELS: Record<ProblemFinding['level'], { label: string; className: string }> = {
   error: { label: 'エラー', className: 'text-critical-text' },
   warning: { label: '注意', className: 'text-warning-text' },
-  info: { label: 'お知らせ', className: 'text-ink-2' },
+  info: { label: '通知', className: 'text-ink-2' },
 }
 
 /** 選ぶ問いの選択肢の名前 */
@@ -134,8 +134,8 @@ export function ProblemCard({
         問題と比べて反映できます。列の使い方は自動では変えません。
       </p>
       {notes.length > 0 && (
-        <section aria-label="始めたときのお知らせ" className="mb-3">
-          <h3 className="text-xs font-semibold text-ink-2">始めたときのお知らせ</h3>
+        <section aria-label="始めたときの通知" className="mb-3">
+          <h3 className="text-xs font-semibold text-ink-2">始めたときの通知</h3>
           <ul className="mt-1 list-disc pl-5 text-xs text-ink-2">
             {notes.map((text) => (
               <li key={text}>{text}</li>
