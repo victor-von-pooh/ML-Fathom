@@ -1,7 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import clsx from 'clsx'
 import { Check, ClipboardList } from 'lucide-react'
-import { useId, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { Link } from 'react-router'
 
 import { ApiError, useApi } from '../../api/client'
@@ -74,6 +74,12 @@ export function ProblemCard({
   })
   const data = check.data
   const choices = data?.choices ?? []
+  // 問題の設定で読み方が変わったと分かったら, データの画面の上で読み直してもらう
+  const rereadNeeded = data?.conflicts.some((item) => item.id === 'data.reading') ?? false
+  useEffect(() => {
+    if (rereadNeeded)
+      void queryClient.invalidateQueries({ queryKey: ['problem-reading', sourceId] })
+  }, [rereadNeeded, queryClient, sourceId])
   const write = useMutation({
     mutationFn: () =>
       api.writeProblem(

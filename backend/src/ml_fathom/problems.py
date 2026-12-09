@@ -2,6 +2,7 @@ import dataclasses
 import datetime as dt
 import errno
 import hashlib
+import json
 import logging
 import os
 import re
@@ -117,6 +118,25 @@ KIND_NAMES = {"image": "画像", "table": "表"}
 # 日時の列を見つけた表も中身は表なので timeseries も)
 GROUP_KINDS = ("table", "timeseries")
 
+# 問題の設定で読み方が変わった後に, 前の読み方のデータで書き出すのを断る文
+READING_REFUSAL = (
+    "問題の設定でデータの読み方が変わったので、前の読み方のデータでは書き"
+    "出しません。データの画面の上の「新しい読み方で読み直す」を押してから"
+    "書き出してください。"
+)
+# 問題の設定で読み方が変わったときの, 問題のカードの食い違いの文
+READING_CONFLICT = (
+    "問題の設定でデータの読み方が変わりましたが、このデータはまだ前の読み方"
+    "で読んでいます。このままでは書き出せません。データの画面の上の「新しい"
+    "読み方で読み直す」で読み直してください。"
+)
+# 読み方の比べで除く設定 (問題の答えから毎回決める文の列)
+DERIVED_OPTIONS = ("text_column",)
+# 読み方を始めたときに記録していないデータで比べる設定 (表に整える設定.
+# データの分析の画面では変えられず, 問題の設定の段階だけで決めるもの)
+SHAPED_OPTIONS = (
+    "header_row", "data_start", "columns", "names", "headers", "derive",
+)
 # ML-Quest の書き出しの関数の名前から, ファイルの組の書き出しの画面の欄
 PAIR_FORMS = {
     "export_image_masks": "image_masks",
@@ -1026,6 +1046,93 @@ def checked_trial(
     return checked
 
 
+def recipe_reading(
+    problem: dict[str, Any], recipe: dict[str, Any], load: dict[str, Any],
+    notes: list[str]
+) -> tuple[Path, str, dict[str, Any], ml_eda.Data]:
+    """
+    レシピで書き出す問題の設定のデータを, 問題の設定の読み方で読む関数
+
+    始めるときと, 問題の設定で読み方が変わった後に読み直すときに使う.
+    問題で学習に使う列が文の列 1 つだけなら, 文として読む
+
+    Parameters
+    ----------
+    problem: dict[str, Any]
+        問題の設定 (レシピで書き出す役割)
+    recipe: dict[str, Any]
+        ML-Quest の recipe_from が返したレシピ
+    load: dict[str, Any]
+        ML-Quest の recipe_from が返した読み方 (path, loader, options)
+    notes: list[str]
+        知らせの文の並び (文として読んだ旨を足す)
+
+    Returns
+    ----------
+    loaded: tuple[Path, str, dict[str, Any], ml_eda.Data]
+        データの場所, 読み込みの名前, 読み込みの設定, 読み込んだデータ
+
+    Raises
+    ----------
+    HTTPException
+        データが無ければ 404, 読めないか, 役割に合わなければ 422
+    """
+    # 読めること, 目的の列があること (画像か表の生成は目的の列が無く,
+    # データの種類が正解の種類に合うこと. 異常の検知は表であることと, 答えた
+    # 正解の列と行の id の列があること. 効果の見積もりは表であることと,
+    # 結果の列, 処置の列と行の id の列があること. 価格の最適化は表で
+    # あることと, 答えた売れた数, 値段, 原価, 商品の id, 行の id の列がある
+    # こと. 需要の予測と発注は表であることと, 答えた日ごとの売れた数,
+    # 商品の id, 日付, 在庫の数, 行の id の列があること)
+    data_path = Path(load["path"])
+    if not data_path.exists():
+        raise HTTPException(404, f"データ {data_path} が見つかりません。")
+    options = dict(load.get("options") or {})
+    loader = load.get("loader")
+    if not loader:
+        candidates = ml_eda.detect(data_path)
+        if not candidates:
+            raise HTTPException(
+                422, f"{data_path.name} を読める読み込みがありません。"
+            )
+        loader = candidates[0]["loader"]
+    data = load_source(
+        {"path": str(data_path), "loader": loader, "options": options}
+    )
+    target = recipe.get("target")
+    text = known_text_column(problem, data, target)
+    if text is not None:
+        options = {**options, "text_column": text}
+        data = load_source(
+            {"path": str(data_path), "loader": loader, "options": options}
+        )
+        notes.append(TEXT_NOTE.format(name=text))
+    if is_generate(problem):
+        kind = ml_quest.active_value(problem, f"{ml_quest.PART}.target.kind")
+        name = KIND_NAMES[kind]
+        if data.kind not in GENERATE_KINDS[kind]:
+            raise HTTPException(
+                422, f"{data_path.name} は{name}のデータではありません。"
+                f"作るものが{name}の問題には、問題の設定の段階の「手元"
+                f"のデータは」で{name}のデータを入れてください。"
+            )
+    elif is_anomaly(problem):
+        check_anomaly_start(data, data_path, recipe)
+    elif is_uplift(problem):
+        check_uplift_start(data, data_path, recipe)
+    elif is_price(problem):
+        check_price_start(data, data_path, recipe)
+    elif is_demand(problem):
+        check_demand_start(data, data_path, recipe)
+    elif target not in [str(name) for name in data.frame.columns]:
+        raise HTTPException(
+            422, f"目的変数 {target} がデータにありません。"
+        )
+    loaded = (data_path, str(loader), options, data)
+
+    return loaded
+
+
 @router.post("/problems/start", status_code=201)
 def start_from_problem(
     request: Request, body: ProblemStart
@@ -1088,59 +1195,12 @@ def start_from_problem(
             "「手元のデータはどこにありますか」で入れてください)。"
         )
 
-    # 読めること, 目的の列があること (画像か表の生成は目的の列が無く,
-    # データの種類が正解の種類に合うこと. 異常の検知は表であることと, 答えた
-    # 正解の列と行の id の列があること. 効果の見積もりは表であることと,
-    # 結果の列, 処置の列と行の id の列があること. 価格の最適化は表で
-    # あることと, 答えた売れた数, 値段, 原価, 商品の id, 行の id の列がある
-    # こと. 需要の予測と発注は表であることと, 答えた日ごとの売れた数,
-    # 商品の id, 日付, 在庫の数, 行の id の列があること) を確かめて登録し,
-    # レシピを保存
-    data_path = Path(load["path"])
-    if not data_path.exists():
-        raise HTTPException(404, f"データ {data_path} が見つかりません。")
-    options = dict(load.get("options") or {})
-    loader = load.get("loader")
-    if not loader:
-        candidates = ml_eda.detect(data_path)
-        if not candidates:
-            raise HTTPException(
-                422, f"{data_path.name} を読める読み込みがありません。"
-            )
-        loader = candidates[0]["loader"]
-    data = load_source(
-        {"path": str(data_path), "loader": loader, "options": options}
+    # 読めること, 目的の列などがあることを確かめて登録し, レシピを保存
+    notes = [str(note) for note in start["notes"]]
+    data_path, loader, options, data = recipe_reading(
+        problem, recipe, load, notes
     )
     target = recipe.get("target")
-    notes = [str(note) for note in start["notes"]]
-    text = known_text_column(problem, data, target)
-    if text is not None:
-        options = {**options, "text_column": text}
-        data = load_source(
-            {"path": str(data_path), "loader": loader, "options": options}
-        )
-        notes.append(TEXT_NOTE.format(name=text))
-    if is_generate(problem):
-        kind = ml_quest.active_value(problem, f"{ml_quest.PART}.target.kind")
-        name = KIND_NAMES[kind]
-        if data.kind not in GENERATE_KINDS[kind]:
-            raise HTTPException(
-                422, f"{data_path.name} は{name}のデータではありません。"
-                f"作るものが{name}の問題には、問題の設定の段階の「手元"
-                f"のデータは」で{name}のデータを入れてください。"
-            )
-    elif is_anomaly(problem):
-        check_anomaly_start(data, data_path, recipe)
-    elif is_uplift(problem):
-        check_uplift_start(data, data_path, recipe)
-    elif is_price(problem):
-        check_price_start(data, data_path, recipe)
-    elif is_demand(problem):
-        check_demand_start(data, data_path, recipe)
-    elif target not in [str(name) for name in data.frame.columns]:
-        raise HTTPException(
-            422, f"目的変数 {target} がデータにありません。"
-        )
     store = get_store(request)
     source = store.add(data_path, problem["name"], loader, data.kind, options)
     # 知らせ (作るものの落とす列と欠損, 画像の大きさなど) は画面の問題の
@@ -1150,12 +1210,325 @@ def start_from_problem(
         "problem_part": chosen_part(path),
         "problem_created": str(problem["created_at"]),
         "problem_notes": notes,
+        "problem_load": reading_mark(load),
     }) or source
     store.write_recipe(source["id"], recipe)
     started = {"source": source_view(source), "problem": str(path),
                "form": None, "notes": notes, "tab": None}
 
     return started
+
+
+def reading_mark(load: dict[str, Any]) -> dict[str, Any]:
+    """
+    問題の設定の読み方の記録を作る関数
+
+    始めたときと読み直したときに, 登録したデータに持つ. 後で問題の設定の
+    今の読み方と比べ, また今の設定と比べてデータの分析の画面で変えた設定を
+    見分けるため
+
+    Parameters
+    ----------
+    load: dict[str, Any]
+        ML-Quest の recipe_from が返した読み方 (path, loader, options)
+
+    Returns
+    ----------
+    mark: dict[str, Any]
+        loader (問題の設定の読み込み. 無ければ None), options (問題の設定の
+        読み込みの設定)
+    """
+    # JSON に書けない値は文字にそろえる
+    mark = {
+        "loader": load.get("loader") or None,
+        "options": json.loads(
+            json.dumps(load.get("options") or {}, default=str)
+        ),
+    }
+
+    return mark
+
+
+def comparable(
+    options: Any, keys: Optional[tuple[str, ...]] = None
+) -> str:
+    """
+    読み込みの設定を, 比べられる文字にする関数
+
+    Parameters
+    ----------
+    options: Any
+        読み込みの設定
+    keys: Optional[tuple[str, ...]] = None
+        比べる設定の名前 (None なら問題の答えから決める設定の他の全て)
+
+    Returns
+    ----------
+    text: str
+        鍵の順をそろえた JSON
+    """
+    # 辞書でなければ空として比べる
+    given = options if isinstance(options, dict) else {}
+    picked = {
+        key: value for key, value in given.items()
+        if (key in keys if keys is not None else key not in DERIVED_OPTIONS)
+    }
+    text = json.dumps(picked, sort_keys=True, default=str)
+
+    return text
+
+
+def problem_reading(
+    source: dict[str, Any]
+) -> Optional[tuple[Path, dict[str, Any], dict[str, Any]]]:
+    """
+    問題の設定から始めたデータの, 問題の設定の今の読み方を返す関数
+
+    Parameters
+    ----------
+    source: dict[str, Any]
+        登録したデータ
+
+    Returns
+    ----------
+    reading: Optional[tuple[Path, dict[str, Any], dict[str, Any]]]
+        problem.yaml の場所, 段だけを持つ問題の設定, ML-Quest の
+        recipe_from の結果 (load, recipe, notes). 問題から始めていない,
+        読めない, 別の問題に替わった, レシピで書き出す役割でない, データを
+        入れていない場合は None
+    """
+    # 読めない問題の設定は比べない (理由は問題のカードと書き出しで出る)
+    text = source.get("problem")
+    if not isinstance(text, str):
+        return None
+    try:
+        path = problem_file(text)
+        problem, _ = read_problem_bytes(
+            path, source_part(source), chosen=True
+        )
+    except HTTPException:
+        return None
+    created = source.get("problem_created")
+    if created and str(problem.get("created_at")) != created:
+        return None
+    try:
+        require_recipe(problem)
+        start = ml_quest.recipe_from(problem)
+    except (HTTPException, *SHAPE_ERRORS):
+        return None
+    if start["load"] is None:
+        return None
+    reading = (path, problem, start)
+
+    return reading
+
+
+def reading_changed(source: dict[str, Any]) -> bool:
+    """
+    問題の設定の読み方が, 登録したデータを始めたときから変わったかを返す
+    関数
+
+    データの場所が変わった場合 (問題の設定でデータを入れ直した場合) は, 別の
+    流れ (この問題から始め直す) で扱うので, 偽を返す. 始めたときの読み方の
+    記録が無いデータは, 表に整える設定 (作る列など) だけを, 登録した
+    データの設定と比べる
+
+    Parameters
+    ----------
+    source: dict[str, Any]
+        登録したデータ
+
+    Returns
+    ----------
+    changed: bool
+        変わっていれば True (比べられなければ False)
+    """
+    # 同じ場所のデータだけを比べる
+    reading = problem_reading(source)
+    if reading is None:
+        return False
+    load = reading[2]["load"]
+    try:
+        same = Path(str(load["path"])).resolve() == Path(
+            str(source.get("path"))
+        ).resolve()
+    except (OSError, RuntimeError, ValueError):
+        return False
+    if not same:
+        return False
+    mark = source.get("problem_load")
+    if not isinstance(mark, dict):
+        return comparable(load.get("options"), SHAPED_OPTIONS) != comparable(
+            source.get("options"), SHAPED_OPTIONS
+        )
+    changed = (load.get("loader") or None) != mark.get("loader") or (
+        comparable(load.get("options")) != comparable(mark.get("options"))
+    )
+
+    return changed
+
+
+def kept_options(
+    source: dict[str, Any], options: dict[str, Any]
+) -> dict[str, Any]:
+    """
+    問題の設定の新しい読み方に, データの分析の画面で変えた設定を残す関数
+
+    始めたときの記録と今の設定が違う項目は, データの分析の画面で変えた
+    もの. 問題の設定がその項目を変えていなければ, 画面で変えた値を残す
+
+    Parameters
+    ----------
+    source: dict[str, Any]
+        登録したデータ
+    options: dict[str, Any]
+        問題の設定の新しい読み方の設定
+
+    Returns
+    ----------
+    kept: dict[str, Any]
+        画面で変えた値を残した設定 (記録が無ければ options のまま)
+    """
+    # 記録が無ければ, どれを画面で変えたかが分からない
+    mark = source.get("problem_load")
+    if not isinstance(mark, dict) or not isinstance(
+        mark.get("options"), dict
+    ):
+        return dict(options)
+    before = mark["options"]
+    current = source.get("options") or {}
+    kept = dict(options)
+    for key in set(before) | set(current):
+        if key in DERIVED_OPTIONS:
+            continue
+        mine = comparable({key: current.get(key)}, (key,))
+        if mine == comparable({key: before.get(key)}, (key,)):
+            continue
+        # 問題の設定が同じ項目を変えていれば, 問題の設定の値
+        if comparable({key: options.get(key)}, (key,)) != comparable(
+            {key: before.get(key)}, (key,)
+        ):
+            continue
+        if key in current:
+            kept[key] = current[key]
+        else:
+            kept.pop(key, None)
+
+    return kept
+
+
+@router.get("/sources/{source_id}/problem/reading")
+def get_problem_reading(request: Request, source_id: str) -> dict[str, Any]:
+    """
+    問題の設定でデータの読み方が変わったかを返す関数
+
+    Parameters
+    ----------
+    request: Request
+        リクエスト
+    source_id: str
+        データの ID
+
+    Returns
+    ----------
+    reading: dict[str, Any]
+        changed (変わっていれば True. 問題から始めていないデータは False)
+
+    Raises
+    ----------
+    HTTPException
+        データが無ければ 404
+    """
+    # 比べられないときは変わっていないとする
+    source = find_source(request, source_id)
+    reading = {"changed": reading_changed(source)}
+
+    return reading
+
+
+@router.post("/sources/{source_id}/problem/reread")
+def reread_problem(request: Request, source_id: str) -> dict[str, Any]:
+    """
+    問題の設定で変わった読み方で, 登録したデータを読み直す関数
+
+    保存したレシピと, ブラウザの編集中のレシピは変えない. データの分析の
+    画面で変えた読み方の設定は, 問題の設定が同じ項目を変えていなければ残す
+
+    Parameters
+    ----------
+    request: Request
+        リクエスト
+    source_id: str
+        データの ID
+
+    Returns
+    ----------
+    reread: dict[str, Any]
+        source (読み直した後のデータ), notes (始めたときの知らせを読み
+        直したもの)
+
+    Raises
+    ----------
+    HTTPException
+        データか問題の設定かデータのファイルが無ければ 404, 問題の設定で
+        データを入れ直した場合は 409, 問題を渡せない, 読めない, 役割に
+        合わない場合は 422
+    """
+    # 問題の設定から始めたデータであること (読めないか替わった問題は断る)
+    source, _, problem = linked_problem(request, source_id)
+    require_recipe(problem)
+    try:
+        start = ml_quest.recipe_from(problem)
+        recipe = ml_eda.load_recipe(start["recipe"])
+    except SHAPE_ERRORS as error:
+        raise HTTPException(
+            422, f"問題を渡せません: {error}"
+        ) from error
+    load = start["load"]
+    if load is None:
+        raise HTTPException(
+            422, "問題にデータが入っていません (問題の設定の段階の "
+            "「手元のデータはどこにありますか」で入れてください)。"
+        )
+
+    # 始めるときと同じ確かめで読み, 画面で変えた設定を残せれば残す (残すと
+    # 読めなければ問題の設定の読み方のまま)
+    notes = [str(note) for note in start["notes"]]
+    data_path, loader, options, data = recipe_reading(
+        problem, recipe, load, notes
+    )
+    try:
+        moved = data_path.resolve() != Path(str(source["path"])).resolve()
+    except (OSError, RuntimeError, ValueError):
+        moved = True
+    if moved:
+        raise HTTPException(
+            409, "問題の設定でデータを入れ直しました。データの分析の一覧の"
+            "「この問題から始める」で、新しいデータから始め直してください。"
+        )
+    kept = kept_options(source, options)
+    if kept != options:
+        try:
+            data = load_source(
+                {"path": str(data_path), "loader": loader, "options": kept}
+            )
+            options = kept
+        except HTTPException:
+            pass
+    columns = [str(name) for name in data.frame.columns]
+    target = source.get("target")
+    changes = {
+        "loader": loader, "options": options,
+        "kind": data.kind, "problem_notes": notes,
+        "problem_load": reading_mark(load),
+        "target": target if target in columns else recipe.get("target"),
+    }
+    updated = get_store(request).update(source_id, changes)
+    if updated is None:
+        raise HTTPException(404, f"データ {source_id} が見つかりません。")
+    reread = {"source": source_view(updated), "notes": notes}
+
+    return reread
 
 
 def known_text_column(
@@ -1865,10 +2238,17 @@ def check_problem(
     # 保存はしない
     source, path, problem = linked_problem(request, source_id)
     trial = checked_trial(source, path, problem, body.recipe)
+    # 問題の設定で変えた読み方を, 前の読み方のデータで見逃さない
+    conflicts = list(trial["conflicts"])
+    if reading_changed(source):
+        conflicts.insert(0, {
+            "level": "error", "id": "data.reading",
+            "message": READING_CONFLICT,
+        })
     result = {
         "name": problem.get("name"), "path": str(path),
         "version": version_of(path),
-        "changes": trial["changes"], "conflicts": trial["conflicts"],
+        "changes": trial["changes"], "conflicts": conflicts,
         "choices": trial["choices"],
     }
 
@@ -3370,6 +3750,9 @@ def export_project(
     check_recipe_limits(body.recipe)
     source, path, problem = linked_problem(request, source_id)
     require_recipe(problem)
+    # 問題の設定で読み方が変わった後に, 前の読み方のデータで書き出さない
+    if reading_changed(source):
+        raise HTTPException(422, READING_REFUSAL)
     record = project_record(problem)
     data, data_key = load_keyed(source)
 

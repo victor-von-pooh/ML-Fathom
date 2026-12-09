@@ -166,7 +166,7 @@ class SourceStore:
     ) -> Optional[dict[str, Any]]:
         """
         登録したデータの名前, 目的の列, 読み込みの設定, 始めた問題の設定と
-        その知らせ, プロジェクトへ書き出した場所を変える関数
+        その知らせと読み方, プロジェクトへ書き出した場所を変える関数
 
         Parameters
         ----------
@@ -184,7 +184,7 @@ class SourceStore:
         allowed = {
             "name", "target", "loader", "options", "kind", "problem",
             "problem_part", "problem_created", "problem_notes",
-            "project_dataset",
+            "problem_load", "project_dataset",
         }
         with self.lock:
             sources = self.read()

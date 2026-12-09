@@ -1184,3 +1184,191 @@ def test_known_text_column(tmp_path: Path) -> None:
     for known in (["text", "hour"], ["hour"], ["label"]):
         other = ml_quest.answer(problem, key, known)
         assert problems.known_text_column(other, data, "label") is None
+
+
+def derived_reading(path: Path, value: str) -> None:
+    """
+    保存した問題の設定のデータの読み方を, 作る列の比べる値だけ変える関数
+
+    問題の設定の段階の「読み方を変える」で作る列の値を変えるのと同じ.
+    データの場所は変えない
+
+    Parameters
+    ----------
+    path: Path
+        problem.yaml を持つディレクトリ
+    value: str
+        作る列 busy の比べる値 (売れた数がこの値以上なら 1)
+
+    Returns
+    ----------
+    None
+    """
+    # 入れたデータを同じ場所のまま, 読み方だけを替えて読み直す
+    problem = ml_quest.load_problem(path / "problem.yaml")
+    data = ml_quest.get_value(problem, "data.source")
+    derive = [{"name": "busy", "column": "sales", "compare": ">=",
+               "value": value}]
+    ml_quest.save_problem(
+        ml_quest.attach_data(problem, data, options={"derive": derive}), path
+    )
+
+
+def busy_count(client: TestClient, source_id: str) -> int:
+    """
+    登録したデータの作る列 busy が 1 の行の数を返す関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    source_id: str
+        データの ID
+
+    Returns
+    ----------
+    count: int
+        busy が 1 の行の数
+    """
+    # 表の中身を全て読む
+    rows = client.get(
+        f"/api/sources/{source_id}/rows", params={"limit": 500}
+    ).json()
+    names = [column["name"] for column in rows["columns"]]
+    index = names.index("busy")
+    count = sum(1 for row in rows["rows"] if row[index] == 1)
+
+    return count
+
+
+def test_reread_changed_reading(client: TestClient, tmp_path: Path) -> None:
+    """
+    問題の設定で読み方を変えると, 食い違いのエラーを出して書き出しを断り,
+    読み直すと新しい読み方になってレシピと画面で変えた設定が残ることを
+    確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # 売れた数が 12 以上なら busy を 1 にする読み方で始める
+    path = write_problem(tmp_path)
+    derived_reading(path, "12")
+    project = tmp_path / "proj"
+    project.mkdir()
+    with_project(path, project, project / "data" / "dataset")
+    source = client.post(
+        "/api/problems/start", json={"path": str(path)}
+    ).json()["source"]
+    url = f"/api/sources/{source['id']}"
+    assert client.get(f"{url}/problem/reading").json() == {"changed": False}
+    before = busy_count(client, source["id"])
+
+    # 画面でレシピを保存し, 読み込みの設定 (区切り文字) を変えておく
+    recipe = trainable(client.get(f"{url}/recipe").json())
+    assert client.put(f"{url}/recipe", json={"recipe": recipe}).status_code == 200
+    saved = client.get(f"{url}/recipe").json()
+    options = {**source["options"], "sep": ","}
+    assert client.patch(url, json={"options": options}).status_code == 200
+    check = client.post(f"{url}/problem/check", json={"recipe": saved})
+    assert all(
+        item["id"] != "data.reading" for item in check.json()["conflicts"]
+    )
+
+    # 問題の設定で 14 以上に変えると, 変わった旨と食い違いのエラーが出て,
+    # 前の読み方のデータでは書き出さない
+    derived_reading(path, "14")
+    assert client.get(f"{url}/problem/reading").json() == {"changed": True}
+    conflicts = client.post(
+        f"{url}/problem/check", json={"recipe": saved}
+    ).json()["conflicts"]
+    assert conflicts[0]["level"] == "error"
+    assert conflicts[0]["id"] == "data.reading"
+    assert "前の読み方" in conflicts[0]["message"]
+    refused = client.post(f"{url}/export_project", json={"recipe": saved})
+    assert refused.status_code == 422
+    assert refused.json()["detail"] == problems.READING_REFUSAL
+    assert busy_count(client, source["id"]) == before
+
+    # 読み直すと新しい読み方になり, レシピと画面で変えた設定は残る
+    reread = client.post(f"{url}/problem/reread")
+    assert reread.status_code == 200
+    updated = reread.json()["source"]
+    assert updated["options"]["derive"][0]["value"] == "14"
+    assert updated["options"]["sep"] == ","
+    assert updated["options"]["time_column"] == "date"
+    assert updated["target"] == "sales"
+    assert busy_count(client, source["id"]) < before
+    assert client.get(f"{url}/recipe").json() == saved
+    assert client.get(f"{url}/problem/reading").json() == {"changed": False}
+    conflicts = client.post(
+        f"{url}/problem/check", json={"recipe": saved}
+    ).json()["conflicts"]
+    assert all(item["id"] != "data.reading" for item in conflicts)
+    exported = client.post(f"{url}/export_project", json={"recipe": saved})
+    assert exported.status_code == 200, exported.json()
+
+
+def test_reread_without_mark(client: TestClient, tmp_path: Path) -> None:
+    """
+    始めたときの読み方の記録が無いデータでも, 表に整える設定 (作る列) の
+    変更は見つけて読み直せ, 入れ直したデータは読み直さないことを確かめる
+    関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # 記録を持たない前のバージョンで始めたデータにする
+    path = write_problem(tmp_path)
+    derived_reading(path, "12")
+    source = client.post(
+        "/api/problems/start", json={"path": str(path)}
+    ).json()["source"]
+    url = f"/api/sources/{source['id']}"
+    store = SourceStore(tmp_path / "home")
+    items = store.read()
+    for item in items:
+        item.pop("problem_load", None)
+    store.write(items)
+    assert client.get(f"{url}/problem/reading").json() == {"changed": False}
+
+    # 作る列の値を変えると見つけ, 読み直すと記録も持つ
+    derived_reading(path, "14")
+    assert client.get(f"{url}/problem/reading").json() == {"changed": True}
+    assert client.post(f"{url}/problem/reread").status_code == 200
+    assert client.get(f"{url}/problem/reading").json() == {"changed": False}
+    assert store.get(source["id"])["problem_load"]["options"]["derive"]
+
+    # 別の場所のデータを入れ直した問題は, 読み方の変更とは扱わない
+    moved = tmp_path / "moved.csv"
+    moved.write_bytes((tmp_path / "sozai.csv").read_bytes())
+    problem = ml_quest.load_problem(path / "problem.yaml")
+    ml_quest.save_problem(ml_quest.attach_data(problem, moved), path)
+    assert client.get(f"{url}/problem/reading").json() == {"changed": False}
+    assert client.post(f"{url}/problem/reread").status_code == 409
+
+    # 問題から始めていないデータは比べない
+    plain = client.post("/api/sources", json={
+        "path": str(tmp_path / "sozai.csv")
+    }).json()
+    assert client.get(
+        f"/api/sources/{plain['id']}/problem/reading"
+    ).json() == {"changed": False}
+    assert client.post(
+        f"/api/sources/{plain['id']}/problem/reread"
+    ).status_code == 404

@@ -20,6 +20,18 @@ export interface Source {
   project_dataset?: string | null
 }
 
+/** 問題の設定でデータの読み方が変わったか */
+export interface ProblemReading {
+  changed: boolean
+}
+
+/** 問題の設定で変わった読み方で読み直した結果 */
+export interface ProblemReread {
+  source: Source
+  /** 始めたときの知らせを読み直したもの */
+  notes: string[]
+}
+
 /** ML-Quest がプロジェクトを作ったときの記録 (問題の設定の project) */
 export interface ProjectRecord {
   path?: string
