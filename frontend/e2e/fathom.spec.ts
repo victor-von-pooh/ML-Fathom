@@ -1086,9 +1086,7 @@ test('ランキングの問題から始め, 反応の表の偏りを見て学習
   await page.getByRole('tab', { name: '偏り' }).click()
   const popular = page.getByRole('table', { name: '反応の多いアイテム' })
   await expect(popular.getByRole('row')).toHaveCount(11)
-  await expect(
-    page.getByRole('img', { name: 'ユーザーごとの反応の数の区切りごとの数' }),
-  ).toBeVisible()
+  await expect(page.getByRole('img', { name: 'ユーザーごとの反応数の分布' })).toBeVisible()
 
   // 骨組みの読む場所 (data/reactions.csv) へ, ファイル 1 つのまま写す
   await page.getByRole('tab', { name: '書き出し' }).click()

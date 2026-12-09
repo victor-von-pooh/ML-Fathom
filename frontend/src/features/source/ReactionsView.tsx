@@ -156,7 +156,7 @@ function CountsCard({ title, counts }: { title: string; counts: ReactionCounts }
           <Stat label="1 回だけ" value={formatNumber(counts.once)} />
         </div>
         <div className="min-w-0">
-          <Chart label={`${title}の区切りごとの数`} option={countsOption(binCounts(counts))} />
+          <Chart label={`${title}の分布`} option={countsOption(binCounts(counts))} />
         </div>
       </div>
     </Card>
@@ -208,8 +208,8 @@ function BiasPanel({ summary }: { summary: ReactionsSummary }) {
         )}
       </Card>
       <div className="grid gap-4 xl:grid-cols-2">
-        <CountsCard title="ユーザーごとの反応の数" counts={summary.per_user} />
-        <CountsCard title="アイテムごとの反応の数" counts={summary.per_item} />
+        <CountsCard title="ユーザーごとの反応数" counts={summary.per_user} />
+        <CountsCard title="アイテムごとの反応数" counts={summary.per_item} />
       </div>
     </div>
   )

@@ -243,12 +243,8 @@ test('偏りに人気の偏りと多いアイテム, ユーザーごととアイ
   )
   const table = within(popularity).getByRole('table', { name: '反応の多いアイテム' })
   expect(within(table).getAllByRole('row')).toHaveLength(3)
-  expect(
-    screen.getByRole('img', { name: 'ユーザーごとの反応の数の区切りごとの数' }),
-  ).toBeInTheDocument()
-  expect(
-    screen.getByRole('img', { name: 'アイテムごとの反応の数の区切りごとの数' }),
-  ).toBeInTheDocument()
+  expect(screen.getByRole('img', { name: 'ユーザーごとの反応数の分布' })).toBeInTheDocument()
+  expect(screen.getByRole('img', { name: 'アイテムごとの反応数の分布' })).toBeInTheDocument()
 })
 
 test('前に置いたファイルは確かめてから置き換えて書き出す', async () => {
