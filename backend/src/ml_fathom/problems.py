@@ -118,22 +118,31 @@ KIND_NAMES = {"image": "画像", "table": "表"}
 # 日時の列を見つけた表も中身は表なので timeseries も)
 GROUP_KINDS = ("table", "timeseries")
 
-# 問題の設定で読み方が変わった後に, 前の読み方のデータで書き出すのを断る文
+# 問題の設定で読み方が変わった後に, 前の読み方のデータでの書き出しを断る文
 READING_REFUSAL = (
-    "問題の設定でデータの読み方が変わったので、前の読み方のデータでは書き"
-    "出しません。データの画面の上の「新しい読み方で読み直す」を押してから"
-    "書き出してください。"
+    "問題の設定でデータの読み方が変わったので、書き出せません。画面の一番上"
+    "の「新しい読み方で読み直す」を押してから書き出してください。"
 )
 # 問題の設定で読み方が変わったときの, 問題のカードの食い違いの文
 READING_CONFLICT = (
     "問題の設定でデータの読み方が変わりましたが、このデータはまだ前の読み方"
-    "で読んでいます。このままでは書き出せません。データの画面の上の「新しい"
-    "読み方で読み直す」で読み直してください。"
+    "で読んでいます。このままでは書き出せません。画面の一番上の「新しい読み"
+    "方で読み直す」を押してください。"
+)
+# 画面で変えた読み込みの設定を, 読み直しで残せなかったときの通知
+READING_KEPT_DROPPED = (
+    "画面で変えた読み込みの設定は、問題の設定の読み方に合わないので戻しま"
+    "した。"
+)
+# 問題にデータが入っていないときの, 始める操作と読み直しの断りの文
+NO_DATA = (
+    "問題にデータが入っていません。問題の設定の段階の「手元のデータはどこに"
+    "ありますか」で入れてください。"
 )
 # 読み方の比べで除く設定 (問題の答えから毎回決める文の列)
 DERIVED_OPTIONS = ("text_column",)
-# 読み方を始めたときに記録していないデータで比べる設定 (表に整える設定.
-# データの分析の画面では変えられず, 問題の設定の段階だけで決めるもの)
+# 始めたときの読み方の記録が無いデータで比べる設定. 表に整える設定で,
+# データの分析の画面では変えられず, 問題の設定の段階だけで決める
 SHAPED_OPTIONS = (
     "header_row", "data_start", "columns", "names", "headers", "derive",
 )
@@ -960,7 +969,8 @@ def checked_trial(
     """
     レシピを問題の設定に試しに反映し, 学習に使う列の確認を足す関数
 
-    ML-Quest の apply_recipe の結果に, 次のものを足す. 目的変数を決める列を
+    ML-Quest の apply_recipe の結果に, 次のものを足す. 問題の設定で読み方が
+    変わったのに前の読み方で読んでいる (エラー), 目的変数を決める列を
     学習に使う (エラー), 問題で分かる列をレシピで削除している (選ぶ問い),
     前の段が予測しない列を後ろの段で使う (注意). 目的変数を決める列は,
     分かる列に移す答えを選べなくする
@@ -986,8 +996,16 @@ def checked_trial(
     HTTPException
         trial_of と同じ
     """
-    # 列の予測のレシピだけ
+    # 問題の設定で変えた読み方を, 前の読み方のデータで見逃さない (確認と
+    # 反映の両方で止める)
     trial = trial_of(problem, recipe)
+    if reading_changed(source):
+        trial = {**trial, "conflicts": [{
+            "level": "error", "id": "data.reading",
+            "message": READING_CONFLICT,
+        }, *trial["conflicts"]]}
+
+    # 列の予測のレシピだけ
     if recipe.get("task") not in COLUMN_TASKS:
         return trial
 
@@ -1051,9 +1069,10 @@ def recipe_reading(
     notes: list[str]
 ) -> tuple[Path, str, dict[str, Any], ml_eda.Data]:
     """
-    レシピで書き出す問題の設定のデータを, 問題の設定の読み方で読む関数
+    問題の設定に入れたデータを, 問題の設定で決めた読み方で読む関数
 
-    始めるときと, 問題の設定で読み方が変わった後に読み直すときに使う.
+    レシピで書き出す役割の問題で, 始めるときと, 問題の設定で読み方が
+    変わった後に読み直すときに使う.
     問題で学習に使う列が文の列 1 つだけなら, 文として読む
 
     Parameters
@@ -1065,7 +1084,7 @@ def recipe_reading(
     load: dict[str, Any]
         ML-Quest の recipe_from が返した読み方 (path, loader, options)
     notes: list[str]
-        知らせの文の並び (文として読んだ旨を足す)
+        通知の文の並び (文として読んだ旨を足す)
 
     Returns
     ----------
@@ -1190,12 +1209,9 @@ def start_from_problem(
         ) from error
     load = start["load"]
     if load is None:
-        raise HTTPException(
-            422, "問題にデータが入っていません (問題の設定の段階の "
-            "「手元のデータはどこにありますか」で入れてください)。"
-        )
+        raise HTTPException(422, NO_DATA)
 
-    # 読めること, 目的の列などがあることを確かめて登録し, レシピを保存
+    # 読めることと, 目的の列などがあることを確認して登録し, レシピを保存
     notes = [str(note) for note in start["notes"]]
     data_path, loader, options, data = recipe_reading(
         problem, recipe, load, notes
@@ -1210,7 +1226,7 @@ def start_from_problem(
         "problem_part": chosen_part(path),
         "problem_created": str(problem["created_at"]),
         "problem_notes": notes,
-        "problem_load": reading_mark(load),
+        "problem_load": reading_mark(load, loader),
     }) or source
     store.write_recipe(source["id"], recipe)
     started = {"source": source_view(source), "problem": str(path),
@@ -1219,28 +1235,31 @@ def start_from_problem(
     return started
 
 
-def reading_mark(load: dict[str, Any]) -> dict[str, Any]:
+def reading_mark(load: dict[str, Any], loader: str) -> dict[str, Any]:
     """
     問題の設定の読み方の記録を作る関数
 
     始めたときと読み直したときに, 登録したデータに持つ. 後で問題の設定の
-    今の読み方と比べ, また今の設定と比べてデータの分析の画面で変えた設定を
-    見分けるため
+    今の読み方と比べるためと, 今の設定と比べてデータの分析の画面で変えた
+    設定を見分けるため
 
     Parameters
     ----------
     load: dict[str, Any]
         ML-Quest の recipe_from が返した読み方 (path, loader, options)
+    loader: str
+        実際に使った読み込みの名前 (問題の設定に無ければ推定したもの)
 
     Returns
     ----------
     mark: dict[str, Any]
-        loader (問題の設定の読み込み. 無ければ None), options (問題の設定の
-        読み込みの設定)
+        loader (問題の設定の読み込み. 無ければ None), used_loader (実際に
+        使った読み込み), options (問題の設定の読み込みの設定)
     """
     # JSON に書けない値は文字にそろえる
     mark = {
         "loader": load.get("loader") or None,
+        "used_loader": loader,
         "options": json.loads(
             json.dumps(load.get("options") or {}, default=str)
         ),
@@ -1253,19 +1272,19 @@ def comparable(
     options: Any, keys: Optional[tuple[str, ...]] = None
 ) -> str:
     """
-    読み込みの設定を, 比べられる文字にする関数
+    読み込みの設定を, 比べられる文字列にする関数
 
     Parameters
     ----------
     options: Any
         読み込みの設定
     keys: Optional[tuple[str, ...]] = None
-        比べる設定の名前 (None なら問題の答えから決める設定の他の全て)
+        比べる設定の名前 (None なら, 問題の答えから決める設定を除いた全て)
 
     Returns
     ----------
     text: str
-        鍵の順をそろえた JSON
+        キーの順をそろえた JSON
     """
     # 辞書でなければ空として比べる
     given = options if isinstance(options, dict) else {}
@@ -1278,11 +1297,9 @@ def comparable(
     return text
 
 
-def problem_reading(
-    source: dict[str, Any]
-) -> Optional[tuple[Path, dict[str, Any], dict[str, Any]]]:
+def problem_reading(source: dict[str, Any]) -> Optional[dict[str, Any]]:
     """
-    問題の設定から始めたデータの, 問題の設定の今の読み方を返す関数
+    問題の設定が今決めている読み方を返す関数 (問題から始めたデータで使う)
 
     Parameters
     ----------
@@ -1291,11 +1308,10 @@ def problem_reading(
 
     Returns
     ----------
-    reading: Optional[tuple[Path, dict[str, Any], dict[str, Any]]]
-        problem.yaml の場所, 段だけを持つ問題の設定, ML-Quest の
-        recipe_from の結果 (load, recipe, notes). 問題から始めていない,
-        読めない, 別の問題に替わった, レシピで書き出す役割でない, データを
-        入れていない場合は None
+    load: Optional[dict[str, Any]]
+        ML-Quest の recipe_from が返す読み方 (path, loader, options). 次の
+        場合は None. 問題から始めていない, 問題を読めない, 別の問題に
+        替わった, レシピで書き出す役割でない, データを入れていない
     """
     # 読めない問題の設定は比べない (理由は問題のカードと書き出しで出る)
     text = source.get("problem")
@@ -1313,14 +1329,13 @@ def problem_reading(
         return None
     try:
         require_recipe(problem)
-        start = ml_quest.recipe_from(problem)
+        load: Optional[dict[str, Any]] = ml_quest.recipe_from(
+            problem
+        )["load"]
     except (HTTPException, *SHAPE_ERRORS):
         return None
-    if start["load"] is None:
-        return None
-    reading = (path, problem, start)
 
-    return reading
+    return load
 
 
 def reading_changed(source: dict[str, Any]) -> bool:
@@ -1328,10 +1343,10 @@ def reading_changed(source: dict[str, Any]) -> bool:
     問題の設定の読み方が, 登録したデータを始めたときから変わったかを返す
     関数
 
-    データの場所が変わった場合 (問題の設定でデータを入れ直した場合) は, 別の
-    流れ (この問題から始め直す) で扱うので, 偽を返す. 始めたときの読み方の
-    記録が無いデータは, 表に整える設定 (作る列など) だけを, 登録した
-    データの設定と比べる
+    データの場所が変わった場合は False を返す. 問題の設定でデータを入れ
+    直した場合で, この問題から始め直す別の流れで扱うため. 始めたときの
+    読み方の記録が無いデータは, 表に整える設定 (作る列など) だけを比べる.
+    比べる相手は登録したデータの設定
 
     Parameters
     ----------
@@ -1344,10 +1359,9 @@ def reading_changed(source: dict[str, Any]) -> bool:
         変わっていれば True (比べられなければ False)
     """
     # 同じ場所のデータだけを比べる
-    reading = problem_reading(source)
-    if reading is None:
+    load = problem_reading(source)
+    if load is None:
         return False
-    load = reading[2]["load"]
     try:
         same = Path(str(load["path"])).resolve() == Path(
             str(source.get("path"))
@@ -1368,36 +1382,48 @@ def reading_changed(source: dict[str, Any]) -> bool:
     return changed
 
 
-def kept_options(
-    source: dict[str, Any], options: dict[str, Any]
-) -> dict[str, Any]:
+def kept_reading(
+    source: dict[str, Any], load: dict[str, Any]
+) -> tuple[Optional[str], dict[str, Any]]:
     """
-    問題の設定の新しい読み方に, データの分析の画面で変えた設定を残す関数
+    問題の設定で変えた新しい読み方に, 分析の画面で変えた設定を残す関数
 
-    始めたときの記録と今の設定が違う項目は, データの分析の画面で変えた
-    もの. 問題の設定がその項目を変えていなければ, 画面で変えた値を残す
+    始めたときの記録と今の値が違う項目は, データの分析の画面で変えたものと
+    見なす. 問題の設定がその項目を変えていなければ, 画面で変えた値を残す.
+    画面で消した項目は消したままにする. 読み込みの名前も同じように扱う
 
     Parameters
     ----------
     source: dict[str, Any]
         登録したデータ
-    options: dict[str, Any]
-        問題の設定の新しい読み方の設定
+    load: dict[str, Any]
+        問題の設定の新しい読み方 (path, loader, options)
 
     Returns
     ----------
-    kept: dict[str, Any]
-        画面で変えた値を残した設定 (記録が無ければ options のまま)
+    kept: tuple[Optional[str], dict[str, Any]]
+        読み込みの名前 (None なら推定する) と読み込みの設定. 記録が無ければ
+        問題の設定の読み方のまま
     """
     # 記録が無ければ, どれを画面で変えたかが分からない
+    loader = load.get("loader") or None
+    options = dict(load.get("options") or {})
     mark = source.get("problem_load")
     if not isinstance(mark, dict) or not isinstance(
         mark.get("options"), dict
     ):
-        return dict(options)
+        return loader, options
+
+    # 読み込みの名前 (画面の「別の形式で読む」で変えたもの)
+    used = mark.get("used_loader")
+    if isinstance(used, str) and source.get("loader") != used and (
+        loader == mark.get("loader")
+    ):
+        loader = source.get("loader")
+
+    # 読み込みの設定の項目ごと
     before = mark["options"]
     current = source.get("options") or {}
-    kept = dict(options)
     for key in set(before) | set(current):
         if key in DERIVED_OPTIONS:
             continue
@@ -1410,9 +1436,10 @@ def kept_options(
         ):
             continue
         if key in current:
-            kept[key] = current[key]
+            options[key] = current[key]
         else:
-            kept.pop(key, None)
+            options.pop(key, None)
+    kept = (loader, options)
 
     return kept
 
@@ -1452,7 +1479,8 @@ def reread_problem(request: Request, source_id: str) -> dict[str, Any]:
     問題の設定で変わった読み方で, 登録したデータを読み直す関数
 
     保存したレシピと, ブラウザの編集中のレシピは変えない. データの分析の
-    画面で変えた読み方の設定は, 問題の設定が同じ項目を変えていなければ残す
+    画面で変えた読み方は, kept_reading で残せるものを残す. 残すと読めない
+    か目的の列が無くなる場合は, 問題の設定の読み方に戻して通知を足す
 
     Parameters
     ----------
@@ -1464,15 +1492,15 @@ def reread_problem(request: Request, source_id: str) -> dict[str, Any]:
     Returns
     ----------
     reread: dict[str, Any]
-        source (読み直した後のデータ), notes (始めたときの知らせを読み
-        直したもの)
+        source (読み直した後のデータ), notes (始めたときの通知を求め直した
+        もの)
 
     Raises
     ----------
     HTTPException
-        データか問題の設定かデータのファイルが無ければ 404, 問題の設定で
-        データを入れ直した場合は 409, 問題を渡せない, 読めない, 役割に
-        合わない場合は 422
+        データ, 問題の設定, データのファイルが無ければ 404. 問題の設定で
+        データを入れ直した場合は 409. 問題を渡せない, 読めない, 役割に
+        合わない場合は 422 (どの場合も登録したデータは変えない)
     """
     # 問題の設定から始めたデータであること (読めないか替わった問題は断る)
     source, _, problem = linked_problem(request, source_id)
@@ -1482,18 +1510,15 @@ def reread_problem(request: Request, source_id: str) -> dict[str, Any]:
         recipe = ml_eda.load_recipe(start["recipe"])
     except SHAPE_ERRORS as error:
         raise HTTPException(
-            422, f"問題を渡せません: {error}"
+            422, f"問題の設定に直す所があるので、読み直せません。{error}"
         ) from error
     load = start["load"]
     if load is None:
-        raise HTTPException(
-            422, "問題にデータが入っていません (問題の設定の段階の "
-            "「手元のデータはどこにありますか」で入れてください)。"
-        )
+        raise HTTPException(422, NO_DATA)
 
-    # 始めるときと同じ確かめで読み, 画面で変えた設定を残せれば残す (残すと
-    # 読めなければ問題の設定の読み方のまま)
-    notes = [str(note) for note in start["notes"]]
+    # 始めるときと同じ確認をして, 問題の設定の読み方で読む
+    base = [str(note) for note in start["notes"]]
+    notes = list(base)
     data_path, loader, options, data = recipe_reading(
         problem, recipe, load, notes
     )
@@ -1503,24 +1528,33 @@ def reread_problem(request: Request, source_id: str) -> dict[str, Any]:
         moved = True
     if moved:
         raise HTTPException(
-            409, "問題の設定でデータを入れ直しました。データの分析の一覧の"
-            "「この問題から始める」で、新しいデータから始め直してください。"
+            409, "問題の設定でデータを入れ直したので、読み直せません。データ"
+            "の分析の一覧にある「この問題から始める」を押して、新しいデータ"
+            "から始め直してください。"
         )
-    kept = kept_options(source, options)
-    if kept != options:
+
+    # 画面で変えた読み方を残して, 同じ確認をし直す (読めないか目的の列が
+    # 無くなれば, 問題の設定の読み方に戻す)
+    kept_loader, kept_options = kept_reading(source, load)
+    if (kept_loader, comparable(kept_options)) != (
+        load.get("loader") or None, comparable(load.get("options") or {})
+    ):
+        kept_notes = list(base)
         try:
-            data = load_source(
-                {"path": str(data_path), "loader": loader, "options": kept}
+            data_path, loader, options, data = recipe_reading(
+                problem, recipe,
+                {**load, "loader": kept_loader, "options": kept_options},
+                kept_notes,
             )
-            options = kept
+            notes = kept_notes
         except HTTPException:
-            pass
+            notes.append(READING_KEPT_DROPPED)
     columns = [str(name) for name in data.frame.columns]
     target = source.get("target")
     changes = {
         "loader": loader, "options": options,
         "kind": data.kind, "problem_notes": notes,
-        "problem_load": reading_mark(load),
+        "problem_load": reading_mark(load, loader),
         "target": target if target in columns else recipe.get("target"),
     }
     updated = get_store(request).update(source_id, changes)
@@ -2238,17 +2272,10 @@ def check_problem(
     # 保存はしない
     source, path, problem = linked_problem(request, source_id)
     trial = checked_trial(source, path, problem, body.recipe)
-    # 問題の設定で変えた読み方を, 前の読み方のデータで見逃さない
-    conflicts = list(trial["conflicts"])
-    if reading_changed(source):
-        conflicts.insert(0, {
-            "level": "error", "id": "data.reading",
-            "message": READING_CONFLICT,
-        })
     result = {
         "name": problem.get("name"), "path": str(path),
         "version": version_of(path),
-        "changes": trial["changes"], "conflicts": conflicts,
+        "changes": trial["changes"], "conflicts": trial["conflicts"],
         "choices": trial["choices"],
     }
 
@@ -2799,12 +2826,16 @@ def get_project(request: Request, source_id: str) -> dict[str, Any]:
         か), stale_summary (古いときの文)
     """
     # 記録と書き出し先の様子
-    _, path, problem = linked_problem(request, source_id)
+    source, path, problem = linked_problem(request, source_id)
     single = is_rank(problem) or is_group(problem)
     result = with_stale(
         request, project_place_checked(project_record(problem), single=single),
         problem, path, single
     )
+    # 問題の設定で読み方が変わった後は, 書き出しと同じ理由で断る
+    if result["ready"] and reading_changed(source):
+        result["ready"] = False
+        result["reason"] = READING_REFUSAL
 
     return result
 

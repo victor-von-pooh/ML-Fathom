@@ -6,10 +6,12 @@ import type { Source } from '../../api/types'
 import { Button, ErrorBox } from '../../components/common'
 import { useStage } from '../../lib/stage'
 
-// 読み直せていない間の文 (改行で文の間に空白が入らないよう 1 つの文字列にする)
-const CHANGED_TEXT =
-  '問題の設定でデータの読み方が変わりましたが、このデータはまだ前の読み方のままです。' +
-  '前の読み方のままでは書き出せません。'
+// 読み直す前の文と, 自動の読み直しに失敗した後の文 (改行で文の間に空白が入らないよう,
+// 1 つの文字列にする)
+const CHANGED_TEXT = '問題の設定で読み方が変わりました。このままでは書き出せません。'
+const FAILED_TEXT =
+  '問題の設定で読み方が変わったので読み直そうとしましたが、できませんでした。' +
+  'このままでは書き出せません。'
 
 /**
  * 問題の設定でデータの読み方が変わったら, 新しい読み方で読み直す.
@@ -47,18 +49,23 @@ export function ProblemReading({ source }: { source: Source }) {
     tried.current = source.id
     mutate()
   }, [changed, source.id, mutate])
+  // 読み直して変わっていない状態に戻ったら, 次に読み方が変わったときにまた自動で読み直す
+  const settled = reread.isSuccess && reading.data?.changed === false
+  useEffect(() => {
+    if (settled) tried.current = null
+  }, [settled])
 
   if (reread.isPending) {
     return (
       <p role="status" className="mb-4 text-sm text-ink-2">
-        問題の設定でデータの読み方が変わったので、新しい読み方で読み直しています…
+        問題の設定で読み方が変わったので、データを読み直しています…
       </p>
     )
   }
   if (changed) {
     return (
       <div role="status" className="mb-4 flex flex-col items-start gap-2 text-sm">
-        <p className="text-warning-text">{CHANGED_TEXT}</p>
+        <p className="text-warning-text">{reread.isError ? FAILED_TEXT : CHANGED_TEXT}</p>
         {reread.error && <ErrorBox error={reread.error} />}
         <Button onClick={() => reread.mutate()}>新しい読み方で読み直す</Button>
       </div>

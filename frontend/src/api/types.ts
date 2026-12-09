@@ -28,7 +28,7 @@ export interface ProblemReading {
 /** 問題の設定で変わった読み方で読み直した結果 */
 export interface ProblemReread {
   source: Source
-  /** 始めたときの知らせを読み直したもの */
+  /** 始めたときの通知を求め直したもの */
   notes: string[]
 }
 
