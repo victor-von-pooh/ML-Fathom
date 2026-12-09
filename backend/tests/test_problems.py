@@ -1,3 +1,4 @@
+import dataclasses
 import hashlib
 from collections.abc import Callable
 from pathlib import Path
@@ -10,6 +11,7 @@ import pytest
 import yaml
 from fastapi.testclient import TestClient
 from ml_quest import example_problem
+from ml_quest.problem import set_value
 from samples import CLASSIFICATION_SAMPLE, FORECAST_SAMPLE
 
 from ml_fathom import problems
@@ -1184,3 +1186,450 @@ def test_known_text_column(tmp_path: Path) -> None:
     for known in (["text", "hour"], ["hour"], ["label"]):
         other = ml_quest.answer(problem, key, known)
         assert problems.known_text_column(other, data, "label") is None
+
+
+def derived_reading(path: Path, value: str) -> None:
+    """
+    保存した問題の設定で, 作る列の比べる値だけを変える関数
+
+    問題の設定の段階の「読み方を変える」で作る列の値を変えるのと同じ.
+    データの場所は変えない
+
+    Parameters
+    ----------
+    path: Path
+        problem.yaml を持つディレクトリ
+    value: str
+        作る列 busy の比べる値 (売れた数がこの値以上なら 1)
+
+    Returns
+    ----------
+    None
+    """
+    # 入れたデータを同じ場所のまま, 読み方だけを替えて読み直す
+    problem = ml_quest.load_problem(path / "problem.yaml")
+    data = ml_quest.get_value(problem, "data.source")
+    derive = [{"name": "busy", "column": "sales", "compare": ">=",
+               "value": value}]
+    ml_quest.save_problem(
+        ml_quest.attach_data(problem, data, options={"derive": derive}), path
+    )
+
+
+def busy_count(client: TestClient, source_id: str) -> int:
+    """
+    登録したデータの作る列 busy が 1 の行の数を返す関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    source_id: str
+        データの ID
+
+    Returns
+    ----------
+    count: int
+        busy が 1 の行の数
+    """
+    # 表の中身を全て読む
+    rows = client.get(
+        f"/api/sources/{source_id}/rows", params={"limit": 500}
+    ).json()
+    names = [column["name"] for column in rows["columns"]]
+    index = names.index("busy")
+    count = sum(1 for row in rows["rows"] if row[index] == 1)
+
+    return count
+
+
+def test_reread_changed_reading(client: TestClient, tmp_path: Path) -> None:
+    """
+    問題の設定で読み方を変えると, 食い違いのエラーを出して反映と書き出しを
+    断り, 読み直すと新しい読み方になってレシピと画面で変えた設定が残る
+    ことを確認する関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # 売れた数が 12 以上なら busy を 1 にする読み方で始めて, 1 度書き出す
+    path = write_problem(tmp_path)
+    derived_reading(path, "12")
+    project = tmp_path / "proj"
+    project.mkdir()
+    with_project(path, project, project / "data" / "dataset")
+    source = client.post(
+        "/api/problems/start", json={"path": str(path)}
+    ).json()["source"]
+    url = f"/api/sources/{source['id']}"
+    assert client.get(f"{url}/problem/reading").json() == {"changed": False}
+    before = busy_count(client, source["id"])
+    recipe = trainable(client.get(f"{url}/recipe").json())
+    assert client.put(
+        f"{url}/recipe", json={"recipe": recipe}
+    ).status_code == 200
+    saved = client.get(f"{url}/recipe").json()
+    assert client.post(
+        f"{url}/export_project", json={"recipe": saved}
+    ).status_code == 200
+
+    # 画面で読み込みの設定 (区切り文字) を変えておく
+    options = {**source["options"], "sep": ","}
+    assert client.patch(url, json={"options": options}).status_code == 200
+    check = client.post(f"{url}/problem/check", json={"recipe": saved})
+    assert all(
+        item["id"] != "data.reading" for item in check.json()["conflicts"]
+    )
+
+    # 問題の設定で 14 以上に変えると, 変わった旨と食い違いのエラーが出る
+    derived_reading(path, "14")
+    assert client.get(f"{url}/problem/reading").json() == {"changed": True}
+    check = client.post(
+        f"{url}/problem/check", json={"recipe": saved}
+    ).json()
+    assert check["conflicts"][0] == {
+        "level": "error", "id": "data.reading",
+        "message": problems.READING_CONFLICT,
+    }
+
+    # 前の読み方のデータでは, 問題の設定への反映も書き出しもしない. 書き出し
+    # 先の欄は書き出せない理由と, 答えが変わった旨を出す
+    written = client.post(f"{url}/problem/write", json={
+        "recipe": saved, "choices": {}, "version": check["version"],
+    })
+    assert written.status_code == 409
+    assert problems.READING_CONFLICT in written.json()["detail"]
+    refused = client.post(f"{url}/export_project", json={
+        "recipe": saved, "overwrite": True
+    })
+    assert refused.status_code == 422
+    assert refused.json()["detail"] == problems.READING_REFUSAL
+    shown = client.get(f"{url}/project").json()
+    assert shown["ready"] is False
+    assert shown["reason"] == problems.READING_REFUSAL
+    assert shown["stale"] is True
+    assert busy_count(client, source["id"]) == before
+
+    # 読み直すと新しい読み方になり, レシピと画面で変えた設定は残る
+    reread = client.post(f"{url}/problem/reread")
+    assert reread.status_code == 200
+    assert problems.READING_KEPT_DROPPED not in reread.json()["notes"]
+    updated = reread.json()["source"]
+    assert updated["options"]["derive"][0]["value"] == "14"
+    assert updated["options"]["sep"] == ","
+    assert updated["options"]["time_column"] == "date"
+    assert updated["target"] == "sales"
+    assert busy_count(client, source["id"]) < before
+    assert client.get(f"{url}/recipe").json() == saved
+    assert client.get(f"{url}/problem/reading").json() == {"changed": False}
+    conflicts = client.post(
+        f"{url}/problem/check", json={"recipe": saved}
+    ).json()["conflicts"]
+    assert all(item["id"] != "data.reading" for item in conflicts)
+    assert client.get(f"{url}/project").json()["ready"] is True
+    exported = client.post(f"{url}/export_project", json={
+        "recipe": saved, "overwrite": True
+    })
+    assert exported.status_code == 200, exported.json()
+    assert client.get(f"{url}/project").json()["stale"] is False
+
+
+def test_reread_without_mark(client: TestClient, tmp_path: Path) -> None:
+    """
+    始めたときの読み方の記録が無いデータでも, 表に整える設定 (作る列) の
+    変更は見つけて読み直せ, 入れ直したデータは読み直さないことを確認する
+    関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # 記録を持たない前のバージョンで始めたデータにする
+    path = write_problem(tmp_path)
+    derived_reading(path, "12")
+    source = client.post(
+        "/api/problems/start", json={"path": str(path)}
+    ).json()["source"]
+    url = f"/api/sources/{source['id']}"
+    store = SourceStore(tmp_path / "home")
+    items = store.read()
+    for item in items:
+        item.pop("problem_load", None)
+    store.write(items)
+    assert client.get(f"{url}/problem/reading").json() == {"changed": False}
+
+    # 作る列の値を変えると見つけ, 読み直すと記録も持つ
+    derived_reading(path, "14")
+    assert client.get(f"{url}/problem/reading").json() == {"changed": True}
+    assert client.post(f"{url}/problem/reread").status_code == 200
+    assert client.get(f"{url}/problem/reading").json() == {"changed": False}
+    mark = store.get(source["id"])["problem_load"]
+    assert mark["options"]["derive"][0]["value"] == "14"
+    assert mark["used_loader"] == "csv"
+
+    # 別の場所のデータを入れ直した問題は, 読み方の変更とは扱わない
+    moved = tmp_path / "moved.csv"
+    moved.write_bytes((tmp_path / "sozai.csv").read_bytes())
+    problem = ml_quest.load_problem(path / "problem.yaml")
+    ml_quest.save_problem(ml_quest.attach_data(problem, moved), path)
+    assert client.get(f"{url}/problem/reading").json() == {"changed": False}
+    refused = client.post(f"{url}/problem/reread")
+    assert refused.status_code == 409
+    assert "この問題から始める" in refused.json()["detail"]
+
+    # 問題から始めていないデータは比べない
+    plain = client.post("/api/sources", json={
+        "path": str(tmp_path / "sozai.csv")
+    }).json()
+    assert client.get(
+        f"/api/sources/{plain['id']}/problem/reading"
+    ).json() == {"changed": False}
+    assert client.post(
+        f"/api/sources/{plain['id']}/problem/reread"
+    ).status_code == 404
+
+
+def test_reread_failures(client: TestClient, tmp_path: Path) -> None:
+    """
+    読み直せないときは登録したデータを変えず, 画面で変えた設定を残すと
+    読めないときは問題の設定の読み方に戻して通知することを確認する関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # 作る列の元の列が無い読み方は読めないので, 422 で何も変えない
+    path = write_problem(tmp_path)
+    derived_reading(path, "12")
+    source = client.post(
+        "/api/problems/start", json={"path": str(path)}
+    ).json()["source"]
+    url = f"/api/sources/{source['id']}"
+    store = SourceStore(tmp_path / "home")
+    kept = store.get(source["id"])
+    problem = ml_quest.load_problem(path / "problem.yaml")
+    broken = [{"name": "busy", "column": "nothing", "compare": ">=",
+               "value": "1"}]
+    set_value(problem, "data.options", {"derive": broken})
+    ml_quest.save_problem(problem, path)
+    assert client.get(f"{url}/problem/reading").json() == {"changed": True}
+    refused = client.post(f"{url}/problem/reread")
+    assert refused.status_code == 422
+    after = store.get(source["id"])
+    assert after["options"] == kept["options"]
+    assert after["problem_load"] == kept["problem_load"]
+
+    # 画面で区切り文字を変えた表 (列が 1 つになり, 目的の列が無くなる) は,
+    # 問題の設定の読み方に戻して読み直し, 戻した旨を通知に出す
+    derived_reading(path, "12")
+    changed = client.patch(url, json={"options": {"sep": ";"}})
+    assert changed.status_code == 200
+    assert changed.json()["target"] is None
+    derived_reading(path, "14")
+    reread = client.post(f"{url}/problem/reread")
+    assert reread.status_code == 200
+    assert problems.READING_KEPT_DROPPED in reread.json()["notes"]
+    updated = reread.json()["source"]
+    assert "sep" not in updated["options"]
+    assert updated["options"]["derive"][0]["value"] == "14"
+    assert updated["target"] == "sales"
+
+
+def test_reading_text_and_loader(client: TestClient, tmp_path: Path) -> None:
+    """
+    答えから文として読んだ列は, 読み方の変更と見なさないことを確認する関数.
+    問題の設定で読み込みの名前を変えると見つけることも確認する
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # 学習に使ってよい列を文の列だけにした迷惑メッセージの表
+    words = ["free", "prize", "call", "meeting", "lunch", "today", "win"]
+    # (目的の列と行の ID の列は, 見本の問題の答えと同じ名前)
+    frame = pd.DataFrame({
+        "churned": ["spam", "ham"] * 30,
+        "member_id": list(range(60)),
+        "text": [" ".join(words[(i + j) % 7] for j in range(i % 5 + 8))
+                 + f" message number {i}" for i in range(60)],
+        "hour": list(range(60)),
+    })
+    data = tmp_path / "sms.csv"
+    frame.to_csv(data, index=False)
+    problem = ml_quest.attach_data(example_problem(CLASSIFICATION_SAMPLE), data)
+    problem = ml_quest.answer(problem, "information.known", ["text"])
+    path = tmp_path / "sms"
+    ml_quest.save_problem(problem, path)
+    started = client.post("/api/problems/start", json={"path": str(path)})
+    assert started.status_code == 201, started.json()
+    source = started.json()["source"]
+    assert source["options"]["text_column"] == "text"
+    url = f"/api/sources/{source['id']}"
+    assert client.get(f"{url}/problem/reading").json() == {"changed": False}
+
+    # 問題の設定で読み込みの名前を替えると見つける
+    saved = ml_quest.load_problem(path / "problem.yaml")
+    set_value(saved, "data.loader", "json")
+    ml_quest.save_problem(saved, path)
+    assert client.get(f"{url}/problem/reading").json() == {"changed": True}
+
+
+def test_reread_keeps_loader(
+    client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    画面で変えた読み込みの名前が, 続けて 2 回読み直しても残ることを確認する
+    関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+    monkeypatch: pytest.MonkeyPatch
+        csv と同じく読む別の名前の読み込みを登録するもの
+
+    Returns
+    ----------
+    None
+    """
+    # csv と同じく読み, 推定の候補には出ない読み込み
+    loaders = ml_eda.loaders.LOADERS
+    monkeypatch.setitem(loaders, "csv_copy", dataclasses.replace(
+        loaders["csv"], name="csv_copy", sniff=lambda *args, **kwargs: 0.0
+    ))
+
+    # 始めた後に, 画面で読み込みを替える
+    path = write_problem(tmp_path)
+    derived_reading(path, "12")
+    source = client.post(
+        "/api/problems/start", json={"path": str(path)}
+    ).json()["source"]
+    url = f"/api/sources/{source['id']}"
+    assert client.patch(
+        url, json={"loader": "csv_copy"}
+    ).json()["loader"] == "csv_copy"
+
+    # 問題の設定の読み方を 2 回変えて, そのたびに読み直す
+    for value in ("14", "16"):
+        derived_reading(path, value)
+        assert client.get(
+            f"{url}/problem/reading"
+        ).json() == {"changed": True}
+        reread = client.post(f"{url}/problem/reread")
+        assert reread.status_code == 200
+        updated = reread.json()["source"]
+        assert updated["loader"] == "csv_copy"
+        assert updated["options"]["derive"][0]["value"] == value
+        assert updated["problem_load"]["used_loader"] == "csv"
+
+
+def test_kept_reading(tmp_path: Path) -> None:
+    """
+    読み直しで, 画面で変えた設定を残し, 問題の設定が同じ項目を変えたら
+    問題の設定の値にすることを確認する関数
+
+    Parameters
+    ----------
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # 始めたときは csv で, 作る列の値は 1
+    derive = [{"name": "umbrella", "column": "rain", "compare": ">=",
+               "value": "1"}]
+    mark = {"loader": "csv", "used_loader": "csv",
+            "options": {"derive": derive, "time_column": "date"}}
+    source = {
+        "loader": "csv", "problem_load": mark,
+        "options": {"derive": derive, "time_column": "date",
+                    "text_column": "memo"},
+    }
+    new = [{**derive[0], "value": "5"}]
+    load = {"path": "/data.csv", "loader": "csv",
+            "options": {"derive": new, "time_column": "date"}}
+
+    # 画面で変えていなければ問題の設定のまま (文の列は比べない)
+    assert problems.kept_reading(source, load) == (
+        "csv", {"derive": new, "time_column": "date"}
+    )
+
+    # 画面で足した項目と消した項目は, そのまま残す
+    edited = {**source, "options": {"derive": derive, "sep": ";"}}
+    assert problems.kept_reading(edited, load) == (
+        "csv", {"derive": new, "sep": ";"}
+    )
+
+    # 問題の設定も同じ項目を変えたら, 問題の設定の値
+    both = {**source, "options": {"derive": derive, "time_column": "day"}}
+    moved = {**load, "options": {"derive": new, "time_column": "when"}}
+    assert problems.kept_reading(both, moved) == (
+        "csv", {"derive": new, "time_column": "when"}
+    )
+
+    # 画面で変えた読み込みの名前は, 問題の設定が変えていなければ残す
+    other = {**source, "loader": "json"}
+    assert problems.kept_reading(other, load)[0] == "json"
+    assert problems.kept_reading(
+        other, {**load, "loader": "excel"}
+    )[0] == "excel"
+
+    # 実際に使った読み込みの記録が無い前の記録では, 問題の設定の読み込みと
+    # 比べる
+    older = {**other, "problem_load": {
+        key: value for key, value in mark.items() if key != "used_loader"
+    }}
+    assert problems.kept_reading(older, load)[0] == "json"
+    assert problems.kept_reading(
+        {**older, "loader": "csv"}, load
+    )[0] == "csv"
+
+    # 問題の設定に読み込みが無ければ, 推定した読み込みと比べる
+    data = tmp_path / "data.csv"
+    pd.DataFrame({"rain": [0.0, 3.0]}).to_csv(data, index=False)
+    guessed = {**older, "path": str(data), "problem_load": {
+        **older["problem_load"], "loader": None,
+    }}
+    unnamed = {**load, "loader": None}
+    assert problems.kept_reading(guessed, unnamed)[0] == "json"
+    assert problems.kept_reading(
+        {**guessed, "loader": "csv"}, unnamed
+    )[0] is None
+
+    # 記録が無ければ問題の設定のまま
+    assert problems.kept_reading(
+        {"loader": "json", "options": {"sep": ";"}}, load
+    ) == ("csv", {"derive": new, "time_column": "date"})

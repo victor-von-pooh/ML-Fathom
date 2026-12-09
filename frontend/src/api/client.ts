@@ -30,6 +30,8 @@ import type {
   ProblemList,
   ProblemPairs,
   ProblemPairsResult,
+  ProblemReading,
+  ProblemReread,
   ProblemStarted,
   ProblemWritten,
   StageProgress,
@@ -209,6 +211,9 @@ export function createApi(base: string, part: string | null = null) {
       /** 外を指すリンクの先も写すか (問題の設定には反映さない) */
       follow_links: boolean
     }) => call<ProblemPairsResult>(`${base}/problems/pairs/export`, json('POST', body)),
+    problemReading: (id: string) => call<ProblemReading>(`${base}/sources/${id}/problem/reading`),
+    rereadProblem: (id: string) =>
+      call<ProblemReread>(`${base}/sources/${id}/problem/reread`, json('POST', {})),
     checkProblem: (id: string, recipe: Recipe) =>
       call<ProblemCheck>(`${base}/sources/${id}/problem/check`, json('POST', { recipe })),
     writeProblem: (

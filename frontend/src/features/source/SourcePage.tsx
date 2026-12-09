@@ -23,6 +23,7 @@ import { ColumnsTab } from './ColumnsTab'
 import { DataTab } from './DataTab'
 import { GroupsTab } from './GroupsTab'
 import { OverviewTab } from './OverviewTab'
+import { ProblemReading } from './ProblemReading'
 import { LoaderOptions } from './LoaderOptions'
 import { ReadAsControl } from './ReadAsControl'
 import { RecipeTab } from './RecipeTab'
@@ -186,6 +187,7 @@ export function SourcePage() {
   return (
     <>
       {banner}
+      <ProblemReading key={source.id} source={source} />
       <PageHeader
         breadcrumb={<Link to="/">データの分析</Link>}
         title={source.name}
