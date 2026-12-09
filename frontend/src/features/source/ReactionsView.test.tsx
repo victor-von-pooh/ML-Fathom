@@ -77,7 +77,7 @@ function summaryOf(overrides: Partial<ReactionsSummary> = {}): ReactionsSummary 
     time: { kind: 'datetime', min: '2025-01-01T00:00:00', max: '2025-01-05T12:00:00', distinct: 6 },
     reaction: { min: 1, max: 2, mean: 1.5, std: 0.5, median: 1.5 },
     shown: null,
-    notes: ['利用者、アイテムか時刻の欠損した 3 行を除きました'],
+    notes: ['ユーザー、アイテムか時刻の欠損した 3 行を除きました'],
     ...overrides,
   }
 }
@@ -136,7 +136,7 @@ function card(title: string): HTMLElement {
 test('概要に数, 気付き, 読んだ列, 除いた行, 時刻の範囲を出す', async () => {
   renderView(summaryOf())
   expect(
-    await screen.findByText('利用者、アイテムか時刻の欠損した 3 行を除きました'),
+    await screen.findByText('ユーザー、アイテムか時刻の欠損した 3 行を除きました'),
   ).toBeInTheDocument()
   expect(screen.getByText('ランキングの件数 (K)').parentElement).toHaveTextContent('10')
   expect(screen.getByText('除いた行', { selector: 'div' }).parentElement).toHaveTextContent('4')
