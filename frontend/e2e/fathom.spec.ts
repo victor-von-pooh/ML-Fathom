@@ -92,7 +92,8 @@ test('目的変数を選び, 手順を作って書き出す', async ({ page }) =
   await expect(page.getByText('学習に使う列')).toBeVisible({ timeout: 20_000 })
   await expect(page.getByText(/数値ではありません/)).toHaveCount(0)
 
-  // 書き出すとデータセットの一覧に並ぶ
+  // 書き出すとデータセットの一覧に並ぶ (決めていないことが無いので, 確認のダイアログは出ない)
+  await expect(page.getByText(/決めていないことが/)).toHaveCount(0)
   await page.getByLabel('データセットの名前').fill('people')
   await page.getByRole('button', { name: '学習用に書き出す' }).click()
   await expect(page.getByText(/書き出しました/)).toBeVisible()

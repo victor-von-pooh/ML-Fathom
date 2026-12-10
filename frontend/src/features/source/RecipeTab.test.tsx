@@ -684,7 +684,7 @@ test('ML-Studio で開き, 次にすることが学習できる形にする手�
     previewWith(['plan']),
   )
   expect(await screen.findByText(/学習できる形にする手順を作って保存しました/)).toHaveTextContent(
-    /決めていないことが 1 件あります。上の「決めてほしいこと」で決め、/,
+    /決めていないことが 1 件あります。上の「決めてほしいこと」で決めてください。下の「レシピ」/,
   )
   const made = autoRecipe(PROFILE.columns, null, [], {}, null, null, null, 'none')
   expect(saved).toHaveBeenCalledTimes(1)
