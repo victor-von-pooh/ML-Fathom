@@ -784,7 +784,7 @@ test('列の型から手順を作っても, 問題から入れた先へずらす
   expect(within(summary).getByTitle('standardize')).toBeInTheDocument()
 })
 
-test('時系列として読んだデータでは, 読み方の日時の列と違う時刻の列の指定を編集中のレシピから消す', async () => {
+test('時系列として読んだデータでは, 読み方の日時の列と違う時刻の列の指定を外して試し, 外したことを出す', async () => {
   const split = { method: 'time', valid: 0.2, test: 0, seed: 0 }
   const timed = { ...PROFILE, overview: { roles: { time: 'date' } } } as unknown as Profile
   renderTab(
@@ -799,7 +799,16 @@ test('時系列として読んだデータでは, 読み方の日時の列と違
     undefined,
     timed,
   )
-  await waitFor(() => expect(readDraft('s1')?.split).toEqual(split))
+  expect(
+    await screen.findByText(
+      '時刻の列「published」の指定を外しました。時系列として読むときは、読み方の日時の列の順に分けます。',
+    ),
+  ).toBeInTheDocument()
+  // 試すレシピからは外す. 開いただけで編集中のレシピは作らない
+  await waitFor(() => expect(api.preview).toHaveBeenCalled())
+  const sent = vi.mocked(api.preview).mock.calls.at(-1)![1]
+  expect(sent.split).toEqual(split)
+  expect(readDraft('s1')).toBeNull()
   // 時系列として読んだので, 時刻の列の欄は出さない
   expect(screen.queryByLabelText('時刻の列')).toBeNull()
 })
@@ -819,6 +828,27 @@ test('時系列として読んだデータで, 読み方の日時の列と同じ
     undefined,
     timed,
   )
-  expect(await screen.findByLabelText('分割')).toBeTruthy()
-  expect(readDraft('s1')).toBeNull()
+  await waitFor(() => expect(api.preview).toHaveBeenCalled())
+  expect(vi.mocked(api.preview).mock.calls.at(-1)![1].split).toEqual(split)
+  expect(screen.queryByText(/の指定を外しました/)).toBeNull()
+})
+
+test('時系列として読んだデータでも, 時刻で分けない分割に残った時刻の列の指定は外さない', async () => {
+  const timed = { ...PROFILE, overview: { roles: { time: 'date' } } } as unknown as Profile
+  const split = { method: 'random', valid: 0.2, test: 0, seed: 0, time: 'published' }
+  renderTab(
+    {},
+    PLACE,
+    null,
+    'timeseries',
+    { ...RECIPE, split },
+    undefined,
+    [],
+    null,
+    undefined,
+    timed,
+  )
+  await waitFor(() => expect(api.preview).toHaveBeenCalled())
+  expect(vi.mocked(api.preview).mock.calls.at(-1)![1].split).toEqual(split)
+  expect(screen.queryByText(/の指定を外しました/)).toBeNull()
 })

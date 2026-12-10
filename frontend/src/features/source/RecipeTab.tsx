@@ -441,6 +441,12 @@ function AutoTrainable({
   )
 }
 
+/** 分割から時刻の列の指定 (split.time) を外す */
+function withoutTime(split: Recipe['split']): Recipe['split'] {
+  const { time: _time, ...rest } = split
+  return rest
+}
+
 /** 前処理のレシピの編集, 1 段ずつの前と後, 書き出し */
 export function RecipeTab({
   sourceId,
@@ -535,15 +541,18 @@ export function RecipeTab({
     const next = untargetedDraft(draft, saved.data ?? null)
     if (next) setDraft(next)
   }, [target, draft, saved.data, setDraft])
-  // 時系列として読んだデータでは読み方の日時の列で分けるので, 違う時刻の列の指定が残って
-  // いれば編集中のレシピから消す (ML-EDA がエラーにする. 同じ列なら残す)
+  // 時系列として読んだデータを時刻で分けるときは読み方の日時の列で分けるので, 違う時刻の
+  // 列の指定が残っていれば外して試し, 保存し, 外したことを分割の欄に出す (ML-EDA が
+  // エラーにする. 同じ列なら残す. 時刻で分けない分割は ML-EDA が見ないので残す).
+  // 開いただけで編集中にしないように, 下書きは書き換えない
   const readTime = profile.overview.roles?.time
-  useEffect(() => {
-    const current = draft ?? saved.data ?? null
-    if (!readTime || !current?.split.time || current.split.time === readTime) return
-    const { time: _time, ...split } = current.split
-    setDraft({ ...current, split })
-  }, [readTime, draft, saved.data, setDraft])
+  const staleTime =
+    readTime &&
+    base?.split.time &&
+    base.split.time !== readTime &&
+    ['time', 'group_time'].includes(base.split.method)
+      ? base.split.time
+      : null
   // タスクを決めていない場合は, 分析で推定したタスク (分類か回帰) にする.
   // 目的の列が無ければ, 上で消すまでの間も正解の欠けた行を残す指定を外して試す.
   // 処置の列か, 価格の最適化か需要の予測と発注の列が目的の列と同じになれば, その指定を
@@ -560,6 +569,7 @@ export function RecipeTab({
                     ...base,
                     target,
                     task: base.task === 'none' && target && !draft ? guessed : base.task,
+                    split: staleTime ? withoutTime(base.split) : base.split,
                   },
                   target,
                 ),
@@ -570,7 +580,7 @@ export function RecipeTab({
             target,
           )
         : null,
-    [base, target, guessed, draft],
+    [base, target, guessed, draft, staleTime],
   )
   // 保存の応答が届いたときの今のレシピ (保存の間に編集した下書きを消さないため)
   const latest = useRef(recipe)
@@ -1106,6 +1116,12 @@ export function RecipeTab({
             )}
             {/* 時系列として読まない表と文は, 時刻で分ける日時の列を選ぶ (ML-EDA の split.time).
                 日時に見える列を先に並べる */}
+            {/* 時系列として読んだので外した時刻の列の指定 (黙って外さないように出す) */}
+            {staleTime && (
+              <p role="status" className="col-start-2 text-xs text-ink-2">
+                {`時刻の列「${staleTime}」の指定を外しました。時系列として読むときは、読み方の日時の列の順に分けます。`}
+              </p>
+            )}
             {timeSplit && (
               <>
                 <label htmlFor="split-time" className="text-ink-3">
@@ -1126,7 +1142,9 @@ export function RecipeTab({
                   <option value="">選ぶ…</option>
                   {[...datetimes, ...columns.filter((name) => !datetimes.includes(name))].map(
                     (column) => (
-                      <option key={column}>{column}</option>
+                      <option key={column} value={column}>
+                        {datetimes.includes(column) ? column : `${column} (日時に見えません)`}
+                      </option>
                     ),
                   )}
                   {/* 今のデータに無い列 (読み方を変えたなど) も, 選んだままと分かるように出す */}
@@ -1137,7 +1155,7 @@ export function RecipeTab({
                 {!recipe.split.time && (
                   <div className="col-start-2">
                     <FieldError id="split-time-error">
-                      時刻の列を選んでください。選んだ列の時刻の順に、新しい行を検証用とテスト用にします
+                      時刻の列を選んでください。選んだ列の順で、新しい行を検証用とテスト用に分けます。
                     </FieldError>
                   </div>
                 )}
