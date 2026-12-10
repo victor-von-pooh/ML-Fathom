@@ -400,6 +400,8 @@ export interface Recipe {
     test?: number
     seed?: number
     column?: string
+    /** 時刻の順に分ける日時の列 (時系列として読まない表と文で, 時刻で分けるときに使う) */
+    time?: string
     /**
      * 目的の列の欠けた行を落とすか, unlabeled の分割に残すか, 正常と見なすか (無ければ落とす.
      * normal は異常の検知だけ)

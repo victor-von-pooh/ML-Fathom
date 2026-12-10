@@ -15,7 +15,7 @@ import type {
 } from '../../api/types'
 import type { StageValue } from '../../lib/stage'
 import { Shell } from '../../test/stage'
-import { clearDraft } from '../../lib/drafts'
+import { clearDraft, readDraft } from '../../lib/drafts'
 import { autoRecipe, replacesSafely } from '../../lib/suggest'
 import { RecipeTab } from './RecipeTab'
 
@@ -82,6 +82,7 @@ function renderTab(
   infos: StepInfo[] = [],
   target: string | null = null,
   onDecisive?: (columns: string[]) => void,
+  profile: Profile = PROFILE,
 ) {
   vi.spyOn(api, 'recipe').mockResolvedValue(recipe)
   vi.spyOn(api, 'preview').mockReturnValue(
@@ -105,7 +106,7 @@ function renderTab(
             sourceId="s1"
             sourceName="表"
             sourcePath="/work/table.csv"
-            profile={PROFILE}
+            profile={profile}
             target={target}
             steps={infos}
             kind={kind}
@@ -781,4 +782,43 @@ test('列の型から手順を作っても, 問題から入れた先へずらす
   const summary = screen.getByRole('list', { name: 'レシピの手順' })
   await waitFor(() => expect(within(summary).getByTitle('lead')).toBeInTheDocument())
   expect(within(summary).getByTitle('standardize')).toBeInTheDocument()
+})
+
+test('時系列として読んだデータでは, 読み方の日時の列と違う時刻の列の指定を編集中のレシピから消す', async () => {
+  const split = { method: 'time', valid: 0.2, test: 0, seed: 0 }
+  const timed = { ...PROFILE, overview: { roles: { time: 'date' } } } as unknown as Profile
+  renderTab(
+    {},
+    PLACE,
+    null,
+    'timeseries',
+    { ...RECIPE, split: { ...split, time: 'published' } },
+    undefined,
+    [],
+    null,
+    undefined,
+    timed,
+  )
+  await waitFor(() => expect(readDraft('s1')?.split).toEqual(split))
+  // 時系列として読んだので, 時刻の列の欄は出さない
+  expect(screen.queryByLabelText('時刻の列')).toBeNull()
+})
+
+test('時系列として読んだデータで, 読み方の日時の列と同じ時刻の列の指定は残す', async () => {
+  const timed = { ...PROFILE, overview: { roles: { time: 'date' } } } as unknown as Profile
+  const split = { method: 'time', valid: 0.2, test: 0, seed: 0, time: 'date' }
+  renderTab(
+    {},
+    PLACE,
+    null,
+    'timeseries',
+    { ...RECIPE, split },
+    undefined,
+    [],
+    null,
+    undefined,
+    timed,
+  )
+  expect(await screen.findByLabelText('分割')).toBeTruthy()
+  expect(readDraft('s1')).toBeNull()
 })
