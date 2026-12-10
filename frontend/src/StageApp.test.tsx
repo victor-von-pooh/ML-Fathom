@@ -73,7 +73,7 @@ const START_PROGRESS: StageProgress = {
   back: null,
   next: {
     label: 'この問題から始める',
-    detail: '問題のデータを登録して, 分析と前処理を始めます',
+    detail: '「この問題から始める」を押すと、問題のデータを登録して分析と前処理を始めます。',
     path: null,
   },
 }
@@ -386,7 +386,7 @@ describe('StageApp', () => {
       ...START_PROGRESS,
       next: {
         label: 'この問題から始める',
-        detail: '問題の設定でデータを入れ直したので、新しいデータで始め直します',
+        detail: '「この問題から始める」を押すと、問題の設定で入れ直したデータで始め直します。',
         path: null,
       },
     })

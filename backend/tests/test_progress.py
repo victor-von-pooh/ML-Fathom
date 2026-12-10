@@ -325,7 +325,8 @@ def test_none_done_stale(client: TestClient, tmp_path: Path) -> None:
     assert body["next"]["label"] == "学習のプロジェクトへ書き出す"
     assert body["next"]["path"] == f"/sources/{source}?tab=recipe"
     assert body["next"]["detail"] == (
-        "学習・評価の段階が読むデータを、「保存と書き出し」の欄で書き出します。"
+        "「保存と書き出し」の欄で書き出すと、学習・評価の段階がこのデータで"
+        "学習できます。"
     )
 
     # 始めた問題の場所を解決できない記録は飛ばす
@@ -366,7 +367,12 @@ def test_none_done_stale(client: TestClient, tmp_path: Path) -> None:
     assert "書き出し直して" in body["summary"]
     assert body["next"]["label"] == "学習のプロジェクトへ書き出す"
     assert body["next"]["path"] == f"/sources/{source}?tab=recipe"
-    assert "書き出し直します" in body["next"]["detail"]
+    # 読み方の変更などで手順が編集中に戻ると書き出しのボタンが出ないので,
+    # 先に保存することを言う
+    assert body["next"]["detail"] == (
+        "書き出した後に答えが変わりました。「レシピを保存」を押してから"
+        "書き出し直します。"
+    )
 
     # 始めたデータが無ければ始め直す
     store.remove(source)
@@ -547,7 +553,8 @@ def test_next_after_data_replaced(
     body = progress(client)
     assert body["next"] == {
         "label": "この問題から始める",
-        "detail": "問題の設定でデータを入れ直したので、新しいデータで始め直します。",
+        "detail": "「この問題から始める」を押すと、問題の設定で入れ直した"
+        "データで始め直します。",
         "path": None,
     }
 
@@ -561,7 +568,8 @@ def test_next_after_data_replaced(
     for source in store.read():
         store.remove(source["id"])
     assert progress(client)["next"]["detail"] == (
-        "問題のデータを登録して、分析と前処理を始めます。"
+        "「この問題から始める」を押すと、問題のデータを登録して分析と"
+        "前処理を始めます。"
     )
 
 
