@@ -1116,13 +1116,16 @@ def test_answer_records(
         "problem": str(other), "answer_version": "a" * 64,
     }
 
-    # バージョンが求められない問題は, 残っていた記録を消す
+    # バージョンが求められない問題は, 前の記録をバージョンの無い記録に
+    # 置き換える (書き出したことは残す)
     def broken(_: dict[str, Any]) -> str:
         raise ValueError("バージョン 3")
 
     monkeypatch.setattr(problems.ml_quest, "answer_version", broken)
     problems.remember_answers(store, problem, other)
-    assert store.get_answer(key) is None
+    assert store.get_answer(key) == {
+        "problem": str(other), "answer_version": None,
+    }
     monkeypatch.undo()
 
     # 読めないファイル (ここではディレクトリ) は上書きせず, 例外も出さない

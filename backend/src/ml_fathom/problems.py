@@ -2468,7 +2468,8 @@ def remember_answers(
     書き出し先に, 問題の場所と今の答えのバージョンを残す関数
 
     バージョンは ML-Quest の answer_version で求める. 求められない問題は
-    残していた記録も消す (古いバージョンを今のバージョンのように見せないため)
+    バージョンを None にして残す (この段階で書き出したことは進みに要る.
+    古いバージョンを今のバージョンのように見せないため, 前の記録は残さない)
 
     Parameters
     ----------
@@ -3158,12 +3159,25 @@ def progress_of(
                 "summary": f"書き出し先 {place['dataset']} が{thing}でない"
                 "ので、空けてから書き出してください。"}
 
-    # 残したバージョンと今のバージョン (目印が無い, 読めない, 別の問題の目印は
-    # 新しさ不明)
+    # この段階で書き出したかは, この問題の目印で決める (問題の設定の段階が
+    # 写したファイルや, 別の問題が書き出したものは, 書き出し先にあっても
+    # 済みにしない)
     try:
         answer = answer_state(request, problem, path, record)
     except OSError:
-        answer = "unknown"
+        return {"state": "none", "back": None,
+                "next": text_next(request, problem, path) or progress_next(
+                    request, problem, path, again=False
+                ),
+                "summary": f"この段階で{thing}を書き出したかの記録を読め"
+                "ません。書き出し直してください。"}
+    if answer == "missing":
+        return {"state": "none", "back": None,
+                "next": text_next(request, problem, path) or progress_next(
+                    request, problem, path, again=False
+                ),
+                "summary": f"{thing}をまだ書き出していません (書き出し先に"
+                f"ある{thing}は、この段階で書き出したものではありません)。"}
     if answer == "unknown":
         return {
             "state": "done", "back": None,
@@ -3677,20 +3691,22 @@ def answer_state(
     Returns
     ----------
     state: str
-        current (同じ), stale (違う), unknown (目印が無い, 別の問題の目印,
-        バージョンを求められない)
+        current (同じ), stale (違う), unknown (この問題の目印はあるが,
+        どちらかのバージョンを求められない), missing (目印が無いか, 別の
+        問題の目印. この段階でこの問題から書き出していない)
 
     Raises
     ----------
     OSError
         目印のファイルを読めない
     """
-    version = ml_quest.answer_version(problem)
     answer = get_store(request).get_answer(answer_key(record), repair=False)
-    same = answer is not None and (
-        Path(answer["problem"]).resolve() == path.resolve()
-    )
-    if version is None or answer is None or not same:
+    if answer is None or answer["problem"] is None or (
+        Path(answer["problem"]).resolve() != path.resolve()
+    ):
+        return "missing"
+    version = ml_quest.answer_version(problem)
+    if version is None or answer["answer_version"] is None:
         return "unknown"
     state = "stale" if answer["answer_version"] != version else "current"
 
