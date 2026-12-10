@@ -407,3 +407,28 @@ export function findDecisions({
 
   return found.filter((item) => !decided.has(item.id))
 }
+
+/**
+ * 決めていないことが残るときに, 書き出す前に決めてほしい旨の文 (残らなければ null)
+ *
+ * 保存の後の文と, 書き出しの欄の文で同じ文を使う (欄ごとに言うことが違うと迷うため)
+ */
+export function undecidedNote(count: number): string | null {
+  if (count === 0) return null
+  return `決めていないことが ${count} 件あります。上の「決めてほしいこと」で決めてから書き出してください。`
+}
+
+/**
+ * 書き出す前に, 決めていないことの題を並べて確認する. 残らないか, 書き出してよければ true
+ *
+ * 止めずに確認するのは, 「このまま」で済むものもあり, 決めるのはユーザーだから. 確認するのは,
+ * 自動で作った手順 (文の列の削除など) が気付かれないまま学習に使われないようにするため
+ */
+export function confirmUndecided(decisions: Decision[]): boolean {
+  if (decisions.length === 0) return true
+  const titles = decisions.map((item) => `・${item.title}`).join('\n')
+  return window.confirm(
+    `決めていないことが ${decisions.length} 件あります。\n\n${titles}\n\n` +
+      '決めないまま書き出すと、今のレシピのまま学習・評価の段階で使われます。このまま書き出しますか。',
+  )
+}

@@ -20,7 +20,7 @@ import type {
 import { describedBy } from '../../components/common-utils'
 import { Button, Card, ErrorBox, FieldError, Spinner } from '../../components/common'
 import { defaultDatasetName, formatNumber, TASK_LABELS } from '../../lib/format'
-import { findDecisions, withAutoItems } from '../../lib/decisions'
+import { confirmUndecided, findDecisions, undecidedNote, withAutoItems } from '../../lib/decisions'
 import {
   ANOMALY_KINDS,
   rowIdColumns,
@@ -398,16 +398,19 @@ const autoTrainable = new WeakMap<QueryClient, Set<string>>()
  *
  * ready が真になったら run を呼ぶ. run は作って保存を始め, 保存できたら渡した onSaved を呼ぶ
  * (置き換えると失うものがあれば作らず, 利用者がボタンで作る). 保存できたら確かめてほしいことを
- * 出す (保存の途中と失敗したときは出さない)
+ * 出す (保存の途中と失敗したときは出さない). 決めていないことが残れば, 書き出す前に決めることを言う
  */
 function AutoTrainable({
   sourceId,
   ready,
   run,
+  undecided,
 }: {
   sourceId: string
   ready: boolean
   run: (onSaved: () => void) => void
+  /** 決めていないことの数 */
+  undecided: number
 }) {
   const queryClient = useQueryClient()
   const [made, setMade] = useState(false)
@@ -431,7 +434,9 @@ function AutoTrainable({
   return (
     <p role="status" className="mt-2 text-sm text-ink-2">
       学習に使う列を学習できる形にする手順を作って保存しました。
-      下の「レシピ」の手順を確認してから、 「学習のプロジェクトへ書き出す」を押してください。
+      {undecided > 0
+        ? `決めていないことが ${undecided} 件あります。上の「決めてほしいこと」で決めてください。下の「レシピ」の手順を確認してから、「学習のプロジェクトへ書き出す」を押してください。`
+        : '下の「レシピ」の手順を確認してから、「学習のプロジェクトへ書き出す」を押してください。'}
     </p>
   )
 }
@@ -686,6 +691,8 @@ export function RecipeTab({
         : [],
     [profile, recipe, kind, target, loader, options, decided, decisive],
   )
+  // 決めていないことが残るときの, 書き出す前に決めてほしい旨の文
+  const undecided = undecidedNote(decisions.length)
 
   if (saved.error) return <ErrorBox error={saved.error} />
   if (recipe === null) return <Spinner />
@@ -1748,7 +1755,13 @@ export function RecipeTab({
             <Button icon={Save} disabled={save.isPending} onClick={() => save.mutate(recipe)}>
               レシピを保存
             </Button>
-            {save.isSuccess && <span className="text-xs text-good-text">保存しました</span>}
+            {save.isSuccess &&
+              (undecided ? (
+                // 保存できても, 決めていないことが残るうちは書き出す前に決めてほしい
+                <span className="text-xs text-warning-text">保存しました。{undecided}</span>
+              ) : (
+                <span className="text-xs text-good-text">保存しました</span>
+              ))}
             {dirty && (
               <span className="text-xs text-warning-text">
                 保存していない変更があります (タブを移っても、読み込み直しても残ります)
@@ -1756,7 +1769,12 @@ export function RecipeTab({
             )}
             {trainableDraft && <span className="text-xs text-ink-2">保存すると次へ進みます</span>}
           </div>
-          <AutoTrainable sourceId={sourceId} ready={autoReady} run={autoMake} />
+          <AutoTrainable
+            sourceId={sourceId}
+            ready={autoReady}
+            run={autoMake}
+            undecided={decisions.length}
+          />
           {save.error && <ErrorBox error={save.error} />}
           {checking && (
             <div hidden={waiting}>
@@ -1768,6 +1786,7 @@ export function RecipeTab({
                 textColumns={textColumns}
                 missingColumns={missingColumns}
                 decisiveColumns={decisive.map((item) => item.column)}
+                decisions={decisions}
                 onMakeTrainable={canMakeTrainable ? () => makeTrainable(true) : undefined}
                 makingTrainable={save.isPending}
                 onExported={() => {
@@ -1799,10 +1818,9 @@ export function RecipeTab({
                 同じ名前があれば上書きする
               </label>
             </div>
-            {decisions.length > 0 && (
-              <p className="mt-3 text-xs text-warning-text">
-                決めていないことが {decisions.length} 件あります (上の「決めてほしいこと」)。
-                このままでも書き出せます。
+            {undecided && (
+              <p id="export-undecided" className="mt-3 text-xs text-warning-text">
+                {undecided}
               </p>
             )}
             <Button
@@ -1816,8 +1834,14 @@ export function RecipeTab({
                 reasons !== undefined ||
                 emptyItemsReason !== undefined
               }
-              aria-describedby={describedBy(reasons, emptyItemsReason && 'export-empty-items')}
-              onClick={() => exporter.mutate()}
+              aria-describedby={describedBy(
+                reasons,
+                emptyItemsReason && 'export-empty-items',
+                undecided && 'export-undecided',
+              )}
+              onClick={() => {
+                if (confirmUndecided(decisions)) exporter.mutate()
+              }}
             >
               {exporter.isPending ? '書き出し中…' : '学習用に書き出す'}
             </Button>
