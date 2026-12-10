@@ -3169,15 +3169,15 @@ def progress_of(
                 "next": text_next(request, problem, path) or progress_next(
                     request, problem, path, again=False
                 ),
-                "summary": f"この段階で{thing}を書き出したかの記録を読め"
-                "ません。書き出し直してください。"}
+                "summary": f"この段階の{thing}の書き出しの記録を読めません。"
+                "書き出し直してください。"}
     if answer == "missing":
         return {"state": "none", "back": None,
                 "next": text_next(request, problem, path) or progress_next(
                     request, problem, path, again=False
                 ),
-                "summary": f"{thing}をまだ書き出していません (書き出し先に"
-                f"ある{thing}は、この段階で書き出したものではありません)。"}
+                "summary": f"書き出し先に{thing}はありますが、この段階で書き"
+                "出した記録がありません。書き出し直すと「済み」になります。"}
     if answer == "unknown":
         return {
             "state": "done", "back": None,

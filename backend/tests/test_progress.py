@@ -349,7 +349,7 @@ def test_none_done_stale(client: TestClient, tmp_path: Path) -> None:
     written(dataset)
     body = progress(client)
     assert body["state"] == "none" and body["back"] is None
-    assert "この段階で書き出したものではありません" in body["summary"]
+    assert "この段階で書き出した記録がありません" in body["summary"]
     assert body["next"]["label"] == "学習のプロジェクトへ書き出す"
 
     # この問題の目印があり, バージョンを求められなかったときは done で
@@ -404,7 +404,7 @@ def test_none_done_stale(client: TestClient, tmp_path: Path) -> None:
     store.answers_path.unlink()
     store.answers_path.mkdir()
     body = progress(client)
-    assert body["state"] == "none" and "記録を読めません" in body["summary"]
+    assert body["state"] == "none" and "書き出しの記録を読めません" in body["summary"]
 
 
 def test_single_file(client: TestClient, tmp_path: Path) -> None:
@@ -1017,13 +1017,13 @@ def test_answer_of_other_problem(client: TestClient, tmp_path: Path) -> None:
     store.write_answer(key_of(dataset), str(tmp_path / "other"), "0" * 64)
     body = progress(client)
     assert body["state"] == "none"
-    assert "この段階で書き出したものではありません" in body["summary"]
+    assert "この段階で書き出した記録がありません" in body["summary"]
 
     # 壊れたファイルは空として扱い, 退避しない
     store.answers_path.write_text("[", encoding="utf-8")
     body = progress(client)
     assert body["state"] == "none"
-    assert "この段階で書き出したものではありません" in body["summary"]
+    assert "この段階で書き出した記録がありません" in body["summary"]
     assert store.answers_path.read_text(encoding="utf-8") == "["
     assert not store.answers_path.with_suffix(".bak").exists()
 
