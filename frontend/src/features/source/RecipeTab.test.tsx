@@ -172,6 +172,8 @@ test('役割を読めなければ, 今までどおり確認のカードが理由
 
 test('学習のプロジェクトへ書き出した後に, 次の段階へのボタンを出し, 進みを知らせ, 失敗では知らせない', async () => {
   vi.spyOn(api, 'groupProblem').mockResolvedValue(linked(null))
+  // 目的変数を決めていないので, 書き出す前の確認に答える
+  vi.spyOn(window, 'confirm').mockReturnValue(true)
   const exporter = vi
     .spyOn(api, 'exportProject')
     .mockRejectedValueOnce(new ApiError(500, '書けません'))
@@ -200,6 +202,7 @@ test('学習のプロジェクトへ書き出した後に, 次の段階へのボ
 
 test('書き出した後は, nextStage が null ならボタンを出さない', async () => {
   vi.spyOn(api, 'groupProblem').mockResolvedValue(linked(null))
+  vi.spyOn(window, 'confirm').mockReturnValue(true)
   vi.spyOn(api, 'exportProject').mockResolvedValue({
     path: PLACE.dataset!,
     info: { format_version: 2, splits: {}, entries: {} },
@@ -237,7 +240,7 @@ test('書き出した後に答えが変わっていれば古い旨を出し, 書
   expect(await screen.findByText(STALE)).toBeInTheDocument()
   expect(
     screen.getByRole('button', { name: '学習のプロジェクトへ書き出す' }),
-  ).toHaveAccessibleDescription(STALE)
+  ).toHaveAccessibleDescription(expect.stringContaining(STALE))
 
   // 書き出し直すと, 読み直した様子 (古くない) から消える
   const read = vi.mocked(api.project)
@@ -498,7 +501,13 @@ test('書き出しの欄の「学習できる形にする手順を作る」は, 
   const made = autoRecipe(PROFILE.columns, null, [], {}, null, null, null, 'none')
   expect(made.length).toBeGreaterThan(0)
   expect(saved).toHaveBeenCalledWith('s1', { ...RECIPE, steps: made })
-  expect(await screen.findByText('保存しました')).toBeInTheDocument()
+  // 目的変数を決めていないので, 保存したことと, 書き出す前に決めてほしいことを 1 つの文で出す
+  expect(
+    await screen.findByText(
+      '保存しました。決めていないことが 1 件あります。上の「決めてほしいこと」で決めてから書き出してください。',
+    ),
+  ).toBeInTheDocument()
+  expect(screen.queryByText('保存しました')).toBeNull()
   expect(screen.queryByText(/保存していない変更があります/)).toBeNull()
 })
 
@@ -612,8 +621,36 @@ test('レシピを保存したときと, 名前を付けて書き出したとき
   expect(onProgressChange).not.toHaveBeenCalled()
   fireEvent.click(save)
   await waitFor(() => expect(onProgressChange).toHaveBeenCalledTimes(1))
+  vi.spyOn(window, 'confirm').mockReturnValue(true)
   fireEvent.click(screen.getByRole('button', { name: '学習用に書き出す' }))
   await waitFor(() => expect(onProgressChange).toHaveBeenCalledTimes(2))
+})
+
+test('決めていないことが残る間は, 2 つの書き出しの前に題を並べて確認し, 断ると書き出さない', async () => {
+  vi.spyOn(api, 'groupProblem').mockResolvedValue(linked(null))
+  const project = vi.spyOn(api, 'exportProject').mockResolvedValue(EXPORTED)
+  const named = vi.spyOn(api, 'exportDataset')
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+  renderTab()
+  const button = await screen.findByRole('button', { name: '学習のプロジェクトへ書き出す' })
+  // 押せるが, 残っている数を理由として結び付ける
+  const note =
+    '決めていないことが 1 件あります。上の「決めてほしいこと」で決めてから書き出してください。'
+  expect(button).toBeEnabled()
+  expect(button).toHaveAccessibleDescription(note)
+
+  fireEvent.click(button)
+  expect(confirm).toHaveBeenCalledWith(expect.stringContaining('・目的変数を選んでください'))
+  expect(confirm).toHaveBeenCalledWith(expect.stringContaining('このまま書き出しますか。'))
+  expect(project).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByRole('button', { name: '学習用に書き出す' }))
+  expect(confirm).toHaveBeenCalledTimes(2)
+  expect(named).not.toHaveBeenCalled()
+
+  // 書き出すと答えれば書き出す
+  confirm.mockReturnValue(true)
+  fireEvent.click(button)
+  await waitFor(() => expect(project).toHaveBeenCalledTimes(1))
 })
 
 /** 次にすることが, このデータの「学習できる形にする手順を作る」の進捗 */
@@ -646,7 +683,9 @@ test('ML-Studio で開き, 次にすることが学習できる形にする手�
     RECIPE,
     previewWith(['plan']),
   )
-  expect(await screen.findByText(/学習できる形にする手順を作って保存しました/)).toBeInTheDocument()
+  expect(await screen.findByText(/学習できる形にする手順を作って保存しました/)).toHaveTextContent(
+    /決めていないことが 1 件あります。上の「決めてほしいこと」で決め、/,
+  )
   const made = autoRecipe(PROFILE.columns, null, [], {}, null, null, null, 'none')
   expect(saved).toHaveBeenCalledTimes(1)
   expect(saved).toHaveBeenCalledWith('s1', { ...RECIPE, steps: made })

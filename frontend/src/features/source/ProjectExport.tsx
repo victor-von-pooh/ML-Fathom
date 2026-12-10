@@ -5,6 +5,7 @@ import { ApiError, useApi } from '../../api/client'
 import type { Recipe } from '../../api/types'
 import { Button, ErrorBox, Spinner } from '../../components/common'
 import { anomalyOf, demandOf, priceOf, upliftOf } from '../../lib/recipe'
+import { confirmUndecided, undecidedNote, type Decision } from '../../lib/decisions'
 import { describedBy } from '../../components/common-utils'
 import { nextStepText, STAGE_NAMES, useMainVariant, useStage } from '../../lib/stage'
 import { AnomalyRows } from './AnomalyRows'
@@ -29,6 +30,7 @@ export function ProjectExport({
   textColumns = [],
   missingColumns = [],
   decisiveColumns = [],
+  decisions = [],
   onMakeTrainable,
   makingTrainable = false,
 }: {
@@ -45,6 +47,8 @@ export function ProjectExport({
   missingColumns?: string[]
   /** 学習に使う列のうち, 目的変数を決める列 (あれば押せず, 決めてほしいことへ導く) */
   decisiveColumns?: string[]
+  /** 決めていないこと (押せるが, 数を出し, 押したときに題を並べて確認する) */
+  decisions?: Decision[]
   /** 学習できる形にする手順を作って保存する (作れないときは渡さない) */
   onMakeTrainable?: () => void
   /** 学習できる形にする手順を保存している間 (二度押ししないように押せなくする) */
@@ -115,8 +119,12 @@ export function ProjectExport({
   const hasMissing = !hasText && missingColumns.length > 0
   const shownMissing =
     missingColumns.slice(0, 5).join('、') + (missingColumns.length > 5 ? ' など' : '')
-  // 前に書き出したデータセットがあれば, 置き換えてよいかを確かめる
+  const undecidedId = `project-undecided-${sourceId}`
+  const undecided = undecidedNote(decisions.length)
+  // 決めていないことが残れば題を並べて確かめ, 前に書き出したデータセットがあれば,
+  // 置き換えてよいかを確かめる
   const run = () => {
+    if (!confirmUndecided(decisions)) return
     const replace = data.state === 'dataset'
     if (
       replace &&
@@ -176,6 +184,7 @@ export function ProjectExport({
             hasText && textId,
             hasMissing && missingId,
             showStale && staleId,
+            undecided && !hasDecisive && undecidedId,
           )}
           onClick={run}
         >
@@ -185,6 +194,11 @@ export function ProjectExport({
       {data.ready && hasDecisive && (
         <p id={decisiveId} className="mt-1 text-xs text-critical-text">
           {`学習に使う列 (${decisiveNames}) の値で目的変数が決まるので、書き出せません。上の「決めてほしいこと」で ${decisiveNames} を削除してください。`}
+        </p>
+      )}
+      {data.ready && undecided && !hasDecisive && (
+        <p id={undecidedId} className="mt-1 text-xs text-warning-text">
+          {undecided}
         </p>
       )}
       {data.ready && hasText && (
