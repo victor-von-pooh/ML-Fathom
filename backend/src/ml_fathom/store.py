@@ -369,7 +369,7 @@ class SourceStore:
 
     def read_answers(
         self, repair: bool = True
-    ) -> dict[str, dict[str, str]]:
+    ) -> dict[str, dict[str, Optional[str]]]:
         """
         書き出し先ごとの問題の場所と答えのバージョンを読む関数
 
@@ -381,10 +381,10 @@ class SourceStore:
 
         Returns
         ----------
-        answers: dict[str, dict[str, str]]
+        answers: dict[str, dict[str, Optional[str]]]
             書き出し先のパスから, problem (問題の場所) と answer_version
-            (答えのバージョン) の記録へ (無い, 壊れている, 形の違う項目は
-            含めない)
+            (答えのバージョン. 求められなかったときは None) の記録へ (無い,
+            壊れている, 形の違う項目は含めない)
 
         Raises
         ----------
@@ -406,12 +406,13 @@ class SourceStore:
             if repair:
                 self.back_up(self.answers_path)
             return {}
-        answers: dict[str, dict[str, str]] = {}
+        answers: dict[str, dict[str, Optional[str]]] = {}
         for key, item in loaded.items():
             if (
                 isinstance(item, dict)
                 and isinstance(item.get("problem"), str)
-                and isinstance(item.get("answer_version"), str)
+                and "answer_version" in item
+                and isinstance(item["answer_version"], (str, type(None)))
             ):
                 answers[key] = {
                     "problem": item["problem"],
@@ -422,7 +423,7 @@ class SourceStore:
 
     def get_answer(
         self, dataset: str, repair: bool = True
-    ) -> Optional[dict[str, str]]:
+    ) -> Optional[dict[str, Optional[str]]]:
         """
         書き出し先の問題の場所と答えのバージョンを返す関数
 
@@ -435,8 +436,9 @@ class SourceStore:
 
         Returns
         ----------
-        answer: Optional[dict[str, str]]
-            problem と answer_version (残していなければ None)
+        answer: Optional[dict[str, Optional[str]]]
+            problem と answer_version (残していなければ None. バージョンを
+            求められなかった書き出しでは, answer_version が None)
         """
         answer = self.read_answers(repair).get(dataset)
 
@@ -456,7 +458,8 @@ class SourceStore:
         problem: str
             問題の設定 (problem.yaml) の場所
         version: Optional[str]
-            答えのバージョン (求められなければ None. 残していた記録を消す)
+            答えのバージョン (求められなければ None. この段階で書き出した
+            ことは残すため, バージョンを None にして記録する)
         only_existing: bool = False
             True なら, 同じ問題の記録が既にあるときだけ残し直す (反映
             で, 書き出していないデータセットにバージョンを付けないため)
@@ -474,12 +477,9 @@ class SourceStore:
                 found is None or found["problem"] != problem
             ):
                 return False
-            if version is None:
-                answers.pop(dataset, None)
-            else:
-                answers[dataset] = {
-                    "problem": problem, "answer_version": version
-                }
+            answers[dataset] = {
+                "problem": problem, "answer_version": version
+            }
             self.home.mkdir(parents=True, exist_ok=True)
             temporary = self.answers_path.with_suffix(".tmp")
             temporary.write_text(

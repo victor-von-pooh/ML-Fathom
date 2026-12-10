@@ -344,8 +344,17 @@ def test_none_done_stale(client: TestClient, tmp_path: Path) -> None:
     assert body["next"] is None
     dataset.unlink()
 
-    # 目印が無い (古い保存場所) は done で新しさが分からない
+    # データセットがあっても, この段階で書き出した目印が無ければ none
+    # (問題の設定の段階が置いたものなどは済みにしない)
     written(dataset)
+    body = progress(client)
+    assert body["state"] == "none" and body["back"] is None
+    assert "この段階で書き出した記録がありません" in body["summary"]
+    assert body["next"]["label"] == "学習のプロジェクトへ書き出す"
+
+    # この問題の目印があり, バージョンを求められなかったときは done で
+    # 新しさが分からない
+    store.write_answer(key_of(dataset), str(file), None)
     body = progress(client)
     assert body["state"] == "done" and body["back"] is None
     assert body["next"] is None
@@ -390,17 +399,19 @@ def test_none_done_stale(client: TestClient, tmp_path: Path) -> None:
     )
     assert progress(client)["state"] == "done"
 
-    # 記録が読めないファイルでも 500 にならず done
+    # 記録が読めないファイルでも 500 にならず, 書き出したか分からないので
+    # none
     store.answers_path.unlink()
     store.answers_path.mkdir()
     body = progress(client)
-    assert body["state"] == "done" and "分かりません" in body["summary"]
+    assert body["state"] == "none" and "書き出しの記録を読めません" in body["summary"]
 
 
 def test_single_file(client: TestClient, tmp_path: Path) -> None:
     """
-    ランキングの問題 (書き出し先がファイル 1 つ) が file を done にし,
-    ディレクトリは occupied で none になることを確かめる関数
+    ランキングの問題 (書き出し先がファイル 1 つ) が, この段階で書き出した
+    file だけを done にし, ディレクトリは occupied で none になることを
+    確かめる関数
 
     Parameters
     ----------
@@ -464,7 +475,20 @@ def test_single_file(client: TestClient, tmp_path: Path) -> None:
     target.mkdir()
     assert progress(client)["state"] == "none"
     target.rmdir()
+
+    # 問題の設定の段階が写したファイルがあるだけでは none (この段階で
+    # 書き出していない)
     target.write_text("a", encoding="utf-8")
+    body = progress(client)
+    assert body["state"] == "none" and "ファイル" in body["summary"]
+    assert body["next"]["label"] == "学習のプロジェクトへ書き出す"
+    assert body["next"]["path"] == f"/sources/{source}?tab=export"
+
+    # この段階で書き出した目印があれば done
+    SourceStore(tmp_path / "home").write_answer(
+        key_of(target), str(path / "problem.yaml"),
+        ml_quest.answer_version(ml_quest.load_problem(path / "problem.yaml"))
+    )
     body = progress(client)
     assert body["state"] == "done" and "ファイル" in body["summary"]
 
@@ -967,8 +991,8 @@ def test_permission(client: TestClient, tmp_path: Path) -> None:
 
 def test_answer_of_other_problem(client: TestClient, tmp_path: Path) -> None:
     """
-    別の問題の目印は新しさ不明の done になり, 壊れた目印のファイルを読むだけで
-    は退避しないことを確かめる関数
+    別の問題の目印は書き出していない none になり, 壊れた目印のファイルを読む
+    だけでは退避しないことを確かめる関数
 
     Parameters
     ----------
@@ -988,15 +1012,18 @@ def test_answer_of_other_problem(client: TestClient, tmp_path: Path) -> None:
     written(dataset)
     store = SourceStore(tmp_path / "home")
 
-    # バージョンが違っても, 別の問題の目印とは比べない
+    # バージョンが違っても, 別の問題の目印とは比べない (この問題では書き
+    # 出していないので none)
     store.write_answer(key_of(dataset), str(tmp_path / "other"), "0" * 64)
     body = progress(client)
-    assert body["state"] == "done" and "分かりません" in body["summary"]
+    assert body["state"] == "none"
+    assert "この段階で書き出した記録がありません" in body["summary"]
 
     # 壊れたファイルは空として扱い, 退避しない
     store.answers_path.write_text("[", encoding="utf-8")
     body = progress(client)
-    assert body["state"] == "done" and "分かりません" in body["summary"]
+    assert body["state"] == "none"
+    assert "この段階で書き出した記録がありません" in body["summary"]
     assert store.answers_path.read_text(encoding="utf-8") == "["
     assert not store.answers_path.with_suffix(".bak").exists()
 
@@ -1028,8 +1055,12 @@ def test_shape_errors_are_not_swallowed(
     project = tmp_path / "proj"
     project.mkdir()
     dataset = project / "data"
-    save(tmp_path, project, dataset)
+    path = save(tmp_path, project, dataset)
     written(dataset)
+    # バージョンを求めるのは, この段階で書き出した目印があるときだけ
+    SourceStore(tmp_path / "home").write_answer(
+        key_of(dataset), str(path / "problem.yaml"), "0" * 64
+    )
 
     def broken(_: dict[str, Any]) -> Any:
         raise KeyError("x")
