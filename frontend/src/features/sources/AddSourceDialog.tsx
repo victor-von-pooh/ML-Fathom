@@ -225,8 +225,14 @@ export function AddSourceDialog({
           ホーム
         </Button>
         <span className="truncate font-mono">{listing.data?.path}</span>
+        {/* 移った先の一覧が届くまでは前のフォルダの一覧なので選べない (前のフォルダを選ばないため) */}
         {listing.data && (
-          <Button variant="ghost" className="ml-auto" onClick={() => pick(listing.data.path)}>
+          <Button
+            variant="ghost"
+            className="ml-auto"
+            disabled={listing.isPlaceholderData}
+            onClick={() => pick(listing.data.path)}
+          >
             このフォルダを選ぶ
           </Button>
         )}
@@ -295,6 +301,10 @@ export function AddSourceDialog({
           )}
           {start.error && <ErrorBox error={start.error} />}
           {!fromProblem && candidates.isPending && <Spinner label="形式を調べています" />}
+          {/* 大きなフォルダの確認は数秒から数十秒かかるので, 止まって見えないように出す */}
+          {!fromProblem && !candidates.isPending && check.isPending && (
+            <Spinner label="選んだデータを確認しています" />
+          )}
           {!fromProblem && candidates.error && <ErrorBox error={candidates.error} />}
           {!fromProblem && check.error && <ErrorBox error={check.error} />}
           {!fromProblem && check.data && (
