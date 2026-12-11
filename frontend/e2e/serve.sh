@@ -485,7 +485,7 @@ answers = [("role", "predict"), ("unit", "row"), ("output", "distribution"),
            ("demand.product", "product_id"), ("demand.date", "date"),
            ("demand.units", "units"), ("demand.stock", "stock"),
            ("demand.columns", ["category"]), ("evaluation.metric", "loss"),
-           ("evaluation.link", "分位点の損失が小さいほど発注の数の損が減る")]
+           ("evaluation.link", "pinball loss が小さいほど発注の数の損が減る")]
 for key, value in answers:
     problem = ml_quest.answer(problem, f"ml.parts.0.{key}", value)
 problem = ml_quest.answer(problem, "action.decision", {
