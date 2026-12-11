@@ -426,11 +426,10 @@ def test_none_done_stale(client: TestClient, tmp_path: Path) -> None:
     )
     assert body["next"]["label"] == "学習のプロジェクトへ書き出す"
     assert body["next"]["path"] == f"/sources/{source}?tab=recipe"
-    # 読み方の変更などで手順が編集中に戻ると書き出しのボタンが出ないので,
-    # 先に保存することを言う
+    # 書き出しのボタンは編集中の手順も保存するので, 先に保存させない
     assert body["next"]["detail"] == (
-        "書き出した後に問題の答えかデータが変わりました。「レシピを保存」を"
-        "押してから書き出し直します。"
+        "書き出した後に問題の答えかデータが変わりました。「学習のプロジェ"
+        "クトへ書き出す」で書き出し直します。"
     )
 
     # 書き出し直すと済みに戻る
@@ -877,8 +876,8 @@ def test_next_undecided(client: TestClient, tmp_path: Path) -> None:
     )
     assert body["next"] == {
         "label": "学習のプロジェクトへ書き出す",
-        "detail": "決めてほしいことを決める前に書き出しました。「レシピを保存」"
-        "を押してから書き出し直してください。",
+        "detail": "決めてほしいことを決める前に書き出しました。「学習のプロ"
+        "ジェクトへ書き出す」で書き出し直してください。",
         "path": f"/sources/{source}?tab=recipe",
     }
 
@@ -955,8 +954,8 @@ def test_recipe_changed(client: TestClient, tmp_path: Path) -> None:
         "state": "stale", "back": None, "summary": summary,
         "next": {
             "label": "学習のプロジェクトへ書き出す",
-            "detail": "書き出した後にレシピを変えました。「レシピを保存」を"
-            "押してから書き出し直してください。",
+            "detail": "書き出した後にレシピを変えました。「学習のプロジェクト"
+            "へ書き出す」で書き出し直してください。",
             "path": f"/sources/{source}?tab=recipe",
         },
     }
