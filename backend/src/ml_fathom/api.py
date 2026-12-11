@@ -690,7 +690,11 @@ def browse(path: str = "~") -> dict[str, Any]:
             target.iterdir(), key=lambda p: (not p.is_dir(), p.name.lower())
         )
     except PermissionError as error:
-        raise HTTPException(403, "読む権限がありません。") from error
+        raise HTTPException(
+            403,
+            f"{target.name} を読む権限がありません。権限を付けるか、別のフォルダを"
+            "選んでください。",
+        ) from error
     visible = [c for c in children if not c.name.startswith(".")]
     for child in visible[:1000]:
         try:

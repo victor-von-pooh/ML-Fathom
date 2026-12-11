@@ -117,6 +117,8 @@ export function AddSourceDialog({
   const api = useApi()
   const fromProblem = mode === 'problem'
   const [dir, setDir] = useState('~')
+  // 「移動」で打った場所を調べている間 (まだ前のフォルダの一覧が出ている)
+  const [moving, setMoving] = useState(false)
   // 開いたときはパスの欄に focus を置く (打って移るのが最初の操作のため)
   const pathRef = useRef<HTMLInputElement>(null)
   const [typed, setTyped] = useState('')
@@ -198,10 +200,15 @@ export function AddSourceDialog({
           // ディレクトリなら開き, ファイルならそれを選ぶ
           const value = typed.trim()
           if (!value) return
-          api.browse(value).then(
-            () => setDir(value),
-            () => pick(value),
-          )
+          // 打った場所を調べている間は, 前のフォルダを選べないようにする
+          setMoving(true)
+          api
+            .browse(value)
+            .then(
+              () => setDir(value),
+              () => pick(value),
+            )
+            .finally(() => setMoving(false))
         }}
       >
         <label className="sr-only" htmlFor="browse-path">
@@ -235,7 +242,7 @@ export function AddSourceDialog({
           <Button
             variant="ghost"
             className="ml-auto"
-            disabled={listing.isPlaceholderData}
+            disabled={listing.isPlaceholderData || moving}
             onClick={() => pick(listing.data.path)}
           >
             このフォルダを選ぶ
