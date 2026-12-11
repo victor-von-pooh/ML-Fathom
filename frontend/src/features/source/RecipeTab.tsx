@@ -394,11 +394,13 @@ const TRAINABLE_LABEL = '学習できる形にする手順を作る'
 const autoTrainable = new WeakMap<QueryClient, Set<string>>()
 
 /**
- * ML-Studio で開いたときに, 学習できる形にする手順を一度だけ自動で作って保存する部品
+ * ML-Studio で開いたときに, 学習できる形にする手順を一度だけ自動で作る部品
  *
- * ready が真になったら run を呼ぶ. run は作って保存を始め, 保存できたら渡した onSaved を呼ぶ
- * (置き換えると失うものがあれば作らず, 利用者がボタンで作る). 保存できたら確かめてほしいことを
- * 出す (保存の途中と失敗したときは出さない). 決めていないことが残れば, 書き出す前に決めることを言う
+ * ready が真になったら run を呼ぶ. run は手順を作り, 決めてほしいことが残らなければ保存まで
+ * 進めて, 保存できたら onMade('saved') を呼ぶ. 残れば保存せずに下書きにして onMade('draft')
+ * を呼ぶ (文の列の削除など, 作った手順をユーザーが確かめないまま保存しないため). 置き換えると
+ * 失うものがあれば作らず, 利用者がボタンで作る. 作った後に確かめてほしいことを出す (保存の
+ * 途中と失敗したときは出さない)
  */
 function AutoTrainable({
   sourceId,
@@ -408,12 +410,12 @@ function AutoTrainable({
 }: {
   sourceId: string
   ready: boolean
-  run: (onSaved: () => void) => void
+  run: (onMade: (made: 'saved' | 'draft') => void) => void
   /** 決めていないことの数 */
   undecided: number
 }) {
   const queryClient = useQueryClient()
-  const [made, setMade] = useState(false)
+  const [made, setMade] = useState<'saved' | 'draft' | null>(null)
   // 呼ぶのは ready が変わったときだけなので, 最新の run を覚えておく
   const latest = useRef(run)
   useLayoutEffect(() => {
@@ -428,9 +430,16 @@ function AutoTrainable({
     }
     if (done.has(sourceId)) return
     done.add(sourceId)
-    latest.current(() => setMade(true))
+    latest.current(setMade)
   }, [ready, sourceId, queryClient])
-  if (!made) return null
+  if (made === null) return null
+  if (made === 'draft') {
+    return (
+      <p role="status" className="mt-2 text-sm text-warning-text">
+        {`学習に使う列を学習できる形にする手順を作りました。まだ保存していません。決めていないことが ${undecided} 件あります。上の「決めてほしいこと」で決め、下の「レシピ」の手順を確認してから、「レシピを保存」を押してください。`}
+      </p>
+    )
+  }
   return (
     <p role="status" className="mt-2 text-sm text-ink-2">
       学習に使う列を学習できる形にする手順を作って保存しました。
@@ -712,6 +721,26 @@ export function RecipeTab({
   )
   // 決めていないことが残るときの, 書き出す前に決めてほしい旨の文
   const undecided = undecidedNote(decisions.length)
+  // 問題から開いている間は, 残っている件を backend に送る. 進捗が, 残る間は書き出しを
+  // 勧めず済みにしないため (決めた目印はブラウザにだけあり, backend は求められない).
+  // 記録が変わったときだけ ML-Studio の進みを読み直させる. 失敗したら次に変わったときに送り直す
+  const undecidedKey =
+    checking && !waiting && recipe
+      ? JSON.stringify(decisions.map((item) => ({ id: item.id, title: item.title })))
+      : null
+  const reportedUndecided = useRef<string | null>(null)
+  useEffect(() => {
+    if (undecidedKey === null || undecidedKey === reportedUndecided.current) return
+    reportedUndecided.current = undecidedKey
+    api.saveUndecided(sourceId, JSON.parse(undecidedKey) as { id: string; title: string }[]).then(
+      (result) => {
+        if (result.changed) onProgressChange()
+      },
+      () => {
+        reportedUndecided.current = null
+      },
+    )
+  }, [undecidedKey, sourceId, onProgressChange, api])
 
   if (saved.error) return <ErrorBox error={saved.error} />
   if (recipe === null) return <Spinner />
@@ -899,15 +928,31 @@ export function RecipeTab({
     untrainable &&
     nextStep?.label === TRAINABLE_LABEL &&
     (nextStep.path ?? '').startsWith(`/sources/${sourceId}?`)
-  // 置き換えても失うものが無いときだけ, 確かめずに作って保存する
-  const autoMake = (onSaved: () => void) => {
+  // 置き換えても失うものが無いときだけ, 確かめずに作る. 作った手順で決めてほしいことが
+  // 残れば (文の列を削除したなど), 保存せずに下書きにし, ユーザーが決めて保存する
+  const autoMake = (onMade: (made: 'saved' | 'draft') => void) => {
     const made = draftSteps()
     // 今の手順を全て残すか, 置き換えても失うものが無いときだけ
     const kept = recipe.steps.every((step) => made.includes(step))
     if (!kept && !replacesSafely(recipe.steps, made)) return
     setSelected(null)
     setSteps(made)
-    save.mutate({ ...recipe, steps: made }, { onSuccess: onSaved })
+    const next = { ...recipe, steps: made }
+    const remaining = findDecisions({
+      profile,
+      recipe: next,
+      kind,
+      target,
+      loader,
+      options,
+      decided,
+      decisive,
+    })
+    if (remaining.length > 0) {
+      onMade('draft')
+      return
+    }
+    save.mutate(next, { onSuccess: () => onMade('saved') })
   }
   return (
     <div className="grid gap-4 xl:grid-cols-[minmax(0,34rem)_minmax(0,1fr)]">

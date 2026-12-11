@@ -22,6 +22,10 @@ import { RecipeTab } from './RecipeTab'
 beforeEach(() => {
   window.localStorage.clear()
   window.sessionStorage.clear()
+  // 問題から開くと, 決めてほしいことの残りを送る
+  vi.spyOn(api, 'saveUndecided').mockImplementation((_, decisions) =>
+    Promise.resolve({ undecided: decisions, changed: false }),
+  )
 })
 
 afterEach(() => {
@@ -676,6 +680,11 @@ test('決めていないことが残る間は, 2 つの書き出しの前に題�
   await waitFor(() => expect(project).toHaveBeenCalledTimes(1))
 })
 
+/** 目的変数を選ぶことを, ブラウザに「決めた」と覚えておく (決めてほしいことを残さない) */
+function decideTarget() {
+  window.localStorage.setItem('ml-fathom:decided:s1', JSON.stringify(['target']))
+}
+
 /** 次にすることが, このデータの「学習できる形にする手順を作る」の進捗 */
 function trainableProgress(label = '学習できる形にする手順を作る') {
   return vi.spyOn(api, 'progress').mockResolvedValue({
@@ -692,6 +701,7 @@ function trainableProgress(label = '学習できる形にする手順を作る')
 
 test('ML-Studio で開き, 次にすることが学習できる形にする手順なら, 確かめずに一度だけ作って保存する', async () => {
   vi.spyOn(api, 'groupProblem').mockResolvedValue(linked(null))
+  decideTarget()
   trainableProgress()
   const saved = vi
     .spyOn(api, 'saveRecipe')
@@ -707,17 +717,54 @@ test('ML-Studio で開き, 次にすることが学習できる形にする手�
     previewWith(['plan']),
   )
   expect(await screen.findByText(/学習できる形にする手順を作って保存しました/)).toHaveTextContent(
-    /決めていないことが 1 件あります。上の「決めてほしいこと」で決めてください。下の「レシピ」/,
+    '下の「レシピ」の手順を確認してから、「学習のプロジェクトへ書き出す」を押してください。',
   )
   const made = autoRecipe(PROFILE.columns, null, [], {}, null, null, null, 'none')
   expect(saved).toHaveBeenCalledTimes(1)
   expect(saved).toHaveBeenCalledWith('s1', { ...RECIPE, steps: made })
   expect(confirm).not.toHaveBeenCalled()
+  // 保存の後に進みを読み直させる (残っている件は 0 件のまま変わらない)
+  await waitFor(() => expect(onProgressChange).toHaveBeenCalledTimes(1))
+  expect(api.saveUndecided).toHaveBeenLastCalledWith('s1', [])
+})
+
+test('自動で作った手順で決めてほしいことが残るなら, 保存せずに下書きにし, 残る件を送る', async () => {
+  vi.spyOn(api, 'groupProblem').mockResolvedValue(linked(null))
+  trainableProgress()
+  const saved = vi.spyOn(api, 'saveRecipe')
+  // 記録が変わったと返れば, ML-Studio の進みを読み直させる
+  vi.spyOn(api, 'saveUndecided').mockImplementation((_, decisions) =>
+    Promise.resolve({ undecided: decisions, changed: decisions.length > 0 }),
+  )
+  const onProgressChange = vi.fn()
+  renderTab(
+    { project: 'p1', onProgressChange },
+    PLACE,
+    '/work/problem/problem.yaml',
+    'table',
+    RECIPE,
+    previewWith(['plan']),
+  )
+  // 作った手順は下書きで, 決めてから保存するよう出す (確かめないまま保存しない)
+  expect(await screen.findByText(/手順を作りました。まだ保存していません。/)).toHaveTextContent(
+    '決めていないことが 1 件あります。上の「決めてほしいこと」で決め、下の「レシピ」の手順を確認してから、「レシピを保存」を押してください。',
+  )
+  expect(screen.getByText(/保存していない変更があります/)).toBeInTheDocument()
+  await new Promise((resolve) => setTimeout(resolve, 50))
+  expect(saved).not.toHaveBeenCalled()
+  expect(screen.queryByText(/学習できる形にする手順を作って保存しました/)).toBeNull()
+  // 残っている件を送り, 進捗が書き出しを勧めないようにする
+  await waitFor(() =>
+    expect(api.saveUndecided).toHaveBeenLastCalledWith('s1', [
+      { id: 'target', title: '目的変数を選んでください' },
+    ]),
+  )
   await waitFor(() => expect(onProgressChange).toHaveBeenCalledTimes(1))
 })
 
 test('雛形の列の削除は残して自動で作り, 次にすることが別のときは自動で作らない', async () => {
   vi.spyOn(api, 'groupProblem').mockResolvedValue(linked(null))
+  decideTarget()
   trainableProgress()
   const saved = vi.spyOn(api, 'saveRecipe').mockResolvedValue(RECIPE)
   // 列の型から作った手順は visits を削除しないが, 雛形の削除を先に残すので失わない
@@ -758,6 +805,7 @@ test('置き換えて失うものが無いのは, 今の手順が作った手順
 
 test('自動で作った手順の保存が失敗したら, 理由を出し, 保存したとは出さない', async () => {
   vi.spyOn(api, 'groupProblem').mockResolvedValue(linked(null))
+  decideTarget()
   trainableProgress()
   const saved = vi.spyOn(api, 'saveRecipe').mockRejectedValue(new ApiError(500, '書けません'))
   renderTab(
@@ -775,6 +823,7 @@ test('自動で作った手順の保存が失敗したら, 理由を出し, 保�
 
 test('自動で作った手順を保存している間は, 保存したとは出さない', async () => {
   vi.spyOn(api, 'groupProblem').mockResolvedValue(linked(null))
+  decideTarget()
   trainableProgress()
   const saved = vi.spyOn(api, 'saveRecipe').mockReturnValue(new Promise(() => undefined))
   renderTab(

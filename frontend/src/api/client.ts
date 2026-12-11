@@ -179,6 +179,11 @@ export function createApi(base: string, part: string | null = null) {
     recipe: (id: string) => call<Recipe>(`${base}/sources/${id}/recipe`),
     saveRecipe: (id: string, recipe: Recipe) =>
       call<Recipe>(`${base}/sources/${id}/recipe`, json('PUT', { recipe })),
+    saveUndecided: (id: string, decisions: { id: string; title: string }[]) =>
+      call<{ undecided: { id: string; title: string }[]; changed: boolean }>(
+        `${base}/sources/${id}/undecided`,
+        json('PUT', { decisions }),
+      ),
     preview: (id: string, recipe: Recipe, upto: number) =>
       call<PreviewResult>(`${base}/sources/${id}/preview`, json('POST', { recipe, upto })),
     itemPreview: (id: string, recipe: Recipe, count = 8) =>

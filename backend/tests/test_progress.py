@@ -729,6 +729,93 @@ def test_next_text_columns(client: TestClient, tmp_path: Path) -> None:
     assert progress(client)["next"] is None
 
 
+def test_next_undecided(client: TestClient, tmp_path: Path) -> None:
+    """
+    決めてほしいことが残る間は, 書き出しと学習できる形にする手順より先に
+    決めることを案内し, 書き出していても済みにしないことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    project = tmp_path / "proj"
+    project.mkdir()
+    dataset = project / "data" / "dataset"
+    path = save(tmp_path, project, dataset)
+    file = path / "problem.yaml"
+    store = SourceStore(tmp_path / "home")
+    response = client.post("/api/problems/start", json={"path": str(file)})
+    assert response.status_code == 201, response.text
+    source = response.json()["source"]["id"]
+    recipe = store.read_recipe(source)
+    assert recipe is not None
+    assert progress(client)["next"]["label"] == "学習できる形にする手順を作る"
+
+    # 画面が残っている件を送ると, 学習できる形にする手順より先に案内する
+    url = f"/api/sources/{source}/undecided"
+    decisions = [{"id": "text:title", "title": "列 title は文です"},
+                 {"id": "text:abstract", "title": "列 abstract は文です"}]
+    sent = client.put(url, json={"decisions": decisions})
+    assert sent.status_code == 200, sent.text
+    assert sent.json() == {"undecided": decisions, "changed": True}
+    # 同じ件を送り直しても書かず, 変わっていないと返す
+    again = client.put(url, json={"decisions": decisions})
+    assert again.json()["changed"] is False
+    body = progress(client)
+    assert body["state"] == "none"
+    assert body["next"] == {
+        "label": "決めてほしいこと",
+        "detail": "の欄に「列 title は文です」など 2 件が残っています。決めて"
+        "から「学習のプロジェクトへ書き出す」を押します。",
+        "path": f"/sources/{source}?tab=recipe",
+    }
+
+    # 学習できる形になっても, 残る間は書き出しを勧めない
+    steps = [*recipe["steps"], {"op": "one_hot", "columns": ["store", "item"]}]
+    store.write_recipe(source, {**recipe, "steps": steps})
+    assert progress(client)["next"]["label"] == "決めてほしいこと"
+
+    # 書き出していても済みにせず, 決めてから書き出し直すよう出す
+    written(dataset)
+    store.write_answer(
+        key_of(dataset), str(file),
+        ml_quest.answer_version(ml_quest.load_problem(file))
+    )
+    body = progress(client)
+    assert body["state"] == "stale" and body["back"] is None
+    assert body["summary"] == (
+        "決めてほしいことが 2 件残っています。前処理と書き出しのタブで決めて"
+        "から、書き出し直してください。"
+    )
+    assert body["next"]["label"] == "決めてほしいこと"
+
+    # 1 件なら「など」を付けない
+    client.put(url, json={"decisions": decisions[:1]})
+    assert progress(client)["next"]["detail"].startswith(
+        "の欄に「列 title は文です」が残っています。"
+    )
+
+    # 全て決めると済みに戻る
+    assert client.put(url, json={"decisions": []}).status_code == 200
+    body = progress(client)
+    assert body["state"] == "done"
+    assert body["next"] is None
+
+    # 無いデータは 404, 壊れた記録は無いものとして扱う
+    assert client.put(
+        "/api/sources/missing/undecided", json={"decisions": []}
+    ).status_code == 404
+    store.update(source, {"undecided": ["壊れた", {"id": "x"}]})
+    assert progress(client)["state"] == "done"
+
+
 def test_text_unexpected_error(
     client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

@@ -35,6 +35,7 @@ from ml_fathom.api import (
     model_hints,
     pair_result,
     source_view,
+    undecided_of,
 )
 from ml_fathom.datasets import items_model
 from ml_fathom.demand import DEMAND_KINDS
@@ -3178,6 +3179,14 @@ def progress_of(
                 ),
                 "summary": f"書き出し先に{thing}はありますが、この段階で書き"
                 "出した記録がありません。書き出し直すと「済み」になります。"}
+    # 決めてほしいことが残る間は, 書き出していても済みにしない (確かめずに
+    # 書き出したものを, 学習・評価の段階へ進めないため)
+    if answer in ("unknown", "current"):
+        undecided = undecided_summary(request, problem, path)
+        if undecided is not None:
+            return {"state": "stale", "back": None,
+                    "next": text_next(request, problem, path),
+                    "summary": undecided}
     if answer == "unknown":
         return {
             "state": "done", "back": None,
@@ -3407,30 +3416,30 @@ def text_next(
     Returns
     ----------
     next: Optional[dict[str, Any]]
-        前処理と書き出しのタブで, 目的変数を決める列を削除する案内か,
-        学習できる形にする手順を作る案内. 前処理と書き出しのタブを使わない
-        問題, 始めたデータかレシピが無い, 読み込んでいない, 目的変数を決める
-        列も数値でない列も欠損のある列も無いときは None
+        前処理と書き出しのタブで, 目的変数を決める列を削除する案内,
+        決めてほしいことを決める案内か, 学習できる形にする手順を作る案内.
+        前処理と書き出しのタブを使わない問題, 始めたデータが無い, どれも
+        残らないときは None
 
     Raises
     ----------
     OSError
         保存場所の場所を解決できない
     """
-    # 並べる, まとめる, ファイルの組は前処理と書き出しのタブを使わない.
-    # 生成では骨組みが数でない列を種類の列として扱う
-    if is_items_part(problem) or is_rank(problem) or is_group(problem) or (
-        is_generate(problem)
-    ):
+    # 並べる, まとめる, ファイルの組は前処理と書き出しのタブを使わない
+    if is_items_part(problem) or is_rank(problem) or is_group(problem):
         return None
     source = started_source(request, problem, path)
     if source is None:
         return None
+    # 生成では骨組みが数でない列を種類の列として扱うので, 列は見ない
+    # (決めてほしいことは見る)
     recipe = get_store(request).read_recipe(source["id"])
-    issues = None if recipe is None else feature_issues(source, recipe)
-    if not issues:
-        return None
-    names, missing = issues["names"], issues["missing"]
+    issues = (
+        None if recipe is None or is_generate(problem)
+        else feature_issues(source, recipe)
+    ) or {}
+    names, missing = issues.get("names") or [], issues.get("missing") or []
     decisive = issues.get("decisive") or []
     # 目的変数を決める列は, 書き出しで最初に断るので先に案内する
     if decisive:
@@ -3441,6 +3450,13 @@ def text_next(
             "削除します。"
         )
         step = {"label": "目的変数を決める列を削除する", "detail": detail,
+                "path": f"/sources/{source['id']}?tab=recipe"}
+        return step
+    # 決めてほしいことが残る間は, 自動で作った手順を確かめずに書き出さない
+    # よう, 書き出しと学習できる形にする手順より先に案内する
+    undecided = undecided_of(source)
+    if undecided:
+        step = {"label": "決めてほしいこと", "detail": undecided_detail(undecided),
                 "path": f"/sources/{source['id']}?tab=recipe"}
         return step
     if names:
@@ -3461,6 +3477,71 @@ def text_next(
             "path": f"/sources/{source['id']}?tab=recipe"}
 
     return step
+
+
+def undecided_detail(undecided: list[dict[str, Any]]) -> str:
+    """
+    決めてほしいことが残るときの, 次にすることの理由の文を返す関数
+
+    Parameters
+    ----------
+    undecided: list[dict[str, Any]]
+        残っている件 (1 件以上)
+
+    Returns
+    ----------
+    detail: str
+        残っている件の数と最初の題, 決めてから書き出すこと
+    """
+    # ML-Studio は label (「決めてほしいこと」) の直後につなげて出すので,
+    # 「の欄に」から始めて 1 文に読めるようにする
+    first = undecided[0]["title"]
+    rest = f"など {len(undecided)} 件" if len(undecided) > 1 else ""
+    detail = (
+        f"の欄に「{first}」{rest}が残っています。決めてから「学習のプロジェクト"
+        "へ書き出す」を押します。"
+    )
+
+    return detail
+
+
+def undecided_summary(request: Request, problem: dict[str, Any],
+                      path: Path) -> Optional[str]:
+    """
+    始めたデータに決めてほしいことが残るときの, 段階の様子の文を返す関数
+
+    Parameters
+    ----------
+    request: Request
+        リクエスト
+    problem: dict[str, Any]
+        問題の設定
+    path: Path
+        problem.yaml の場所
+
+    Returns
+    ----------
+    summary: Optional[str]
+        残っている件の数と, 決めてから書き出し直すこと. 残っていなければ
+        None
+
+    Raises
+    ----------
+    OSError
+        保存場所の場所を解決できない
+    """
+    if is_items_part(problem) or is_rank(problem) or is_group(problem):
+        return None
+    source = started_source(request, problem, path)
+    undecided = [] if source is None else undecided_of(source)
+    if not undecided:
+        return None
+    summary = (
+        f"決めてほしいことが {len(undecided)} 件残っています。前処理と書き"
+        "出しのタブで決めてから、書き出し直してください。"
+    )
+
+    return summary
 
 
 def decisive_refusal(names: list[str]) -> str:
