@@ -730,7 +730,7 @@ def quest_problem(tmp_path: Path, data: Path) -> tuple[Path, Path]:
         ("demand.product", "product_id"), ("demand.date", "date"),
         ("demand.units", "units"), ("demand.stock", "stock"),
         ("demand.columns", ["category"]), ("evaluation.metric", "loss"),
-        ("evaluation.link", "分位点の損失が小さいほど発注の数の損の見込み"
+        ("evaluation.link", "pinball loss が小さいほど発注の数の損の見込み"
          "が当たる"),
     ]:
         problem = ml_quest.answer(problem, f"{PART}.{key}", value)
