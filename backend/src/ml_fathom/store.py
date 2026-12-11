@@ -14,9 +14,9 @@ SOURCES_FILE = "sources.json"
 # 書き出し先ごとの問題の答えのバージョンのファイル
 ANSWERS_FILE = "answer_versions.json"
 
-# 書き出したときに残す目印の項目 (データセットに効く答えのバージョンと, 問題に
-# 入れたデータ)
-ANSWER_MARKS = ("dataset_answer_version", "data_source")
+# 書き出したときに残す目印の項目 (データセットに効く答えのバージョン, 問題に
+# 入れたデータ, 保存したレシピのバージョン)
+ANSWER_MARKS = ("dataset_answer_version", "data_source", "recipe_version")
 
 # 書き出すデータセットの名前に使える文字
 NAME_PATTERN = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}$")
@@ -390,9 +390,11 @@ class SourceStore:
         answers: dict[str, dict[str, Optional[str]]]
             書き出し先のパスから, problem (問題の場所), dataset_answer_version
             (データセットに効く答えのバージョン), data_source (問題に入れた
-            データ) の記録へ. バージョンを求められなかった記録と, 答えの全体の
-            バージョンだけを持つ前の形の記録では, dataset_answer_version が
-            None (無い, 壊れている, 形の違う項目は含めない)
+            データ), recipe_version (保存したレシピのバージョン) の記録へ.
+            バージョンを求められなかった記録と, 答えの全体のバージョンだけを
+            持つ前の形の記録では, dataset_answer_version が None. レシピを
+            使わない書き出しと前の形の記録では, recipe_version が None (無い,
+            壊れている, 形の違う項目は含めない)
 
         Raises
         ----------
@@ -444,8 +446,8 @@ class SourceStore:
         Returns
         ----------
         answer: Optional[dict[str, Optional[str]]]
-            problem, dataset_answer_version, data_source (残していなければ
-            None. 値の意味は read_answers と同じ)
+            problem, dataset_answer_version, data_source, recipe_version
+            (残していなければ None. 値の意味は read_answers と同じ)
         """
         answer = self.read_answers(repair).get(dataset)
 
@@ -453,7 +455,7 @@ class SourceStore:
 
     def write_answer(
         self, dataset: str, problem: str, version: Optional[str],
-        source: Optional[str]
+        source: Optional[str], recipe: Optional[str] = None
     ) -> bool:
         """
         書き出し先の問題の場所と, 書き出したときの目印を残す関数
@@ -469,6 +471,8 @@ class SourceStore:
             段階で書き出したことは残すため, バージョンを None にして記録する)
         source: Optional[str]
             問題に入れたデータ (data.source. 入れていなければ None)
+        recipe: Optional[str] = None
+            保存したレシピのバージョン (レシピを使わない書き出しは None)
 
         Returns
         ----------
@@ -481,7 +485,7 @@ class SourceStore:
             answers = self.read_answers()
             answers[dataset] = {
                 "problem": problem, "dataset_answer_version": version,
-                "data_source": source,
+                "data_source": source, "recipe_version": recipe,
             }
             self.home.mkdir(parents=True, exist_ok=True)
             temporary = self.answers_path.with_suffix(".tmp")

@@ -972,6 +972,7 @@ def test_group_answer_version(client: TestClient, tmp_path: Path) -> None:
     marked = {
         "problem": str(file), "dataset_answer_version": first,
         "data_source": ml_quest.active_value(loaded, "data.source"),
+        "recipe_version": None,
     }
     assert store.get_answer(key) == marked
 
