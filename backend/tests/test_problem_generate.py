@@ -222,7 +222,7 @@ def test_generate_table(client: TestClient, tmp_path: Path) -> None:
     assert body["form"] is None and body["source"]["target"] is None
     assert body["source"]["kind"] == "table"
     assert body["source"]["problem_notes"] == body["notes"]
-    assert any("drop_columns" in note for note in body["notes"])
+    assert any("「列の削除」" in note for note in body["notes"])
     url = f"/api/sources/{body['source']['id']}"
     recipe = client.get(f"{url}/recipe").json()
     assert recipe["task"] == "none" and recipe.get("target") is None
@@ -331,7 +331,7 @@ def test_generate_image(client: TestClient, tmp_path: Path) -> None:
     assert started.status_code == 201
     body = started.json()
     assert body["form"] is None and body["source"]["kind"] == "image"
-    assert any("resize" in note for note in body["notes"])
+    assert any("「画像のリサイズ」" in note for note in body["notes"])
     assert client.get(
         "/api/problems/pairs", params={"path": str(path)}
     ).status_code == 422
