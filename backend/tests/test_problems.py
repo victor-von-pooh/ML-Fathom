@@ -1080,6 +1080,9 @@ def test_choices_make_export_stale(
     marked = {
         "problem": str(file), "dataset_answer_version": first,
         "data_source": ml_quest.active_value(loaded, "data.source"),
+        "recipe_version": problems.recipe_version(
+            store.read_recipe(source["id"])
+        ),
     }
     assert store.get_answer(key) == marked
     assert client.get(f"{url}/project").json()["stale"] is False
@@ -1143,14 +1146,16 @@ def test_answer_records(
     }}), encoding="utf-8")
     assert store.get_answer(key) == {
         "problem": str(other), "dataset_answer_version": None,
-        "data_source": None,
+        "data_source": None, "recipe_version": None,
     }
 
     # 書き出すと, 新しい形の目印で置き換える
     problems.remember_answers(store, problem, mine)
     assert set(json.loads(
         store.answers_path.read_text(encoding="utf-8")
-    )[key]) == {"problem", "dataset_answer_version", "data_source"}
+    )[key]) == {
+        "problem", "dataset_answer_version", "data_source", "recipe_version"
+    }
     found = store.get_answer(key)
     assert found is not None and found["problem"] == str(mine)
 
@@ -1163,7 +1168,7 @@ def test_answer_records(
     problems.remember_answers(store, problem, other)
     assert store.get_answer(key) == {
         "problem": str(other), "dataset_answer_version": None,
-        "data_source": None,
+        "data_source": None, "recipe_version": None,
     }
     monkeypatch.undo()
 

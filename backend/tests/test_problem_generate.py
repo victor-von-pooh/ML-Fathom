@@ -12,6 +12,7 @@ from ml_quest import example_problem
 from PIL import Image
 from samples import FORECAST_SAMPLE
 
+from ml_fathom import problems
 from ml_fathom.app import create_app
 from ml_fathom.store import SourceStore
 
@@ -295,6 +296,9 @@ def test_generate_table(client: TestClient, tmp_path: Path) -> None:
     ) == {
         "problem": str(file), "dataset_answer_version": first,
         "data_source": ml_quest.active_value(loaded, "data.source"),
+        "recipe_version": problems.recipe_version(
+            store.read_recipe(body["source"]["id"])
+        ),
     }
     changed = {**recipe, "steps": recipe["steps"][:1]}
     checked = client.post(f"{url}/problem/check", json={"recipe": changed})

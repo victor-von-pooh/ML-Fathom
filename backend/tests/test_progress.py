@@ -899,6 +899,93 @@ def test_next_undecided(client: TestClient, tmp_path: Path) -> None:
     assert progress(client)["state"] == "done"
 
 
+def test_recipe_changed(client: TestClient, tmp_path: Path) -> None:
+    """
+    書き出した後にレシピを変えて保存すると, 段階と書き出しの欄が古いと出し,
+    同じ中身の保存し直しと, 前の形の目印では古くしないことを確認する関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    project = tmp_path / "proj"
+    project.mkdir()
+    dataset = project / "data" / "dataset"
+    path = save(tmp_path, project, dataset)
+    store = SourceStore(tmp_path / "home")
+    file = path / "problem.yaml"
+    response = client.post("/api/problems/start", json={"path": str(file)})
+    assert response.status_code == 201, response.text
+    source = response.json()["source"]["id"]
+    recipe = store.read_recipe(source)
+    assert recipe is not None
+    steps = [*recipe["steps"], {"op": "one_hot", "columns": ["store", "item"]}]
+    trainable = {**recipe, "steps": steps}
+    exported = client.post(f"/api/sources/{source}/export_project", json={
+        "recipe": trainable, "undecided": [],
+    })
+    assert exported.status_code == 200, exported.text
+    assert progress(client)["state"] == "done"
+    place = f"/api/sources/{source}/project"
+    assert client.get(place).json()["stale"] is False
+
+    # 同じ中身を保存し直しても古くしない (保存した時刻を目印に入れない)
+    url = f"/api/sources/{source}/recipe"
+    assert client.put(url, json={"recipe": trainable}).status_code == 200
+    assert progress(client)["state"] == "done"
+
+    # 分け方を変えて保存すると, 書き出し直すまで古い. 直す所はこの段階
+    changed = {**trainable, "split": {"method": "random", "test_size": 0.3}}
+    assert client.put(url, json={"recipe": changed}).status_code == 200
+    summary = (
+        "データセットを書き出した後にレシピを変えました。今のレシピで書き出し"
+        "直してください。"
+    )
+    assert progress(client) == {
+        "state": "stale", "back": None, "summary": summary,
+        "next": {
+            "label": "学習のプロジェクトへ書き出す",
+            "detail": "書き出した後にレシピを変えました。「レシピを保存」を"
+            "押してから書き出し直してください。",
+            "path": f"/sources/{source}?tab=recipe",
+        },
+    }
+    body = client.get(place).json()
+    assert body["stale"] is True and body["stale_summary"] == summary
+
+    # 元のレシピに戻すと済みに戻る
+    assert client.put(url, json={"recipe": trainable}).status_code == 200
+    assert progress(client)["state"] == "done"
+
+    # 答えが変わったときは, レシピより先に問題の設定の段階へ戻す
+    assert client.put(url, json={"recipe": changed}).status_code == 200
+    problem = ml_quest.load_problem(file)
+    problem["information"]["known"].remove("promo")
+    problem["information"]["unknown"].append("promo")
+    ml_quest.save_problem(problem, path)
+    body = progress(client)
+    assert body["state"] == "stale" and body["back"] == "problem"
+
+    # 書き出し直すと済みに戻る
+    exported = client.post(f"/api/sources/{source}/export_project", json={
+        "recipe": changed, "overwrite": True, "undecided": [],
+    })
+    assert exported.status_code == 200, exported.text
+    assert progress(client)["state"] == "done"
+
+    # レシピのバージョンを持たない目印 (前の形) は, レシピを比べない
+    mark(store, dataset, file)
+    assert client.put(url, json={"recipe": trainable}).status_code == 200
+    assert progress(client)["state"] == "done"
+
+
 def test_text_unexpected_error(
     client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
