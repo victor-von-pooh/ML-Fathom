@@ -783,11 +783,15 @@ def check(body: DetectRequest) -> dict[str, Any]:
     HTTPException
         場所が無い場合は 404
     """
-    # 記録した軌跡は ML-EDA の外の読み込みなので, 候補にあれば読める
+    # 記録した軌跡は ML-EDA の外の読み込みなので, 軌跡の候補があれば読める.
+    # ほかの候補 (見出しだけの CSV の csv など) では読めない理由を消さない
     path = Path(body.path).expanduser()
     try:
         found: dict[str, Any] = dict(ml_eda.check_place(path))
-        if not found["readable"] and candidates_of(path):
+        if not found["readable"] and any(
+            item["loader"] == TRAJECTORY_LOADER
+            for item in candidates_of(path)
+        ):
             found.update(readable=True, reason=None, loader=TRAJECTORY_LOADER)
     except FileNotFoundError as error:
         raise HTTPException(404, f"場所 {path} が見つかりません。") from error

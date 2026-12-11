@@ -9,6 +9,8 @@ export interface PickedMessage {
 
 // 時間の目安を出す下限の秒 (これより短く終わる見込みなら出さない)
 const SHOW_SECONDS = 15
+// 小さいデータで試すよう添える秒 (これより長くかかる見込みなら添える)
+const LONG_SECONDS = 5 * 60
 // メモリの目安を出す下限のバイト (これより少なければ出さない)
 const SHOW_MEMORY = 1024 ** 3
 
@@ -22,7 +24,7 @@ export function durationText([low, high]: [number, number]): string {
 
 /**
  * 登録する前の確認を, 画面に出す文にする. 読めなければ理由と直し方だけを出す. 読めれば, 使わないもの,
- * 時間とメモリの目安 (大きいときだけ) を出す
+ * 時間とメモリの目安 (大きいときだけ) を出す. 5 分を超える見込みなら, 小さいデータで試すよう添える
  */
 export function checkMessages(check: DataCheck): PickedMessage[] {
   if (!check.readable) return [{ tone: 'error', text: check.reason ?? 'このデータは読めません。' }]
@@ -33,14 +35,22 @@ export function checkMessages(check: DataCheck): PickedMessage[] {
       text: `読むのに PC のメモリを ${formatBytes(check.memory[0])}〜${formatBytes(check.memory[1])} ほど使います。ほかのアプリを閉じてから登録してください。`,
     })
   if (check.seconds && check.seconds[1] >= SHOW_SECONDS) {
+    const folder = check.files > 1
     const count = `${check.files.toLocaleString()} 個${check.truncated ? '以上' : ''}`
-    const size =
-      check.files > 1
-        ? `このフォルダにはファイルが ${count}あり`
-        : `このデータは ${formatBytes(check.bytes)} あり`
+    const size = folder
+      ? `このフォルダにはファイルが ${count}あり`
+      : `このデータは ${formatBytes(check.bytes)} あり`
+    const why = folder ? '全部のファイルを読むためです。' : 'ファイルを最後まで読むためです。'
+    // 長く待つ前に, 試すだけなら小さいデータで済むことを伝える
+    const smaller =
+      check.seconds[1] > LONG_SECONDS
+        ? folder
+          ? '試すだけなら、ファイルの少ないフォルダを選び直してください。'
+          : '試すだけなら、行を減らした小さいファイルを選び直してください。'
+        : ''
     messages.push({
       tone: 'info',
-      text: `${size}、登録するのに ${durationText(check.seconds)}かかります。全体を読むためです。`,
+      text: `${size}、登録に ${durationText(check.seconds)}かかります。${why}${smaller}`,
     })
   }
   return messages

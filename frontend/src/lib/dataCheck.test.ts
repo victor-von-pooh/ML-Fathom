@@ -38,15 +38,24 @@ describe('checkMessages', () => {
     expect(texts).toEqual([
       note,
       '読むのに PC のメモリを 2.0 GB〜4.0 GB ほど使います。ほかのアプリを閉じてから登録してください。',
-      'このデータは 1.0 GB あり、登録するのに 1〜4 分ほどかかります。全体を読むためです。',
+      'このデータは 1.0 GB あり、登録に 1〜4 分ほどかかります。ファイルを最後まで読むためです。',
     ])
   })
 
   it('ファイルの多いフォルダは, ファイルの数で言う', () => {
     const [message] = checkMessages({ ...BASE, files: 5000, seconds: [15, 40], memory: null })
     expect(message?.text).toBe(
-      'このフォルダにはファイルが 5,000 個あり、登録するのに 1 分ほどかかります。全体を読むためです。',
+      'このフォルダにはファイルが 5,000 個あり、登録に 1 分ほどかかります。全部のファイルを読むためです。',
     )
+  })
+
+  it('5 分を超える見込みなら, 小さいデータで試すよう添える', () => {
+    const [folder] = checkMessages({ ...BASE, files: 100000, seconds: [300, 800], memory: null })
+    expect(folder?.text).toBe(
+      'このフォルダにはファイルが 100,000 個あり、登録に 5〜14 分ほどかかります。全部のファイルを読むためです。試すだけなら、ファイルの少ないフォルダを選び直してください。',
+    )
+    const [table] = checkMessages({ ...BASE, bytes: 1024 ** 3, seconds: [60, 400], memory: null })
+    expect(table?.text).toContain('試すだけなら、行を減らした小さいファイルを選び直してください。')
   })
 })
 

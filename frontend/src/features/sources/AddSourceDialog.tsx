@@ -158,7 +158,12 @@ export function AddSourceDialog({
     add.reset()
     start.reset()
   }
+  // 1 つ上 (開けなかったフォルダでは一覧が無いので, 移ろうとしたパスの 1 つ上)
+  const parent = listing.error ? parentPath(dir) : listing.data?.parent
   const best = candidates.data?.[0]
+  // 読めるのに登録の候補が無い場所 (書き出したデータセットなど. load_items で読むもの) は,
+  // 登録のボタンが出ないので, どこで開くかを伝える
+  const elsewhere = !fromProblem && check.data?.readable === true && candidates.data?.length === 0
   return (
     <Dialog
       title={fromProblem ? '問題から始める' : 'データを登録'}
@@ -212,19 +217,19 @@ export function AddSourceDialog({
         />
         <Button type="submit">移動</Button>
       </form>
-      <div className="mb-2 flex items-center gap-2 text-xs text-ink-3">
+      <div className="mb-2 flex items-center gap-2 text-xs text-ink-3 [&>button]:shrink-0 [&>button]:whitespace-nowrap">
         <Button
           variant="ghost"
           icon={ArrowUp}
-          disabled={!listing.data?.parent}
-          onClick={() => listing.data?.parent && setDir(listing.data.parent)}
+          disabled={!parent}
+          onClick={() => parent && setDir(parent)}
         >
           上へ
         </Button>
         <Button variant="ghost" icon={Home} onClick={() => setDir('~')}>
           ホーム
         </Button>
-        <span className="truncate font-mono">{listing.data?.path}</span>
+        <span className="min-w-0 flex-1 truncate font-mono">{listing.data?.path}</span>
         {/* 移った先の一覧が届くまでは前のフォルダの一覧なので選べない (前のフォルダを選ばないため) */}
         {listing.data && (
           <Button
@@ -303,7 +308,7 @@ export function AddSourceDialog({
           {!fromProblem && candidates.isPending && <Spinner label="形式を調べています" />}
           {/* 大きなフォルダの確認は数秒から数十秒かかるので, 止まって見えないように出す */}
           {!fromProblem && !candidates.isPending && check.isPending && (
-            <Spinner label="選んだデータを確認しています" />
+            <Spinner label="選んだデータを確認しています。数秒かかることがあります。" />
           )}
           {!fromProblem && candidates.error && <ErrorBox error={candidates.error} />}
           {!fromProblem && check.error && <ErrorBox error={check.error} />}
@@ -332,6 +337,14 @@ export function AddSourceDialog({
             </div>
           )}
 
+          {elsewhere && (
+            <p className="mb-2 flex items-start gap-1.5 text-sm text-ink-2">
+              <Info className="mt-0.5 size-4 shrink-0" aria-hidden />
+              このフォルダは書き出したデータセット (dataset.yaml のあるフォルダ)
+              なので、ここでは登録できません。ML-Fathom
+              で書き出したものは「データセット」の画面で開き、ほかのものは書き出す前の元のフォルダを選んでください。
+            </p>
+          )}
           {!fromProblem && best && !blocked && (
             <div className="flex flex-wrap items-center gap-2 text-sm">
               <label htmlFor="loader">読み込み</label>
@@ -363,4 +376,12 @@ export function AddSourceDialog({
       )}
     </Dialog>
   )
+}
+
+/** パスの 1 つ上 (ルートと, 上の無い相対の名前は null) */
+function parentPath(path: string): string | null {
+  const trimmed = path.replace(/\/+$/, '')
+  const index = trimmed.lastIndexOf('/')
+  if (index < 0) return null
+  return index === 0 ? (trimmed.length > 1 ? '/' : null) : trimmed.slice(0, index)
 }

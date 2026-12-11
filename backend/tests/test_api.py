@@ -904,6 +904,13 @@ def test_check_before_adding(client: TestClient, tmp_path: Path) -> None:
         "表のファイル 1 個 (labels.csv) は使っていません。"
     )
 
+    # 見出しだけの CSV は, csv の候補が出ても読めない理由を返す
+    header = tmp_path / "header_only.csv"
+    header.write_text("a,b\n", "utf-8")
+    body = client.post("/api/check", json={"path": str(header)}).json()
+    assert body["readable"] is False and body["loader"] is None
+    assert body["reason"].startswith("header_only.csv のデータは 0 行です")
+
     # 無い場所は 404
     none = client.post("/api/check", json={"path": str(tmp_path / "x.csv")})
     assert none.status_code == 404
