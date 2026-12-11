@@ -19,6 +19,7 @@ import { ModelHintsView } from './ModelHintsView'
 import { PriceRows } from './PriceRows'
 import { UpliftRows } from './UpliftRows'
 import { useShortPath } from '../../lib/useShortPath'
+import { projectKey } from '../../lib/progress'
 
 /**
  * 問題の設定から始めたデータを, 問題の設定に記録したプロジェクトの書き出し先
@@ -66,7 +67,7 @@ export function ProjectExport({
   const mainVariant = useMainVariant()
   const { onStageChange, nextStage, onProgressChange } = stage
   const place = useQuery({
-    queryKey: ['project', sourceId],
+    queryKey: projectKey(sourceId),
     queryFn: () => api.project(sourceId),
     retry: false,
   })
@@ -78,7 +79,7 @@ export function ProjectExport({
       queryClient.setQueryData(['recipe', sourceId], body.recipe)
       void queryClient.invalidateQueries({ queryKey: ['datasets'] })
       void queryClient.invalidateQueries({ queryKey: ['recipe', sourceId] })
-      void queryClient.invalidateQueries({ queryKey: ['project', sourceId] })
+      void queryClient.invalidateQueries({ queryKey: projectKey(sourceId) })
       onExported()
       // 書き出した場所は後ろの段階の前提の物なので, ML-Studio に進みを読み直してもらう
       onProgressChange()
@@ -86,7 +87,7 @@ export function ProjectExport({
     // 他で書き出し先が変わった (409) ら様子を読み直す
     onError: (error) => {
       if (error instanceof ApiError && error.status === 409) {
-        void queryClient.invalidateQueries({ queryKey: ['project', sourceId] })
+        void queryClient.invalidateQueries({ queryKey: projectKey(sourceId) })
       }
     },
   })

@@ -4,6 +4,7 @@ import { afterEach, expect, test, vi } from 'vitest'
 
 import { ApiError, api } from '../../api/client'
 import type { ProblemCheck, Recipe, Source } from '../../api/types'
+import { projectKey } from '../../lib/progress'
 import { ProblemCard } from './ProblemCard'
 import { ProblemReading } from './ProblemReading'
 
@@ -72,7 +73,7 @@ test('問題の設定で読み方が変わっていれば, 開いたときに自
 
 /** 書き出し先の欄と同じ鍵で, 書き出せるかを出す部品 (ProjectExport の代わり) */
 function PlaceProbe({ fetchPlace }: { fetchPlace: () => Promise<{ ready: boolean }> }) {
-  const place = useQuery({ queryKey: ['project', 's1'], queryFn: fetchPlace })
+  const place = useQuery({ queryKey: projectKey('s1'), queryFn: fetchPlace })
   if (!place.data) return null
   return <p>{place.data.ready ? '書き出せます' : '書き出せません'}</p>
 }
@@ -178,7 +179,8 @@ test('自動の読み直しに失敗したら, 前の読み方のままと伝え
 test('問題のカードは, 読み方の食い違いがあれば「食い違いはありません」を出さず, 読み方を確認し直す', async () => {
   const message =
     '問題の設定でデータの読み方が変わりましたが、このデータはまだ前の読み方で読んでいます。' +
-    'このままでは書き出せません。画面の一番上の案内を見て、読み直してください。'
+    '新しい読み方で読み直すまで書き出せません。' +
+    '読み直せなかったときは、画面の一番上の「新しい読み方で読み直す」を押してください。'
   const checked: ProblemCheck = {
     name: '傘',
     path: '/work/problem/problem.yaml',

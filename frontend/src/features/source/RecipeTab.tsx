@@ -89,6 +89,7 @@ import { UpliftRows } from './UpliftRows'
 import { UpliftSummaryCard } from './UpliftSummaryCard'
 import { useUpliftSummary } from './useUpliftSummary'
 import { useShortPath } from '../../lib/useShortPath'
+import { projectKey } from '../../lib/progress'
 
 /** 手順の引数の値を, 入力の文字にする */
 function toText(value: unknown): string {
@@ -531,7 +532,7 @@ export function RecipeTab({
   const checking = Boolean(problem) && !linked.isPending && !grouping
   // 学習のプロジェクトの記録の有無 (ProjectExport と同じ鍵. 取得中と失敗の間は折りたたまない)
   const place = useQuery({
-    queryKey: ['project', sourceId],
+    queryKey: projectKey(sourceId),
     queryFn: () => api.project(sourceId),
     retry: false,
     enabled: checking,

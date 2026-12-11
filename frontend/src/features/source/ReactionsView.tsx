@@ -24,6 +24,7 @@ import { Stat } from './ColumnsTab'
 import { DataTab } from './DataTab'
 import { Notes } from './TrajectoryView'
 import { useShortPath } from '../../lib/useShortPath'
+import { projectKey } from '../../lib/progress'
 import { loaderName } from '../../lib/stepNames'
 
 type TabId = 'overview' | 'bias' | 'data' | 'export'
@@ -228,7 +229,7 @@ function ExportPanel({ sourceId }: { sourceId: string }) {
   const { onStageChange, nextStage, onProgressChange } = stage
   const queryClient = useQueryClient()
   const place = useQuery({
-    queryKey: ['project', sourceId],
+    queryKey: projectKey(sourceId),
     queryFn: () => api.project(sourceId),
     retry: false,
   })
@@ -238,7 +239,7 @@ function ExportPanel({ sourceId }: { sourceId: string }) {
     onSettled: (_, error) => {
       // 書き出した後と, 他で書き出し先が変わった (409) ときは様子を読み直す
       if (!error || (error instanceof ApiError && error.status === 409)) {
-        void queryClient.invalidateQueries({ queryKey: ['project', sourceId] })
+        void queryClient.invalidateQueries({ queryKey: projectKey(sourceId) })
       }
     },
   })
