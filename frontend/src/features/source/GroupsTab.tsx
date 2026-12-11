@@ -24,7 +24,6 @@ import {
   defaultGroupColumns,
   differsFromAnswers,
   groupLabel,
-  groupUsage,
   MAX_GROUPS,
   MIN_GROUPS,
   summaryColumns,
@@ -609,10 +608,6 @@ function ExportCard({
               ))}
             </ul>
           )}
-          <p className="text-xs text-ink-3">読み込み直してグループの要約を求める例:</p>
-          <pre className="overflow-auto rounded bg-surface-2 p-2 text-xs">
-            {groupUsage(done.path, exporter.variables?.k ?? k)}
-          </pre>
         </div>
       )}
     </Card>

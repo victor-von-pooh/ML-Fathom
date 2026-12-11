@@ -179,9 +179,8 @@ test('グループを作る列と行を見分ける列で, クラスタリング
   // ホームの下は ~ から短く出し, 全体のパスは title で見せる
   expect(screen.getByTitle('/Users/alice/datasets/customers_groups')).toBeInTheDocument()
   expect(screen.getByText(/半分より多い種類の値/)).toBeInTheDocument()
-  expect(
-    screen.getByText(/ml_eda.load_items\("\/Users\/alice\/datasets\/customers_groups"\)/),
-  ).toBeInTheDocument()
+  // 読み直すコードの例は出さない (同じ要約は画面で見られる)
+  expect(screen.queryByText(/load_items|describe_groups/)).not.toBeInTheDocument()
 
   // 分けない場合は検証用の割合を出さない
   fireEvent.change(screen.getByLabelText('分割'), { target: { value: 'none' } })
@@ -224,7 +223,7 @@ test('行を見分ける列をグループを作る列にも入れると, 見せ
   )
 })
 
-test('書き出した後にグループを作る列かグループの数を変えると結果を消し, 読み方のグループの数は書き出したときの値', async () => {
+test('書き出した後にグループを作る列かグループの数を変えると結果を消す', async () => {
   vi.spyOn(api, 'exportGroups').mockResolvedValue({
     path: '/home/datasets/customers_groups',
     info: {},
@@ -233,7 +232,7 @@ test('書き出した後にグループを作る列かグループの数を変�
   renderTab()
   fireEvent.change(screen.getByLabelText('グループの数'), { target: { value: '4' } })
   fireEvent.click(screen.getByRole('button', { name: 'クラスタリングの表を分析用に書き出す' }))
-  expect(await screen.findByText(/describe_groups\(dataset, k=4\)/)).toBeInTheDocument()
+  expect(await screen.findByText(/書き出しました/)).toBeInTheDocument()
 
   // 群の数を変えると書き出しの結果を消す
   fireEvent.change(screen.getByLabelText('グループの数'), { target: { value: '5' } })
@@ -241,7 +240,7 @@ test('書き出した後にグループを作る列かグループの数を変�
 
   // もう一度書き出し, 列を外すと消す
   fireEvent.click(screen.getByRole('button', { name: 'クラスタリングの表を分析用に書き出す' }))
-  expect(await screen.findByText(/describe_groups\(dataset, k=5\)/)).toBeInTheDocument()
+  expect(await screen.findByText(/書き出しました/)).toBeInTheDocument()
   const fields = within(screen.getByRole('group', { name: 'グループを作る列' }))
   fireEvent.click(fields.getByRole('checkbox', { name: /region/ }))
   expect(screen.queryByText(/書き出しました/)).not.toBeInTheDocument()

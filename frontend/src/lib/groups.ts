@@ -97,14 +97,3 @@ export function cellText(value: GroupRow[string]): string {
   if (typeof value === 'number') return formatNumber(value)
   return value
 }
-
-/** 分析用に書き出した群分けの表を読み直し, 群の要約を求める例 */
-export function groupUsage(path: string, k: number): string {
-  return [
-    'import ml_eda',
-    '',
-    `dataset = ml_eda.load_items(${JSON.stringify(path)})`,
-    'dataset.items  # 1 行が 1 つの対象 (id, split とグループを作る列)',
-    `summary = ml_eda.describe_groups(dataset, k=${k})  # 学習の前のグループの要約`,
-  ].join('\n')
-}

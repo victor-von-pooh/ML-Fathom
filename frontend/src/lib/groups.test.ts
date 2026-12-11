@@ -10,7 +10,6 @@ import {
   defaultGroupColumns,
   differsFromAnswers,
   groupLabel,
-  groupUsage,
   summaryColumns,
 } from './groups'
 
@@ -48,12 +47,6 @@ test('群の名前と値の文', () => {
   expect(cellText(1.23456)).toBe('1.2346')
   expect(cellText('east (100 %)')).toBe('east (100 %)')
   expect(cellText(null)).toBe('-')
-})
-
-test('書き出した表の読み方の例に場所と群の数を入れる', () => {
-  const text = groupUsage('/home/datasets/groups', 3)
-  expect(text).toContain('ml_eda.load_items("/home/datasets/groups")')
-  expect(text).toContain('describe_groups(dataset, k=3)')
 })
 
 test('問題の答えの列は表にあるものを表の順に, 違う選び方は列の順を問わずに見分ける', () => {
