@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 
 import ml_quest
@@ -387,6 +388,21 @@ def test_not_found_messages(client: TestClient, tmp_path: Path) -> None:
     assert response.json()["detail"] == (
         f"場所 {missing.resolve()} が見つかりません。"
     )
+
+    # 中を読めないフォルダは 403 で, 何をすればよいかを添える
+    locked = tmp_path / "locked"
+    locked.mkdir()
+    locked.chmod(0o000)
+    try:
+        response = client.get("/api/browse", params={"path": str(locked)})
+    finally:
+        locked.chmod(0o755)
+    if os.geteuid() != 0:
+        assert response.status_code == 403
+        assert response.json()["detail"] == (
+            "locked には、読み出しの権限がありません。権限を付けるか、"
+            "別のフォルダを選んでください。"
+        )
     response = client.get("/api/problems/pairs", params={"path": str(missing)})
     assert response.status_code == 404
     assert response.json()["detail"] == (
