@@ -1,5 +1,6 @@
 import copy
 import hashlib
+import shutil
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -72,6 +73,27 @@ def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> TestClient:
     client = TestClient(app, headers={"x-fathom-token": TOKEN})
 
     return client
+
+
+def replace_data(path: Path) -> None:
+    """
+    問題に入れたデータを, 中身が同じ別のディレクトリに入れ替える関数
+
+    Parameters
+    ----------
+    path: Path
+        problem.yaml を持つディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    problem = ml_quest.load_problem(path / "problem.yaml")
+    raw = Path(problem["data"]["source"])
+    other = raw.with_name(f"{raw.name}_next")
+    shutil.copytree(raw, other)
+    problem["data"]["source"] = str(other)
+    ml_quest.save_problem(problem, path)
 
 
 def write_kind_problem(
@@ -247,7 +269,9 @@ def test_start_and_export(
         str(target.parent.resolve() / target.name)
     ) == {
         "problem": str(path / "problem.yaml"),
-        "answer_version": ml_quest.answer_version(saved),
+        "dataset_answer_version": ml_quest.dataset_answer_version(saved),
+        "data_source": ml_quest.active_value(saved, "data.source"),
+        "recipe_version": None,
     }
 
     # 反映した問題の設定から ML-Quest が書き出す骨組みは, このデータ
@@ -354,12 +378,17 @@ def test_stale_after_answer_change(client: TestClient, tmp_path: Path) -> None:
     again = client.get(url, params={"path": str(path)}).json()
     assert again["project"]["stale"] is False
 
-    # 答えを替える (別の画面や別のアプリで替える場合)
+    # 比べる相手はデータセットに効かないので, 替えても古くしない
     problem = ml_quest.answer(
         ml_quest.load_problem(path / "problem.yaml"),
         "ml.parts.0.baseline", "別のやり方"
     )
     ml_quest.save_problem(problem, path)
+    kept = client.get(url, params={"path": str(path)}).json()["project"]
+    assert kept["stale"] is False
+
+    # 問題の設定の段階でデータを入れ替える (中身が同じ別のディレクトリ)
+    replace_data(path)
     stale = client.get(url, params={"path": str(path)}).json()["project"]
     assert stale["stale"] is True
     assert "上書きして書き出し直して" in stale["stale_summary"]
@@ -432,6 +461,8 @@ def test_progress_next(client: TestClient, tmp_path: Path) -> None:
         ml_quest.load_problem(file), "ml.parts.0.baseline", "別のやり方"
     )
     ml_quest.save_problem(problem, path)
+    assert progress()["state"] == "done"
+    replace_data(path)
     body = progress()
     assert body["state"] == "stale"
     assert body["next"]["label"] == "学習のプロジェクトへ書き出す"

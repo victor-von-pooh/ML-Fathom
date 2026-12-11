@@ -926,9 +926,9 @@ def test_group_write_back(client: TestClient, tmp_path: Path) -> None:
 
 def test_group_answer_version(client: TestClient, tmp_path: Path) -> None:
     """
-    群分けの表を書き出すと書き出し先に問題の場所と答えのバージョンが残り,
-    答えを変える反映の後に残し直すことと, 古い保存場所でも書き出せることを
-    確かめる関数
+    群分けの表を書き出すと書き出し先に問題の場所と目印が残り, 答えを変える
+    反映の後も残し直さないことと, 古い保存場所でも書き出せることを確かめる
+    関数
 
     Parameters
     ----------
@@ -941,7 +941,7 @@ def test_group_answer_version(client: TestClient, tmp_path: Path) -> None:
     ----------
     None
     """
-    # 書き出す前は残っておらず, 反映だけではバージョンを付けない
+    # 書き出す前は残っておらず, 反映だけでは目印を付けない
     path, project = saved_problem(tmp_path, group_problem())
     file = path / "problem.yaml"
     source = client.post(
@@ -949,11 +949,10 @@ def test_group_answer_version(client: TestClient, tmp_path: Path) -> None:
     ).json()["source"]
     url = f"/api/sources/{source['id']}"
     target = project / skeleton_config(project).data.dataset
+    key = str(target.parent.resolve() / target.name)
     store = SourceStore(tmp_path / "home")
     ledger = tmp_path / "home" / "answer_versions.json"
-    assert store.get_answer(
-        str(target.parent.resolve() / target.name)
-    ) is None
+    assert store.get_answer(key) is None
     chosen = {"columns": ["spend", "visits"], "id": None, "k": 4}
     checked = client.post(f"{url}/group_problem/check", json={"group": chosen})
     version = checked.json()["version"]
@@ -963,46 +962,42 @@ def test_group_answer_version(client: TestClient, tmp_path: Path) -> None:
     assert done.status_code == 200
     assert not ledger.exists()
 
-    # 書き出すと, 書き出し先を鍵に問題の場所と答えのバージョンが残る
+    # 書き出すと, 書き出し先を鍵に問題の場所と目印が残る
     exported = client.post(
         f"{url}/export_group_project", json={"overwrite": True}
     )
     assert exported.status_code == 200
-    first = ml_quest.answer_version(ml_quest.load_problem(file))
-    assert store.get_answer(
-        str(target.parent.resolve() / target.name)
-    ) == {
-        "problem": str(file), "answer_version": first,
+    loaded = ml_quest.load_problem(file)
+    first = ml_quest.dataset_answer_version(loaded)
+    marked = {
+        "problem": str(file), "dataset_answer_version": first,
+        "data_source": ml_quest.active_value(loaded, "data.source"),
+        "recipe_version": None,
     }
+    assert store.get_answer(key) == marked
 
-    # 名前を変えてもバージョンは替わらず, 答えを変える反映の後は残し直す
-    renamed = ml_quest.load_problem(file)
-    renamed["name"] = "別の名前"
-    assert ml_quest.answer_version(renamed) == first
+    # 答えを変える反映の後も残し直さない. グループの数は学習の設定なので,
+    # データセットに効く答えのバージョンも替わらない
     written = client.post(f"{url}/group_problem/write", json={
         "group": {"k": 5}, "version": done.json()["version"],
     })
     assert written.status_code == 200
-    second = ml_quest.answer_version(ml_quest.load_problem(file))
-    assert second != first
-    assert store.get_answer(
-        str(target.parent.resolve() / target.name)
-    )["answer_version"] == second
+    assert ml_quest.dataset_answer_version(
+        ml_quest.load_problem(file)
+    ) == first
+    assert store.get_answer(key) == marked
+    assert client.get(f"{url}/project").json()["stale"] is False
 
     # 古い保存場所 (ファイルが無い) と壊れたファイルでも落ちずに書き出せる
     for content in (None, "{壊れた", '{"x": 1, "y": {"problem": 1}}', "[1]"):
         ledger.unlink(missing_ok=True)
         if content is not None:
             ledger.write_text(content, "utf-8")
-        assert store.get_answer(
-        str(target.parent.resolve() / target.name)
-    ) is None
+        assert store.get_answer(key) is None
         assert client.post(
             f"{url}/export_group_project", json={"overwrite": True}
         ).status_code == 200
-        assert store.get_answer(
-        str(target.parent.resolve() / target.name)
-    )["answer_version"] == second
+        assert store.get_answer(key) == marked
 
 
 def test_group_write_back_refusals(
@@ -1322,9 +1317,18 @@ def test_group_stale_after_answer_change(
     placed = client.get(f"{url}/group_problem").json()["project"]
     assert placed["stale"] is False
 
-    # 答えを替える (別の画面や別のアプリで替える場合)
+    # グループの数は学習の設定なので, 替えても古くしない
     problem = ml_quest.answer(
         ml_quest.load_problem(file), f"{ml_quest.PART}.group.k", GROUPS + 1
+    )
+    ml_quest.save_problem(problem, path)
+    placed = client.get(f"{url}/group_problem").json()["project"]
+    assert placed["stale"] is False
+
+    # グループを作る列を替える (別の画面や別のアプリで替える場合)
+    problem = ml_quest.answer(
+        ml_quest.load_problem(file), f"{ml_quest.PART}.group.columns",
+        ["spend", "visits"]
     )
     ml_quest.save_problem(problem, path)
     placed = client.get(f"{url}/group_problem").json()["project"]

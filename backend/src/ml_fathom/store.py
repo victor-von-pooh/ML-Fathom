@@ -14,6 +14,10 @@ SOURCES_FILE = "sources.json"
 # 書き出し先ごとの問題の答えのバージョンのファイル
 ANSWERS_FILE = "answer_versions.json"
 
+# 書き出したときに残す目印の項目 (データセットに効く答えのバージョン, 問題に
+# 入れたデータ, 保存したレシピのバージョン)
+ANSWER_MARKS = ("dataset_answer_version", "data_source", "recipe_version")
+
 # 書き出すデータセットの名前に使える文字
 NAME_PATTERN = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}$")
 
@@ -166,7 +170,8 @@ class SourceStore:
     ) -> Optional[dict[str, Any]]:
         """
         登録したデータの名前, 目的の列, 読み込みの設定, 始めた問題の設定と
-        その通知と読み方, プロジェクトへ書き出した場所を変える関数
+        その通知と読み方, プロジェクトへ書き出した場所, 決めてほしいことの残りを
+        変える関数
 
         Parameters
         ----------
@@ -184,7 +189,8 @@ class SourceStore:
         allowed = {
             "name", "target", "loader", "options", "kind", "problem",
             "problem_part", "problem_created", "problem_notes",
-            "problem_load", "project_dataset",
+            "problem_load", "project_dataset", "undecided",
+            "exported_undecided",
         }
         with self.lock:
             sources = self.read()
@@ -371,7 +377,7 @@ class SourceStore:
         self, repair: bool = True
     ) -> dict[str, dict[str, Optional[str]]]:
         """
-        書き出し先ごとの問題の場所と答えのバージョンを読む関数
+        書き出し先ごとの問題の場所と, 書き出したときの目印を読む関数
 
         Parameters
         ----------
@@ -382,8 +388,12 @@ class SourceStore:
         Returns
         ----------
         answers: dict[str, dict[str, Optional[str]]]
-            書き出し先のパスから, problem (問題の場所) と answer_version
-            (答えのバージョン. 求められなかったときは None) の記録へ (無い,
+            書き出し先のパスから, problem (問題の場所), dataset_answer_version
+            (データセットに効く答えのバージョン), data_source (問題に入れた
+            データ), recipe_version (保存したレシピのバージョン) の記録へ.
+            バージョンを求められなかった記録と, 答えの全体のバージョンだけを
+            持つ前の形の記録では, dataset_answer_version が None. レシピを
+            使わない書き出しと前の形の記録では, recipe_version が None (無い,
             壊れている, 形の違う項目は含めない)
 
         Raises
@@ -408,16 +418,15 @@ class SourceStore:
             return {}
         answers: dict[str, dict[str, Optional[str]]] = {}
         for key, item in loaded.items():
-            if (
-                isinstance(item, dict)
-                and isinstance(item.get("problem"), str)
-                and "answer_version" in item
-                and isinstance(item["answer_version"], (str, type(None)))
+            if not isinstance(item, dict) or not isinstance(
+                item.get("problem"), str
             ):
-                answers[key] = {
-                    "problem": item["problem"],
-                    "answer_version": item["answer_version"],
-                }
+                continue
+            values = [item.get(name) for name in ANSWER_MARKS]
+            if all(isinstance(value, (str, type(None))) for value in values):
+                answers[key] = {"problem": item["problem"]} | dict(
+                    zip(ANSWER_MARKS, values, strict=True)
+                )
 
         return answers
 
@@ -425,7 +434,7 @@ class SourceStore:
         self, dataset: str, repair: bool = True
     ) -> Optional[dict[str, Optional[str]]]:
         """
-        書き出し先の問題の場所と答えのバージョンを返す関数
+        書き出し先の問題の場所と, 書き出したときの目印を返す関数
 
         Parameters
         ----------
@@ -437,8 +446,8 @@ class SourceStore:
         Returns
         ----------
         answer: Optional[dict[str, Optional[str]]]
-            problem と answer_version (残していなければ None. バージョンを
-            求められなかった書き出しでは, answer_version が None)
+            problem, dataset_answer_version, data_source, recipe_version
+            (残していなければ None. 値の意味は read_answers と同じ)
         """
         answer = self.read_answers(repair).get(dataset)
 
@@ -446,10 +455,10 @@ class SourceStore:
 
     def write_answer(
         self, dataset: str, problem: str, version: Optional[str],
-        only_existing: bool = False
+        source: Optional[str], recipe: Optional[str] = None
     ) -> bool:
         """
-        書き出し先の問題の場所と答えのバージョンを残す関数
+        書き出し先の問題の場所と, 書き出したときの目印を残す関数
 
         Parameters
         ----------
@@ -458,27 +467,25 @@ class SourceStore:
         problem: str
             問題の設定 (problem.yaml) の場所
         version: Optional[str]
-            答えのバージョン (求められなければ None. この段階で書き出した
-            ことは残すため, バージョンを None にして記録する)
-        only_existing: bool = False
-            True なら, 同じ問題の記録が既にあるときだけ残し直す (反映
-            で, 書き出していないデータセットにバージョンを付けないため)
+            データセットに効く答えのバージョン (求められなければ None. この
+            段階で書き出したことは残すため, バージョンを None にして記録する)
+        source: Optional[str]
+            問題に入れたデータ (data.source. 入れていなければ None)
+        recipe: Optional[str] = None
+            保存したレシピのバージョン (レシピを使わない書き出しは None)
 
         Returns
         ----------
         written: bool
-            残したか
+            バージョンを残したか
         """
-        # 書きかけを読まないように一時ファイルから置き換え
+        # 書きかけを読まないように一時ファイルから置き換え. 前の形の記録も
+        # 新しい形で書き直す
         with self.lock:
             answers = self.read_answers()
-            found = answers.get(dataset)
-            if only_existing and (
-                found is None or found["problem"] != problem
-            ):
-                return False
             answers[dataset] = {
-                "problem": problem, "answer_version": version
+                "problem": problem, "dataset_answer_version": version,
+                "data_source": source, "recipe_version": recipe,
             }
             self.home.mkdir(parents=True, exist_ok=True)
             temporary = self.answers_path.with_suffix(".tmp")

@@ -415,7 +415,18 @@ export function findDecisions({
  */
 export function undecidedNote(count: number): string | null {
   if (count === 0) return null
-  return `決めていないことが ${count} 件あります。上の「決めてほしいこと」で決めてから書き出してください。`
+  return `決めてほしいことが ${count} 件残っています。上の「決めてほしいこと」で決めてから書き出してください。`
+}
+
+/**
+ * backend に送る, 残っている件の目印と題. backend の上限 (100 件, 目印 200 字, 題 500 字) に
+ * 切り詰める. シートの多い Excel (目印が全てのシート名をつなぐ) や文の列が多い表でも, 送る
+ * 処理と書き出しを失敗させないため. 進捗は件の有無と数しか使わないので, 切り詰めても困らない
+ */
+export function undecidedRecords(decisions: Decision[]): { id: string; title: string }[] {
+  return decisions
+    .slice(0, 100)
+    .map((item) => ({ id: item.id.slice(0, 200), title: item.title.slice(0, 500) }))
 }
 
 /**
@@ -428,7 +439,7 @@ export function confirmUndecided(decisions: Decision[]): boolean {
   if (decisions.length === 0) return true
   const titles = decisions.map((item) => `・${item.title}`).join('\n')
   return window.confirm(
-    `決めていないことが ${decisions.length} 件あります。\n\n${titles}\n\n` +
+    `決めてほしいことが ${decisions.length} 件残っています。\n\n${titles}\n\n` +
       '決めないまま書き出すと、今のレシピのまま学習・評価の段階で使われます。このまま書き出しますか。',
   )
 }

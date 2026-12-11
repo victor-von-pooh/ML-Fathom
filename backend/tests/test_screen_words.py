@@ -181,8 +181,10 @@ def test_documents() -> None:
         for number, text in enumerate(lines, 1):
             if text.lstrip().startswith("```"):
                 code = not code
-            problems += [f"{path.relative_to(ROOT)}:{number}: {word}"
-                         for word in found_words(text, not code)]
+            name = path.relative_to(ROOT).as_posix()
+            problems += [f"{name}:{number}: {word}"
+                         for word in found_words(text, not code)
+                         if (name, word.split(" ")[0]) not in ALLOWED]
     assert problems == []
 
 

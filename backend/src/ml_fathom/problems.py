@@ -23,6 +23,7 @@ from ml_fathom.api import (
     ANOMALY_KINDS,
     EXPORT_LOCK,
     FEATURE_KINDS,
+    Undecided,
     all_decisive,
     check_recipe_limits,
     check_step_limits,
@@ -35,6 +36,7 @@ from ml_fathom.api import (
     model_hints,
     pair_result,
     source_view,
+    undecided_of,
 )
 from ml_fathom.datasets import items_model
 from ml_fathom.demand import DEMAND_KINDS
@@ -103,6 +105,10 @@ CHANGED = (
 # 問題の設定の形が崩れているときに ML-Quest から出る例外
 SHAPE_ERRORS = (ValueError, TypeError, AttributeError, KeyError)
 
+# 書き出し直す理由 (答えかデータが変わった, 決めてほしいことを決める前に書き
+# 出した, 書き出した後にレシピを変えた)
+StaleReason = Literal["answer", "undecided", "recipe"]
+
 # 問題の設定のファイルの拡張子
 SUFFIXES = (".yaml", ".yml")
 
@@ -169,6 +175,11 @@ class ProjectExport(BaseModel):
     recipe: dict[str, Any]
     overwrite: bool = Field(
         False, description="前に書き出したデータセットを上書きするか"
+    )
+    undecided: Optional[list[Undecided]] = Field(
+        None, max_length=100,
+        description="書き出すときに残っている決めてほしいこと (無ければ"
+        "記録した残りを使う)"
     )
 
 
@@ -2399,9 +2410,9 @@ def write_problem(
         raise HTTPException(
             422, f"問題の設定に保存できません: {error}"
         ) from error
-    store = get_store(request)
-    remember_answers(store, updated, path, only_existing=True)
-    store.write_recipe(source_id, recipe)
+    # 目印は残し直さない (書き出したデータセットは反映の前の答えで作った
+    # もので, 書き出し直すまで古いと出すため)
+    get_store(request).write_recipe(source_id, recipe)
     result = {"changes": changes, "recipe": recipe, "path": str(path)}
 
     return result
@@ -2462,14 +2473,16 @@ def answer_key(record: Optional[dict[str, str]]) -> str:
 
 def remember_answers(
     store: SourceStore, problem: dict[str, Any], path: Path,
-    only_existing: bool = False
+    recipe: Optional[str] = None
 ) -> None:
     """
-    書き出し先に, 問題の場所と今の答えのバージョンを残す関数
+    書き出し先に, 問題の場所と書き出したときの目印を残す関数
 
-    バージョンは ML-Quest の answer_version で求める. 求められない問題は
-    バージョンを None にして残す (この段階で書き出したことは進みに要る.
-    古いバージョンを今のバージョンのように見せないため, 前の記録は残さない)
+    目印は, ML-Quest の dataset_answer_version で求めたデータセットに効く
+    答えのバージョン, 問題に入れたデータ (data.source), 保存したレシピの
+    バージョン. バージョンを求められない問題は, バージョンを None にして残す
+    (この段階で書き出したことは進みに要る. 古いバージョンを今のバージョンの
+    ように見せないため, 前の記録は残さない)
 
     Parameters
     ----------
@@ -2479,8 +2492,9 @@ def remember_answers(
         書き出しに使った (反映した後の) 問題の設定
     path: Path
         問題の設定 (problem.yaml) の場所
-    only_existing: bool = False
-        反映の後の残し直し (記録がある書き出し先だけ)
+    recipe: Optional[str] = None
+        書き出しが保存したレシピのバージョン (recipe_version. レシピを使わ
+        ない書き出しは None)
 
     Returns
     ----------
@@ -2492,14 +2506,66 @@ def remember_answers(
     except HTTPException:
         return
     try:
-        version: Optional[str] = ml_quest.answer_version(problem)
+        version: Optional[str] = ml_quest.dataset_answer_version(problem)
     except (ValueError, KeyError, TypeError, AttributeError):
         version = None
     try:
-        store.write_answer(dataset, str(path), version, only_existing)
+        store.write_answer(
+            dataset, str(path), version, data_source(problem), recipe
+        )
     except OSError:
         # 書き出しは済んでいる. 残せなければ目印が無い扱い (他の記録は消さない)
         return
+
+
+def data_source(problem: dict[str, Any]) -> Optional[str]:
+    """
+    問題に入れたデータ (data.source) を返す関数
+
+    Parameters
+    ----------
+    problem: dict[str, Any]
+        問題の設定
+
+    Returns
+    ----------
+    source: Optional[str]
+        data.source の値のまま (入れていないか, 文字でなければ None. 段に
+        分けた問題では今の段の値)
+    """
+    # データを入れ直すと, コピーの場所が替わる (同じ元のファイルで変わって
+    # いなければ替わらない)
+    value = ml_quest.active_value(problem, "data.source")
+    source = value if isinstance(value, str) and value else None
+
+    return source
+
+
+def recipe_version(recipe: Optional[dict[str, Any]]) -> Optional[str]:
+    """
+    保存したレシピのバージョン (中身の sha256) を返す関数
+
+    Parameters
+    ----------
+    recipe: Optional[dict[str, Any]]
+        保存したレシピ (SourceStore.read_recipe の結果)
+
+    Returns
+    ----------
+    version: Optional[str]
+        キーを並べた JSON の sha256 の 16 進. レシピが無ければ None
+    """
+    # 中身だけで決める (保存した時刻のような値を入れると, 同じレシピを保存
+    # し直しただけで古いと出るため)
+    if recipe is None:
+        return None
+    text = json.dumps(
+        recipe, ensure_ascii=False, sort_keys=True, separators=(",", ":"),
+        default=str
+    )
+    version = hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+    return version
 
 
 def modified_at(path: Path) -> Optional[str]:
@@ -3178,12 +3244,29 @@ def progress_of(
                 ),
                 "summary": f"書き出し先に{thing}はありますが、この段階で書き"
                 "出した記録がありません。書き出し直すと「済み」になります。"}
+    # 決めてほしいことが残る間と, 残したまま書き出したデータセットは, 済み
+    # にしない (確認せずに書き出したものを, 学習・評価の段階へ進めないため)
+    if answer in ("unknown", "current", "recipe"):
+        undecided = undecided_summary(request, problem, path)
+        if undecided is not None:
+            return {"state": "stale", "back": None,
+                    "next": text_next(request, problem, path) or progress_next(
+                        request, problem, path, again=True, reason="undecided"
+                    ),
+                    "summary": undecided}
+    # レシピはこの段階で直すので, 戻る段階は無い
+    if answer == "recipe":
+        return {"state": "stale", "back": None,
+                "next": text_next(request, problem, path) or progress_next(
+                    request, problem, path, again=True, reason="recipe"
+                ),
+                "summary": recipe_stale_summary()}
     if answer == "unknown":
         return {
             "state": "done", "back": None,
             "next": text_next(request, problem, path),
-            "summary": f"{thing}を書き出しています (いつの問題の答えで書き"
-            "出したかは分かりません)。",
+            "summary": f"{thing}を書き出しています (書き出したときの答えと"
+            "データを記録していないので、今と同じかは分かりません)。",
         }
     if answer == "stale":
         return {"state": "stale", "back": "problem",
@@ -3407,30 +3490,30 @@ def text_next(
     Returns
     ----------
     next: Optional[dict[str, Any]]
-        前処理と書き出しのタブで, 目的変数を決める列を削除する案内か,
-        学習できる形にする手順を作る案内. 前処理と書き出しのタブを使わない
-        問題, 始めたデータかレシピが無い, 読み込んでいない, 目的変数を決める
-        列も数値でない列も欠損のある列も無いときは None
+        前処理と書き出しのタブで, 目的変数を決める列を削除する案内,
+        決めてほしいことを決める案内か, 学習できる形にする手順を作る案内.
+        前処理と書き出しのタブを使わない問題, 始めたデータが無い, どれも
+        残らないときは None
 
     Raises
     ----------
     OSError
         保存場所の場所を解決できない
     """
-    # 並べる, まとめる, ファイルの組は前処理と書き出しのタブを使わない.
-    # 生成では骨組みが数でない列を種類の列として扱う
-    if is_items_part(problem) or is_rank(problem) or is_group(problem) or (
-        is_generate(problem)
-    ):
+    # 並べる, まとめる, ファイルの組は前処理と書き出しのタブを使わない
+    if is_items_part(problem) or is_rank(problem) or is_group(problem):
         return None
     source = started_source(request, problem, path)
     if source is None:
         return None
+    # 生成では骨組みが数でない列を種類の列として扱うので, 列は見ない
+    # (決めてほしいことは見る)
     recipe = get_store(request).read_recipe(source["id"])
-    issues = None if recipe is None else feature_issues(source, recipe)
-    if not issues:
-        return None
-    names, missing = issues["names"], issues["missing"]
+    issues = (
+        None if recipe is None or is_generate(problem)
+        else feature_issues(source, recipe)
+    ) or {}
+    names, missing = issues.get("names") or [], issues.get("missing") or []
     decisive = issues.get("decisive") or []
     # 目的変数を決める列は, 書き出しで最初に断るので先に案内する
     if decisive:
@@ -3441,6 +3524,14 @@ def text_next(
             "削除します。"
         )
         step = {"label": "目的変数を決める列を削除する", "detail": detail,
+                "path": f"/sources/{source['id']}?tab=recipe"}
+        return step
+    # 決めてほしいことが残る間は, 確認しないまま書き出さないよう, 書き出し
+    # と学習できる形にする手順より先に案内する
+    undecided = undecided_of(source)
+    if undecided:
+        step = {"label": "決めてほしいことを決める",
+                "detail": undecided_detail(undecided),
                 "path": f"/sources/{source['id']}?tab=recipe"}
         return step
     if names:
@@ -3461,6 +3552,82 @@ def text_next(
             "path": f"/sources/{source['id']}?tab=recipe"}
 
     return step
+
+
+def undecided_detail(undecided: list[dict[str, Any]]) -> str:
+    """
+    決めてほしいことが残るときの, 次にすることの理由の文を返す関数
+
+    Parameters
+    ----------
+    undecided: list[dict[str, Any]]
+        残っている件 (1 件以上)
+
+    Returns
+    ----------
+    detail: str
+        残っている件の数と最初の題, 決めてから書き出すこと
+    """
+    # ML-Studio は label と detail を別の行に出すので, detail だけで読める
+    # 文にする
+    first = undecided[0]["title"]
+    rest = f"など {len(undecided)} 件" if len(undecided) > 1 else ""
+    detail = (
+        f"「{first}」{rest}が残っています。前処理と書き出しのタブの「決めて"
+        "ほしいこと」で決めてから、「学習のプロジェクトへ書き出す」を押して"
+        "ください。"
+    )
+
+    return detail
+
+
+def undecided_summary(request: Request, problem: dict[str, Any],
+                      path: Path) -> Optional[str]:
+    """
+    始めたデータに決めてほしいことが残るか, 残したまま書き出したときの,
+    段階の様子の文を返す関数
+
+    Parameters
+    ----------
+    request: Request
+        リクエスト
+    problem: dict[str, Any]
+        問題の設定
+    path: Path
+        problem.yaml の場所
+
+    Returns
+    ----------
+    summary: Optional[str]
+        残っている件の数と, 決めてから書き出し直すこと. 今は残っていない
+        が, 残したまま書き出したなら書き出し直すこと. どちらでもなければ
+        None
+
+    Raises
+    ----------
+    OSError
+        保存場所の場所を解決できない
+    """
+    if is_items_part(problem) or is_rank(problem) or is_group(problem):
+        return None
+    source = started_source(request, problem, path)
+    if source is None:
+        return None
+    undecided = undecided_of(source)
+    if undecided:
+        summary = (
+            f"決めてほしいことが {len(undecided)} 件残っています。前処理と"
+            "書き出しのタブで決めてから、書き出し直してください。"
+        )
+        return summary
+    if not undecided_of(source, "exported_undecided"):
+        return None
+    summary = (
+        "決めてほしいことを決める前に書き出したデータセットです。決めた"
+        "内容で書き出し直してください。"
+    )
+
+    return summary
 
 
 def decisive_refusal(names: list[str]) -> str:
@@ -3526,7 +3693,8 @@ def text_refusal(names: list[str], missing: bool = False) -> str:
 
 
 def progress_next(
-    request: Request, problem: dict[str, Any], path: Path, again: bool
+    request: Request, problem: dict[str, Any], path: Path, again: bool,
+    reason: StaleReason = "answer"
 ) -> dict[str, Any]:
     """
     書き出していないか古いときの, 次にすること (ML-Studio の「次にすること」)
@@ -3542,6 +3710,10 @@ def progress_next(
         problem.yaml の場所
     again: bool
         書き出し直すか (stale)
+    reason: StaleReason = "answer"
+        書き出し直す理由. answer (答えかデータが変わった), undecided (決めて
+        ほしいことを決める前に書き出した), recipe (書き出した後にレシピを
+        変えた). 後の 2 つは答えが変わっていない
 
     Returns
     ----------
@@ -3557,11 +3729,12 @@ def progress_next(
     # 書き出す所が開ける物なら, そこを指す. 前処理と群分けのタブでは書き
     # 出しの欄が下にあるので, 欄の見出しを添える. label は書き出しのボタ
     # ンの文と同じにし, 書き出し直すことは detail で伝える
-    # ML-Studio は label の直後に detail をつなげて出すので, detail は名詞
-    # で始めない (「…書き出す学習・評価の段階」のように 1 文に読めるため)
+    # ML-Studio は label と detail を別の行に出すので, detail はそれだけで
+    # 読める文にする
     label = "学習のプロジェクトへ書き出す"
     detail = (
-        "書き出した後に問題の答えが変わりました。書き出し直します。" if again
+        "書き出した後に問題の答えかデータが変わりました。書き出し直し"
+        "ます。" if again
         else "書き出すと、学習・評価の段階がこのデータで学習できます。"
     )
     if is_items_part(problem):
@@ -3582,19 +3755,19 @@ def progress_next(
                 else "groups" if is_group(problem) else "recipe"
             )
             if tab != "export":
-                detail = export_detail(tab == "groups", again)
+                detail = export_detail(tab == "groups", again, reason)
             return {"label": label, "detail": detail,
                     "path": f"/sources/{source['id']}?tab={tab}"}
     start = {
         "label": "この問題から始める",
-        # ボタンの名前を「」で囲み, 押すと何が起きるかを言う (label の直後に
-        # つなげて出しても, ボタンの名前が文に溶けないため)
+        # ボタンの名前を「」で囲み, 押すと何が起きるかを言う (detail だけを
+        # 読んでも, どのボタンを押すかが分かるようにするため)
         "detail": (
             "「この問題から始める」を押すと、問題の設定で入れ直したデータで"
             "始め直します。"
             if data_replaced(request, problem, path)
-            else "書き出した後に答えが変わりました。「この問題から始める」で"
-            "始め直してから書き出し直します。" if again
+            else "書き出した後に問題の答えかデータが変わりました。「この"
+            "問題から始める」で始め直してから書き出し直します。" if again
             else "「この問題から始める」を押すと、問題のデータを登録して分析と"
             "前処理を始めます。"
         ),
@@ -3604,7 +3777,9 @@ def progress_next(
     return start
 
 
-def export_detail(group: bool, again: bool) -> str:
+def export_detail(
+    group: bool, again: bool, reason: StaleReason = "answer"
+) -> str:
     """
     次にすることが書き出しの欄のときの, 理由の文を返す関数
 
@@ -3619,6 +3794,9 @@ def export_detail(group: bool, again: bool) -> str:
         「保存と書き出し」)
     again: bool
         書き出し直すか (stale)
+    reason: StaleReason = "answer"
+        書き出し直す理由 (progress_next と同じ. undecided と recipe は前処理
+        と書き出しのタブだけ)
 
     Returns
     ----------
@@ -3630,13 +3808,26 @@ def export_detail(group: bool, again: bool) -> str:
     # 戻っていると「学習のプロジェクトへ書き出す」が出ないので, 先に
     # 「レシピを保存」を押す (保存した手順のままでも押してよい)
     where = "下の同じ名前の欄" if group else "「保存と書き出し」の欄"
-    if again and not group:
+    if again and reason == "undecided" and not group:
         detail = (
-            "書き出した後に答えが変わりました。「レシピを保存」を押してから"
-            "書き出し直します。"
+            "決めてほしいことを決める前に書き出しました。「レシピを保存」を"
+            "押してから書き出し直してください。"
+        )
+    elif again and reason == "recipe" and not group:
+        detail = (
+            "書き出した後にレシピを変えました。「レシピを保存」を押してから"
+            "書き出し直してください。"
+        )
+    elif again and not group:
+        detail = (
+            "書き出した後に問題の答えかデータが変わりました。「レシピを保存」"
+            "を押してから書き出し直します。"
         )
     elif again:
-        detail = f"書き出した後に答えが変わりました。{where}で書き出し直します。"
+        detail = (
+            "書き出した後に問題の答えかデータが変わりました。"
+            f"{where}で書き出し直します。"
+        )
     else:
         detail = f"{where}で書き出すと、学習・評価の段階がこのデータで学習できます。"
 
@@ -3645,7 +3836,8 @@ def export_detail(group: bool, again: bool) -> str:
 
 def stale_summary(thing: str) -> str:
     """
-    書き出した後に問題の答えが変わったときの文を返す関数
+    書き出した後に, データセットに効く答えか問題に入れたデータが変わった
+    ときの文を返す関数
 
     進みの state (stale) と書き出しの欄の古さで同じ文を使う
 
@@ -3657,13 +3849,13 @@ def stale_summary(thing: str) -> str:
     Returns
     ----------
     summary: str
-        変わった旨 (バージョンは答え全体のハッシュ値なので, どの問いかは
+        変わった旨 (バージョンは答えのハッシュ値なので, どの問いかは
         分からない) と, 上書きして書き出し直す案内
     """
-    # バージョンは答え全体の sha256 なので, どの問いかは分からない
+    # バージョンは答えの sha256 なので, どの問いかは分からない
     summary = (
-        f"{thing}を書き出した後に、問題の答え (問いへの答え) が変わりました"
-        " (どの問いかは記録していません)。上書きして書き出し直してください。"
+        f"{thing}を書き出した後に、問題の答え (目的変数や列の役割など) か、"
+        "問題に入れたデータが変わりました。上書きして書き出し直してください。"
     )
 
     return summary
@@ -3674,8 +3866,13 @@ def answer_state(
     record: Optional[dict[str, str]]
 ) -> str:
     """
-    残した答えのバージョンが今と違うかを返す関数 (進みと書き出しの欄の古さの
+    書き出したときの目印が今と違うかを返す関数 (進みと書き出しの欄の古さの
     判定を 1 か所に持つ)
+
+    目印は, データセットに効く答えのバージョン, 問題に入れたデータ, 保存した
+    レシピのバージョン. 損得の値のようなデータセットに効かない答えを変えても
+    古くしない. 答えかデータが変わったときを, レシピを変えたときより先に採る
+    (戻る先が問題の設定の段階になるため)
 
     Parameters
     ----------
@@ -3691,26 +3888,98 @@ def answer_state(
     Returns
     ----------
     state: str
-        current (同じ), stale (違う), unknown (この問題の目印はあるが,
-        どちらかのバージョンを求められない), missing (目印が無いか, 別の
-        問題の目印. この段階でこの問題から書き出していない)
+        current (同じ), stale (答えかデータが違う), recipe (答えとデータは
+        同じか比べられないが, 保存したレシピが違う), unknown (この問題の
+        目印はあるが, どちらかのバージョンを求められないか, 答えの全体の
+        バージョンだけを持つ前の形の目印で比べる値が無い), missing (目印が
+        無いか, 別の問題の目印. この段階でこの問題から書き出していない)
 
     Raises
     ----------
     OSError
-        目印のファイルを読めない
+        目印のファイルか保存場所を読めない
     """
     answer = get_store(request).get_answer(answer_key(record), repair=False)
     if answer is None or answer["problem"] is None or (
         Path(answer["problem"]).resolve() != path.resolve()
     ):
         return "missing"
-    version = ml_quest.answer_version(problem)
-    if version is None or answer["answer_version"] is None:
-        return "unknown"
-    state = "stale" if answer["answer_version"] != version else "current"
+    # 前の形の目印 (答えの全体のバージョンだけ) は比べる値が無い
+    version = ml_quest.dataset_answer_version(problem)
+    if version is None or answer["dataset_answer_version"] is None:
+        state = "unknown"
+    elif (
+        answer["dataset_answer_version"] != version
+        or answer["data_source"] != data_source(problem)
+    ):
+        return "stale"
+    else:
+        state = "current"
+    if recipe_changed(request, problem, path, answer["recipe_version"]):
+        return "recipe"
 
     return state
+
+
+def recipe_changed(
+    request: Request, problem: dict[str, Any], path: Path,
+    marked: Optional[str]
+) -> bool:
+    """
+    書き出した後に, 始めたデータの保存したレシピが変わったかを返す関数
+
+    Parameters
+    ----------
+    request: Request
+        リクエスト
+    problem: dict[str, Any]
+        問題の設定
+    path: Path
+        problem.yaml の場所
+    marked: Optional[str]
+        目印に残したレシピのバージョン (レシピを使わない書き出しと前の形の
+        目印は None)
+
+    Returns
+    ----------
+    changed: bool
+        比べられて違えば True. 目印にバージョンが無い, 始めたデータか
+        そのレシピが無いときは比べられないので False
+
+    Raises
+    ----------
+    OSError
+        保存場所の場所を解決できない
+    """
+    # 比べる値が無ければ古いと言い切らない (ML-Studio の R13)
+    if marked is None:
+        return False
+    source = started_source(request, problem, path)
+    if source is None:
+        return False
+    current = recipe_version(get_store(request).read_recipe(source["id"]))
+    changed = current is not None and current != marked
+
+    return changed
+
+
+def recipe_stale_summary() -> str:
+    """
+    書き出した後にレシピを変えたときの文を返す関数
+
+    進みの state (stale) と書き出しの欄の古さで同じ文を使う
+
+    Returns
+    ----------
+    summary: str
+        レシピを変えた旨と, 今のレシピで書き出し直す案内
+    """
+    summary = (
+        "データセットを書き出した後にレシピを変えました。今のレシピで書き出し"
+        "直してください。"
+    )
+
+    return summary
 
 
 def with_stale(
@@ -3758,6 +4027,9 @@ def with_stale(
         result["stale_summary"] = stale_summary(
             "ファイル" if single else "データセット"
         )
+    elif answer == "recipe":
+        result["stale"] = True
+        result["stale_summary"] = recipe_stale_summary()
 
     return result
 
@@ -3896,11 +4168,23 @@ def export_project(
         raise HTTPException(
             422, f"{target} に書き出せません: {error}"
         ) from error
-    # 書き出してレシピを保存し, 書き出した場所を覚える (一覧に並べるため)
+    # 書き出してレシピを保存し, 書き出した場所を記録する (一覧に並べるため).
+    # 書き出したときに残っていた決めてほしいことも残す. 後で決めても, 書き
+    # 出し直すまでは進捗を済みにしないため (書き出したデータセットは決める
+    # 前のまま). 残りが 0 件で書き出し直すと空になる
     store = get_store(request)
     store.write_recipe(source_id, ml_eda.load_recipe(body.recipe))
-    store.update(source_id, {"project_dataset": str(target)})
-    remember_answers(store, problem, path)
+    undecided = undecided_of(source) if body.undecided is None else [
+        item.model_dump() for item in body.undecided
+    ]
+    store.update(source_id, {
+        "project_dataset": str(target), "undecided": undecided,
+        "exported_undecided": undecided,
+    })
+    # 保存したものを読み直して求める (進みが読むものと同じ形で比べるため)
+    remember_answers(
+        store, problem, path, recipe_version(store.read_recipe(source_id))
+    )
     result = {
         "path": str(target), "info": to_json(info), "hints": hints,
     }
@@ -4328,7 +4612,7 @@ def write_group_problem(
         raise HTTPException(
             422, f"問題の設定に保存できません: {error}"
         ) from error
-    remember_answers(get_store(request), updated, path, only_existing=True)
+    # 目印は残し直さない (problem/write と同じ)
     result = {
         "changes": trial["changes"], "group": group_answers(updated),
         "path": str(path), "version": version_of(path),

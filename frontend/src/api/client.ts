@@ -179,6 +179,11 @@ export function createApi(base: string, part: string | null = null) {
     recipe: (id: string) => call<Recipe>(`${base}/sources/${id}/recipe`),
     saveRecipe: (id: string, recipe: Recipe) =>
       call<Recipe>(`${base}/sources/${id}/recipe`, json('PUT', { recipe })),
+    saveUndecided: (id: string, decisions: { id: string; title: string }[]) =>
+      call<{ undecided: { id: string; title: string }[]; changed: boolean }>(
+        `${base}/sources/${id}/undecided`,
+        json('PUT', { decisions }),
+      ),
     preview: (id: string, recipe: Recipe, upto: number) =>
       call<PreviewResult>(`${base}/sources/${id}/preview`, json('POST', { recipe, upto })),
     itemPreview: (id: string, recipe: Recipe, count = 8) =>
@@ -194,10 +199,17 @@ export function createApi(base: string, part: string | null = null) {
     progress: (problem: string) =>
       call<StageProgress>(`${base}/progress?problem=${encodeURIComponent(problem)}`),
     project: (id: string) => call<ProjectPlace>(`${base}/sources/${id}/project`),
-    exportProject: (id: string, recipe: Recipe, overwrite: boolean) =>
+    // undecided は書き出すときに残っている決めてほしいこと (進捗が, 残したまま書き出した
+    // データセットを, 書き出し直すまで済みにしないため)
+    exportProject: (
+      id: string,
+      recipe: Recipe,
+      overwrite: boolean,
+      undecided: { id: string; title: string }[],
+    ) =>
       call<ExportResult>(
         `${base}/sources/${id}/export_project`,
-        json('POST', { recipe, overwrite }),
+        json('POST', { recipe, overwrite, undecided }),
       ),
     startFromProblem: (path: string) =>
       call<ProblemStarted>(`${base}/problems/start`, json('POST', { path })),
