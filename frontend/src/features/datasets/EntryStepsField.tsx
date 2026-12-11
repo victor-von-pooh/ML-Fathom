@@ -69,13 +69,13 @@ export function EntryStepsField({
                 return (
                   <div key={name} className="mt-1 grid grid-cols-[5rem_1fr] items-center gap-2">
                     <label htmlFor={field} title={name} className="text-xs text-ink-2">
-                      {paramName(name)}
+                      {paramName(name, draft.op)}
                     </label>
                     <input
                       id={field}
                       value={draft.values[name] ?? ''}
                       inputMode="numeric"
-                      aria-label={`${label}の手順 ${index + 1} の${paramName(name)}`}
+                      aria-label={`${label}の手順 ${index + 1} の${paramName(name, draft.op)}`}
                       placeholder={required ? `${description} (必須)` : `${description} (任意)`}
                       onChange={(event) => setValue(index, name, event.target.value)}
                       className="h-7 rounded border border-line bg-surface px-2 font-mono text-xs"

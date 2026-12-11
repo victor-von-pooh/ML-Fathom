@@ -680,19 +680,22 @@ def test_check_step_limits() -> None:
                            {"op": "resample", "rate": 200_000}])
     assert caught.value.status_code == 422
     assert caught.value.detail == (
-        "1 件ごとの前処理の手順 3 の標本化の周波数 (200000) は "
-        "192000 以下にしてください。"
+        "1 件ごとの前処理の手順 3 (リサンプリング) の標本化の周波数は "
+        "192000 以下にしてください (入れた値は 200000)。"
     )
     with pytest.raises(HTTPException) as caught:
         check_step_limits({"image": [{"op": "resize", "width": 8,
                                       "height": 4097}]})
     assert caught.value.detail == (
-        "image の手順 1 の高さ (4097) は 4096 以下にしてください。"
+        "画像の手順 1 (画像のリサイズ) の高さは 4096 以下にしてください "
+        "(入れた値は 4097)。"
     )
 
     # 上限のある引数は, 全てエラーメッセージで日本語の名前にする
-    from ml_fathom.api import LIMIT_NAMES
+    from ml_fathom.api import ITEM_STEP_NAMES, LIMIT_NAMES
     assert set(LIMIT_NAMES) == set(STEP_LIMITS)
+    # 1 件ごとの前処理の手順は全て名前を持つ (ML-EDA で足したら名前も足す)
+    assert set(ITEM_STEP_NAMES) == set(ITEM_STEPS)
 
     # 同じ名前の引数はどの手順でも同じ上限
     for name in ("channels", "max_tokens", "length", "seconds", "points"):

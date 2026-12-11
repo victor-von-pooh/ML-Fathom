@@ -24,10 +24,17 @@ test('中身の 1 行は列を先に, 他の引数を括弧に入れ, 当ては�
   expect(stepSummary({ op: 'normalize' })).toBe('')
   expect(stepSummary({ op: 'drop_missing' })).toBe('全ての列')
   expect(stepSummary({ op: 'drop_duplicates', columns: ['id'] })).toBe('id')
+  // 欠損の補完の value は埋める定数の値 (行の絞り込みの比べる値と取り違えない)
+  expect(stepSummary({ op: 'impute', columns: ['age'], strategy: 'constant', value: 0 })).toBe(
+    'age (埋め方 constant, 定数の値 0)',
+  )
 })
 
 test('引数, 読み込み, 読み込みの設定は日本語の名前にし, 表に無いものはキーのまま出す', () => {
   expect(paramName('lags')).toBe('ラグ幅')
+  expect(paramName('value', 'impute')).toBe('定数の値')
+  expect(paramName('value', 'filter_rows')).toBe('比べる値')
+  expect(paramName('value')).toBe('比べる値')
   expect(paramName('my_param')).toBe('my_param')
   expect(paramName('toString')).toBe('toString')
   expect(loaderName('pointcloud')).toBe('点群のファイル')

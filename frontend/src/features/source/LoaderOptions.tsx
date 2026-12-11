@@ -162,8 +162,8 @@ export function LoaderOptions({
         >
           <p className="text-xs text-ink-3">
             {loader ? `「${loaderName(loader.name)}」の` : ''}読み込みの設定。空の欄は読み込みの既定
-            (推定か最初のシートなど) です。 区切り文字のタブは \t、シートの番号は数 (0
-            が最初)、数の名前のシートは名前のままです。
+            (推定か最初のシートなど) です。 区切り文字のタブは \t、シートの番号は数 (0 が最初)
+            で入れます。シートの名前が数のときは、名前のまま入れてください。
           </p>
           {shaped && (
             <p className="text-xs text-ink-3">

@@ -602,7 +602,7 @@ test('1 件ごとの前処理の引数が上限を超えると, 理由を出し�
   await rate.fill('200000')
   await rate.blur()
   const reason =
-    '1 件ごとの前処理の手順 1 (リサンプリング) の標本化の周波数は 192000 以下にしてください'
+    '1 件ごとの前処理の手順 1 (リサンプリング) の標本化の周波数は 192000 以下にしてください。'
   await expect(steps.getByText(reason)).toBeVisible()
   const trial = page.getByRole('button', { name: '数件で試す' })
   const exporter = page.getByRole('button', { name: '学習用に書き出す' })

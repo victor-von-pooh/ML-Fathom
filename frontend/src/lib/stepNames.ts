@@ -92,8 +92,19 @@ export const PARAM_NAMES: Readonly<Record<string, string>> = {
   unit: '区切りの単位',
 }
 
-/** 引数の日本語の名前 (表に無い引数はキーのまま) */
-export function paramName(name: string): string {
+/**
+ * 手順ごとに意味の違う引数の名前 (キーは手順の名前 op. PARAM_NAMES より先に引く)
+ *
+ * value は行の絞り込みと条件で列を作るでは比べる値, 欠損の補完では埋める定数の値
+ */
+export const STEP_PARAM_NAMES: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  impute: { value: '定数の値' },
+}
+
+/** 引数の日本語の名前 (手順を渡せば手順ごとの名前を先に引く. 表に無い引数はキーのまま) */
+export function paramName(name: string, op?: string): string {
+  const own = op !== undefined && Object.hasOwn(STEP_PARAM_NAMES, op) ? STEP_PARAM_NAMES[op]! : {}
+  if (Object.hasOwn(own, name)) return own[name]!
   return Object.hasOwn(PARAM_NAMES, name) ? PARAM_NAMES[name]! : name
 }
 
@@ -173,7 +184,7 @@ export function stepSummary(step: RecipeStep): string {
         : valueText(target)
   const others = Object.entries(rest)
     .filter(([, value]) => value !== undefined && value !== null)
-    .map(([name, value]) => `${paramName(name)} ${valueText(value)}`)
+    .map(([name, value]) => `${paramName(name, step.op)} ${valueText(value)}`)
     .join(', ')
   if (!head) return others
   return others ? `${head} (${others})` : head

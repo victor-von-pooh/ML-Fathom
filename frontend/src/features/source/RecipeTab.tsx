@@ -249,7 +249,7 @@ function StepEditor({
           return (
             <div key={name} className="contents">
               <label htmlFor={id} title={name} className="pt-1 text-xs text-ink-2">
-                {paramName(name)}
+                {paramName(name, step.op)}
               </label>
               <div>
                 {name === 'columns' ? (

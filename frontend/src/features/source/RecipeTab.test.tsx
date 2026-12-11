@@ -402,6 +402,28 @@ test('目的変数から作る condition は, 名前の欄を止めて目的変�
   expect(fields[2]).not.toHaveAccessibleDescription(expect.stringContaining('名前は付けられません'))
 })
 
+test('欠損の補完の value は, 欄の見出しも中身の 1 行も「定数の値」と出す (比べる値と取り違えない)', async () => {
+  vi.spyOn(api, 'groupProblem').mockResolvedValue(linked(null))
+  const impute: StepInfo = {
+    op: 'impute',
+    params: { columns: '埋める列', strategy: '埋め方', value: 'constant で埋める値' },
+    description: '欠損を埋める',
+    fits: true,
+  }
+  renderTab(
+    {},
+    PLACE,
+    '/work/problem/problem.yaml',
+    'table',
+    { ...RECIPE, steps: [{ op: 'impute', columns: ['spend'], strategy: 'constant', value: 0 }] },
+    undefined,
+    [impute],
+  )
+  expect(await screen.findByRole('textbox', { name: '定数の値' })).toHaveValue('0')
+  expect(screen.queryByRole('textbox', { name: '比べる値' })).toBeNull()
+  expect(screen.getAllByText('spend (埋め方 constant, 定数の値 0)').length).toBeGreaterThan(0)
+})
+
 test('画像の 1 件ごとの前処理が 0 個なら, 2 つの書き出しを押せず, 理由を出し, 手順を足すと押せる', async () => {
   vi.spyOn(api, 'groupProblem').mockResolvedValue(linked(null))
   const media = { ...RECIPE, item_steps: [] }

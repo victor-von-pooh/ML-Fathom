@@ -29,7 +29,7 @@ export function stepsBody(
     const info = infos.find((item) => item.op === draft.op)
     const where = `${label}の手順 ${index + 1} (${stepName(draft.op)})`
     if (!info) {
-      errors.push(`${where} はこの項目に使えません`)
+      errors.push(`${where} はこの項目に使えません。`)
       return
     }
     const step: RecipeStep = { op: draft.op }
@@ -37,18 +37,20 @@ export function stepsBody(
       const text = (draft.values[name] ?? '').trim()
       if (text === '') {
         if (info.required.includes(name))
-          errors.push(`${where} の${paramName(name)}を入れてください`)
+          errors.push(`${where} の${paramName(name, draft.op)}を入れてください。`)
         continue
       }
       const number = Number(text)
       const lowest = ZERO_PARAMS.includes(name) ? 0 : 1
       if (!Number.isInteger(number) || number < lowest) {
-        errors.push(`${where} の${paramName(name)}は ${lowest} 以上の整数にしてください`)
+        errors.push(
+          `${where} の${paramName(name, draft.op)}は ${lowest} 以上の整数にしてください。`,
+        )
         continue
       }
       const highest: number | undefined = info.limits[name]
       if (highest !== undefined && number > highest) {
-        errors.push(`${where} の${paramName(name)}は ${highest} 以下にしてください`)
+        errors.push(`${where} の${paramName(name, draft.op)}は ${highest} 以下にしてください。`)
         continue
       }
       step[name] = number
@@ -106,7 +108,7 @@ export function stepText(step: RecipeStep): string {
     .filter(([name]) => name !== 'op')
     .map(
       ([name, value]) =>
-        `${paramName(name)} ${typeof value === 'string' ? value : JSON.stringify(value)}`,
+        `${paramName(name, step.op)} ${typeof value === 'string' ? value : JSON.stringify(value)}`,
     )
   const name = stepName(step.op)
   return params.length > 0 ? `${name} (${params.join(', ')})` : name
