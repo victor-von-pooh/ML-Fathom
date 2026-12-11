@@ -899,7 +899,7 @@ test('領域の問題から始め, 下書きのまま学習のプロジェクト
   await expect(card.getByText('学習のプロジェクト', { exact: true }).first()).toBeVisible()
 })
 
-test('表として読んだデータで時刻の分割を選ぶと, 日時の列を時刻にする読み方を案内する', async ({
+test('表として読んだデータで時刻の分割を選ぶと, 日時に見える列を時刻の列に入れて分けられる', async ({
   page,
 }) => {
   await page.goto('/')
@@ -913,17 +913,20 @@ test('表として読んだデータで時刻の分割を選ぶと, 日時の列
   await readAs.selectOption('table')
   await expect(readAs).toHaveValue('table', { timeout: 20_000 })
 
-  // 時刻の順を選ぶと, 日時に見える列 (date) を時刻にする読み方を案内する
+  // 時刻の順を選ぶと, 時刻の列の欄に日時に見える列 (date) が入り, 読み方を変えずに分けられる
   await page.getByRole('tab', { name: '前処理と書き出し' }).click()
   const split = page.getByRole('combobox', { name: '分割', exact: true })
   await split.selectOption('time')
-  const hint = page.getByText(/「読み方」を「時系列 \(時刻: date\)」にすると使えます/)
-  await expect(hint).toBeVisible({ timeout: 20_000 })
-  await expect(page.getByText(/日時の列が必要です/).first()).toBeVisible({ timeout: 20_000 })
+  const time = page.getByRole('combobox', { name: '時刻の列', exact: true })
+  await expect(time).toHaveValue('date', { timeout: 20_000 })
+  await expect(page.getByText(/分割: train \d+ 行、valid \d+ 行/)).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByText(/日時の列が必要です/)).toHaveCount(0)
 
-  // 他の分割では出さない
+  // 空にすると選ぶよう出し, 他の分割では欄を出さない
+  await time.selectOption('')
+  await expect(page.getByText(/時刻の列を選んでください/)).toBeVisible()
   await split.selectOption('random')
-  await expect(hint).toHaveCount(0)
+  await expect(time).toHaveCount(0)
 })
 
 test('記録した軌跡を登録し, 分布と行動の偏りと守りとエピソードを見て, 分析を書き出す', async ({
