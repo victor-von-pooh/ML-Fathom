@@ -21,6 +21,7 @@ import { describedBy } from '../../components/common-utils'
 import { Button, Card, ErrorBox, FieldError, Spinner } from '../../components/common'
 import { defaultDatasetName, formatNumber, TASK_LABELS } from '../../lib/format'
 import {
+  adviseNotes,
   confirmUndecided,
   findDecisions,
   undecidedNote,
@@ -855,8 +856,12 @@ export function RecipeTab({
   const exportedAnomaly = exporter.data ? anomalyOf(exporter.data.info) : null
   // 分割の後の気付きは重要度つきで出し, 同じ文は注意の並びから除く
   const findings = result?.findings ?? []
-  const notes = (result?.notes ?? []).filter(
-    (note) => !findings.some((item) => item.message === note),
+  // 数値でない列の注意は, 列の種類と決めてほしいことに合わせて言い換える (文の列に日時の分解を
+  // 勧めたり, 決めてほしいことで聞いている列に別の手順を勧めたりしないため)
+  const notes = adviseNotes(
+    (result?.notes ?? []).filter((note) => !findings.some((item) => item.message === note)),
+    profile.columns,
+    decisions,
   )
   // 列の型から学習できる形にする手順を作る (手順の欄のボタンと, 書き出しの欄の道で同じ).
   // 手順の欄のボタンは下書きを替えるだけ. 書き出しの欄の道 (persist) は保存まで済ませ,
@@ -1928,8 +1933,9 @@ export function RecipeTab({
               </p>
             )}
             <Button
-              // 学習のプロジェクトの記録があれば, 主の書き出しは学習のプロジェクトへ
-              variant={recorded ? 'secondary' : mainVariant}
+              // 学習のプロジェクトの記録があれば, 主の書き出しは学習のプロジェクトへ. 決めてほしい
+              // ことが残る間は, 決めることが先なので緑にしない (押すと確認してから書き出す)
+              variant={recorded || undecided ? 'secondary' : mainVariant}
               icon={Upload}
               className="mt-3"
               disabled={

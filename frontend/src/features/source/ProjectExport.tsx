@@ -169,7 +169,8 @@ export function ProjectExport({
       )}
       {data.ready && (
         <Button
-          variant={mainVariant}
+          // 決めてほしいことが残る間は, 決めることが先なので緑にしない (押すと確認してから書き出す)
+          variant={undecided ? 'secondary' : mainVariant}
           icon={FolderOutput}
           className="mt-2"
           // 書き出し先の様子を読み直す間は押せない (古い様子で置き換えを決めないように)
