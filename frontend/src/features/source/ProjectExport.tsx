@@ -199,7 +199,7 @@ export function ProjectExport({
       )}
       {data.ready && hasDecisive && (
         <p id={decisiveId} className="mt-1 text-xs text-critical-text">
-          {`学習に使う列 (${decisiveNames}) の値で目的変数が決まるので、書き出せません。上の「決めてほしいこと」で ${decisiveNames} を削除してください。`}
+          {`学習に使う列 (${decisiveNames}) の値で目的変数が決まるので、書き出せません。「決めてほしいこと」で ${decisiveNames} を削除してください。`}
         </p>
       )}
       {data.ready && undecided && !hasDecisive && (

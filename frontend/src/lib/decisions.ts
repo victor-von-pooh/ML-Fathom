@@ -416,7 +416,7 @@ export function findDecisions({
  */
 export function undecidedNote(count: number): string | null {
   if (count === 0) return null
-  return `決めてほしいことが ${count} 件残っています。上の「決めてほしいこと」で決めてから書き出してください。`
+  return `決めてほしいことが ${count} 件残っています。「決めてほしいこと」で決めてから書き出してください。`
 }
 
 /**
@@ -465,18 +465,18 @@ export function adviseNotes(
     )
     if (name === undefined) return note
     if (pending.has(`text_column:${name}`)) {
-      return `列 ${name} は文です。どう使うかを、上の「決めてほしいこと」で決めてください。`
+      return `列 ${name} は文です。どう使うかは、「決めてほしいこと」で決めてください。`
     }
     const info = columns[name]!
     const type = info.type
     if (type === 'text') {
-      return `列 ${name} は文なので、このままでは学習に使えません。「列の削除」の手順で削除してください。`
+      return `列 ${name} は文なので、このままでは学習に使えません。「列の削除」の手順を足して、削除してください。`
     }
     if (looksLikeDatetime(info)) {
-      return `列 ${name} は日時です。学習の前に「日時の分解」を足してください。`
+      return `列 ${name} は日時です。「日時の分解」の手順を足してください。`
     }
     if (type === 'categorical' || type === 'boolean') {
-      return `列 ${name} は数値ではありません。学習の前に「ワンホットエンコード」か「ラベルエンコード」を足してください。`
+      return `列 ${name} は数値ではありません。「ワンホットエンコード」か「ラベルエンコード」の手順を足してください。`
     }
     return note
   })

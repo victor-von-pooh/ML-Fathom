@@ -290,7 +290,10 @@ test('backend に送る件は, 100 件, 目印 200 字, 題 500 字に切り詰�
 })
 
 describe('adviseNotes', () => {
-  /** ML-EDA の数値でない列の注意 */
+  /**
+   * ML-EDA の数値でない列の注意. ML-EDA の src/ml_eda/pipeline.py の prepare が, 学習に使う列が
+   * 数値でないときに notes に足す文 (「列 <列> は数値ではありません (<型>)。学習の前に…」)
+   */
   const eda = (name: string) =>
     `列 ${name} は数値ではありません (str)。学習の前に「ワンホットエンコード」か「ラベルエンコード」か「日時の分解」のどれかを足してください。`
   const columns = {
@@ -303,20 +306,20 @@ describe('adviseNotes', () => {
   test('決めてほしいことで聞いている文の列には, 別の手順を勧めず, 決めてほしいことへ寄せる', () => {
     const decisions = findDecisions({ profile: profileOf(columns), recipe, target: 'y', ...base })
     expect(adviseNotes([eda('title')], columns, decisions)).toEqual([
-      '列 title は文です。どう使うかを、上の「決めてほしいこと」で決めてください。',
+      '列 title は文です。どう使うかは、「決めてほしいこと」で決めてください。',
     ])
   })
 
   test('削除すると決めた文の列には, 列の削除だけを勧める (日時の分解を勧めない)', () => {
     expect(adviseNotes([eda('title')], columns, [])).toEqual([
-      '列 title は文なので、このままでは学習に使えません。「列の削除」の手順で削除してください。',
+      '列 title は文なので、このままでは学習に使えません。「列の削除」の手順を足して、削除してください。',
     ])
   })
 
   test('カテゴリの列にはエンコードだけを, 日時の列には日時の分解だけを勧める', () => {
     expect(adviseNotes([eda('plan'), eda('day')], columns, [])).toEqual([
-      '列 plan は数値ではありません。学習の前に「ワンホットエンコード」か「ラベルエンコード」を足してください。',
-      '列 day は日時です。学習の前に「日時の分解」を足してください。',
+      '列 plan は数値ではありません。「ワンホットエンコード」か「ラベルエンコード」の手順を足してください。',
+      '列 day は日時です。「日時の分解」の手順を足してください。',
     ])
   })
 

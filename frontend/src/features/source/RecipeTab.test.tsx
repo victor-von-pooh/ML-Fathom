@@ -531,7 +531,7 @@ test('書き出しの欄の「学習できる形にする手順を作る」は, 
   // 目的変数を決めていないので, 保存したことと, 書き出す前に決めてほしいことを 1 つの文で出す
   expect(
     await screen.findByText(
-      '保存しました。決めてほしいことが 1 件残っています。上の「決めてほしいこと」で決めてから書き出してください。',
+      '保存しました。決めてほしいことが 1 件残っています。「決めてほしいこと」で決めてから書き出してください。',
     ),
   ).toBeInTheDocument()
   expect(screen.queryByText('保存しました')).toBeNull()
@@ -662,7 +662,7 @@ test('決めてほしいことが残る間は, 2 つの書き出しの前に題�
   const button = await screen.findByRole('button', { name: '学習のプロジェクトへ書き出す' })
   // 押せるが, 残っている数を理由として結び付ける
   const note =
-    '決めてほしいことが 1 件残っています。上の「決めてほしいこと」で決めてから書き出してください。'
+    '決めてほしいことが 1 件残っています。「決めてほしいこと」で決めてから書き出してください。'
   expect(button).toBeEnabled()
   expect(button).toHaveAccessibleDescription(note)
 
@@ -681,6 +681,20 @@ test('決めてほしいことが残る間は, 2 つの書き出しの前に題�
   expect(project).toHaveBeenCalledWith('s1', expect.anything(), false, [
     { id: 'target', title: '目的変数を選んでください' },
   ])
+})
+
+test('決めてほしいことが残る間は, 書き出しのボタンを緑にしない (決めた後は緑)', async () => {
+  // 問題の記録が無いデータは「学習用に書き出す」が主のボタン. 目的変数が決まっていないので 1 件残る
+  renderTab({}, PLACE, null)
+  const button = await screen.findByRole('button', { name: '学習用に書き出す' })
+  expect(button).toBeEnabled()
+  expect(button.className).not.toContain('bg-primary-bg')
+  cleanup()
+
+  decideTarget()
+  renderTab({}, PLACE, null)
+  const decided = await screen.findByRole('button', { name: '学習用に書き出す' })
+  expect(decided.className).toContain('bg-primary-bg')
 })
 
 /** 目的変数を選ぶことを, ブラウザに「決めた」と記録しておく (決めてほしいことを残さない) */
