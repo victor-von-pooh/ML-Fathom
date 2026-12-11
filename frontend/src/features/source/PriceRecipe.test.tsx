@@ -17,7 +17,7 @@ import { RecipeTab } from './RecipeTab'
 
 beforeEach(() => {
   window.localStorage.clear()
-  // 前の確認で変えた編集中のレシピ (メモリにも覚える) を捨てる
+  // 前の確認で変えた編集中のレシピ (メモリにも持つ) を捨てる
   clearDraft('s1')
 })
 

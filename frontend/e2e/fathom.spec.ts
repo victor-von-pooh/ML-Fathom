@@ -23,8 +23,8 @@ async function openProblemDialog(page: Page) {
   await others.getByRole('button', { name: '問題から始める', exact: true }).click()
 }
 
-// ML-Studio の共通の部品 (R12): 見出し, ダイアログの閉じ方と focus, 知らない経路と開けないデータ
-test('画面の頭の見出しは段階の名前で, ダイアログは Esc と外で閉じ, 知らない経路は一覧へ戻せる', async ({
+// ML-Studio の共通の部品 (R12): 見出し, ダイアログの閉じ方と focus, 知らないパスと開けないデータ
+test('画面の頭の見出しは段階の名前で, ダイアログは Esc と外で閉じ, 知らないパスは一覧へ戻せる', async ({
   page,
 }) => {
   await page.goto('/')
@@ -117,7 +117,7 @@ test('単独の起動では, 前処理と書き出しのタブでもページ全
   await expect(page.getByText('学習に使う列')).toBeVisible({ timeout: 20_000 })
 
   // 肯定: 本文 (main) は自分の中で長くスクロールする. この確認は
-  // playwright.config の窓 (1600x900) の高さに頼る. 直しは main に効くので全てのタブに効く
+  // playwright.config のウィンドウ (1600x900) の高さに頼る. 直しは main に効くので全てのタブに効く
   const main = page.locator('main#main')
   await expect
     .poll(() => main.evaluate((el) => el.scrollHeight - el.clientHeight))
@@ -1037,7 +1037,7 @@ test('作るものが表の問題から始め, 反映して学習のプロジェ
   // 置き換えの確認は既定で受け入れる (やり直しで前の書き出しが残っていても進めるように)
   page.on('dialog', (dialog) => void dialog.accept())
 
-  // 一覧から始めると, 目的の列の無いレシピで始まり, 始めたときの知らせが出る
+  // 一覧から始めると, 目的の列の無いレシピで始まり, 始めたときの通知が出る
   await page.goto('/')
   await openProblemDialog(page)
   const stored = page.getByRole('list', { name: '保存した問題' })
@@ -1216,7 +1216,7 @@ test('クラスタリングの問題から始め, 答えの列で群を作って
   )
 
   // 群の数を答えと違う値にすると, 変わる点を確かめてから問題の設定に反映できる.
-  // 反映すると答えが欄と同じになり, 知らせが消える
+  // 反映すると答えが欄と同じになり, 通知が消える
   await page.getByLabel('グループの数', { exact: true }).fill('4')
   await expect(page.getByText(/問題の答えと違います/)).toBeVisible()
   const changes = page.getByRole('region', { name: '反映すると変わる点' })

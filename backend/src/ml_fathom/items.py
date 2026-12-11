@@ -89,7 +89,7 @@ def item_response(
             ) from error
     else:
         response = JSONResponse({"text": str(item)})
-    # 同じ画面で何度も開くので, 少しの間はブラウザに覚えさせる
+    # 同じ画面で何度も開くので, 少しの間はブラウザにキャッシュさせる
     response.headers["Cache-Control"] = "private, max-age=60"
 
     return response

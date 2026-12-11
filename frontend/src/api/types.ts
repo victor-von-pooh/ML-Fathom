@@ -14,7 +14,7 @@ export interface Source {
   problem?: string | null
   /** 段に分けた問題から始めた場合の段の名前 */
   problem_part?: string | null
-  /** 問題の設定から始めたときの ML-Quest の知らせ (作るものの落とす列, 画像の大きさなど) */
+  /** 問題の設定から始めたときの ML-Quest の通知 (作るものの落とす列, 画像の大きさなど) */
   problem_notes?: string[]
   /** プロジェクトへ書き出した場所 */
   project_dataset?: string | null
@@ -72,13 +72,13 @@ export interface StageProgress {
   next?: StageNext | null
 }
 
-/** 段階の中で利用者が次に押す物 (ML-Studio へ渡す. 画面では使わない) */
+/** 段階の中でユーザーが次に押す物 (ML-Studio へ渡す. 画面では使わない) */
 export interface StageNext {
   /** 押すボタンの文 */
   label: string
   /** 理由の 1 行 */
   detail: string
-  /** 段階の経路の頭からの行き先 (`/` から始める). 段階の頭なら null */
+  /** 段階のパスの頭からの行き先 (`/` から始める). 段階の頭なら null */
   path: string | null
 }
 
@@ -108,7 +108,7 @@ export interface ProblemFinding {
 }
 
 /**
- * 反映で利用者が選ぶ問い. 分からない列をレシピで使った (known か drop), 分かる列を
+ * 反映でユーザーが選ぶ問い. 分からない列をレシピで使った (known か drop), 分かる列を
  * レシピで削除した (use か unknown. use はその場で編集中のレシピから削除を外す)
  */
 export interface ProblemChoice {
@@ -171,7 +171,7 @@ export interface Info {
   pair_steps: PairSteps
   kinds: string[]
   version: string
-  /** このアプリを動かしている利用者のホーム (場所を ~ から書くため) */
+  /** このアプリを動かしているユーザーのホーム (場所を ~ から書くため) */
   home: string
 }
 
@@ -1130,7 +1130,7 @@ export interface TrajectorySummary {
   notes: string[]
 }
 
-/** 利用者ごとか品物ごとの反応の数の要約 (ML-EDA の describe_reactions の per_user, per_item) */
+/** ユーザーごとか品物ごとの反応の数の要約 (ML-EDA の describe_reactions の per_user, per_item) */
 export interface ReactionCounts {
   min: number | null
   max: number | null
@@ -1204,7 +1204,7 @@ export interface ReactionsSummary {
     negatives: number
     users: number
     items: number
-    /** 1 回の提示の決め方 (利用者と提示の列か, 利用者と時刻の組) */
+    /** 1 回の提示の決め方 (ユーザーと提示の列か, ユーザーと時刻の組) */
     by: 'presentation' | 'time'
     presentations: number
     /** 選んだ反応のある提示の数 */
@@ -1221,7 +1221,7 @@ export interface ReactionsResult {
   name: string | null
   /** problem.yaml の場所 */
   path: string
-  /** 利用者ごとに並べる件数の答え */
+  /** ユーザーごとに並べる件数の答え */
   k: number | null
   summary: ReactionsSummary
 }

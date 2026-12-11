@@ -47,7 +47,7 @@ function renderCard(notes?: string[], onRecipe: (recipe: Recipe) => void = () =>
   )
 }
 
-test('始めたときの知らせを並べ, 食い違いが無ければ反映できる', async () => {
+test('始めたときの通知を並べ, 食い違いが無ければ反映できる', async () => {
   const call = vi.spyOn(api, 'checkProblem').mockResolvedValue(CHECKED)
   renderCard(['書き出した列を全て作ります。ID のような列は drop_columns で削除してください'])
   const notes = screen.getByRole('region', { name: '始めたときの通知' })
@@ -58,7 +58,7 @@ test('始めたときの知らせを並べ, 食い違いが無ければ反映で
   expect((button as HTMLButtonElement).disabled).toBe(false)
 })
 
-test('知らせが無ければ知らせの欄を出さない', async () => {
+test('通知が無ければ通知の欄を出さない', async () => {
   vi.spyOn(api, 'checkProblem').mockResolvedValue(CHECKED)
   renderCard()
   expect(await screen.findByText('問題との食い違いはありません。')).toBeTruthy()
@@ -84,7 +84,7 @@ test('分かる列をレシピで削除していれば, 食い違いとして聞
   const button = screen.getByRole('button', { name: '問題の設定に反映する' })
   expect((button as HTMLButtonElement).disabled).toBe(true)
 
-  // レシピで使うは編集中のレシピから削除を外す (答えとしては覚えない)
+  // レシピで使うは編集中のレシピから削除を外す (答えとしては記録しない)
   fireEvent.click(screen.getByRole('button', { name: 'レシピで使う' }))
   expect(onRecipe).toHaveBeenCalledWith({ ...RECIPE, steps: [] })
   expect((button as HTMLButtonElement).disabled).toBe(true)

@@ -37,7 +37,7 @@ test('編集中のレシピは, 読み込み直しても (モジュールを読�
   expect(renderHook(() => last.useRecipeDraft('a')).result.current[0]).toBeNull()
 })
 
-test('形の違う覚えた値は捨てる', async () => {
+test('形の違う保存した値は捨てる', async () => {
   window.localStorage.setItem('ml-fathom:draft:x', '{"steps": "no"}')
   const drafts = await import('./drafts')
   expect(renderHook(() => drafts.useRecipeDraft('x')).result.current[0]).toBeNull()

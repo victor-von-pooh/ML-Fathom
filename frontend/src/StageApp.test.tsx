@@ -121,7 +121,7 @@ function stubApi(startedAt?: string, progress?: StageProgress) {
   return fetchMock
 }
 
-/** ML-Studio に載せたときの形 (経路の頭 `/data`, API の頭 `/api/data`) で描く */
+/** ML-Studio に載せたときの形 (パスの頭 `/data`, API の頭 `/api/data`) で描く */
 function renderStage(props: Partial<StageAppProps> = {}) {
   const onProjectChange = vi.fn()
   const onProjectsChange = vi.fn()
@@ -156,7 +156,7 @@ afterEach(() => {
 })
 
 describe('StageApp', () => {
-  it('API を全て apiBase の下に呼び, 経路を basename の下に置く', async () => {
+  it('API を全て apiBase の下に呼び, パスを basename の下に置く', async () => {
     const fetchMock = stubApi()
     renderStage()
     expect(await screen.findByRole('link', { name: '総菜の売上' })).toHaveAttribute(
@@ -183,7 +183,7 @@ describe('StageApp', () => {
     expect(screen.getByRole('link', { name: 'データ' })).toBeInTheDocument()
   })
 
-  it('読むだけの明暗は html のクラスを書き換えず, 殻の切り替えを読み直す', async () => {
+  it('読むだけの明暗は html のクラスを書き換えず, ML-Studio の切り替えを読み直す', async () => {
     function Shown() {
       return <p>{useTheme().theme}</p>
     }
@@ -515,7 +515,7 @@ describe('StageApp', () => {
     expect(within(card).queryByRole('button', { name: /の段階へ/ })).toBeNull()
   })
 
-  it('進みが変わると進みの読みを古くして殻に知らせる', async () => {
+  it('進みが変わると進みの読みを古くして ML-Studio に知らせる', async () => {
     const queryClient = new QueryClient()
     queryClient.setQueryData(['progress', 'aaaaaaaaaaaa'], { state: 'blocked' })
     const onProgressChange = vi.fn()
@@ -555,7 +555,7 @@ describe('StageApp', () => {
     expect(onProjectChange).not.toHaveBeenCalled()
   })
 
-  it('殻で選んだ問題の欄から始めると, 一覧を読み直してから開き「データを開けません」を出さない', async () => {
+  it('ML-Studio で選んだ問題の欄から始めると, 一覧を読み直してから開き「データを開けません」を出さない', async () => {
     stubApi()
     // 移った先が一度でも開けないと出したかを見る
     const headings: string[] = []
@@ -571,7 +571,7 @@ describe('StageApp', () => {
     expect(headings).not.toContain('データを開けません')
   })
 
-  it('殻が project を替えると, データの一覧へ移る', async () => {
+  it('ML-Studio が project を替えると, データの一覧へ移る', async () => {
     stubApi()
     window.history.replaceState(null, '', '/data/datasets')
     const { rerender } = renderStage({ project: 'aaaaaaaaaaaa' })
@@ -611,7 +611,7 @@ describe('StageApp', () => {
     expect(window.location.pathname).toBe('/data')
   })
 
-  it('殻が project を替えて一覧へ移すときは, 履歴を増やさず置き換える', async () => {
+  it('ML-Studio が project を替えて一覧へ移すときは, 履歴を増やさず置き換える', async () => {
     stubApi()
     window.history.replaceState(null, '', '/data/datasets')
     const { rerender } = renderStage({ project: 'aaaaaaaaaaaa' })
@@ -630,7 +630,7 @@ describe('StageApp', () => {
     expect(window.history.length).toBe(length)
   })
 
-  it('画面の頭の見出しは段階の名前で, 知らない経路と開けないデータにも見出しを出す', async () => {
+  it('画面の頭の見出しは段階の名前で, 知らないパスと開けないデータにも見出しを出す', async () => {
     stubApi()
     const { container } = renderStage()
     expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('データの分析')

@@ -30,7 +30,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
-  // 外すときに書く下書きを次の試しへ残さない (覚えている下書きも捨てる)
+  // 外すときに書く下書きを次の試しへ残さない (保存している下書きも捨てる)
   window.localStorage.clear()
   clearDraft('s1')
   vi.restoreAllMocks()
@@ -857,7 +857,7 @@ test('自動で作った手順を保存している間は, 保存したとは出
   expect(screen.queryByText(/学習できる形にする手順を作って保存しました/)).toBeNull()
 })
 
-test('列の型から手順を作っても, 問題から入れた先へずらす手順は残し, 残すことを確かめの窓に書く', async () => {
+test('列の型から手順を作っても, 問題から入れた先へずらす手順は残し, 残すことを確認のダイアログに書く', async () => {
   vi.spyOn(api, 'groupProblem').mockResolvedValue(linked(null))
   const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
   renderTab({}, PLACE, '/work/problem/problem.yaml', 'table', {

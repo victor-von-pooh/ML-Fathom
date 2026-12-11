@@ -11,13 +11,13 @@ import type { ProblemStarted, Source } from '../../api/types'
  * 移ると「データを開けません」が一瞬出るため). 読み直しに失敗しても, 足したデータを一覧の
  * 頭に入れて移る (一覧は新しい順). 返す Promise は移るまで解けないので, mutation の
  * onSuccess から返すと移るまで isPending のままになり, 登録のボタンを二度押しできない.
- * 待つ間に画面を離れたら (部品が外れたか, 経路が変わったら) 移らない (利用者が選んだ
+ * 待つ間に画面を離れたら (部品が外れたか, パスが変わったら) 移らない (ユーザーが選んだ
  * 行き先から戻さないため)
  */
 export function useOpenAdded(onBeforeOpen?: () => void) {
   const queryClient = useQueryClient()
   const navigate = useNavigate()
-  // 今の経路の目印 (待った後に, 押したときと同じかを比べる)
+  // 今のパスの目印 (待った後に, 押したときと同じかを比べる)
   const { key } = useLocation()
   const current = useRef(key)
   useLayoutEffect(() => {

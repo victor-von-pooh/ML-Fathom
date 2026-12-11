@@ -246,7 +246,7 @@ function GroupWriteBack({
       onWritten(result)
       // 答えで後ろの段階が要らないかも替わるので, ML-Studio に進みを読み直してもらう
       onProgressChange()
-      // 答えを読み直す (欄と同じになるので知らせと反映が消える)
+      // 答えを読み直す (欄と同じになるので通知と反映が消える)
       void queryClient.invalidateQueries({ queryKey: ['group_problem', sourceId] })
       void queryClient.invalidateQueries({ queryKey: ['group-check', sourceId] })
     },

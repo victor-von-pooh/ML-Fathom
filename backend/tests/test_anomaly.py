@@ -225,7 +225,7 @@ def test_profile_anomaly(client: TestClient, tmp_path: Path) -> None:
     codes = {item["code"] for item in body["findings"]}
     assert "class_imbalance" not in codes and "target_missing" not in codes
 
-    # task を渡さない分析は前のまま (覚えた分析をタスクで分ける)
+    # task を渡さない分析は前のまま (キャッシュした分析をタスクで分ける)
     assert client.get(f"{url}/profile").json()["anomaly"] is None
 
     # 正常と異常の両方に正解の付いた表

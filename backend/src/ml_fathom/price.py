@@ -30,7 +30,7 @@ def excluded(
     request: Request, source_id: str, data: Any
 ) -> Optional[list[str]]:
     """
-    価格の最適化の問題の設定から始めたデータで, 利用者が予測に使う列に
+    価格の最適化の問題の設定から始めたデータで, ユーザーが予測に使う列に
     選ばなかった列 (売れた後に決まる列など) を返す関数
 
     ML-Quest の受け渡しのデータの分析の drop と同じ決まり (使えるデータの

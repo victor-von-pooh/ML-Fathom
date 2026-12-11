@@ -46,7 +46,7 @@ const TEXT_KEYS = [
   'originSettings',
 ] as const satisfies readonly (keyof PairDraft)[]
 
-/** ブラウザに覚える鍵 (書き出しの種類ごと) */
+/** ブラウザに保存する鍵 (書き出しの種類ごと) */
 export function pairDraftKey(form: PairForm): string {
   return `ml-fathom:pairs:${form}`
 }
@@ -64,7 +64,7 @@ function isStep(value: unknown): value is StepDraft {
 }
 
 /**
- * 覚えた下書きを読む. 文でない欄と読めない手順の並びは捨て, 空の値で返す
+ * 保存した下書きを読む. 文でない欄と読めない手順の並びは捨て, 空の値で返す
  * (残りの欄は戻すため). 無いか読めなければ null
  */
 export function readPairDraft(form: PairForm): Partial<PairDraft> | null {
@@ -92,13 +92,13 @@ export function readPairDraft(form: PairForm): Partial<PairDraft> | null {
   return draft
 }
 
-/** 下書きを覚える (null で消す. 覚えられない環境では何もしない) */
+/** 下書きを保存する (null で消す. 保存できない環境では何もしない) */
 export function writePairDraft(form: PairForm, draft: PairDraft | null): void {
   try {
     if (draft) window.localStorage.setItem(pairDraftKey(form), JSON.stringify(draft))
     else window.localStorage.removeItem(pairDraftKey(form))
   } catch {
-    // 覚えられなくても, 開いている間は欄に残る
+    // 保存できなくても, 開いている間は欄に残る
   }
 }
 
@@ -112,6 +112,6 @@ export function discardPairDraft(form: PairForm, sent: string): void {
       window.localStorage.removeItem(pairDraftKey(form))
     }
   } catch {
-    // 覚えられない環境では消すものも無い
+    // 保存できない環境では消すものも無い
   }
 }

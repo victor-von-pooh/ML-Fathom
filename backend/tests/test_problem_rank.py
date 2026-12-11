@@ -99,7 +99,7 @@ def rank_problem() -> dict[str, Any]:
 
 def write_reactions(root: Path) -> Path:
     """
-    反応の強さ 0 の行と, 利用者の欠けた行を含む反応の表の CSV を作る関数
+    反応の強さ 0 の行と, ユーザーの欠けた行を含む反応の表の CSV を作る関数
 
     Parameters
     ----------

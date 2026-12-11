@@ -87,7 +87,7 @@ const json = (method: string, body: unknown): RequestInit => ({
 export const PART_HEADER = 'x-ml-part'
 
 /**
- * API の頭 (単独では `/api`, ML-Studio に載せたときは `/api/data` など) の下に送る呼び出しの一式を作る
+ * API の頭 (単独では `/api`, ML-Studio に載せたときは `/api/data` など) の下に送る呼び出す関数のまとまりを作る
  *
  * @param base - API の頭 (末尾の `/` は無し)
  * @param part - ML-Studio で選んだ段の名前 (段に分けた問題のときだけ. 全ての呼び出しのヘッダーで送る)
@@ -241,16 +241,16 @@ export function createApi(base: string, part: string | null = null) {
   }
 }
 
-/** 呼び出しの一式の型 */
+/** 呼び出す関数のまとまりの型 */
 export type Api = ReturnType<typeof createApi>
 
-/** 単独の頭 `/api` の一式 (ルートの部品の外の既定. 画面の部品は useApi を使う) */
+/** 単独の頭 `/api` の関数のまとまり (ルートの部品の外の既定. 画面の部品は useApi を使う) */
 export const api: Api = createApi('/api')
 
-/** ルートの部品が決めた呼び出しの一式 (部品の外では単独の頭 `/api`) */
+/** ルートの部品が決めた呼び出す関数のまとまり (部品の外では単独の頭 `/api`) */
 export const ApiContext = createContext<Api>(api)
 
-/** ルートの部品が決めた API の頭の下に送る呼び出しの一式を使う */
+/** ルートの部品が決めた API の頭の下に送る呼び出す関数のまとまりを使う */
 export function useApi(): Api {
   return useContext(ApiContext)
 }

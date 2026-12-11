@@ -1,11 +1,11 @@
 import { useCallback, useState } from 'react'
 
-/** ブラウザに覚える「決めた」の目印の鍵 */
+/** ブラウザに保存する「決めた」の目印の鍵 */
 function storageKey(sourceId: string): string {
   return `ml-fathom:decided:${sourceId}`
 }
 
-/** データごとに決めたこと (ブラウザに覚える. 読めない環境では開いている間だけ) */
+/** データごとに決めたこと (ブラウザに保存する. 読めない環境では開いている間だけ) */
 export function useDecided(sourceId: string): [ReadonlySet<string>, (id: string) => void] {
   const [decided, setDecided] = useState<ReadonlySet<string>>(() => {
     try {
@@ -22,7 +22,7 @@ export function useDecided(sourceId: string): [ReadonlySet<string>, (id: string)
         try {
           window.localStorage.setItem(storageKey(sourceId), JSON.stringify([...next]))
         } catch {
-          // 覚えられなくても, 開いている間は消す
+          // 保存できなくても, 開いている間は消す
         }
         return next
       })

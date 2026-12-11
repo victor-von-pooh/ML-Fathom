@@ -39,17 +39,17 @@ function List() {
       <button disabled={add.isPending} onClick={() => add.mutate()}>
         {add.isPending ? '読み込み中…' : '登録'}
       </button>
-      {/* 一覧に留まったまま経路だけを変える (絞り込みの検索の引数などに当たる) */}
-      <Link to="/?other">同じ画面の別の経路</Link>
+      {/* 一覧に留まったままパスだけを変える (絞り込みの検索の引数などに当たる) */}
+      <Link to="/?other">同じ画面の別のパス</Link>
       <Link to="/datasets">データセット</Link>
     </>
   )
 }
 
-/** 今の経路を出す */
+/** 今のパスを出す */
 function Where() {
   const { pathname, search } = useLocation()
-  return <output aria-label="経路">{pathname + search}</output>
+  return <output aria-label="パス">{pathname + search}</output>
 }
 
 /** データの画面の代わり (データの画面と同じく, 最初に描いたときの一覧から開くデータを探す) */
@@ -110,7 +110,7 @@ test('読み直しに失敗しても, 足したデータを一覧に入れて移
 
 test.each([
   ['画面を離れたら (部品が外れたら)', 'データセット', '/datasets'],
-  ['同じ画面のまま経路が変わったら', '同じ画面の別の経路', '/?other'],
+  ['同じ画面のままパスが変わったら', '同じ画面の別のパス', '/?other'],
 ])('読み直しを待つ間に%s, 待った後に移らない', async (_, link, path) => {
   const reload = deferred<Source[]>()
   const list = vi
@@ -123,10 +123,10 @@ test.each([
   fireEvent.click(await screen.findByRole('button', { name: '登録' }))
   await waitFor(() => expect(list).toHaveBeenCalledTimes(2))
   fireEvent.click(screen.getByRole('link', { name: link }))
-  expect(screen.getByRole('status', { name: '経路' })).toHaveTextContent(path)
+  expect(screen.getByRole('status', { name: 'パス' })).toHaveTextContent(path)
   await act(async () => reload.resolve([ADDED, OLD]))
   // 読み直しが終わった後も, 移った先に留まる
   await act(async () => {})
-  expect(screen.getByRole('status', { name: '経路' })).toHaveTextContent(path)
+  expect(screen.getByRole('status', { name: 'パス' })).toHaveTextContent(path)
   expect(seen).toEqual([])
 })

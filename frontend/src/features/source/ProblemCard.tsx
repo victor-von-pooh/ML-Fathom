@@ -43,7 +43,7 @@ export function ProblemCard({
   onWritten,
 }: {
   sourceId: string
-  /** 始めたときの ML-Quest の知らせ (作るものの落とす列と欠損, 画像の大きさなど) */
+  /** 始めたときの ML-Quest の通知 (作るものの落とす列と欠損, 画像の大きさなど) */
   notes?: string[]
   /** 編集中のレシピ (打つたびに試さないよう, 少し待ったもの) */
   recipe: Recipe | null
