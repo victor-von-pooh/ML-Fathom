@@ -1,3 +1,4 @@
+import json
 import os
 from pathlib import Path
 from typing import Any, Optional
@@ -133,6 +134,30 @@ def key_of(dataset: Path) -> str:
     key = str(dataset.parent.resolve() / dataset.name)
 
     return key
+
+
+def mark(store: SourceStore, dataset: Path, file: Path) -> None:
+    """
+    書き出し先に, 今の問題の設定で書き出したときの目印を残す関数
+
+    Parameters
+    ----------
+    store: SourceStore
+        アプリの保存場所
+    dataset: Path
+        書き出し先
+    file: Path
+        problem.yaml
+
+    Returns
+    ----------
+    None
+    """
+    problem = ml_quest.load_problem(file)
+    store.write_answer(
+        key_of(dataset), str(file), ml_quest.dataset_answer_version(problem),
+        problems.data_source(problem)
+    )
 
 
 def written(dataset: Path) -> None:
@@ -354,49 +379,87 @@ def test_none_done_stale(client: TestClient, tmp_path: Path) -> None:
 
     # この問題の目印があり, バージョンを求められなかったときは done で
     # 新しさが分からない
-    store.write_answer(key_of(dataset), str(file), None)
+    store.write_answer(key_of(dataset), str(file), None, None)
     body = progress(client)
     assert body["state"] == "done" and body["back"] is None
     assert body["next"] is None
     assert "分かりません" in body["summary"]
 
-    # 今のバージョンと同じ
-    version = ml_quest.answer_version(ml_quest.load_problem(file))
-    store.write_answer(key_of(dataset), str(file), version)
+    # 答えの全体のバージョンだけを持つ前の形の目印も, 比べる値が無いので
+    # done で新しさが分からない (形が変わっただけで古いと見せない)
+    store.answers_path.write_text(json.dumps({key_of(dataset): {
+        "problem": str(file), "answer_version": "0" * 64,
+    }}), encoding="utf-8")
+    body = progress(client)
+    assert body["state"] == "done" and "分かりません" in body["summary"]
+
+    # 今の答えとデータで書き出した目印
+    mark(store, dataset, file)
     body = progress(client)
     assert body["state"] == "done" and "分かりません" not in body["summary"]
 
-    # 答えを変えると古い (戻る先は問題の設定)
+    # 損得の値, 比べる相手, 評価の指標を変えても, データセットは変わらない
+    # ので古くならない
     problem = ml_quest.load_problem(file)
+    version = ml_quest.answer_version(problem)
+    problem["action"]["decision"]["under_cost"] = 300
     problem = ml_quest.answer(problem, f"{PART}.baseline", "前の週と同じ")
+    problem = ml_quest.answer(problem, f"{PART}.evaluation.metric", "rmse")
     assert ml_quest.answer_version(problem) != version
+    ml_quest.save_problem(problem, path)
+    assert progress(client)["state"] == "done"
+
+    # 列の役割を変えると古い (戻る先は問題の設定)
+    problem = ml_quest.load_problem(file)
+    problem["information"]["known"].remove("promo")
+    problem["information"]["unknown"].append("promo")
     ml_quest.save_problem(problem, path)
     body = progress(client)
     assert body["state"] == "stale" and body["back"] == "problem"
-    assert "書き出し直して" in body["summary"]
+    assert body["summary"] == (
+        "データセットを書き出した後に、問題の答え (目的変数や列の役割など) "
+        "か、問題に入れたデータが変わりました。上書きして書き出し直して"
+        "ください。"
+    )
     assert body["next"]["label"] == "学習のプロジェクトへ書き出す"
     assert body["next"]["path"] == f"/sources/{source}?tab=recipe"
     # 読み方の変更などで手順が編集中に戻ると書き出しのボタンが出ないので,
     # 先に保存することを言う
     assert body["next"]["detail"] == (
-        "書き出した後に答えが変わりました。「レシピを保存」を押してから"
-        "書き出し直します。"
+        "書き出した後に問題の答えかデータが変わりました。「レシピを保存」を"
+        "押してから書き出し直します。"
     )
 
+    # 書き出し直すと済みに戻る
+    mark(store, dataset, file)
+    assert progress(client)["state"] == "done"
+
+    # 問題の設定の段階でデータを入れ替えると, 答えが同じでも古い (中身が
+    # 同じ別のファイルで, 答えのバージョンが替わらないことを先に確かめる)
+    other = tmp_path / "sozai_next.csv"
+    other.write_bytes((tmp_path / "sozai.csv").read_bytes())
+    problem = ml_quest.load_problem(file)
+    version = ml_quest.dataset_answer_version(problem)
+    problem["data"]["source"] = str(other)
+    assert ml_quest.dataset_answer_version(problem) == version
+    ml_quest.save_problem(problem, path)
+    assert progress(client)["state"] == "stale"
+    mark(store, dataset, file)
+
     # 始めたデータが無ければ始め直す
+    problem = ml_quest.load_problem(file)
+    problem["information"]["unknown"].remove("promo")
+    ml_quest.save_problem(problem, path)
     store.remove(source)
     body = progress(client)
     assert body["next"]["label"] == "この問題から始める"
     assert body["next"]["path"] is None
 
     # 名前だけを変えても古くならない
+    mark(store, dataset, file)
     problem = ml_quest.load_problem(file)
     problem["name"] = "別の名前"
     ml_quest.save_problem(problem, path)
-    store.write_answer(
-        key_of(dataset), str(file),
-        ml_quest.answer_version(ml_quest.load_problem(file))
-    )
     assert progress(client)["state"] == "done"
 
     # 記録が読めないファイルでも 500 にならず, 書き出したか分からないので
@@ -485,16 +548,14 @@ def test_single_file(client: TestClient, tmp_path: Path) -> None:
     assert body["next"]["path"] == f"/sources/{source}?tab=export"
 
     # この段階で書き出した目印があれば done
-    SourceStore(tmp_path / "home").write_answer(
-        key_of(target), str(path / "problem.yaml"),
-        ml_quest.answer_version(ml_quest.load_problem(path / "problem.yaml"))
-    )
+    mark(SourceStore(tmp_path / "home"), target, path / "problem.yaml")
     body = progress(client)
     assert body["state"] == "done" and "ファイル" in body["summary"]
 
     # バージョンが違えば古い
     SourceStore(tmp_path / "home").write_answer(
-        key_of(target), str(path / "problem.yaml"), "0" * 64
+        key_of(target), str(path / "problem.yaml"), "0" * 64,
+        str(raw)
     )
     body = progress(client)
     assert body["state"] == "stale" and body["back"] == "problem"
@@ -701,10 +762,7 @@ def test_next_text_columns(client: TestClient, tmp_path: Path) -> None:
     # 書き出した後も残れば, 状態は done のまま案内する
     store.write_recipe(source, recipe)
     written(dataset)
-    store.write_answer(
-        key_of(dataset), str(file),
-        ml_quest.answer_version(ml_quest.load_problem(file))
-    )
+    mark(store, dataset, file)
     body = progress(client)
     assert body["state"] == "done"
     assert body["next"]["label"] == "学習できる形にする手順を作る"
@@ -1126,7 +1184,9 @@ def test_answer_of_other_problem(client: TestClient, tmp_path: Path) -> None:
 
     # バージョンが違っても, 別の問題の目印とは比べない (この問題では書き
     # 出していないので none)
-    store.write_answer(key_of(dataset), str(tmp_path / "other"), "0" * 64)
+    store.write_answer(
+        key_of(dataset), str(tmp_path / "other"), "0" * 64, None
+    )
     body = progress(client)
     assert body["state"] == "none"
     assert "この段階で書き出した記録がありません" in body["summary"]
@@ -1171,7 +1231,7 @@ def test_shape_errors_are_not_swallowed(
     written(dataset)
     # バージョンを求めるのは, この段階で書き出した目印があるときだけ
     SourceStore(tmp_path / "home").write_answer(
-        key_of(dataset), str(path / "problem.yaml"), "0" * 64
+        key_of(dataset), str(path / "problem.yaml"), "0" * 64, None
     )
 
     def broken(_: dict[str, Any]) -> Any:
@@ -1182,7 +1242,7 @@ def test_shape_errors_are_not_swallowed(
         "/api/progress", params={"problem": NAME}
     ).status_code == 500
     monkeypatch.undo()
-    monkeypatch.setattr(problems.ml_quest, "answer_version", broken)
+    monkeypatch.setattr(problems.ml_quest, "dataset_answer_version", broken)
     assert client.get(
         "/api/progress", params={"problem": NAME}
     ).status_code == 500

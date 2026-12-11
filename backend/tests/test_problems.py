@@ -1,5 +1,6 @@
 import dataclasses
 import hashlib
+import json
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -645,11 +646,18 @@ def test_export_project(client: TestClient, tmp_path: Path) -> None:
     shown = client.get(f"{url}/project").json()
     assert shown["state"] == "dataset" and shown["stale"] is False
 
-    # 書き出した後に問題の答えを替えると古い旨が出て, 書き出し直すと消える
+    # 比べる相手のようなデータセットに効かない答えを替えても古くしない
     changed = ml_quest.answer(
         ml_quest.load_problem(path / "problem.yaml"),
         f"{ml_quest.PART}.baseline", "前の週と同じ"
     )
+    ml_quest.save_problem(changed, path)
+    assert client.get(f"{url}/project").json()["stale"] is False
+
+    # データセットに効く答え (何期先) を替えると古い旨が出て, 書き出し
+    # 直すと消える
+    changed = ml_quest.load_problem(path / "problem.yaml")
+    changed["ml"]["parts"][0]["horizon"] = 2
     ml_quest.save_problem(changed, path)
     shown = client.get(f"{url}/project").json()
     assert shown["stale"] is True
@@ -661,22 +669,23 @@ def test_export_project(client: TestClient, tmp_path: Path) -> None:
     assert shown["stale"] is False and shown["stale_summary"] is None
 
     # 書き出し直した後に, もう一度答えを替えると真に戻る
-    again = ml_quest.answer(
-        ml_quest.load_problem(path / "problem.yaml"),
-        f"{ml_quest.PART}.baseline", "前の月と同じ"
-    )
+    again = ml_quest.load_problem(path / "problem.yaml")
+    again["ml"]["parts"][0]["horizon"] = 1
     ml_quest.save_problem(again, path)
     assert client.get(f"{url}/project").json()["stale"] is True
 
     # 判定できないとき (目印が無い, 別の問題の目印, 読めない) は偽
     store = SourceStore(tmp_path / "home")
     key = str(dataset.parent.resolve() / dataset.name)
-    version = ml_quest.answer_version(again)
-    store.write_answer(key, str(tmp_path / "other" / "problem.yaml"), version)
+    version = ml_quest.dataset_answer_version(again)
+    data = ml_quest.active_value(again, "data.source")
+    store.write_answer(
+        key, str(tmp_path / "other" / "problem.yaml"), version, data
+    )
     assert client.get(f"{url}/project").json()["stale"] is False
-    store.write_answer(key, str(path / "problem.yaml"), None)
+    store.write_answer(key, str(path / "problem.yaml"), None, data)
     assert client.get(f"{url}/project").json()["stale"] is False
-    store.write_answer(key, str(path / "problem.yaml"), "0" * 64)
+    store.write_answer(key, str(path / "problem.yaml"), "0" * 64, data)
     assert client.get(f"{url}/project").json()["stale"] is True
     store.answers_path.unlink()
     store.answers_path.mkdir()
@@ -1024,12 +1033,12 @@ def test_write_keeps_project(client: TestClient, tmp_path: Path) -> None:
     assert saved["project"]["dataset"] == str(tmp_path / "proj" / "data")
 
 
-def test_answer_version_follows_choices(
+def test_choices_make_export_stale(
     client: TestClient, tmp_path: Path
 ) -> None:
     """
-    選ぶ問いの答え (分かる列に移す) で答えが変わる反映の後に, 書き出し先
-    の答えのバージョンを残し直すことを確かめる関数
+    選ぶ問いの答え (分かる列に移す) を反映しても目印を残し直さず, 書き出し
+    直すまで古いままにすることを確かめる関数
 
     Parameters
     ----------
@@ -1042,7 +1051,7 @@ def test_answer_version_follows_choices(
     ----------
     None
     """
-    # 落とすと選んで反映し, 書き出してバージョンを残す
+    # 落とすと選んで反映し, 書き出して目印を残す
     path = write_problem(tmp_path)
     project = tmp_path / "proj"
     project.mkdir()
@@ -1066,20 +1075,36 @@ def test_answer_version_follows_choices(
     store = SourceStore(tmp_path / "home")
     key = str(dataset.parent.resolve() / dataset.name)
     file = path / "problem.yaml"
-    first = ml_quest.answer_version(ml_quest.load_problem(file))
-    assert store.get_answer(key) == {
-        "problem": str(file), "answer_version": first,
+    loaded = ml_quest.load_problem(file)
+    first = ml_quest.dataset_answer_version(loaded)
+    marked = {
+        "problem": str(file), "dataset_answer_version": first,
+        "data_source": ml_quest.active_value(loaded, "data.source"),
     }
+    assert store.get_answer(key) == marked
+    assert client.get(f"{url}/project").json()["stale"] is False
 
-    # 分かる列に移すと答えが変わり, 残したバージョンも替わる
+    # 分かる列に移すと答えが変わる. 目印は残し直さないので, 書き出し直す
+    # までは古い
     assert client.post(f"{url}/problem/write", json={
         "recipe": recipe, "choices": {"customers": "known"},
         "version": current(path),
     }).status_code == 200
-    second = ml_quest.answer_version(ml_quest.load_problem(file))
-    assert second != first
+    assert ml_quest.dataset_answer_version(
+        ml_quest.load_problem(file)
+    ) != first
+    assert store.get_answer(key) == marked
+    assert client.get(f"{url}/project").json()["stale"] is True
+
+    # 書き出し直すと今の答えの目印になり, 古くなくなる
+    assert client.post(f"{url}/export_project", json={
+        "recipe": recipe, "overwrite": True
+    }).status_code == 200
     stored = store.get_answer(key)
-    assert stored is not None and stored["answer_version"] == second
+    assert stored is not None and stored["dataset_answer_version"] == (
+        ml_quest.dataset_answer_version(ml_quest.load_problem(file))
+    )
+    assert client.get(f"{url}/project").json()["stale"] is False
 
 
 def test_answer_records(
@@ -1110,22 +1135,35 @@ def test_answer_records(
     other = tmp_path / "other" / "problem.yaml"
     mine = tmp_path / "mine" / "problem.yaml"
 
-    # 別の問題の記録のある書き出し先は, 反映では残し直さない
-    store.write_answer(key, str(other), "a" * 64)
-    problems.remember_answers(store, problem, mine, only_existing=True)
-    assert store.get_answer(key) == {
+    # 前の形の記録 (答えの全体のバージョンだけ) は, 比べる値の無い記録と
+    # して読む
+    store.answers_path.parent.mkdir(parents=True, exist_ok=True)
+    store.answers_path.write_text(json.dumps({key: {
         "problem": str(other), "answer_version": "a" * 64,
+    }}), encoding="utf-8")
+    assert store.get_answer(key) == {
+        "problem": str(other), "dataset_answer_version": None,
+        "data_source": None,
     }
+
+    # 書き出すと, 新しい形の目印で置き換える
+    problems.remember_answers(store, problem, mine)
+    assert set(json.loads(
+        store.answers_path.read_text(encoding="utf-8")
+    )[key]) == {"problem", "dataset_answer_version", "data_source"}
+    found = store.get_answer(key)
+    assert found is not None and found["problem"] == str(mine)
 
     # バージョンが求められない問題は, 前の記録をバージョンの無い記録に
     # 置き換える (書き出したことは残す)
     def broken(_: dict[str, Any]) -> str:
         raise ValueError("バージョン 3")
 
-    monkeypatch.setattr(problems.ml_quest, "answer_version", broken)
+    monkeypatch.setattr(problems.ml_quest, "dataset_answer_version", broken)
     problems.remember_answers(store, problem, other)
     assert store.get_answer(key) == {
-        "problem": str(other), "answer_version": None,
+        "problem": str(other), "dataset_answer_version": None,
+        "data_source": None,
     }
     monkeypatch.undo()
 

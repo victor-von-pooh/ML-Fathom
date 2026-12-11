@@ -324,15 +324,16 @@ def test_rank_start_and_export(client: TestClient, tmp_path: Path) -> None:
     assert len(frame) == summary["reactions"] and len(notes) == 2
     assert list(frame.columns) == ["user", "item", "time"]
 
-    # 書き出し先に問題の場所と答えのバージョンが残る
+    # 書き出し先に問題の場所と目印 (データセットに効く答えのバージョンと
+    # 入れたデータ) が残る
     store = SourceStore(tmp_path / "home")
+    loaded = ml_quest.load_problem(path / "problem.yaml")
     assert store.get_answer(
         str(target.parent.resolve() / target.name)
     ) == {
         "problem": str(path / "problem.yaml"),
-        "answer_version": ml_quest.answer_version(
-            ml_quest.load_problem(path / "problem.yaml")
-        ),
+        "dataset_answer_version": ml_quest.dataset_answer_version(loaded),
+        "data_source": ml_quest.active_value(loaded, "data.source"),
     }
 
     # 書き出し先が無ければ, 確かめずに置く
