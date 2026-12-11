@@ -3265,7 +3265,7 @@ def progress_of(
         return {
             "state": "done", "back": None,
             "next": text_next(request, problem, path),
-            "summary": f"{thing}を書き出しています (書き出したときの答えと"
+            "summary": f"{thing}を書き出しました (書き出したときの答えと"
             "データを記録していないので、今と同じかは分かりません)。",
         }
     if answer == "stale":
@@ -3276,7 +3276,7 @@ def progress_of(
                 "summary": stale_summary(thing)}
     progress = {"state": "done", "back": None,
                 "next": text_next(request, problem, path),
-                "summary": f"{thing}を書き出しています。"}
+                "summary": f"{thing}を書き出しました。"}
 
     return progress
 
