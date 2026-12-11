@@ -1,9 +1,10 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
 
 import { ApiError, api } from '../../api/client'
 import type { ProblemCheck, Recipe, Source } from '../../api/types'
+import { projectKey } from '../../lib/progress'
 import { ProblemCard } from './ProblemCard'
 import { ProblemReading } from './ProblemReading'
 
@@ -70,6 +71,55 @@ test('問題の設定で読み方が変わっていれば, 開いたときに自
   expect(screen.queryByRole('button', { name: '新しい読み方で読み直す' })).toBeNull()
 })
 
+/** 書き出し先の欄と同じ鍵で, 書き出せるかを出す部品 (ProjectExport の代わり) */
+function PlaceProbe({ fetchPlace }: { fetchPlace: () => Promise<{ ready: boolean }> }) {
+  const place = useQuery({ queryKey: projectKey('s1'), queryFn: fetchPlace })
+  if (!place.data) return null
+  return <p>{place.data.ready ? '書き出せます' : '書き出せません'}</p>
+}
+
+test('開いた直後の書き出し先の取得が読み直しと重なっても, 読み直す前の「書き出せません」を残さない', async () => {
+  vi.spyOn(api, 'problemReading')
+    .mockResolvedValueOnce({ changed: true })
+    .mockResolvedValue({ changed: false })
+  // 読み直しより先に始まり, 読み直しの後に読み直す前の答えを返す最初の取得
+  let answerFirst: (value: { ready: boolean }) => void = () => undefined
+  const fetchPlace = vi
+    .fn<() => Promise<{ ready: boolean }>>()
+    .mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          answerFirst = resolve
+        }),
+    )
+    .mockResolvedValue({ ready: true })
+  let finishReread: () => void = () => undefined
+  vi.spyOn(api, 'rereadProblem').mockImplementation(
+    () =>
+      new Promise((resolve) => {
+        finishReread = () => resolve({ source: SOURCE, notes: [] })
+      }),
+  )
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  render(
+    <QueryClientProvider client={client}>
+      <ProblemReading source={SOURCE} />
+      <PlaceProbe fetchPlace={fetchPlace} />
+    </QueryClientProvider>,
+  )
+  await screen.findByText('問題の設定で読み方が変わったので、データを読み直しています…')
+  expect(fetchPlace).toHaveBeenCalledTimes(1)
+  finishReread()
+  await screen.findByText(
+    '問題の設定で変えた読み方で、データを読み直しました。前処理の手順はそのまま残しています。',
+  )
+  // 最初の取得が読み直す前の答えを遅れて返しても, 取り直した答えを出す
+  answerFirst({ ready: false })
+  expect(await screen.findByText('書き出せます')).toBeTruthy()
+  expect(screen.queryByText('書き出せません')).toBeNull()
+  expect(fetchPlace).toHaveBeenCalledTimes(2)
+})
+
 test('開いたまま 2 回目に読み方が変わっても, また自動で読み直す', async () => {
   const reading = vi
     .spyOn(api, 'problemReading')
@@ -129,7 +179,8 @@ test('自動の読み直しに失敗したら, 前の読み方のままと伝え
 test('問題のカードは, 読み方の食い違いがあれば「食い違いはありません」を出さず, 読み方を確認し直す', async () => {
   const message =
     '問題の設定でデータの読み方が変わりましたが、このデータはまだ前の読み方で読んでいます。' +
-    'このままでは書き出せません。画面の一番上の「新しい読み方で読み直す」を押してください。'
+    '新しい読み方で読み直すまで書き出せません。' +
+    '読み直せなかったときは、画面の一番上の「新しい読み方で読み直す」を押してください。'
   const checked: ProblemCheck = {
     name: '傘',
     path: '/work/problem/problem.yaml',

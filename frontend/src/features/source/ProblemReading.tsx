@@ -31,11 +31,15 @@ export function ProblemReading({ source }: { source: Source }) {
   })
   const reread = useMutation({
     mutationFn: () => api.rereadProblem(source.id),
-    onSuccess: () => {
-      // このデータの分析, 表, 前と後, 問題との比べを全て読み直す (編集中の手順は残す)
-      void queryClient.invalidateQueries({
-        predicate: (query) => query.queryKey[0] === 'sources' || query.queryKey[1] === source.id,
-      })
+    onSuccess: async () => {
+      // このデータの分析, 表, 前と後, 問題との比べ, 書き出し先の様子を全て読み直す
+      // (編集中の手順は残す). 開いた直後は, 読み直しと同時に最初の取得が走っている.
+      // 最初の取得の最中は invalidateQueries が取り直さずにその結果を待つので, 読み直す
+      // 前の答え (「書き出せません」など) が残る. 先に取り消してから読み直す
+      const predicate = (query: { queryKey: readonly unknown[] }) =>
+        query.queryKey[0] === 'sources' || query.queryKey[1] === source.id
+      await queryClient.cancelQueries({ predicate })
+      void queryClient.invalidateQueries({ predicate })
       // 書き出しの可否と前処理の後の列が変わるので, ML-Studio に進みを読み直してもらう
       onProgressChange()
     },
