@@ -63,7 +63,7 @@ import {
   type AfterSteps,
 } from '../../lib/suggest'
 import { useMainVariant, useStage } from '../../lib/stage'
-import { stepName, stepSummary } from '../../lib/stepNames'
+import { paramName, stepName, stepSummary } from '../../lib/stepNames'
 import { useDecided } from '../../lib/useDecided'
 import { DecisionsCard } from './DecisionsCard'
 import { Findings } from './Findings'
@@ -248,8 +248,8 @@ function StepEditor({
           const fixedName = fromTarget && step.name === undefined
           return (
             <div key={name} className="contents">
-              <label htmlFor={id} className="pt-1 font-mono text-xs text-ink-2">
-                {name}
+              <label htmlFor={id} title={name} className="pt-1 text-xs text-ink-2">
+                {paramName(name)}
               </label>
               <div>
                 {name === 'columns' ? (

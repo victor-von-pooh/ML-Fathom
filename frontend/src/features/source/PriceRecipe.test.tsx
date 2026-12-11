@@ -260,7 +260,7 @@ test('値段の列は値段の手順でだけ選べ, 他の手順に書いた値
       { op: 'clip', columns: [] },
     ],
   })
-  const alert = await screen.findByText(/手順 1 \(impute\) は値段の列 price を変えられません/)
+  const alert = await screen.findByText(/手順 1 \(欠損の補完\) は値段の列 price を変えられません/)
   expect(alert).toBeTruthy()
   // 値段の手順 (clip) の列の候補には値段の列があり, 原価と商品の id の列は無い
   const select = (id: string) =>

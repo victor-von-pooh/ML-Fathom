@@ -167,8 +167,8 @@ test('1 件ごとの前処理の引数が上限を超えた値だけに, 手順�
       infos,
     ),
   ).toEqual([
-    '1 件ごとの前処理の手順 2 (resample) の rate は 192000 以下にしてください',
-    '1 件ごとの前処理の手順 3 (fix_length) の seconds は 600 以下にしてください',
+    '1 件ごとの前処理の手順 2 (リサンプリング) の標本化の周波数は 192000 以下にしてください',
+    '1 件ごとの前処理の手順 3 (長さの統一) の長さの秒数は 600 以下にしてください',
   ])
 })
 
@@ -365,8 +365,8 @@ test('値段の列は値段の手順だけ, 原価と商品の id の列は削�
   expect(priceBlockedColumns({ ...price, task: 'regression' }, 'impute')).toEqual([])
   const errors = priceStepErrors(price)
   expect(errors).toHaveLength(2)
-  expect(errors[0]).toContain('手順 1 (impute) は値段の列 price を変えられません')
-  expect(errors[1]).toContain('手順 4 (one_hot) には product_id を書けません')
+  expect(errors[0]).toContain('手順 1 (欠損の補完) は値段の列 price を変えられません')
+  expect(errors[1]).toContain('手順 4 (ワンホットエンコード) には product_id を書けません')
 })
 
 test('価格の最適化の説明と使い方の例', () => {
@@ -455,10 +455,10 @@ test('需要の予測と発注の手順の決まりと, 過去の販売数の手
   expect(demandBlockedColumns({ ...demand, task: 'regression' }, 'clip')).toEqual([])
   const errors = demandStepErrors(demand, (op) => op === 'standardize')
   expect(errors).toHaveLength(4)
-  expect(errors[0]).toContain('手順 2 (lag) は値を学ぶ最初の手順 (手順 1) より前')
-  expect(errors[1]).toContain('lags は 1 以上の整数')
-  expect(errors[2]).toContain('time に日付の列 date')
-  expect(errors[3]).toContain('手順 3 (clip) には stock を書けません')
+  expect(errors[0]).toContain('手順 2 (ラグと移動平均) は値を学ぶ最初の手順 (手順 1) より前')
+  expect(errors[1]).toContain('ラグ幅は 1 以上の整数')
+  expect(errors[2]).toContain('時刻の列に日付の列 date')
+  expect(errors[3]).toContain('手順 3 (外れ値の切り詰め) には stock を書けません')
   expect(demandStepErrors({ ...demand, task: 'price' }, () => true)).toEqual([])
   const made = demandSteps(demand)
   expect(made[0]).toMatchObject({ op: 'lag', by: ['product_id'], time: 'date', freq: '1D' })

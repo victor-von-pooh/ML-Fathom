@@ -29,6 +29,7 @@ import { UnknownPartCard } from './UnknownPart'
 import { useOpenAdded } from './useOpenAdded'
 import { useStartFromProblem } from './useStartFromProblem'
 import { useShortPath } from '../../lib/useShortPath'
+import { loaderName } from '../../lib/stepNames'
 
 /** 始めるボタンの文 (進捗の API の next.label と同じ) */
 const START_LABEL = 'この問題から始める'
@@ -334,7 +335,7 @@ export function SourcesPage() {
                     </div>
                     <div className="flex flex-wrap items-center gap-3 text-[13px] text-ink-2">
                       <span>{KIND_LABELS[source.kind] ?? source.kind}</span>
-                      <span>読み込み {source.loader}</span>
+                      <span title={source.loader}>読み込み {loaderName(source.loader)}</span>
                       <span>目的変数 {source.target ?? '-'}</span>
                       {source.problem && <Badge tone="done">問題から</Badge>}
                       {!source.exists && <Badge tone="fail">ファイル無し</Badge>}

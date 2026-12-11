@@ -34,7 +34,9 @@ export function Findings({
             />
             <div className="min-w-0 text-sm">
               <div className="mb-0.5 flex flex-wrap items-center gap-2">
+                {/* 種類のコード (target_leak など) は出さず title に置く. 文が中身を説明するため */}
                 <span
+                  title={item.code}
                   className={clsx(
                     'text-xs font-semibold',
                     item.severity === 'warning' ? 'text-warning-text' : 'text-accent-text',
@@ -42,7 +44,6 @@ export function Findings({
                 >
                   {item.severity === 'warning' ? '注意' : '参考'}
                 </span>
-                <code className="text-xs text-ink-3">{item.code}</code>
                 {item.columns.map((column) =>
                   onColumn ? (
                     <button

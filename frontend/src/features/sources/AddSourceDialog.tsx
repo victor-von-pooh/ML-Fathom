@@ -9,6 +9,7 @@ import { Button, Dialog, ErrorBox, Spinner } from '../../components/common'
 import { formatBytes, KIND_LABELS } from '../../lib/format'
 import { useStartFromProblem } from './useStartFromProblem'
 import { useShortPath } from '../../lib/useShortPath'
+import { loaderName } from '../../lib/stepNames'
 
 /**
  * ML-Pathfinder の保存場所にある問題の設定の一覧. 押すとその問題の設定を選ぶ.
@@ -288,7 +289,7 @@ export function AddSourceDialog({
               >
                 {candidates.data!.map((item) => (
                   <option key={item.loader} value={item.loader}>
-                    {item.loader} ({KIND_LABELS[item.kind] ?? item.kind}、確率{' '}
+                    {loaderName(item.loader)} ({KIND_LABELS[item.kind] ?? item.kind}、確率{' '}
                     {Math.round(item.score * 100)}%)
                   </option>
                 ))}

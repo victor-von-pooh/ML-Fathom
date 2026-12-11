@@ -53,10 +53,10 @@ test('省けない引数の欠け, 整数でない値, 小さすぎる値, 使�
     '画像',
   )
   expect(errors).toEqual([
-    '画像の手順 1 (画像のリサイズ) の width を入れてください',
-    '画像の手順 1 (画像のリサイズ) の height は 1 以上の整数にしてください',
-    '画像の手順 2 (点の数の統一) の points は 1 以上の整数にしてください',
-    '画像の手順 2 (点の数の統一) の seed は 0 以上の整数にしてください',
+    '画像の手順 1 (画像のリサイズ) の幅を入れてください',
+    '画像の手順 1 (画像のリサイズ) の高さは 1 以上の整数にしてください',
+    '画像の手順 2 (点の数の統一) の点の数は 1 以上の整数にしてください',
+    '画像の手順 2 (点の数の統一) の乱数のシードは 0 以上の整数にしてください',
     '画像の手順 3 (画素の正規化) はこの項目に使えません',
   ])
   // 乱数の種は 0 でよい
@@ -76,8 +76,8 @@ test('上限を超えた大きさと点の数をエラーにし, 上限ちょう
     '撮影',
   )
   expect(errors).toEqual([
-    '撮影の手順 1 (画像のリサイズ) の width は 4096 以下にしてください',
-    '撮影の手順 2 (点の数の統一) の points は 1000000 以下にしてください',
+    '撮影の手順 1 (画像のリサイズ) の幅は 4096 以下にしてください',
+    '撮影の手順 2 (点の数の統一) の点の数は 1000000 以下にしてください',
   ])
   expect(
     stepsBody([{ op: 'sample_points', values: { points: '1000000' } }], [SAMPLE], '点群').errors,
@@ -114,13 +114,13 @@ test('手順の無い項目は渡さず, 全て無ければ undefined (バージ
       infos,
       labels,
     ).errors,
-  ).toEqual(['点群の手順 1 (点の数の統一) の points を入れてください'])
+  ).toEqual(['点群の手順 1 (点の数の統一) の点の数を入れてください'])
   expect(
     itemStepsBody({ capture: [{ op: 'grayscale', values: {} }], cloud: [] }, infos, labels).value,
   ).toEqual({ capture: [{ op: 'grayscale' }] })
 })
 
 test('手順を 1 行の文にする', () => {
-  expect(stepText({ op: 'resize', width: 64, height: 48 })).toBe('resize (width 64, height 48)')
-  expect(stepText({ op: 'grayscale' })).toBe('grayscale')
+  expect(stepText({ op: 'resize', width: 64, height: 48 })).toBe('画像のリサイズ (幅 64, 高さ 48)')
+  expect(stepText({ op: 'grayscale' })).toBe('グレースケール化')
 })

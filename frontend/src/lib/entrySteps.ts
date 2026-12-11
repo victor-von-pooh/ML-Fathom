@@ -1,6 +1,6 @@
 // ファイルの組の書き出しの項目ごとの中身の手順 (ML-EDA のバージョン 2 の書き出しの item_steps)
 import type { PairStepInfo, RecipeStep } from '../api/types'
-import { stepName } from './stepNames'
+import { paramName, stepName } from './stepNames'
 
 /** 欄で組み立て中の手順 (引数は入れた文字のまま) */
 export interface StepDraft {
@@ -36,18 +36,19 @@ export function stepsBody(
     for (const name of Object.keys(info.params)) {
       const text = (draft.values[name] ?? '').trim()
       if (text === '') {
-        if (info.required.includes(name)) errors.push(`${where} の ${name} を入れてください`)
+        if (info.required.includes(name))
+          errors.push(`${where} の${paramName(name)}を入れてください`)
         continue
       }
       const number = Number(text)
       const lowest = ZERO_PARAMS.includes(name) ? 0 : 1
       if (!Number.isInteger(number) || number < lowest) {
-        errors.push(`${where} の ${name} は ${lowest} 以上の整数にしてください`)
+        errors.push(`${where} の${paramName(name)}は ${lowest} 以上の整数にしてください`)
         continue
       }
       const highest: number | undefined = info.limits[name]
       if (highest !== undefined && number > highest) {
-        errors.push(`${where} の ${name} は ${highest} 以下にしてください`)
+        errors.push(`${where} の${paramName(name)}は ${highest} 以下にしてください`)
         continue
       }
       step[name] = number
@@ -99,10 +100,14 @@ export function itemStepsDrafts(
   return drafts
 }
 
-/** 手順を 1 行の文にする (`resize (width 64, height 64)`) */
+/** 手順を日本語の名前の 1 行の文にする (`画像のリサイズ (幅 64, 高さ 64)`) */
 export function stepText(step: RecipeStep): string {
   const params = Object.entries(step)
     .filter(([name]) => name !== 'op')
-    .map(([name, value]) => `${name} ${typeof value === 'string' ? value : JSON.stringify(value)}`)
-  return params.length > 0 ? `${step.op} (${params.join(', ')})` : step.op
+    .map(
+      ([name, value]) =>
+        `${paramName(name)} ${typeof value === 'string' ? value : JSON.stringify(value)}`,
+    )
+  const name = stepName(step.op)
+  return params.length > 0 ? `${name} (${params.join(', ')})` : name
 }

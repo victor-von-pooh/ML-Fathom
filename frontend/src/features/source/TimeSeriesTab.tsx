@@ -104,7 +104,7 @@ export function TimeSeriesTab({ series }: { series: TimeSeriesInfo }) {
           <Chart label="自己相関のグラフ" option={acfOption} />
           <p className="mt-1 text-xs text-ink-3">
             {acf?.period
-              ? `ずらし幅 ${acf.period} に山があり、周期の候補です (色の違う棒)。過去の値の列 (lag) や移動平均の幅の目安になります。`
+              ? `ずらし幅 ${acf.period} に山があり、周期の候補です (色の違う棒)。手順「ラグと移動平均」のずらし幅や移動平均の幅の目安になります。`
               : 'はっきりした周期は見つかりませんでした。'}
           </p>
         </Card>

@@ -388,7 +388,7 @@ test('目的変数から作る condition は, 名前の欄を止めて目的変�
     [CONDITION],
     'rain',
   )
-  const fields = await screen.findAllByRole('textbox', { name: 'name' })
+  const fields = await screen.findAllByRole('textbox', { name: '作る列の名前' })
   expect(fields).toHaveLength(3)
   // 空なら止め, 書いた名前は消せるように止めない. どちらも理由を出す
   expect(fields[0]).toBeDisabled()

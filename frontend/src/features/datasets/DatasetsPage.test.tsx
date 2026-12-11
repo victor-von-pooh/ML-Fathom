@@ -213,7 +213,7 @@ test('バージョン 3 は項目と 1 件ごとの前処理と出どころ, バ
   const objects = (await screen.findByText('objects')).closest('section')!
   const card = within(objects)
   expect(card.getByText('バージョン 3 · ファイルの組')).toBeInTheDocument()
-  expect(card.getByText('resize (width 32, height 24) → grayscale')).toBeInTheDocument()
+  expect(card.getByText('画像のリサイズ (幅 32, 高さ 24) → グレースケール化')).toBeInTheDocument()
   expect(card.getByText(/予測する · 点群 \(point_cloud\)/)).toBeInTheDocument()
   expect(card.getByText('pose=camera_to_world')).toBeInTheDocument()
   expect(

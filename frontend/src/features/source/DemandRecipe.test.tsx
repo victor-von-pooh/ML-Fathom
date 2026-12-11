@@ -291,10 +291,14 @@ test('lag の位置と書き方, 商品の id と在庫の数の列を書いた�
       { op: 'impute', columns: ['stock'] },
     ],
   })
-  expect(await screen.findByText(/手順 2 \(lag\) は値を学ぶ最初の手順 \(手順 1\)/)).toBeTruthy()
-  expect(screen.getByText(/手順 2 \(lag\) の lags は 1 以上の整数/)).toBeTruthy()
-  expect(screen.getByText(/手順 2 \(lag\) の by に商品の id の列 product_id/)).toBeTruthy()
-  expect(screen.getByText(/手順 3 \(impute\) には stock を書けません/)).toBeTruthy()
+  expect(
+    await screen.findByText(/手順 2 \(ラグと移動平均\) は値を学ぶ最初の手順 \(手順 1\)/),
+  ).toBeTruthy()
+  expect(screen.getByText(/手順 2 \(ラグと移動平均\) のラグ幅は 1 以上の整数/)).toBeTruthy()
+  expect(
+    screen.getByText(/手順 2 \(ラグと移動平均\) の系列を分ける列に商品の id の列 product_id/),
+  ).toBeTruthy()
+  expect(screen.getByText(/手順 3 \(欠損の補完\) には stock を書けません/)).toBeTruthy()
   // 埋める手順の列の候補に商品の id と在庫の数の列は無く, 列を落とす手順にはある
   const select = (id: string) =>
     Array.from((document.getElementById(id) as HTMLSelectElement).options).map(

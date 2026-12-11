@@ -87,6 +87,15 @@ STEP_LIMITS: dict[str, int | float] = {
     "max_tokens": 65_536, "length": 65_536,
 }
 
+# 上限のある引数の画面の名前 (frontend/src/lib/stepNames.ts の PARAM_NAMES と
+# 同じ. エラーメッセージに英字のキーを出さないため)
+LIMIT_NAMES: dict[str, str] = {
+    "width": "幅", "height": "高さ", "points": "点の数",
+    "rate": "標本化の周波数", "seconds": "長さの秒数",
+    "channels": "チャンネルの数", "max_tokens": "語彙の上限",
+    "length": "並びの長さ",
+}
+
 
 class Cache:
     def __init__(self, size: int):
@@ -556,8 +565,9 @@ def check_step_limits(item_steps: Any) -> None:
                     continue
                 if value > highest:
                     raise HTTPException(
-                        422, f"{label}手順 {number} の {spec.get('op')} の "
-                        f"{name} ({value}) は {highest} 以下にしてください。"
+                        422, f"{label}手順 {number} の"
+                        f"{LIMIT_NAMES.get(name, name)} ({value}) は "
+                        f"{highest} 以下にしてください。"
                     )
 
 

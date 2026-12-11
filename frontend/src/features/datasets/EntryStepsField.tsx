@@ -4,7 +4,7 @@ import { useState } from 'react'
 import type { PairStepInfo } from '../../api/types'
 import { Button } from '../../components/common'
 import type { StepDraft } from '../../lib/entrySteps'
-import { stepName } from '../../lib/stepNames'
+import { paramName, stepName } from '../../lib/stepNames'
 
 /**
  * 1 つの項目にかける中身の手順の欄. 選べる手順は ML-EDA の登録簿を項目の種類で絞ったもの.
@@ -68,14 +68,14 @@ export function EntryStepsField({
                 const required = info?.required.includes(name)
                 return (
                   <div key={name} className="mt-1 grid grid-cols-[5rem_1fr] items-center gap-2">
-                    <label htmlFor={field} className="font-mono text-xs text-ink-2">
-                      {name}
+                    <label htmlFor={field} title={name} className="text-xs text-ink-2">
+                      {paramName(name)}
                     </label>
                     <input
                       id={field}
                       value={draft.values[name] ?? ''}
                       inputMode="numeric"
-                      aria-label={`${label}の手順 ${index + 1} の ${name}`}
+                      aria-label={`${label}の手順 ${index + 1} の${paramName(name)}`}
                       placeholder={required ? `${description} (必須)` : `${description} (任意)`}
                       onChange={(event) => setValue(index, name, event.target.value)}
                       className="h-7 rounded border border-line bg-surface px-2 font-mono text-xs"
