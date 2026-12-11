@@ -900,7 +900,9 @@ def test_check_before_adding(client: TestClient, tmp_path: Path) -> None:
     (photos / "labels.csv").write_text("file,label\n0.png,a\n", "utf-8")
     body = client.post("/api/check", json={"path": str(photos)}).json()
     assert body["readable"] is True and body["memory"] is None
-    assert body["notes"][0].startswith("labels.csv は使っていません。")
+    assert body["notes"][0].startswith(
+        "表のファイル 1 個 (labels.csv) は使っていません。"
+    )
 
     # 無い場所は 404
     none = client.post("/api/check", json={"path": str(tmp_path / "x.csv")})

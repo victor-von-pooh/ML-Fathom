@@ -27,7 +27,7 @@ describe('checkMessages', () => {
 
   it('使わないものの通知と, 大きい表の時間とメモリの目安を出す', () => {
     const gib = 1024 ** 3
-    const note = 'labels.csv は使っていません。'
+    const note = '表のファイル 1 個 (labels.csv) は使っていません。'
     const texts = checkMessages({
       ...BASE,
       notes: [note],
