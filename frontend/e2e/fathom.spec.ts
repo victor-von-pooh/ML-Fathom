@@ -566,7 +566,7 @@ test('外を指すリンクの件は理由を出して読まず, 読み込みの
   const outside = list.getByRole('button', { name: /outside\.wav/ })
   await expect(outside).toContainText('外を指すリンク')
   await outside.click()
-  await expect(page.getByRole('alert')).toContainText('follow_links')
+  await expect(page.getByRole('alert')).toContainText('外を指すリンクの先も読む')
 
   // follow_links を true にして読み直すと, 一覧も中身も読む
   await page.getByRole('button', { name: '読み込みの設定', exact: true }).click()

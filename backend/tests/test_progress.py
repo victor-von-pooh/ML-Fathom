@@ -640,7 +640,7 @@ def test_next_text_columns(client: TestClient, tmp_path: Path) -> None:
         json={"recipe": recipe, "upto": len(recipe["steps"])},
     )
     assert preview.status_code == 200, preview.text
-    noted = [note.split(" ")[0] for note in preview.json()["notes"]
+    noted = [note.split(" ")[1] for note in preview.json()["notes"]
              if "数値ではありません" in note]
     assert noted == ["store", "item"]
     assert preview.json()["text_columns"] == ["store", "item"]

@@ -273,8 +273,8 @@ def test_audio_recipe(client: TestClient, tmp_path: Path) -> None:
     view = client.post(
         f"/api/sources/{sid}/preview", json={"recipe": recipe, "upto": 0}
     ).json()
-    assert any("filter_rows" in note for note in view["notes"])
-    assert any("resample" in note for note in view["notes"])
+    assert any("「行の絞り込み」" in note for note in view["notes"])
+    assert any("「リサンプリング」" in note for note in view["notes"])
 
     # 読めない件を除き, 1 チャンネル, 8000 Hz, 0.5 秒にそろえる
     recipe["steps"] = [
@@ -492,11 +492,11 @@ def test_audio_clip_stays_inside(tmp_path: Path, kind: str) -> None:
     if kind in places:
         data.frame.loc[target, "path"] = places[kind]
 
-    # 外は理由 (設定 follow_links の案内) 付きの 422. 中は読む
+    # 外は理由 (読み込みの設定「外を指すリンクの先も読む」の案内) 付きの 422. 中は読む
     with pytest.raises(HTTPException) as caught:
         audio_clip(data, target)
     assert caught.value.status_code == 422
-    assert "follow_links" in str(caught.value.detail)
+    assert "外を指すリンクの先も読む" in str(caught.value.detail)
     assert audio_clip(data, inside)["sample_rate"] == RATE
 
     # follow_links が true なら外を指すリンクの先も読む
@@ -535,7 +535,7 @@ def test_outside_links_refused(client: TestClient, tmp_path: Path) -> None:
     sid = source["id"]
     found = positions(client, sid)
     link = found["link.wav"]
-    assert "follow_links" in str(row_errors(client, sid)["link.wav"])
+    assert "外を指すリンクの先も読む" in str(row_errors(client, sid)["link.wav"])
     assert client.get(f"/api/sources/{sid}/items/{link}").status_code == 422
     assert client.get(
         f"/api/sources/{sid}/items/{link}/audio"
@@ -555,13 +555,13 @@ def test_outside_links_refused(client: TestClient, tmp_path: Path) -> None:
     found = positions(client, sid)
     refused = client.get(f"/api/sources/{sid}/items/{found['link.png']}")
     assert refused.status_code == 422
-    assert "follow_links" in refused.json()["detail"]
+    assert "外を指すリンクの先も読む" in refused.json()["detail"]
     assert client.get(
         f"/api/sources/{sid}/items/{found['inside.png']}"
     ).status_code == 200
 
     # 一覧の表の error に理由が出る
-    assert "follow_links" in str(row_errors(client, sid)["link.png"])
+    assert "外を指すリンクの先も読む" in str(row_errors(client, sid)["link.png"])
 
     # 設定 follow_links を true にして読み直すと, 一覧も中身も読む
     changed = client.patch(
