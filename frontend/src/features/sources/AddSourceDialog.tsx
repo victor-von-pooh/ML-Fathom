@@ -199,7 +199,8 @@ export function AddSourceDialog({
           event.preventDefault()
           // ディレクトリなら開き, ファイルならそれを選ぶ
           const value = typed.trim()
-          if (!value) return
+          // 前に打った場所を調べている間は, Enter でも受け付けない
+          if (!value || moving) return
           // 打った場所を調べている間は, 前のフォルダを選べないようにする
           setMoving(true)
           api
@@ -222,7 +223,9 @@ export function AddSourceDialog({
           placeholder={listing.data?.path ?? '~/data'}
           className="h-8 flex-1 rounded-lg border border-line bg-surface px-2 font-mono text-sm"
         />
-        <Button type="submit">移動</Button>
+        <Button type="submit" disabled={moving}>
+          移動
+        </Button>
       </form>
       <div className="mb-2 flex items-center gap-2 text-xs text-ink-3 [&>button]:shrink-0 [&>button]:whitespace-nowrap">
         <Button
@@ -349,7 +352,7 @@ export function AddSourceDialog({
               <Info className="mt-0.5 size-4 shrink-0" aria-hidden />
               このフォルダは書き出したデータセット (dataset.yaml のあるフォルダ)
               なので、ここでは登録できません。ML-Fathom
-              で書き出したものは「データセット」の画面で開き、ほかのものは書き出す前の元のフォルダを選んでください。
+              で書き出したものは、「データセット」の画面で開いてください。ほかで書き出したものは、書き出す前の元のフォルダを選んでください。
             </p>
           )}
           {!fromProblem && best && !blocked && (

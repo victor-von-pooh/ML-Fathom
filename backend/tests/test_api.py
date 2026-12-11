@@ -400,8 +400,8 @@ def test_not_found_messages(client: TestClient, tmp_path: Path) -> None:
     if os.geteuid() != 0:
         assert response.status_code == 403
         assert response.json()["detail"] == (
-            "locked を読む権限がありません。権限を付けるか、別のフォルダを"
-            "選んでください。"
+            "locked には、読み出しの権限がありません。権限を付けるか、"
+            "別のフォルダを選んでください。"
         )
     response = client.get("/api/problems/pairs", params={"path": str(missing)})
     assert response.status_code == 404
