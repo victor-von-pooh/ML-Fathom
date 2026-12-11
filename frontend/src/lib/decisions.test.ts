@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
 
 import type { ColumnInfo, Finding, Profile, Recipe } from '../api/types'
-import { findDecisions, toFreq } from './decisions'
+import { findDecisions, toFreq, undecidedRecords, type Decision } from './decisions'
 import { autoItemSteps } from './suggest'
 
 /** 分析の結果の列の情報を作る */
@@ -275,4 +275,16 @@ describe('決めてほしいこと', () => {
     expect(wide!.message).toContain('読み込みの設定')
     expect(wide!.choices[1]!.action).toEqual({ kind: 'source', options: { sheet: '1' } })
   })
+})
+
+test('backend に送る件は, 100 件, 目印 200 字, 題 500 字に切り詰める', () => {
+  const many = Array.from(
+    { length: 120 },
+    (_, index) => ({ id: `sheet:${'x'.repeat(300)}${index}`, title: 'あ'.repeat(600) }) as Decision,
+  )
+  const records = undecidedRecords(many)
+  expect(records).toHaveLength(100)
+  expect(records[0]!.id).toHaveLength(200)
+  expect(records[0]!.title).toHaveLength(500)
+  expect(Object.keys(records[0]!)).toEqual(['id', 'title'])
 })
