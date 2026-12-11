@@ -742,6 +742,91 @@ def detect(body: DetectRequest) -> list[dict[str, Any]]:
     return candidates
 
 
+# データを登録するのにかかる時間の目安. 手元の Mac で 1 回ずつ測った値
+# (読み込みと概要の合計. 表は 17 MB で約 3.5 秒, 176 MB で約 18 秒. 画像は
+# 2000 枚で約 10 秒) に幅を持たせたもの. 表は 1 秒に読める大きさ (速い時と
+# 遅い時), ファイルの集まりは 1 件の秒数
+TABLE_RATES = (20_000_000, 5_000_000)
+ITEM_SECONDS = (0.003, 0.008)
+
+# 表のように 1 つのファイルを丸ごと読む読み込み (時間とメモリは大きさで決まる)
+TABLE_LOADERS = ("csv", "json", "parquet", "excel", "npy", "text_lines")
+
+# 表を読むのに使うメモリの, ファイルの大きさに対する倍率 (100 万行の CSV で
+# 測った値に幅を持たせたもの)
+MEMORY_FACTORS = (2, 4)
+
+
+@router.post("/check")
+def check(body: DetectRequest) -> dict[str, Any]:
+    """
+    登録する前に, 読めるか, 読めない理由と直し方, 使わないもの, 大きさ,
+    時間とメモリの目安を返す関数
+
+    読み込みはしないので, 大きなデータでもすぐに返す
+
+    Parameters
+    ----------
+    body: DetectRequest
+        場所
+
+    Returns
+    ----------
+    result: dict[str, Any]
+        ML-EDA の check_place の値 (readable, reason, notes, bytes, files,
+        truncated, loader) と, seconds (登録にかかる秒の目安の [短い,
+        長い]. 読めなければ None), memory (表を読むのに使うメモリの
+        バイトの目安の [少ない, 多い]. 表でなければ None)
+
+    Raises
+    ----------
+    HTTPException
+        場所が無い場合は 404
+    """
+    # 記録した軌跡は ML-EDA の外の読み込みなので, 候補にあれば読める
+    path = Path(body.path).expanduser()
+    try:
+        found: dict[str, Any] = dict(ml_eda.check_place(path))
+        if not found["readable"] and candidates_of(path):
+            found.update(readable=True, reason=None, loader=TRAJECTORY_LOADER)
+    except FileNotFoundError as error:
+        raise HTTPException(404, f"場所 {path} が見つかりません。") from error
+    seconds: Optional[list[float]] = None
+    memory: Optional[list[int]] = None
+    if found["readable"] and found["loader"] in TABLE_LOADERS:
+        seconds = [found["bytes"] / rate for rate in TABLE_RATES]
+        memory = [found["bytes"] * factor for factor in MEMORY_FACTORS]
+    elif found["readable"]:
+        seconds = [found["files"] * each for each in ITEM_SECONDS]
+    result = {**found, "seconds": seconds, "memory": memory}
+
+    return result
+
+
+def unreadable_message(path: Path) -> str:
+    """
+    読める読み込みが無い場所の, 理由と直し方の文を返す関数
+
+    Parameters
+    ----------
+    path: Path
+        場所
+
+    Returns
+    ----------
+    message: str
+        ML-EDA の理由と直し方 (決められなければ, 読めないことだけ)
+    """
+    # 確認できないときも, 読めないことは言う
+    try:
+        reason = ml_eda.check_place(path)["reason"]
+    except OSError:
+        reason = None
+    message = reason or f"{path.name} を読めません。"
+
+    return message
+
+
 def candidates_of(path: Path) -> list[dict[str, Any]]:
     """
     ML-EDA の読み込みの候補に, 記録した軌跡の候補を加える関数
@@ -826,7 +911,7 @@ def create_source(request: Request, body: SourceCreate) -> dict[str, Any]:
     if loader is None:
         candidates = candidates_of(path)
         if not candidates:
-            raise HTTPException(422, f"{path.name} を読める読み込みがありません。")
+            raise HTTPException(422, unreadable_message(path))
         loader = candidates[0]["loader"]
     store = get_store(request)
     # 記録した軌跡は, 読めることを確かめて設定なしで登録する

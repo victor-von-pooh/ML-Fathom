@@ -175,6 +175,26 @@ export interface Info {
   home: string
 }
 
+/** 登録する前の確認 (読み込みはせずに, 拡張子, ファイルの数, 先頭の数行から決める) */
+export interface DataCheck {
+  /** 読めそうか */
+  readable: boolean
+  /** 読めない理由と直し方 (読めるなら null) */
+  reason: string | null
+  /** 読めても使わないものなどの通知の文 */
+  notes: string[]
+  /** 大きさの合計 (バイト) */
+  bytes: number
+  /** ファイルの数 */
+  files: number
+  /** ファイルが多く, 数え切らなかったか */
+  truncated: boolean
+  /** 登録にかかる秒の目安 [短い, 長い] (読めなければ null) */
+  seconds: [number, number] | null
+  /** 表を読むのに使うメモリのバイトの目安 [少ない, 多い] (表でなければ null) */
+  memory: [number, number] | null
+}
+
 export interface Candidate {
   loader: string
   kind: string

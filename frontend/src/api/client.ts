@@ -5,6 +5,7 @@ import { errorText } from '../components/common-utils'
 import type {
   Candidate,
   CaptureCloudExport,
+  DataCheck,
   DatasetSummary,
   ExportResult,
   GroupCheck,
@@ -105,6 +106,8 @@ export function createApi(base: string, part: string | null = null) {
     info: () => call<Info>(`${base}/info`),
     browse: (path: string) => call<Listing>(`${base}/browse?path=${encodeURIComponent(path)}`),
     detect: (path: string) => call<Candidate[]>(`${base}/detect`, json('POST', { path })),
+    // 登録する前の確認 (読み込みはしない)
+    check: (path: string) => call<DataCheck>(`${base}/check`, json('POST', { path })),
     listSources: () => call<Source[]>(`${base}/sources`),
     addSamples: () => call<Source[]>(`${base}/samples`, json('POST', {})),
     createSource: (body: { path: string; name?: string; loader?: string }) =>

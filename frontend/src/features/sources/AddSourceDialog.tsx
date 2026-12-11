@@ -1,11 +1,21 @@
 import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query'
 import clsx from 'clsx'
-import { ArrowUp, ClipboardList, File, Folder, Home } from 'lucide-react'
+import {
+  ArrowUp,
+  CircleAlert,
+  ClipboardList,
+  File,
+  Folder,
+  Home,
+  Info,
+  TriangleAlert,
+} from 'lucide-react'
 import { useRef, useState } from 'react'
 
 import { useApi } from '../../api/client'
 import type { ProblemStarted, Source } from '../../api/types'
 import { Button, Dialog, ErrorBox, Spinner } from '../../components/common'
+import { checkMessages } from '../../lib/dataCheck'
 import { formatBytes, KIND_LABELS } from '../../lib/format'
 import { useStartFromProblem } from './useStartFromProblem'
 import { useShortPath } from '../../lib/useShortPath'
@@ -123,6 +133,17 @@ export function AddSourceDialog({
     queryFn: () => api.detect(picked!),
     enabled: picked !== null && !fromProblem,
   })
+  // 登録する前の確認 (読めない理由, 使わないもの, 時間の目安). 選び直すたびに今のファイルを見る
+  const check = useQuery({
+    queryKey: ['check', picked],
+    queryFn: () => api.check(picked!),
+    enabled: picked !== null && !fromProblem,
+    staleTime: 0,
+    gcTime: 0,
+    retry: false,
+  })
+  // 読めない場所 (データが 0 行の CSV など, 読み込みの候補があっても) は登録できない
+  const blocked = check.data?.readable === false
   // ファイルの組の役割はデータを登録せず, ダイアログを閉じて書き出しの画面へ移る
   const start = useStartFromProblem({ onAdded, onLeave: onClose })
   const add = useMutation({
@@ -275,10 +296,33 @@ export function AddSourceDialog({
           {start.error && <ErrorBox error={start.error} />}
           {!fromProblem && candidates.isPending && <Spinner label="形式を調べています" />}
           {!fromProblem && candidates.error && <ErrorBox error={candidates.error} />}
-          {!fromProblem && candidates.data && candidates.data.length === 0 && (
-            <p className="text-sm text-critical-text">この場所を読める読み込みがありません。</p>
+          {!fromProblem && check.error && <ErrorBox error={check.error} />}
+          {!fromProblem && check.data && (
+            <div className="mb-2 space-y-1 text-sm">
+              {checkMessages(check.data).map((message) => (
+                <p
+                  key={message.text}
+                  className={clsx(
+                    'flex items-start gap-1.5',
+                    message.tone === 'error' && 'text-critical-text',
+                    message.tone === 'warning' && 'text-warning-text',
+                    message.tone === 'info' && 'text-ink-2',
+                  )}
+                >
+                  {message.tone === 'error' ? (
+                    <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
+                  ) : message.tone === 'warning' ? (
+                    <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
+                  ) : (
+                    <Info className="mt-0.5 size-4 shrink-0" aria-hidden />
+                  )}
+                  {message.text}
+                </p>
+              ))}
+            </div>
           )}
-          {!fromProblem && best && (
+
+          {!fromProblem && best && !blocked && (
             <div className="flex flex-wrap items-center gap-2 text-sm">
               <label htmlFor="loader">読み込み</label>
               <select
@@ -297,7 +341,7 @@ export function AddSourceDialog({
               <Button
                 variant="primary"
                 className="ml-auto"
-                disabled={add.isPending}
+                disabled={add.isPending || check.isPending}
                 onClick={() => add.mutate()}
               >
                 {add.isPending ? '読み込み中…' : '登録'}

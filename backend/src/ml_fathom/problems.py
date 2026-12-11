@@ -37,6 +37,7 @@ from ml_fathom.api import (
     pair_result,
     source_view,
     undecided_of,
+    unreadable_message,
 )
 from ml_fathom.datasets import items_model
 from ml_fathom.demand import DEMAND_KINDS
@@ -1122,9 +1123,7 @@ def recipe_reading(
     if not loader:
         candidates = ml_eda.detect(data_path)
         if not candidates:
-            raise HTTPException(
-                422, f"{data_path.name} を読める読み込みがありません。"
-            )
+            raise HTTPException(422, unreadable_message(data_path))
         loader = candidates[0]["loader"]
     data = load_source(
         {"path": str(data_path), "loader": loader, "options": options}
@@ -1925,9 +1924,7 @@ def load_place(
     if not loader:
         candidates = ml_eda.detect(data_path)
         if not candidates:
-            raise HTTPException(
-                422, f"{data_path.name} を読める読み込みがありません。"
-            )
+            raise HTTPException(422, unreadable_message(data_path))
         loader = candidates[0]["loader"]
     options = place["options"]
     data = load_source(
