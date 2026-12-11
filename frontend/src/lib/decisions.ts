@@ -13,13 +13,13 @@ export interface DecisionChoice {
   /** 勧める選択肢 (目印を付ける) */
   primary?: boolean
   /**
-   * 選んだことをブラウザに覚え, 次から出さない. 「このまま」 (dismiss) は
-   * いつも覚える. 他は, 選んだ結果で当てはまらなくなれば消える
+   * 選んだことをブラウザに保存し, 次から出さない. 「このまま」 (dismiss) は
+   * いつも保存する. 他は, 選んだ結果で当てはまらなくなれば消える
    */
   remember?: boolean
 }
 
-/** 自動では決めきれず, 利用者に選んでもらうこと */
+/** 自動では決めきれず, ユーザーに選んでもらうこと */
 export interface Decision {
   id: string
   title: string
@@ -113,7 +113,7 @@ function targetCandidates(profile: Profile): string[] {
 }
 
 /**
- * 分析とレシピから, 利用者に決めてほしいことを挙げる
+ * 分析とレシピから, ユーザーに決めてほしいことを挙げる
  *
  * 既に決めたもの (decided) と, 状況が変わって当てはまらないものは出さない
  */
@@ -210,7 +210,7 @@ export function findDecisions({
   }
 
   // 目的の列を決める列 (rain が 1 以上なら umbrella が 1 など). 答えそのものなので,
-  // 残す選択肢を出さず, 覚えもしない (削除すると, 全ての手順の後の様子から消える)
+  // 残す選択肢を出さず, 保存もしない (削除すると, 全ての手順の後の様子から消える)
   if (target) {
     for (const item of decisive) {
       found.push({
@@ -231,7 +231,7 @@ export function findDecisions({
 
   // 目的の列とほぼ同じ情報を持つ列 (今の目的の列についての気付きだけ.
   // 時刻や系列のような役割の列は落とせないので出さない). どちらを選んでも
-  // 目的の列ごとに覚える (自動の手順は疑いの列を落とすので, 条件では消せない)
+  // 目的の列ごとに保存する (自動の手順は疑いの列を落とすので, 条件では消せない)
   if (target) {
     const roles = new Set(Object.values(profile.overview.roles ?? {}))
     // レシピで既に削除している列 (問題の雛形が削除する列など) は聞き直さない

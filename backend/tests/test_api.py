@@ -185,7 +185,7 @@ def test_standalone_checks(
         head = client.head(path)
         assert head.status_code == 200 and head.content == b"", path
 
-    # NUL の字や長すぎる名前のように調べられない経路も index.html
+    # NUL の字や長すぎる名前のように調べられないパスも index.html
     for path in ["/a%00b", "/" + "a" * 300, "/a/" + "b" * 300 + "/c"]:
         assert client.get(path).text == "画面", path
 
@@ -813,7 +813,7 @@ def test_samples(client: TestClient) -> None:
     }
     assert {"id_like", "target_leak", "high_missing"} <= codes
 
-    # 利用者が変えた見本は書き直さない
+    # ユーザーが変えた見本は書き直さない
     path = Path(table["path"])
     path.write_text("a,b\n1,2\n", encoding="utf-8")
     client.delete(f"/api/sources/{table['id']}")

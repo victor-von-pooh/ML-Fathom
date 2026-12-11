@@ -13,7 +13,7 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-/** ML-Studio に載せたとき hook を動かす (ML-Studio への知らせを受け取る) */
+/** ML-Studio に載せたとき hook を動かす (ML-Studio への通知を受け取る) */
 function renderStart(onProgressChange: () => void, onAdded: () => Promise<void>) {
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={new QueryClient()}>

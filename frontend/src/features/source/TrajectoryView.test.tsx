@@ -128,7 +128,7 @@ test('概要に数と分布と終わり方と説明を出し, 安全上の制約
   expect(screen.getByText('安全上の制約付きの評価')).toBeInTheDocument()
   expect(screen.queryByText('evaluate_policy')).not.toBeInTheDocument()
   expect(screen.getByRole('tab', { name: '安全上の制約' })).toBeInTheDocument()
-  // 切っていなければ, 先頭だけで描いた知らせは出さない
+  // 切っていなければ, 先頭だけで描いた通知は出さない
   expect(screen.queryByText(/先頭の .* 件のエピソードで描いています/)).not.toBeInTheDocument()
 })
 

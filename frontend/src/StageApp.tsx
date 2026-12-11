@@ -10,7 +10,7 @@ import { ThemeProvider } from './lib/theme'
 
 /** データの分析の段階の画面のルートの部品の props (ML-Studio と単独で同じ形) */
 export interface StageAppProps {
-  /** 画面の経路の頭 (例 `/data`). 単独では `""` */
+  /** 画面のパスの頭 (例 `/data`). 単独では `""` */
   basename: string
   /** API の頭 (例 `/api/data`). 単独では `/api` */
   apiBase: string
@@ -41,7 +41,7 @@ function makeQueryClient(): QueryClient {
     defaultOptions: {
       queries: {
         refetchOnWindowFocus: false,
-        // エラーの応答などの利用者側のエラーは繰り返さない
+        // エラーの応答などのユーザー側のエラーは繰り返さない
         retry: (count, error) => !(error instanceof ApiError && error.status < 500) && count < 1,
       },
     },
@@ -64,7 +64,7 @@ function FollowProject({
 }) {
   const navigate = useNavigate()
   const { pathname } = useLocation()
-  // 経路は移動のたびに変わるので, 移すかを決めるときだけ読む
+  // パスは移動のたびに変わるので, 移すかを決めるときだけ読む
   const path = useRef(pathname)
   useLayoutEffect(() => {
     path.current = pathname

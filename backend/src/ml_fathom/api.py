@@ -54,7 +54,7 @@ SAMPLES_LOCK = threading.Lock()
 STAMP_SECONDS = 3.0
 STAMPS: dict[str, tuple[float, list[Any]]] = {}
 
-# 読み込んだデータと分析の結果を覚えておく数
+# 読み込んだデータと分析の結果をキャッシュする数
 CACHE_SIZE = 8
 
 # 表の中身として一度に返す行の上限
@@ -114,14 +114,14 @@ ENTRY_NAMES: dict[str, str] = {
 
 class Cache:
     def __init__(self, size: int):
-        # 覚えておく数を保存
+        # キャッシュする数を保存
         self.size = size
         self.items: OrderedDict[str, Any] = OrderedDict()
         self.lock = threading.Lock()
 
     def get(self, key: str) -> Any:
         """
-        覚えた値を返す関数
+        キャッシュした値を返す関数
 
         Parameters
         ----------
@@ -143,7 +143,7 @@ class Cache:
 
     def put(self, key: str, value: Any) -> None:
         """
-        値を覚える関数 (多くなったら古いものから忘れる)
+        値をキャッシュする関数 (多くなったら古いものから捨てる)
 
         Parameters
         ----------
@@ -181,10 +181,10 @@ TRAJECTORY_CACHE = Cache(CACHE_SIZE * 4)
 
 # レシピで前処理した後に学習に使う列に残る, 数値でない列 (names) と欠損の
 # 残る列 (missing). 前と後の様子の注意, 書き出しの断り, 進みの次にすること
-# で同じ結果を使う. 前処理の失敗も両方を None にして覚える
+# で同じ結果を使う. 前処理の失敗も両方を None にしてキャッシュする
 TEXT_CACHE = Cache(CACHE_SIZE * 4)
 
-# 元の表で目的変数を決める列を覚える (読み込んだ結果の鍵, 目的変数, タスク,
+# 元の表で目的変数を決める列をキャッシュする (読み込んだ結果の鍵, 目的変数, タスク,
 # 調べ方に関わる手順ごと. 問題のカードの確認と, 学習に使う列の確認で使い回す)
 DECISIVE_CACHE = Cache(CACHE_SIZE * 4)
 
@@ -337,7 +337,7 @@ def find_source(request: Request, source_id: str) -> dict[str, Any]:
 
 def source_key(source: dict[str, Any]) -> str:
     """
-    読み込んだ結果を覚える鍵を作る関数 (ファイルが変われば別の鍵)
+    読み込んだ結果をキャッシュする鍵を作る関数 (ファイルが変われば別の鍵)
 
     Parameters
     ----------
@@ -401,7 +401,7 @@ def file_stamp(path: Path) -> list[Any]:
 
 def load_source(source: dict[str, Any]) -> ml_eda.Data:
     """
-    登録したデータを読み込む関数 (覚えていればそれを使う)
+    登録したデータを読み込む関数 (キャッシュがあればそれを使う)
 
     Parameters
     ----------
@@ -425,7 +425,7 @@ def load_source(source: dict[str, Any]) -> ml_eda.Data:
 
 def load_keyed(source: dict[str, Any]) -> tuple[ml_eda.Data, str]:
     """
-    登録したデータを読み込み, 覚えた鍵と共に返す関数
+    登録したデータを読み込み, キャッシュの鍵と共に返す関数
 
     Parameters
     ----------
@@ -448,7 +448,7 @@ def load_keyed(source: dict[str, Any]) -> tuple[ml_eda.Data, str]:
             422, "記録した軌跡は表として読みません。「データを登録」"
             "で「読み込み」を「trajectory」にして登録し、軌跡の分析で見てください。"
         )
-    # 覚えていれば使い, 無ければ読み込む
+    # キャッシュがあれば使い, 無ければ読み込む
     key = source_key(source)
     data = DATA_CACHE.get(key)
     if data is not None:
@@ -605,7 +605,7 @@ def check_recipe_limits(recipe: Any) -> None:
     バージョン 1 のレシピの中身の手順の引数が上限を超えていないことを
     確かめる関数
 
-    中身の手順を中身にかける経路 (数件で試す, 書き出し, プロジェクトへの
+    中身の手順を中身にかける処理 (数件で試す, 書き出し, プロジェクトへの
     書き出し) は全てこれを通す
 
     Parameters
@@ -641,7 +641,7 @@ def get_info() -> dict[str, Any]:
     info: dict[str, Any]
         loaders, steps, item_steps (引数の上限付き), pair_steps (ファイルの
         組の書き出しの項目ごとの中身の手順), kinds, バージョン, home
-        (動かしている利用者のホーム)
+        (動かしているユーザーのホーム)
     """
     info = {
         "loaders": ml_eda.describe_loaders(),
@@ -650,7 +650,7 @@ def get_info() -> dict[str, Any]:
         "pair_steps": pair_steps(),
         "kinds": list(ml_eda.KINDS),
         "version": ml_eda.__version__,
-        # このアプリを動かしている利用者のホームの実パス (画面が場所を ~ から書くため. 記録や表示の
+        # このアプリを動かしているユーザーのホームの実パス (画面が場所を ~ から書くため. 記録や表示の
         # 場所は expanduser().resolve() なので, リンクを通るホームでも合うように解決する)
         "home": str(Path.home().resolve()),
     }
@@ -1014,7 +1014,7 @@ def get_profile(
     HTTPException
         無い場合は 404, 読めない場合は 422
     """
-    # 目的の列とタスクごとに分析を覚える. 異常の検知を読まない種類では
+    # 目的の列とタスクごとに分析をキャッシュする. 異常の検知を読まない種類では
     # 数えない (概要と気付きをエラーにしないため)
     source = find_source(request, source_id)
     if source["kind"] not in ANOMALY_KINDS:
@@ -1072,7 +1072,7 @@ def get_trajectory(request: Request, source_id: str) -> dict[str, Any]:
 
 def trajectory_summary(path: Path) -> dict[str, Any]:
     """
-    記録した軌跡の要約を返す関数 (覚えていればそれを使う)
+    記録した軌跡の要約を返す関数 (キャッシュがあればそれを使う)
 
     候補を出すときに読んだ結果を, 登録と画面でも使い回す
 
@@ -1307,7 +1307,7 @@ def capture_of(
     request: Request, source_id: str, index: int
 ) -> dict[str, Any]:
     """
-    多視点の撮影の 1 件の中身を返す関数 (読み込みが同じ間は覚える)
+    多視点の撮影の 1 件の中身を返す関数 (読み込みが同じ間はキャッシュする)
 
     Parameters
     ----------
@@ -1328,7 +1328,7 @@ def capture_of(
     HTTPException
         多視点の撮影でない場合は 422, 無い行は 404, 読めない撮影は 422
     """
-    # 種類と行の確認. 中身は読み込みの鍵と行の位置で覚える
+    # 種類と行の確認. 中身は読み込みの鍵と行の位置でキャッシュする
     source = find_source(request, source_id)
     data = load_source(source)
     if data.kind != "capture":
@@ -1492,7 +1492,7 @@ def text_key(
     data_key: str, recipe: dict[str, Any], task: Optional[str] = None
 ) -> str:
     """
-    数値でない列を覚える鍵を作る関数
+    数値でない列をキャッシュする鍵を作る関数
 
     Parameters
     ----------
@@ -1645,7 +1645,7 @@ def all_decisive(
     task: Optional[str]
 ) -> list[dict[str, str]]:
     """
-    元の表で目的変数を決める列を, 覚えた結果か新しく求めて返す関数
+    元の表で目的変数を決める列を, キャッシュした結果か新しく求めて返す関数
 
     Parameters
     ----------
@@ -1726,8 +1726,8 @@ def feature_issues(
     レシピで前処理した後に学習に使う列に残る, 数値でない列と欠損のある列を
     返す関数
 
-    覚えた結果か, 読み込み済みのデータだけを使う (渡されなければ読み込み
-    と分析はしない. 進みの GET を重くしないため). 前処理の失敗も覚える
+    キャッシュした結果か, 読み込み済みのデータだけを使う (渡されなければ読み込み
+    と分析はしない. 進みの GET を重くしないため). 前処理の失敗もキャッシュする
 
     Parameters
     ----------
@@ -1736,7 +1736,7 @@ def feature_issues(
     recipe: dict[str, Any]
         レシピ
     loaded: Optional[tuple[ml_eda.Data, str]] = None
-        読み込んだデータとその鍵 (無ければ覚えた読み込みだけを使う)
+        読み込んだデータとその鍵 (無ければキャッシュした読み込みだけを使う)
 
     Returns
     ----------
@@ -1799,7 +1799,7 @@ def text_features(
     recipe: dict[str, Any]
         レシピ
     loaded: Optional[tuple[ml_eda.Data, str]] = None
-        読み込んだデータとその鍵 (無ければ覚えた読み込みだけを使う)
+        読み込んだデータとその鍵 (無ければキャッシュした読み込みだけを使う)
 
     Returns
     ----------
@@ -1847,7 +1847,7 @@ def preview(
             # 画像などは中身を読まずに, 手順の確認と注意だけをする
             prepared = ml_eda.prepare(data, body.recipe, read_items=False)
             # 学習に使う列に残る数値でない列 (書き出しを押せなくする. 進み
-            # でも使うので, 読み込みに使った鍵で覚える)
+            # でも使うので, 読み込みに使った鍵でキャッシュする)
             result["text_columns"] = prepared_text(prepared)
             # 学習に使う列に残る欠損 (数値でない列と同じく書き出しを押せなく
             # する. 学習の loss が nan になるため)

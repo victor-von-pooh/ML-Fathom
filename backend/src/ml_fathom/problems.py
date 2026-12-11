@@ -84,7 +84,7 @@ PRICE_KINDS = ("table", "timeseries")
 
 LOGGER = logging.getLogger(__name__)
 
-# 問題の答えから文の列を文として読んだときの知らせ
+# 問題の答えから文の列を文として読んだときの通知
 TEXT_NOTE = (
     "問題で学習に使う列を文の列 {name} だけにしたので、文として読みます。"
     "表として読むときは、データの「読み方」で文の列を外します。"
@@ -1184,7 +1184,7 @@ def start_from_problem(
         problem (problem.yaml の場所), form (ファイルの組の書き出しの画面の
         欄. 列の予測, 画像か表の生成, 異常の検知, 効果の見積もり, 価格の
         最適化と需要の予測と発注では None), notes
-        (知らせの文の並び), tab (開くタブ. クラスタリングでは groups, 他は
+        (通知の文の並び), tab (開くタブ. クラスタリングでは groups, 他は
         None)
 
     Raises
@@ -1230,7 +1230,7 @@ def start_from_problem(
     target = recipe.get("target")
     store = get_store(request)
     source = store.add(data_path, problem["name"], loader, data.kind, options)
-    # 知らせ (作るものの落とす列と欠損, 画像の大きさなど) は画面の問題の
+    # 通知 (作るものの落とす列と欠損, 画像の大きさなど) は画面の問題の
     # 設定のカードに出し続けるので, 登録したデータに持つ
     source = store.update(source["id"], {
         "target": target, "problem": str(path),
@@ -1963,7 +1963,7 @@ def register_linked(
     source: dict[str, Any]
         登録したデータ
     """
-    # 始めたときの知らせは無い
+    # 始めたときの通知は無い
     data_path, loader, options, _ = loaded
     store = get_store(request)
     source = store.add(data_path, problem["name"], loader, kind, options)
@@ -2989,7 +2989,7 @@ def set_part(
         raise HTTPException(422, f"{path} は段に分けた問題ではありません。")
     if body.part not in names:
         raise HTTPException(422, f"段 {body.part} がありません。")
-    # 確かめと書き込みは同じロックの中 (同時に送っても先の段を替えない)
+    # 確認と書き込みは同じロックの中 (同時に送っても先の段を替えない)
     updated, filled = get_store(request).fill(
         source_id, "problem_part", body.part
     )

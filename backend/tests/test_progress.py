@@ -770,7 +770,7 @@ def test_next_text_columns(client: TestClient, tmp_path: Path) -> None:
     assert body["state"] == "done"
     assert body["next"]["label"] == "学習できる形にする手順を作る"
 
-    # 前処理に失敗するレシピは案内せず, 失敗も覚える (読み直すたびに前処理
+    # 前処理に失敗するレシピは案内せず, 失敗もキャッシュする (読み直すたびに前処理
     # しない)
     broken = {**recipe, "steps": [{"op": "one_hot", "columns": ["無い列"]}]}
     store.write_recipe(source, broken)
@@ -1435,7 +1435,7 @@ def test_parts(client: TestClient, tmp_path: Path) -> None:
         "problem": NAME, "part": "無い段"
     }).status_code == 422
 
-    # 選んだ段から始めたデータは段を覚え, 他の段の進みには数えない
+    # 選んだ段から始めたデータは段を記録し, 他の段の進みには数えない
     started = client.post("/api/problems/start", json={"path": str(file)},
                           headers=header)
     assert started.status_code == 201, started.text

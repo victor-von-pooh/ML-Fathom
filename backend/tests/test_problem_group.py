@@ -454,7 +454,7 @@ def test_group_refusals(client: TestClient, tmp_path: Path) -> None:
     frame = pd.read_csv(source["path"])
     frame["rows"] = 1
     frame.to_csv(source["path"], index=False)
-    # 数秒の間は前に調べた更新時刻を使うので, 覚えた時刻を忘れさせる
+    # 数秒の間は前に調べた更新時刻を使うので, キャッシュした時刻を捨てる
     STAMPS.clear()
     response = client.post(f"{url}/export_group_project", json={})
     assert response.status_code == 422
@@ -1035,9 +1035,9 @@ def test_group_write_back_refusals(
             f"{url}/group_problem/check", json={"group": chosen}
         )
         assert response.status_code == 422
-        # 理由の文は全て ML-Quest の文がそのまま返る (check の経路にこのアプリが頭に
+        # 理由の文は全て ML-Quest の文がそのまま返る (check の処理にこのアプリが頭に
         # 付ける文は無い. 頭に「問題の設定に保存できません」と付けるのは, 書き込みの
-        # OSError の経路). 文は写さず, 理由があることと, 列の名前を含む場合はその名前を
+        # OSError の処理). 文は写さず, 理由があることと, 列の名前を含む場合はその名前を
         # 確かめる
         detail = response.json()["detail"]
         assert detail

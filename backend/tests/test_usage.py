@@ -531,7 +531,7 @@ def test_task_from_problem(client: TestClient, tmp_path: Path) -> None:
     assert source is not None
 
     def found() -> tuple[list[str], list[str]]:
-        # 書き出しと進捗が使う確認を先に (前と後の様子は覚えた結果を
+        # 書き出しと進捗が使う確認を先に (前と後の様子はキャッシュした結果を
         # 書き直すので), 次に前と後の様子
         issues = feature_issues(source, recipe) or {}
         preview = client.post(f"/api/sources/{source_id}/preview", json={
@@ -541,7 +541,7 @@ def test_task_from_problem(client: TestClient, tmp_path: Path) -> None:
         return shown, list(issues.get("decisive") or [])
 
     # 問題のタスクが分類なら止め, 回帰に変えると両方とも止めない (読み
-    # 込んだデータを覚えるために, 先に前と後の様子を 1 回求める)
+    # 込んだデータをキャッシュするために, 先に前と後の様子を 1 回求める)
     client.post(f"/api/sources/{source_id}/preview", json={
         "recipe": recipe, "upto": steps
     })

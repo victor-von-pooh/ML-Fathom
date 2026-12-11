@@ -143,7 +143,7 @@ function OverviewPanel({ result }: { result: ReactionsResult }) {
   )
 }
 
-/** 利用者ごとか品物ごとの反応の数の分布 */
+/** ユーザーごとか品物ごとの反応の数の分布 */
 function CountsCard({ title, counts }: { title: string; counts: ReactionCounts }) {
   return (
     <Card title={title}>
@@ -164,7 +164,7 @@ function CountsCard({ title, counts }: { title: string; counts: ReactionCounts }
   )
 }
 
-/** 偏り: 利用者ごとと品物ごとの数, 人気の偏り, 多い品物 */
+/** 偏り: ユーザーごとと品物ごとの数, 人気の偏り, 多い品物 */
 function BiasPanel({ summary }: { summary: ReactionsSummary }) {
   const popularity = summary.popularity
   return (

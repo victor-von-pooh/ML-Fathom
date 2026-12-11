@@ -239,7 +239,7 @@ def pinned_parent(root: Path, target: Path) -> Iterator[Parent]:
             "書き出してください。"
         )
 
-    # プロジェクトから一段ずつ, リンクをたどらずに開く (作ったものを覚える)
+    # プロジェクトから一段ずつ, リンクをたどらずに開く (作ったものを記録する)
     fds = [os.open(base, DIRECTORY_FLAGS)]
     made: list[tuple[int, str]] = []
     part = base

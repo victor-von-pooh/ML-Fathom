@@ -94,7 +94,7 @@ describe('Chart のライトモードとダークモードの切り替え', () =
     expect(lastColor()).toBe(LIGHT)
   })
 
-  it('殻の下で殻が html のクラスを替えた後は新しい色で描き直す', async () => {
+  it('ML-Studio の下で ML-Studio が html のクラスを替えた後は新しい色で描き直す', async () => {
     render(
       <ThemeProvider readOnly>
         <Sample />
@@ -103,7 +103,7 @@ describe('Chart のライトモードとダークモードの切り替え', () =
     expect(lastColor()).toBe(LIGHT)
     await act(async () => {
       document.documentElement.classList.add('dark')
-      // MutationObserver の知らせを待つ
+      // MutationObserver の通知を待つ
       await Promise.resolve()
     })
     expect(lastColor()).toBe(DARK)

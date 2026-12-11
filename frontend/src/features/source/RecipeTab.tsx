@@ -421,7 +421,7 @@ function AutoTrainable({
 }) {
   const queryClient = useQueryClient()
   const [made, setMade] = useState(false)
-  // 呼ぶのは ready が変わったときだけなので, 最新の run を覚えておく
+  // 呼ぶのは ready が変わったときだけなので, 最新の run を持っておく
   const latest = useRef(run)
   useLayoutEffect(() => {
     latest.current = run
@@ -485,7 +485,7 @@ export function RecipeTab({
   options: Record<string, unknown>
   /** 問題の設定から始めた場合の problem.yaml の場所 */
   problem?: string | null
-  /** 問題の設定から始めたときの知らせ */
+  /** 問題の設定から始めたときの通知 */
   problemNotes?: string[]
   /**
    * 分析を求め直している間 (タスクか目的の列を変えた直後で, 前の分析を出したまま) か.
@@ -514,7 +514,7 @@ export function RecipeTab({
   // 始めた問題の設定の役割を開くたびに読み直す. まとめるはレシピを持たないので,
   // 確認と「プロジェクトへ書き出す」の代わりに群分けのタブへ導く
   // (読めなければ問題の設定のカードが理由を出す). 群分けのタブと鍵を分け, タブを離れたら
-  // 覚えを捨てる (古い答えで確認を走らせず, 開くたびに読み込み中から始めるため)
+  // 持っている結果を捨てる (古い答えで確認を走らせず, 開くたびに読み込み中から始めるため)
   const linked = useQuery({
     queryKey: ['group_problem', sourceId, 'recipe'],
     queryFn: () => api.groupProblem(sourceId),
@@ -541,7 +541,7 @@ export function RecipeTab({
   const [draft, setDraft] = useRecipeDraft(sourceId)
   const base = draft ?? saved.data ?? null
   // 目的の列が無いのに正解の欠けた行を残す指定があれば, 編集中のレシピから消す
-  // (目的の列を外すときにも消す. ここは別の経路で外れた場合のため)
+  // (目的の列を外すときにも消す. ここは別の操作で外れた場合のため)
   useEffect(() => {
     if (target) return
     const next = untargetedDraft(draft, saved.data ?? null)
