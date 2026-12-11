@@ -1,4 +1,5 @@
 import type { DecisiveColumn, Profile, Recipe, RecipeStep } from '../api/types'
+import { looksLikeDatetime } from './recipe'
 import { autoItemSteps, ITEM_KINDS, unreadableFilter } from './suggest'
 
 /** 選んだときにすること (レシピを置き換える, データの設定を変える, このままにする) */
@@ -415,7 +416,7 @@ export function findDecisions({
  */
 export function undecidedNote(count: number): string | null {
   if (count === 0) return null
-  return `決めてほしいことが ${count} 件残っています。上の「決めてほしいこと」で決めてから書き出してください。`
+  return `決めてほしいことが ${count} 件残っています。「決めてほしいこと」で決めてから書き出してください。`
 }
 
 /**
@@ -442,4 +443,41 @@ export function confirmUndecided(decisions: Decision[]): boolean {
     `決めてほしいことが ${decisions.length} 件残っています。\n\n${titles}\n\n` +
       '決めないまま書き出すと、今のレシピのまま学習・評価の段階で使われます。このまま書き出しますか。',
   )
+}
+
+/**
+ * 学習用のデータの注意のうち, ML-EDA の「列 <列> は数値ではありません (…)」を, 列の種類と
+ * 決めてほしいことに合わせて言い換える
+ *
+ * ML-EDA の文は列の種類によらず, エンコードと日時の分解の 3 つを勧める. 文の列には合わず,
+ * 「決めてほしいこと」で聞いている列に別の手順を勧めると, どちらに従えばよいか迷うため.
+ * 分析に無い列 (手順で作った列) と, 種類から勧める手順が決まらない列は, 元の文のまま
+ */
+export function adviseNotes(
+  notes: string[],
+  columns: Profile['columns'],
+  decisions: Decision[],
+): string[] {
+  const pending = new Set(decisions.map((item) => item.id))
+  return notes.map((note) => {
+    const name = Object.keys(columns).find((column) =>
+      note.startsWith(`列 ${column} は数値ではありません (`),
+    )
+    if (name === undefined) return note
+    if (pending.has(`text_column:${name}`)) {
+      return `列 ${name} は文です。どう使うかは、「決めてほしいこと」で決めてください。`
+    }
+    const info = columns[name]!
+    const type = info.type
+    if (type === 'text') {
+      return `列 ${name} は文なので、このままでは学習に使えません。「列の削除」の手順を足して、削除してください。`
+    }
+    if (looksLikeDatetime(info)) {
+      return `列 ${name} は日時です。「日時の分解」の手順を足してください。`
+    }
+    if (type === 'categorical' || type === 'boolean') {
+      return `列 ${name} は数値ではありません。「ワンホットエンコード」か「ラベルエンコード」の手順を足してください。`
+    }
+    return note
+  })
 }

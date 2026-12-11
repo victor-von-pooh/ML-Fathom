@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
 
 import type { ColumnInfo, Finding, Profile, Recipe } from '../api/types'
-import { findDecisions, toFreq, undecidedRecords, type Decision } from './decisions'
+import { adviseNotes, findDecisions, toFreq, undecidedRecords, type Decision } from './decisions'
 import { autoItemSteps } from './suggest'
 
 /** 分析の結果の列の情報を作る */
@@ -287,4 +287,48 @@ test('backend に送る件は, 100 件, 目印 200 字, 題 500 字に切り詰�
   expect(records[0]!.id).toHaveLength(200)
   expect(records[0]!.title).toHaveLength(500)
   expect(Object.keys(records[0]!)).toEqual(['id', 'title'])
+})
+
+describe('adviseNotes', () => {
+  /**
+   * ML-EDA の数値でない列の注意. ML-EDA の src/ml_eda/pipeline.py の prepare が, 学習に使う列が
+   * 数値でないときに notes に足す文 (「列 <列> は数値ではありません (<型>)。学習の前に…」)
+   */
+  const eda = (name: string) =>
+    `列 ${name} は数値ではありません (str)。学習の前に「ワンホットエンコード」か「ラベルエンコード」か「日時の分解」のどれかを足してください。`
+  const columns = {
+    title: column('text'),
+    plan: column('categorical'),
+    day: column('datetime'),
+    code: column('id'),
+  }
+
+  test('決めてほしいことで聞いている文の列には, 別の手順を勧めず, 決めてほしいことへ寄せる', () => {
+    const decisions = findDecisions({ profile: profileOf(columns), recipe, target: 'y', ...base })
+    expect(adviseNotes([eda('title')], columns, decisions)).toEqual([
+      '列 title は文です。どう使うかは、「決めてほしいこと」で決めてください。',
+    ])
+  })
+
+  test('削除すると決めた文の列には, 列の削除だけを勧める (日時の分解を勧めない)', () => {
+    expect(adviseNotes([eda('title')], columns, [])).toEqual([
+      '列 title は文なので、このままでは学習に使えません。「列の削除」の手順を足して、削除してください。',
+    ])
+  })
+
+  test('カテゴリの列にはエンコードだけを, 日時の列には日時の分解だけを勧める', () => {
+    expect(adviseNotes([eda('plan'), eda('day')], columns, [])).toEqual([
+      '列 plan は数値ではありません。「ワンホットエンコード」か「ラベルエンコード」の手順を足してください。',
+      '列 day は日時です。「日時の分解」の手順を足してください。',
+    ])
+  })
+
+  test('種類から手順が決まらない列, 分析に無い列, 別の注意は元の文のまま', () => {
+    const notes = [
+      eda('code'),
+      eda('made'),
+      '列 plan に欠損が残っています (「欠損の補完」で埋める)。',
+    ]
+    expect(adviseNotes(notes, columns, [])).toEqual(notes)
+  })
 })
