@@ -67,7 +67,12 @@ export function ProjectExport({
   })
   const exporter = useMutation({
     mutationFn: (body: { recipe: Recipe; overwrite: boolean }) =>
-      api.exportProject(sourceId, body.recipe, body.overwrite),
+      api.exportProject(
+        sourceId,
+        body.recipe,
+        body.overwrite,
+        decisions.map((item) => ({ id: item.id, title: item.title })),
+      ),
     onSuccess: (_, body) => {
       // 書き出しはレシピも保存するので, 読み直しを待たずに保存したものにする
       queryClient.setQueryData(['recipe', sourceId], body.recipe)

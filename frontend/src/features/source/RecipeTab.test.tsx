@@ -531,7 +531,7 @@ test('書き出しの欄の「学習できる形にする手順を作る」は, 
   // 目的変数を決めていないので, 保存したことと, 書き出す前に決めてほしいことを 1 つの文で出す
   expect(
     await screen.findByText(
-      '保存しました。決めていないことが 1 件あります。上の「決めてほしいこと」で決めてから書き出してください。',
+      '保存しました。決めてほしいことが 1 件残っています。上の「決めてほしいこと」で決めてから書き出してください。',
     ),
   ).toBeInTheDocument()
   expect(screen.queryByText('保存しました')).toBeNull()
@@ -653,7 +653,7 @@ test('レシピを保存したときと, 名前を付けて書き出したとき
   await waitFor(() => expect(onProgressChange).toHaveBeenCalledTimes(2))
 })
 
-test('決めていないことが残る間は, 2 つの書き出しの前に題を並べて確認し, 断ると書き出さない', async () => {
+test('決めてほしいことが残る間は, 2 つの書き出しの前に題を並べて確認し, 断ると書き出さない', async () => {
   vi.spyOn(api, 'groupProblem').mockResolvedValue(linked(null))
   const project = vi.spyOn(api, 'exportProject').mockResolvedValue(EXPORTED)
   const named = vi.spyOn(api, 'exportDataset')
@@ -662,7 +662,7 @@ test('決めていないことが残る間は, 2 つの書き出しの前に題�
   const button = await screen.findByRole('button', { name: '学習のプロジェクトへ書き出す' })
   // 押せるが, 残っている数を理由として結び付ける
   const note =
-    '決めていないことが 1 件あります。上の「決めてほしいこと」で決めてから書き出してください。'
+    '決めてほしいことが 1 件残っています。上の「決めてほしいこと」で決めてから書き出してください。'
   expect(button).toBeEnabled()
   expect(button).toHaveAccessibleDescription(note)
 
@@ -674,13 +674,16 @@ test('決めていないことが残る間は, 2 つの書き出しの前に題�
   expect(confirm).toHaveBeenCalledTimes(2)
   expect(named).not.toHaveBeenCalled()
 
-  // 書き出すと答えれば書き出す
+  // 書き出すと答えれば, 残っている件を添えて書き出す (進捗が, 書き出し直すまで済みにしないため)
   confirm.mockReturnValue(true)
   fireEvent.click(button)
   await waitFor(() => expect(project).toHaveBeenCalledTimes(1))
+  expect(project).toHaveBeenCalledWith('s1', expect.anything(), false, [
+    { id: 'target', title: '目的変数を選んでください' },
+  ])
 })
 
-/** 目的変数を選ぶことを, ブラウザに「決めた」と覚えておく (決めてほしいことを残さない) */
+/** 目的変数を選ぶことを, ブラウザに「決めた」と記録しておく (決めてほしいことを残さない) */
 function decideTarget() {
   window.localStorage.setItem('ml-fathom:decided:s1', JSON.stringify(['target']))
 }
@@ -723,18 +726,18 @@ test('ML-Studio で開き, 次にすることが学習できる形にする手�
   expect(saved).toHaveBeenCalledTimes(1)
   expect(saved).toHaveBeenCalledWith('s1', { ...RECIPE, steps: made })
   expect(confirm).not.toHaveBeenCalled()
-  // 保存の後に進みを読み直させる (残っている件は 0 件のまま変わらない)
+  // 保存の後に進捗を再取得する (残っている件は 0 件のまま変わらない)
   await waitFor(() => expect(onProgressChange).toHaveBeenCalledTimes(1))
   expect(api.saveUndecided).toHaveBeenLastCalledWith('s1', [])
 })
 
-test('自動で作った手順で決めてほしいことが残るなら, 保存せずに下書きにし, 残る件を送る', async () => {
+test('決めてほしいことが残る間は自動で作らず, 全て決めると残りを送り直して進捗を再取得し, 作って保存する', async () => {
   vi.spyOn(api, 'groupProblem').mockResolvedValue(linked(null))
   trainableProgress()
-  const saved = vi.spyOn(api, 'saveRecipe')
-  // 記録が変わったと返れば, ML-Studio の進みを読み直させる
+  const saved = vi.spyOn(api, 'saveRecipe').mockResolvedValue(RECIPE)
+  // 記録が変わったと返れば, 進捗を再取得する
   vi.spyOn(api, 'saveUndecided').mockImplementation((_, decisions) =>
-    Promise.resolve({ undecided: decisions, changed: decisions.length > 0 }),
+    Promise.resolve({ undecided: decisions, changed: true }),
   )
   const onProgressChange = vi.fn()
   renderTab(
@@ -745,14 +748,6 @@ test('自動で作った手順で決めてほしいことが残るなら, 保存
     RECIPE,
     previewWith(['plan']),
   )
-  // 作った手順は下書きで, 決めてから保存するよう出す (確かめないまま保存しない)
-  expect(await screen.findByText(/手順を作りました。まだ保存していません。/)).toHaveTextContent(
-    '決めていないことが 1 件あります。上の「決めてほしいこと」で決め、下の「レシピ」の手順を確認してから、「レシピを保存」を押してください。',
-  )
-  expect(screen.getByText(/保存していない変更があります/)).toBeInTheDocument()
-  await new Promise((resolve) => setTimeout(resolve, 50))
-  expect(saved).not.toHaveBeenCalled()
-  expect(screen.queryByText(/学習できる形にする手順を作って保存しました/)).toBeNull()
   // 残っている件を送り, 進捗が書き出しを勧めないようにする
   await waitFor(() =>
     expect(api.saveUndecided).toHaveBeenLastCalledWith('s1', [
@@ -760,6 +755,24 @@ test('自動で作った手順で決めてほしいことが残るなら, 保存
     ]),
   )
   await waitFor(() => expect(onProgressChange).toHaveBeenCalledTimes(1))
+  // 残る間は, 次にすることが学習できる形にする手順でも作らない
+  await new Promise((resolve) => setTimeout(resolve, 50))
+  expect(saved).not.toHaveBeenCalled()
+  expect(screen.queryByText(/手順を作って保存しました/)).toBeNull()
+  expect(screen.queryByText(/保存していない変更があります/)).toBeNull()
+
+  // 全て決めると, 残りが無いことを送り直して進捗を再取得し, 自動で作って保存する
+  fireEvent.click(await screen.findByRole('button', { name: '目的なしで進める' }))
+  await waitFor(() => expect(api.saveUndecided).toHaveBeenLastCalledWith('s1', []))
+  await waitFor(() => expect(onProgressChange.mock.calls.length).toBeGreaterThanOrEqual(2))
+  await waitFor(() => expect(saved).toHaveBeenCalledTimes(1))
+  expect(
+    await screen.findByText(/^学習に使う列を学習できる形にする手順を作って保存しました/),
+  ).toHaveTextContent(
+    '下の「レシピ」の手順を確認してから、「学習のプロジェクトへ書き出す」を押してください。',
+  )
+  // 残りの送り直しと保存で, 進捗を 1 回ずつ再取得する
+  await waitFor(() => expect(onProgressChange).toHaveBeenCalledTimes(3))
 })
 
 test('雛形の列の削除は残して自動で作り, 次にすることが別のときは自動で作らない', async () => {

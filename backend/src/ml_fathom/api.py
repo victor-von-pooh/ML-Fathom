@@ -1412,7 +1412,9 @@ def put_recipe(
     return recipe
 
 
-def undecided_of(source: dict[str, Any]) -> list[dict[str, Any]]:
+def undecided_of(
+    source: dict[str, Any], key: str = "undecided"
+) -> list[dict[str, Any]]:
     """
     データに記録した, 決めてほしいことの残っている件を返す関数
 
@@ -1420,7 +1422,11 @@ def undecided_of(source: dict[str, Any]) -> list[dict[str, Any]]:
     ----------
     source: dict[str, Any]
         登録したデータ (画面が PUT /sources/{id}/undecided で記録した
-        undecided を持つ)
+        undecided と, 学習のプロジェクトへ書き出したときに残っていた件の
+        exported_undecided を持つ)
+    key: str = "undecided"
+        読む記録 (今の残りは undecided, 書き出したときの残りは
+        exported_undecided)
 
     Returns
     ----------
@@ -1428,7 +1434,7 @@ def undecided_of(source: dict[str, Any]) -> list[dict[str, Any]]:
         残っている件 (id と title). 記録が無いか壊れていれば空
     """
     # 形の合わない記録は飛ばす (壊れた記録のために進捗を失敗させない)
-    saved = source.get("undecided")
+    saved = source.get(key)
     undecided = [
         item for item in (saved if isinstance(saved, list) else [])
         if isinstance(item, dict) and isinstance(item.get("title"), str)
@@ -1446,7 +1452,7 @@ def put_undecided(
     関数
 
     決めてほしいことは画面が分析とレシピから挙げ, 決めた目印はブラウザに
-    持つ. 進捗 (GET /progress) が, 残っている間は書き出しを勧めず, 済みに
+    記録する. 進捗 (GET /progress) が, 残っている間は書き出しを勧めず, 済みに
     しないように, 画面が残っている件を送る
 
     Parameters
@@ -1470,8 +1476,10 @@ def put_undecided(
     """
     source = find_source(request, source_id)
     decisions = [item.model_dump() for item in body.decisions]
-    # 変わったときだけ書く. 変わったかを返し, 画面は変わったときだけ ML-Studio
-    # の進みを読み直させる (開くたびに読み直させないため)
+    # 変わったときだけ書く. 変わったかを返し, 画面は変わったときだけ進捗を
+    # 再取得する (開くたびに再取得しないため). 書き出したときの残り
+    # (exported_undecided) はここでは消さない. 決めた後も, 書き出し直すまで
+    # 書き出したデータセットは決める前のままだから
     changed = undecided_of(source) != decisions
     if changed:
         get_store(request).update(source_id, {"undecided": decisions})

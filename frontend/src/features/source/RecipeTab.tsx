@@ -396,11 +396,10 @@ const autoTrainable = new WeakMap<QueryClient, Set<string>>()
 /**
  * ML-Studio で開いたときに, 学習できる形にする手順を一度だけ自動で作る部品
  *
- * ready が真になったら run を呼ぶ. run は手順を作り, 決めてほしいことが残らなければ保存まで
- * 進めて, 保存できたら onMade('saved') を呼ぶ. 残れば保存せずに下書きにして onMade('draft')
- * を呼ぶ (文の列の削除など, 作った手順をユーザーが確かめないまま保存しないため). 置き換えると
- * 失うものがあれば作らず, 利用者がボタンで作る. 作った後に確かめてほしいことを出す (保存の
- * 途中と失敗したときは出さない)
+ * ready が真になったら run を呼ぶ. run は手順を作って保存し, 保存できたら onMade を呼ぶ.
+ * 作らなかったとき (決めてほしいことが残るときと, 置き換えると失うものがあるとき) は偽を返し,
+ * 次に ready が真になったときにまた呼ぶ. 作った後に確認してほしいことを出す (保存の途中と
+ * 失敗したときは出さない)
  */
 function AutoTrainable({
   sourceId,
@@ -410,12 +409,12 @@ function AutoTrainable({
 }: {
   sourceId: string
   ready: boolean
-  run: (onMade: (made: 'saved' | 'draft') => void) => void
-  /** 決めていないことの数 */
+  run: (onMade: () => void) => boolean
+  /** 決めてほしいことの残りの数 */
   undecided: number
 }) {
   const queryClient = useQueryClient()
-  const [made, setMade] = useState<'saved' | 'draft' | null>(null)
+  const [made, setMade] = useState(false)
   // 呼ぶのは ready が変わったときだけなので, 最新の run を覚えておく
   const latest = useRef(run)
   useLayoutEffect(() => {
@@ -429,22 +428,14 @@ function AutoTrainable({
       autoTrainable.set(queryClient, done)
     }
     if (done.has(sourceId)) return
-    done.add(sourceId)
-    latest.current(setMade)
+    if (latest.current(() => setMade(true))) done.add(sourceId)
   }, [ready, sourceId, queryClient])
-  if (made === null) return null
-  if (made === 'draft') {
-    return (
-      <p role="status" className="mt-2 text-sm text-warning-text">
-        {`学習に使う列を学習できる形にする手順を作りました。まだ保存していません。決めていないことが ${undecided} 件あります。上の「決めてほしいこと」で決め、下の「レシピ」の手順を確認してから、「レシピを保存」を押してください。`}
-      </p>
-    )
-  }
+  if (!made) return null
   return (
     <p role="status" className="mt-2 text-sm text-ink-2">
       学習に使う列を学習できる形にする手順を作って保存しました。
       {undecided > 0
-        ? `決めていないことが ${undecided} 件あります。上の「決めてほしいこと」で決めてください。下の「レシピ」の手順を確認してから、「学習のプロジェクトへ書き出す」を押してください。`
+        ? `決めてほしいことが ${undecided} 件残っています。上の「決めてほしいこと」で決めてください。下の「レシピ」の手順を確認してから、「学習のプロジェクトへ書き出す」を押してください。`
         : '下の「レシピ」の手順を確認してから、「学習のプロジェクトへ書き出す」を押してください。'}
     </p>
   )
@@ -719,11 +710,11 @@ export function RecipeTab({
         : [],
     [profile, recipe, kind, target, loader, options, decided, decisive],
   )
-  // 決めていないことが残るときの, 書き出す前に決めてほしい旨の文
+  // 決めてほしいことが残るときの, 書き出す前に決めてほしい旨の文
   const undecided = undecidedNote(decisions.length)
   // 問題から開いている間は, 残っている件を backend に送る. 進捗が, 残る間は書き出しを
-  // 勧めず済みにしないため (決めた目印はブラウザにだけあり, backend は求められない).
-  // 記録が変わったときだけ ML-Studio の進みを読み直させる. 失敗したら次に変わったときに送り直す
+  // 勧めず済みにしないため (決めた目印はブラウザにだけあり, backend からは分からない).
+  // 記録が変わったときだけ進捗を再取得する. 失敗したら次に変わったときに送り直す
   const undecidedKey =
     checking && !waiting && recipe
       ? JSON.stringify(decisions.map((item) => ({ id: item.id, title: item.title })))
@@ -928,15 +919,15 @@ export function RecipeTab({
     untrainable &&
     nextStep?.label === TRAINABLE_LABEL &&
     (nextStep.path ?? '').startsWith(`/sources/${sourceId}?`)
-  // 置き換えても失うものが無いときだけ, 確かめずに作る. 作った手順で決めてほしいことが
-  // 残れば (文の列を削除したなど), 保存せずに下書きにし, ユーザーが決めて保存する
-  const autoMake = (onMade: (made: 'saved' | 'draft') => void) => {
+  // 決めてほしいことが残る間は自動で作らない (文の列の削除など, ユーザーが決める前に手順を
+  // 作って保存しないため). 今の手順と作る手順のどちらで残っても作らない. 全て決めた後に,
+  // 置き換えても失うものが無いときだけ, 確認せずに作って保存する
+  const autoMake = (onMade: () => void) => {
+    if (decisions.length > 0) return false
     const made = draftSteps()
     // 今の手順を全て残すか, 置き換えても失うものが無いときだけ
     const kept = recipe.steps.every((step) => made.includes(step))
-    if (!kept && !replacesSafely(recipe.steps, made)) return
-    setSelected(null)
-    setSteps(made)
+    if (!kept && !replacesSafely(recipe.steps, made)) return false
     const next = { ...recipe, steps: made }
     const remaining = findDecisions({
       profile,
@@ -948,11 +939,11 @@ export function RecipeTab({
       decided,
       decisive,
     })
-    if (remaining.length > 0) {
-      onMade('draft')
-      return
-    }
-    save.mutate(next, { onSuccess: () => onMade('saved') })
+    if (remaining.length > 0) return false
+    setSelected(null)
+    setSteps(made)
+    save.mutate(next, { onSuccess: onMade })
+    return true
   }
   return (
     <div className="grid gap-4 xl:grid-cols-[minmax(0,34rem)_minmax(0,1fr)]">
@@ -1866,7 +1857,7 @@ export function RecipeTab({
             </Button>
             {save.isSuccess &&
               (undecided ? (
-                // 保存できても, 決めていないことが残るうちは書き出す前に決めてほしい
+                // 保存できても, 決めてほしいことが残るうちは書き出す前に決めてほしい
                 <span className="text-xs text-warning-text">保存しました。{undecided}</span>
               ) : (
                 <span className="text-xs text-good-text">保存しました</span>
@@ -1880,7 +1871,7 @@ export function RecipeTab({
           </div>
           <AutoTrainable
             sourceId={sourceId}
-            ready={autoReady}
+            ready={autoReady && decisions.length === 0}
             run={autoMake}
             undecided={decisions.length}
           />

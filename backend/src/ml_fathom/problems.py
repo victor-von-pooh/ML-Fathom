@@ -23,6 +23,7 @@ from ml_fathom.api import (
     ANOMALY_KINDS,
     EXPORT_LOCK,
     FEATURE_KINDS,
+    Undecided,
     all_decisive,
     check_recipe_limits,
     check_step_limits,
@@ -170,6 +171,11 @@ class ProjectExport(BaseModel):
     recipe: dict[str, Any]
     overwrite: bool = Field(
         False, description="前に書き出したデータセットを上書きするか"
+    )
+    undecided: Optional[list[Undecided]] = Field(
+        None, max_length=100,
+        description="書き出すときに残っている決めてほしいこと (無ければ"
+        "記録した残りを使う)"
     )
 
 
@@ -3179,13 +3185,15 @@ def progress_of(
                 ),
                 "summary": f"書き出し先に{thing}はありますが、この段階で書き"
                 "出した記録がありません。書き出し直すと「済み」になります。"}
-    # 決めてほしいことが残る間は, 書き出していても済みにしない (確かめずに
-    # 書き出したものを, 学習・評価の段階へ進めないため)
+    # 決めてほしいことが残る間と, 残したまま書き出したデータセットは, 済み
+    # にしない (確認せずに書き出したものを, 学習・評価の段階へ進めないため)
     if answer in ("unknown", "current"):
         undecided = undecided_summary(request, problem, path)
         if undecided is not None:
             return {"state": "stale", "back": None,
-                    "next": text_next(request, problem, path),
+                    "next": text_next(request, problem, path) or progress_next(
+                        request, problem, path, again=True
+                    ),
                     "summary": undecided}
     if answer == "unknown":
         return {
@@ -3452,11 +3460,12 @@ def text_next(
         step = {"label": "目的変数を決める列を削除する", "detail": detail,
                 "path": f"/sources/{source['id']}?tab=recipe"}
         return step
-    # 決めてほしいことが残る間は, 自動で作った手順を確かめずに書き出さない
-    # よう, 書き出しと学習できる形にする手順より先に案内する
+    # 決めてほしいことが残る間は, 確認しないまま書き出さないよう, 書き出し
+    # と学習できる形にする手順より先に案内する
     undecided = undecided_of(source)
     if undecided:
-        step = {"label": "決めてほしいこと", "detail": undecided_detail(undecided),
+        step = {"label": "決めてほしいことを決める",
+                "detail": undecided_detail(undecided),
                 "path": f"/sources/{source['id']}?tab=recipe"}
         return step
     if names:
@@ -3493,13 +3502,14 @@ def undecided_detail(undecided: list[dict[str, Any]]) -> str:
     detail: str
         残っている件の数と最初の題, 決めてから書き出すこと
     """
-    # ML-Studio は label (「決めてほしいこと」) の直後につなげて出すので,
-    # 「の欄に」から始めて 1 文に読めるようにする
+    # ML-Studio は label と detail を別の行に出すので, detail だけで読める
+    # 文にする
     first = undecided[0]["title"]
     rest = f"など {len(undecided)} 件" if len(undecided) > 1 else ""
     detail = (
-        f"の欄に「{first}」{rest}が残っています。決めてから「学習のプロジェクト"
-        "へ書き出す」を押します。"
+        f"「{first}」{rest}が残っています。前処理と書き出しのタブの「決めて"
+        "ほしいこと」で決めてから、「学習のプロジェクトへ書き出す」を押して"
+        "ください。"
     )
 
     return detail
@@ -3508,7 +3518,8 @@ def undecided_detail(undecided: list[dict[str, Any]]) -> str:
 def undecided_summary(request: Request, problem: dict[str, Any],
                       path: Path) -> Optional[str]:
     """
-    始めたデータに決めてほしいことが残るときの, 段階の様子の文を返す関数
+    始めたデータに決めてほしいことが残るか, 残したまま書き出したときの,
+    段階の様子の文を返す関数
 
     Parameters
     ----------
@@ -3522,7 +3533,8 @@ def undecided_summary(request: Request, problem: dict[str, Any],
     Returns
     ----------
     summary: Optional[str]
-        残っている件の数と, 決めてから書き出し直すこと. 残っていなければ
+        残っている件の数と, 決めてから書き出し直すこと. 今は残っていない
+        が, 残したまま書き出したなら書き出し直すこと. どちらでもなければ
         None
 
     Raises
@@ -3533,12 +3545,20 @@ def undecided_summary(request: Request, problem: dict[str, Any],
     if is_items_part(problem) or is_rank(problem) or is_group(problem):
         return None
     source = started_source(request, problem, path)
-    undecided = [] if source is None else undecided_of(source)
-    if not undecided:
+    if source is None:
+        return None
+    undecided = undecided_of(source)
+    if undecided:
+        summary = (
+            f"決めてほしいことが {len(undecided)} 件残っています。前処理と"
+            "書き出しのタブで決めてから、書き出し直してください。"
+        )
+        return summary
+    if not undecided_of(source, "exported_undecided"):
         return None
     summary = (
-        f"決めてほしいことが {len(undecided)} 件残っています。前処理と書き"
-        "出しのタブで決めてから、書き出し直してください。"
+        "決めてほしいことを決める前に書き出したデータセットです。決めた"
+        "内容で書き出し直してください。"
     )
 
     return summary
@@ -3638,8 +3658,8 @@ def progress_next(
     # 書き出す所が開ける物なら, そこを指す. 前処理と群分けのタブでは書き
     # 出しの欄が下にあるので, 欄の見出しを添える. label は書き出しのボタ
     # ンの文と同じにし, 書き出し直すことは detail で伝える
-    # ML-Studio は label の直後に detail をつなげて出すので, detail は名詞
-    # で始めない (「…書き出す学習・評価の段階」のように 1 文に読めるため)
+    # ML-Studio は label と detail を別の行に出すので, detail はそれだけで
+    # 読める文にする
     label = "学習のプロジェクトへ書き出す"
     detail = (
         "書き出した後に問題の答えが変わりました。書き出し直します。" if again
@@ -3668,8 +3688,8 @@ def progress_next(
                     "path": f"/sources/{source['id']}?tab={tab}"}
     start = {
         "label": "この問題から始める",
-        # ボタンの名前を「」で囲み, 押すと何が起きるかを言う (label の直後に
-        # つなげて出しても, ボタンの名前が文に溶けないため)
+        # ボタンの名前を「」で囲み, 押すと何が起きるかを言う (detail だけを
+        # 読んでも, どのボタンを押すかが分かるようにするため)
         "detail": (
             "「この問題から始める」を押すと、問題の設定で入れ直したデータで"
             "始め直します。"
@@ -3977,10 +3997,19 @@ def export_project(
         raise HTTPException(
             422, f"{target} に書き出せません: {error}"
         ) from error
-    # 書き出してレシピを保存し, 書き出した場所を覚える (一覧に並べるため)
+    # 書き出してレシピを保存し, 書き出した場所を覚える (一覧に並べるため).
+    # 書き出したときに残っていた決めてほしいことも残す. 後で決めても, 書き
+    # 出し直すまでは進捗を済みにしないため (書き出したデータセットは決める
+    # 前のまま). 残りが 0 件で書き出し直すと空になる
     store = get_store(request)
     store.write_recipe(source_id, ml_eda.load_recipe(body.recipe))
-    store.update(source_id, {"project_dataset": str(target)})
+    undecided = undecided_of(source) if body.undecided is None else [
+        item.model_dump() for item in body.undecided
+    ]
+    store.update(source_id, {
+        "project_dataset": str(target), "undecided": undecided,
+        "exported_undecided": undecided,
+    })
     remember_answers(store, problem, path)
     result = {
         "path": str(target), "info": to_json(info), "hints": hints,

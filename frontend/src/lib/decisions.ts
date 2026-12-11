@@ -415,7 +415,7 @@ export function findDecisions({
  */
 export function undecidedNote(count: number): string | null {
   if (count === 0) return null
-  return `決めていないことが ${count} 件あります。上の「決めてほしいこと」で決めてから書き出してください。`
+  return `決めてほしいことが ${count} 件残っています。上の「決めてほしいこと」で決めてから書き出してください。`
 }
 
 /**
@@ -428,7 +428,7 @@ export function confirmUndecided(decisions: Decision[]): boolean {
   if (decisions.length === 0) return true
   const titles = decisions.map((item) => `・${item.title}`).join('\n')
   return window.confirm(
-    `決めていないことが ${decisions.length} 件あります。\n\n${titles}\n\n` +
+    `決めてほしいことが ${decisions.length} 件残っています。\n\n${titles}\n\n` +
       '決めないまま書き出すと、今のレシピのまま学習・評価の段階で使われます。このまま書き出しますか。',
   )
 }
