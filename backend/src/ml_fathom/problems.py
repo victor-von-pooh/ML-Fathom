@@ -2406,9 +2406,9 @@ def write_problem(
         raise HTTPException(
             422, f"問題の設定に保存できません: {error}"
         ) from error
-    store = get_store(request)
-    remember_answers(store, updated, path, only_existing=True)
-    store.write_recipe(source_id, recipe)
+    # 目印は残し直さない (書き出したデータセットは反映の前の答えで作った
+    # もので, 書き出し直すまで古いと出すため)
+    get_store(request).write_recipe(source_id, recipe)
     result = {"changes": changes, "recipe": recipe, "path": str(path)}
 
     return result
@@ -2468,15 +2468,16 @@ def answer_key(record: Optional[dict[str, str]]) -> str:
 
 
 def remember_answers(
-    store: SourceStore, problem: dict[str, Any], path: Path,
-    only_existing: bool = False
+    store: SourceStore, problem: dict[str, Any], path: Path
 ) -> None:
     """
-    書き出し先に, 問題の場所と今の答えのバージョンを残す関数
+    書き出し先に, 問題の場所と書き出したときの目印を残す関数
 
-    バージョンは ML-Quest の answer_version で求める. 求められない問題は
-    バージョンを None にして残す (この段階で書き出したことは進みに要る.
-    古いバージョンを今のバージョンのように見せないため, 前の記録は残さない)
+    目印は, ML-Quest の dataset_answer_version で求めたデータセットに効く
+    答えのバージョンと, 問題に入れたデータ (data.source). バージョンを求め
+    られない問題は, バージョンを None にして残す (この段階で書き出したことは
+    進みに要る. 古いバージョンを今のバージョンのように見せないため, 前の
+    記録は残さない)
 
     Parameters
     ----------
@@ -2486,8 +2487,6 @@ def remember_answers(
         書き出しに使った (反映した後の) 問題の設定
     path: Path
         問題の設定 (problem.yaml) の場所
-    only_existing: bool = False
-        反映の後の残し直し (記録がある書き出し先だけ)
 
     Returns
     ----------
@@ -2499,14 +2498,37 @@ def remember_answers(
     except HTTPException:
         return
     try:
-        version: Optional[str] = ml_quest.answer_version(problem)
+        version: Optional[str] = ml_quest.dataset_answer_version(problem)
     except (ValueError, KeyError, TypeError, AttributeError):
         version = None
     try:
-        store.write_answer(dataset, str(path), version, only_existing)
+        store.write_answer(dataset, str(path), version, data_source(problem))
     except OSError:
         # 書き出しは済んでいる. 残せなければ目印が無い扱い (他の記録は消さない)
         return
+
+
+def data_source(problem: dict[str, Any]) -> Optional[str]:
+    """
+    問題に入れたデータ (data.source) を返す関数
+
+    Parameters
+    ----------
+    problem: dict[str, Any]
+        問題の設定
+
+    Returns
+    ----------
+    source: Optional[str]
+        data.source の値のまま (入れていないか, 文字でなければ None. 段に
+        分けた問題では今の段の値)
+    """
+    # データを入れ直すと, コピーの場所が替わる (同じ元のファイルで変わって
+    # いなければ替わらない)
+    value = ml_quest.active_value(problem, "data.source")
+    source = value if isinstance(value, str) and value else None
+
+    return source
 
 
 def modified_at(path: Path) -> Optional[str]:
@@ -3199,8 +3221,8 @@ def progress_of(
         return {
             "state": "done", "back": None,
             "next": text_next(request, problem, path),
-            "summary": f"{thing}を書き出しています (いつの問題の答えで書き"
-            "出したかは分かりません)。",
+            "summary": f"{thing}を書き出しています (書き出したときの答えと"
+            "データを記録していないので、今と同じかは分かりません)。",
         }
     if answer == "stale":
         return {"state": "stale", "back": "problem",
@@ -3666,7 +3688,8 @@ def progress_next(
     # 読める文にする
     label = "学習のプロジェクトへ書き出す"
     detail = (
-        "書き出した後に問題の答えが変わりました。書き出し直します。" if again
+        "書き出した後に問題の答えかデータが変わりました。書き出し直し"
+        "ます。" if again
         else "書き出すと、学習・評価の段階がこのデータで学習できます。"
     )
     if is_items_part(problem):
@@ -3698,8 +3721,8 @@ def progress_next(
             "「この問題から始める」を押すと、問題の設定で入れ直したデータで"
             "始め直します。"
             if data_replaced(request, problem, path)
-            else "書き出した後に答えが変わりました。「この問題から始める」で"
-            "始め直してから書き出し直します。" if again
+            else "書き出した後に問題の答えかデータが変わりました。「この"
+            "問題から始める」で始め直してから書き出し直します。" if again
             else "「この問題から始める」を押すと、問題のデータを登録して分析と"
             "前処理を始めます。"
         ),
@@ -3747,11 +3770,14 @@ def export_detail(
         )
     elif again and not group:
         detail = (
-            "書き出した後に答えが変わりました。「レシピを保存」を押してから"
-            "書き出し直します。"
+            "書き出した後に問題の答えかデータが変わりました。「レシピを保存」"
+            "を押してから書き出し直します。"
         )
     elif again:
-        detail = f"書き出した後に答えが変わりました。{where}で書き出し直します。"
+        detail = (
+            "書き出した後に問題の答えかデータが変わりました。"
+            f"{where}で書き出し直します。"
+        )
     else:
         detail = f"{where}で書き出すと、学習・評価の段階がこのデータで学習できます。"
 
@@ -3760,7 +3786,8 @@ def export_detail(
 
 def stale_summary(thing: str) -> str:
     """
-    書き出した後に問題の答えが変わったときの文を返す関数
+    書き出した後に, データセットに効く答えか問題に入れたデータが変わった
+    ときの文を返す関数
 
     進みの state (stale) と書き出しの欄の古さで同じ文を使う
 
@@ -3772,13 +3799,13 @@ def stale_summary(thing: str) -> str:
     Returns
     ----------
     summary: str
-        変わった旨 (バージョンは答え全体のハッシュ値なので, どの問いかは
+        変わった旨 (バージョンは答えのハッシュ値なので, どの問いかは
         分からない) と, 上書きして書き出し直す案内
     """
-    # バージョンは答え全体の sha256 なので, どの問いかは分からない
+    # バージョンは答えの sha256 なので, どの問いかは分からない
     summary = (
-        f"{thing}を書き出した後に、問題の答え (問いへの答え) が変わりました"
-        " (どの問いかは記録していません)。上書きして書き出し直してください。"
+        f"{thing}を書き出した後に、問題の答え (目的変数や列の役割など) か、"
+        "問題に入れたデータが変わりました。上書きして書き出し直してください。"
     )
 
     return summary
@@ -3789,8 +3816,11 @@ def answer_state(
     record: Optional[dict[str, str]]
 ) -> str:
     """
-    残した答えのバージョンが今と違うかを返す関数 (進みと書き出しの欄の古さの
+    書き出したときの目印が今と違うかを返す関数 (進みと書き出しの欄の古さの
     判定を 1 か所に持つ)
+
+    目印は, データセットに効く答えのバージョンと問題に入れたデータ. 損得の
+    値のようなデータセットに効かない答えを変えても古くしない
 
     Parameters
     ----------
@@ -3807,7 +3837,8 @@ def answer_state(
     ----------
     state: str
         current (同じ), stale (違う), unknown (この問題の目印はあるが,
-        どちらかのバージョンを求められない), missing (目印が無いか, 別の
+        どちらかのバージョンを求められないか, 答えの全体のバージョンだけを
+        持つ前の形の目印で比べる値が無い), missing (目印が無いか, 別の
         問題の目印. この段階でこの問題から書き出していない)
 
     Raises
@@ -3820,10 +3851,14 @@ def answer_state(
         Path(answer["problem"]).resolve() != path.resolve()
     ):
         return "missing"
-    version = ml_quest.answer_version(problem)
-    if version is None or answer["answer_version"] is None:
+    # 前の形の目印 (答えの全体のバージョンだけ) は比べる値が無い
+    version = ml_quest.dataset_answer_version(problem)
+    if version is None or answer["dataset_answer_version"] is None:
         return "unknown"
-    state = "stale" if answer["answer_version"] != version else "current"
+    state = "stale" if (
+        answer["dataset_answer_version"] != version
+        or answer["data_source"] != data_source(problem)
+    ) else "current"
 
     return state
 
@@ -4452,7 +4487,7 @@ def write_group_problem(
         raise HTTPException(
             422, f"問題の設定に保存できません: {error}"
         ) from error
-    remember_answers(get_store(request), updated, path, only_existing=True)
+    # 目印は残し直さない (problem/write と同じ)
     result = {
         "changes": trial["changes"], "group": group_answers(updated),
         "path": str(path), "version": version_of(path),

@@ -222,7 +222,7 @@ def test_generate_table(client: TestClient, tmp_path: Path) -> None:
     assert body["form"] is None and body["source"]["target"] is None
     assert body["source"]["kind"] == "table"
     assert body["source"]["problem_notes"] == body["notes"]
-    assert any("drop_columns" in note for note in body["notes"])
+    assert any("「列の削除」" in note for note in body["notes"])
     url = f"/api/sources/{body['source']['id']}"
     recipe = client.get(f"{url}/recipe").json()
     assert recipe["task"] == "none" and recipe.get("target") is None
@@ -284,26 +284,28 @@ def test_generate_table(client: TestClient, tmp_path: Path) -> None:
     for frame in dataset.frames.values():
         assert not frame[list(dataset.features)].isna().any().any()
 
-    # 書き出し先に問題の場所と答えのバージョンが残り, この段階のレシピの
-    # 反映ではバージョンは替わらない
+    # 書き出し先に問題の場所と目印が残り, この段階のレシピの反映では
+    # 目印のバージョンは替わらない
     store = SourceStore(tmp_path / "home")
     file = path / "problem.yaml"
-    first = ml_quest.answer_version(ml_quest.load_problem(file))
+    loaded = ml_quest.load_problem(file)
+    first = ml_quest.dataset_answer_version(loaded)
     assert store.get_answer(
         str(place.parent.resolve() / place.name)
     ) == {
-        "problem": str(file), "answer_version": first,
+        "problem": str(file), "dataset_answer_version": first,
+        "data_source": ml_quest.active_value(loaded, "data.source"),
     }
     changed = {**recipe, "steps": recipe["steps"][:1]}
     checked = client.post(f"{url}/problem/check", json={"recipe": changed})
     assert client.post(f"{url}/problem/write", json={
         "recipe": changed, "version": checked.json()["version"]
     }).status_code == 200
-    second = ml_quest.answer_version(ml_quest.load_problem(file))
+    second = ml_quest.dataset_answer_version(ml_quest.load_problem(file))
     assert second == first
     assert store.get_answer(
         str(place.parent.resolve() / place.name)
-    )["answer_version"] == first
+    )["dataset_answer_version"] == first
 
 
 def test_generate_image(client: TestClient, tmp_path: Path) -> None:
@@ -331,7 +333,7 @@ def test_generate_image(client: TestClient, tmp_path: Path) -> None:
     assert started.status_code == 201
     body = started.json()
     assert body["form"] is None and body["source"]["kind"] == "image"
-    assert any("resize" in note for note in body["notes"])
+    assert any("「画像のリサイズ」" in note for note in body["notes"])
     assert client.get(
         "/api/problems/pairs", params={"path": str(path)}
     ).status_code == 422

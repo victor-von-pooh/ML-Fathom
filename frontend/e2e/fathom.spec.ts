@@ -1046,7 +1046,7 @@ test('作るものが表の問題から始め, 反映して学習のプロジェ
   await expect(page.getByRole('heading', { name: '合成の表の問題', exact: true })).toBeVisible()
   await page.getByRole('tab', { name: '前処理と書き出し' }).click()
   const notes = page.getByRole('region', { name: '始めたときの通知' })
-  await expect(notes.getByText(/drop_columns で削除/)).toBeVisible({ timeout: 20_000 })
+  await expect(notes.getByText(/「列の削除」の手順で消し/)).toBeVisible({ timeout: 20_000 })
   await expect(page.getByText('問題との食い違いはありません。')).toBeVisible()
 
   // 反映してから, 骨組みの読む場所 (outputs/dataset) へ書き出す
@@ -1349,7 +1349,9 @@ test('需要の予測と発注の問題から始め, 反映して学習のプロ
   await expect(page.getByRole('heading', { name: '発注の問題', exact: true })).toBeVisible()
   await page.getByRole('tab', { name: '前処理と書き出し' }).click()
   const notes = page.getByRole('region', { name: '始めたときの通知' })
-  await expect(notes.getByText(/one_hot で数の列にして/)).toBeVisible({ timeout: 20_000 })
+  await expect(notes.getByText(/「ワンホットエンコード」の手順で数の列/)).toBeVisible({
+    timeout: 20_000,
+  })
   await expect(page.getByLabel('タスク')).toHaveValue('demand')
   await expect(page.getByLabel('商品の id の列')).toHaveValue('product_id')
   await expect(page.getByLabel('日付の列')).toHaveValue('date')
