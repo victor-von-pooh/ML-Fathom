@@ -384,6 +384,8 @@ def test_none_done_stale(client: TestClient, tmp_path: Path) -> None:
     assert body["state"] == "done" and body["back"] is None
     assert body["next"] is None
     assert "分かりません" in body["summary"]
+    # 済みの文は済んだ言い方にする (「済み」の横に進行中の文を並べないため)
+    assert "書き出しました" in body["summary"]
 
     # 答えの全体のバージョンだけを持つ前の形の目印も, 比べる値が無いので
     # done で新しさが分からない (形が変わっただけで古いと見せない)
@@ -397,6 +399,7 @@ def test_none_done_stale(client: TestClient, tmp_path: Path) -> None:
     mark(store, dataset, file)
     body = progress(client)
     assert body["state"] == "done" and "分かりません" not in body["summary"]
+    assert "書き出しました" in body["summary"]
 
     # 損得の値, 比べる相手, 評価の指標を変えても, データセットは変わらない
     # ので古くならない
