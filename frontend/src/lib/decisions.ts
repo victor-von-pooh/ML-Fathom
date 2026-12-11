@@ -419,6 +419,17 @@ export function undecidedNote(count: number): string | null {
 }
 
 /**
+ * backend に送る, 残っている件の目印と題. backend の上限 (100 件, 目印 200 字, 題 500 字) に
+ * 切り詰める. シートの多い Excel (目印が全てのシート名をつなぐ) や文の列が多い表でも, 送る
+ * 処理と書き出しを失敗させないため. 進捗は件の有無と数しか使わないので, 切り詰めても困らない
+ */
+export function undecidedRecords(decisions: Decision[]): { id: string; title: string }[] {
+  return decisions
+    .slice(0, 100)
+    .map((item) => ({ id: item.id.slice(0, 200), title: item.title.slice(0, 500) }))
+}
+
+/**
  * 書き出す前に, 決めていないことの題を並べて確認する. 残らないか, 書き出してよければ true
  *
  * 止めずに確認するのは, 「このまま」で済むものもあり, 決めるのはユーザーだから. 確認するのは,

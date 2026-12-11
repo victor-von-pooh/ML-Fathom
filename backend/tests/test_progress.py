@@ -814,7 +814,12 @@ def test_next_undecided(client: TestClient, tmp_path: Path) -> None:
         "決めてほしいことを決める前に書き出したデータセットです。決めた内容で"
         "書き出し直してください。"
     )
-    assert body["next"]["label"] == "学習のプロジェクトへ書き出す"
+    assert body["next"] == {
+        "label": "学習のプロジェクトへ書き出す",
+        "detail": "決めてほしいことを決める前に書き出しました。「レシピを保存」"
+        "を押してから書き出し直してください。",
+        "path": f"/sources/{source}?tab=recipe",
+    }
 
     # 残りが 0 件で書き出し直すと済みになる (画面が送った残りを記録する)
     exported = client.post(export, json={

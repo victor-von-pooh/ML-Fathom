@@ -3192,7 +3192,7 @@ def progress_of(
         if undecided is not None:
             return {"state": "stale", "back": None,
                     "next": text_next(request, problem, path) or progress_next(
-                        request, problem, path, again=True
+                        request, problem, path, again=True, undecided=True
                     ),
                     "summary": undecided}
     if answer == "unknown":
@@ -3627,7 +3627,8 @@ def text_refusal(names: list[str], missing: bool = False) -> str:
 
 
 def progress_next(
-    request: Request, problem: dict[str, Any], path: Path, again: bool
+    request: Request, problem: dict[str, Any], path: Path, again: bool,
+    undecided: bool = False
 ) -> dict[str, Any]:
     """
     書き出していないか古いときの, 次にすること (ML-Studio の「次にすること」)
@@ -3643,6 +3644,9 @@ def progress_next(
         problem.yaml の場所
     again: bool
         書き出し直すか (stale)
+    undecided: bool = False
+        書き出し直す理由が, 決めてほしいことを決める前に書き出したことか
+        (答えは変わっていない)
 
     Returns
     ----------
@@ -3683,7 +3687,7 @@ def progress_next(
                 else "groups" if is_group(problem) else "recipe"
             )
             if tab != "export":
-                detail = export_detail(tab == "groups", again)
+                detail = export_detail(tab == "groups", again, undecided)
             return {"label": label, "detail": detail,
                     "path": f"/sources/{source['id']}?tab={tab}"}
     start = {
@@ -3705,7 +3709,9 @@ def progress_next(
     return start
 
 
-def export_detail(group: bool, again: bool) -> str:
+def export_detail(
+    group: bool, again: bool, undecided: bool = False
+) -> str:
     """
     次にすることが書き出しの欄のときの, 理由の文を返す関数
 
@@ -3720,6 +3726,9 @@ def export_detail(group: bool, again: bool) -> str:
         「保存と書き出し」)
     again: bool
         書き出し直すか (stale)
+    undecided: bool = False
+        書き出し直す理由が, 決めてほしいことを決める前に書き出したことか
+        (前処理と書き出しのタブだけ. 答えは変わっていない)
 
     Returns
     ----------
@@ -3731,7 +3740,12 @@ def export_detail(group: bool, again: bool) -> str:
     # 戻っていると「学習のプロジェクトへ書き出す」が出ないので, 先に
     # 「レシピを保存」を押す (保存した手順のままでも押してよい)
     where = "下の同じ名前の欄" if group else "「保存と書き出し」の欄"
-    if again and not group:
+    if again and undecided and not group:
+        detail = (
+            "決めてほしいことを決める前に書き出しました。「レシピを保存」を"
+            "押してから書き出し直してください。"
+        )
+    elif again and not group:
         detail = (
             "書き出した後に答えが変わりました。「レシピを保存」を押してから"
             "書き出し直します。"
@@ -3997,7 +4011,7 @@ def export_project(
         raise HTTPException(
             422, f"{target} に書き出せません: {error}"
         ) from error
-    # 書き出してレシピを保存し, 書き出した場所を覚える (一覧に並べるため).
+    # 書き出してレシピを保存し, 書き出した場所を記録する (一覧に並べるため).
     # 書き出したときに残っていた決めてほしいことも残す. 後で決めても, 書き
     # 出し直すまでは進捗を済みにしないため (書き出したデータセットは決める
     # 前のまま). 残りが 0 件で書き出し直すと空になる

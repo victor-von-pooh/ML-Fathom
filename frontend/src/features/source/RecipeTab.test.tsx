@@ -729,6 +729,9 @@ test('ML-Studio で開き, 次にすることが学習できる形にする手�
   // 保存の後に進捗を再取得する (残っている件は 0 件のまま変わらない)
   await waitFor(() => expect(onProgressChange).toHaveBeenCalledTimes(1))
   expect(api.saveUndecided).toHaveBeenLastCalledWith('s1', [])
+  // 進捗を再取得しても, 2 回目は作らない
+  await new Promise((resolve) => setTimeout(resolve, 100))
+  expect(saved).toHaveBeenCalledTimes(1)
 })
 
 test('決めてほしいことが残る間は自動で作らず, 全て決めると残りを送り直して進捗を再取得し, 作って保存する', async () => {
@@ -771,8 +774,10 @@ test('決めてほしいことが残る間は自動で作らず, 全て決める
   ).toHaveTextContent(
     '下の「レシピ」の手順を確認してから、「学習のプロジェクトへ書き出す」を押してください。',
   )
-  // 残りの送り直しと保存で, 進捗を 1 回ずつ再取得する
+  // 残りの送り直しと保存で, 進捗を 1 回ずつ再取得する. 再取得しても, 2 回目は作らない
   await waitFor(() => expect(onProgressChange).toHaveBeenCalledTimes(3))
+  await new Promise((resolve) => setTimeout(resolve, 100))
+  expect(saved).toHaveBeenCalledTimes(1)
 })
 
 test('雛形の列の削除は残して自動で作り, 次にすることが別のときは自動で作らない', async () => {

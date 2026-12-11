@@ -5,7 +5,12 @@ import { ApiError, useApi } from '../../api/client'
 import type { Recipe } from '../../api/types'
 import { Button, ErrorBox, Spinner } from '../../components/common'
 import { anomalyOf, demandOf, priceOf, upliftOf } from '../../lib/recipe'
-import { confirmUndecided, undecidedNote, type Decision } from '../../lib/decisions'
+import {
+  confirmUndecided,
+  undecidedNote,
+  undecidedRecords,
+  type Decision,
+} from '../../lib/decisions'
 import { describedBy } from '../../components/common-utils'
 import { nextStepText, STAGE_NAMES, useMainVariant, useStage } from '../../lib/stage'
 import { AnomalyRows } from './AnomalyRows'
@@ -67,12 +72,7 @@ export function ProjectExport({
   })
   const exporter = useMutation({
     mutationFn: (body: { recipe: Recipe; overwrite: boolean }) =>
-      api.exportProject(
-        sourceId,
-        body.recipe,
-        body.overwrite,
-        decisions.map((item) => ({ id: item.id, title: item.title })),
-      ),
+      api.exportProject(sourceId, body.recipe, body.overwrite, undecidedRecords(decisions)),
     onSuccess: (_, body) => {
       // 書き出しはレシピも保存するので, 読み直しを待たずに保存したものにする
       queryClient.setQueryData(['recipe', sourceId], body.recipe)

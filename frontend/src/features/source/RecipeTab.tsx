@@ -20,7 +20,13 @@ import type {
 import { describedBy } from '../../components/common-utils'
 import { Button, Card, ErrorBox, FieldError, Spinner } from '../../components/common'
 import { defaultDatasetName, formatNumber, TASK_LABELS } from '../../lib/format'
-import { confirmUndecided, findDecisions, undecidedNote, withAutoItems } from '../../lib/decisions'
+import {
+  confirmUndecided,
+  findDecisions,
+  undecidedNote,
+  undecidedRecords,
+  withAutoItems,
+} from '../../lib/decisions'
 import {
   ANOMALY_KINDS,
   rowIdColumns,
@@ -716,9 +722,7 @@ export function RecipeTab({
   // 勧めず済みにしないため (決めた目印はブラウザにだけあり, backend からは分からない).
   // 記録が変わったときだけ進捗を再取得する. 失敗したら次に変わったときに送り直す
   const undecidedKey =
-    checking && !waiting && recipe
-      ? JSON.stringify(decisions.map((item) => ({ id: item.id, title: item.title })))
-      : null
+    checking && !waiting && recipe ? JSON.stringify(undecidedRecords(decisions)) : null
   const reportedUndecided = useRef<string | null>(null)
   useEffect(() => {
     if (undecidedKey === null || undecidedKey === reportedUndecided.current) return
