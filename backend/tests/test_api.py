@@ -9,6 +9,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from samples import CLASSIFICATION_SAMPLE
 
+from ml_fathom import api
 from ml_fathom.app import cookie_name, create_api, create_app
 from ml_fathom.items import item_view
 
@@ -855,3 +856,61 @@ def test_loader_options(client: TestClient, tmp_path: Path) -> None:
         f"/api/sources/{sid}", json={"options": {"header": None}}
     ).json()
     assert changed["target"] is None
+
+
+def test_check_before_adding(client: TestClient, tmp_path: Path) -> None:
+    """
+    登録の前の確認が, 読めない理由, 使わないもの, 時間とメモリの目安を
+    返し, 読めない場所の登録も同じ理由で断ることを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        pytest が用意する一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # 圧縮ファイルは読めない. 登録も同じ理由と直し方で断る
+    archive = tmp_path / "images.zip"
+    archive.write_bytes(b"PK\x05\x06" + b"\0" * 18)
+    body = client.post("/api/check", json={"path": str(archive)}).json()
+    assert body["readable"] is False and body["seconds"] is None
+    assert body["reason"].startswith("images.zip は圧縮ファイル")
+    refused = client.post("/api/sources", json={"path": str(archive)})
+    assert refused.status_code == 422
+    assert refused.json()["detail"] == body["reason"]
+
+    # 表は大きさから時間とメモリの目安
+    file = write_table(tmp_path)
+    body = client.post("/api/check", json={"path": str(file)}).json()
+    size = file.stat().st_size
+    assert body["readable"] is True and body["loader"] == "csv"
+    assert body["seconds"] == [size / rate for rate in api.TABLE_RATES]
+    assert body["memory"] == [size * f for f in api.MEMORY_FACTORS]
+
+    # 画像のフォルダに置いた表は使わないと通知する
+    photos = tmp_path / "photos"
+    photos.mkdir()
+    for index in range(3):
+        (photos / f"{index}.png").write_bytes(b"\x89PNG\r\n\x1a\n")
+    (photos / "labels.csv").write_text("file,label\n0.png,a\n", "utf-8")
+    body = client.post("/api/check", json={"path": str(photos)}).json()
+    assert body["readable"] is True and body["memory"] is None
+    assert body["notes"][0].startswith(
+        "表のファイル 1 個 (labels.csv) は使っていません。"
+    )
+
+    # 見出しだけの CSV は, csv の候補が出ても読めない理由を返す
+    header = tmp_path / "header_only.csv"
+    header.write_text("a,b\n", "utf-8")
+    body = client.post("/api/check", json={"path": str(header)}).json()
+    assert body["readable"] is False and body["loader"] is None
+    assert body["reason"].startswith("header_only.csv のデータは 0 行です")
+
+    # 無い場所は 404
+    none = client.post("/api/check", json={"path": str(tmp_path / "x.csv")})
+    assert none.status_code == 404
