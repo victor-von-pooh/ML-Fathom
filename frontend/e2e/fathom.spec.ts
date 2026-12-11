@@ -70,8 +70,12 @@ test('フォルダをたどって表を登録し, 気付きと列を見る', asy
 
   // 概要に気付き (ID らしい列, 欠損の多い列) が出る
   await expect(page.getByRole('heading', { name: 'people.csv', exact: true })).toBeVisible()
-  await expect(page.getByText('id_like')).toBeVisible({ timeout: 20_000 })
-  await expect(page.getByText('high_missing')).toBeVisible()
+  // 種類のコード (id_like, high_missing) は出さず, 文で出す
+  await expect(page.getByText(/id は全ての値が異なり、ID らしい列です/).first()).toBeVisible({
+    timeout: 20_000,
+  })
+  await expect(page.getByText(/age は .* が欠損しています/).first()).toBeVisible()
+  await expect(page.getByText('id_like')).toHaveCount(0)
 
   // 気付きの列の名前を押すと, 列の詳細に移る
   await page.getByRole('button', { name: 'age', exact: true }).first().click()
@@ -144,8 +148,9 @@ test('無作為の分割でもグループの列を選ぶと, 分割をまたぐ
   const group = page.getByRole('combobox', { name: /グループの列 \(任意/ })
   await expect(group).toHaveValue('')
   await group.selectOption('member_id')
-  await expect(page.getByText('group_overlap')).toBeVisible({ timeout: 20_000 })
-  await expect(page.getByText(/member_id の同じ値が .* 複数の分割にまたがります/)).toBeVisible()
+  await expect(page.getByText(/member_id の同じ値が .* 複数の分割にまたがります/)).toBeVisible({
+    timeout: 20_000,
+  })
 
   // 空を選ぶと列の指定が消え, 気付きも消える
   const cleared = page.waitForResponse(
@@ -156,11 +161,11 @@ test('無作為の分割でもグループの列を選ぶと, 分割をまたぐ
   await group.selectOption('')
   await cleared
   await expect(page.getByText('学習に使う列')).toBeVisible({ timeout: 20_000 })
-  await expect(page.getByText('group_overlap')).toHaveCount(0)
+  await expect(page.getByText(/複数の分割にまたがります/)).toHaveCount(0)
 
   // 分けないにすると欄が隠れ, 列の指定も消える
   await group.selectOption('member_id')
-  await expect(page.getByText('group_overlap')).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByText(/複数の分割にまたがります/)).toBeVisible({ timeout: 20_000 })
   await split.selectOption('none')
   await expect(page.getByRole('combobox', { name: /グループの列/ })).toHaveCount(0)
   await split.selectOption('random')
@@ -461,7 +466,7 @@ test('多視点の撮影を登録し, カメラの配置と各枚の深度を見
   await page.getByRole('button', { name: 'このフォルダを選ぶ' }).click()
   await expect(page.getByLabel('読み込み', { exact: true })).toHaveValue('capture')
   await page.getByRole('button', { name: '登録', exact: true }).click()
-  await expectKind(page, '多視点の撮影', 'capture')
+  await expectKind(page, '多視点の撮影', '多視点の撮影のフォルダ')
 
   // 中身を見る: 一周 6 枚なので隙間は 60 度
   await page.getByRole('tab', { name: '中身を見る' }).click()
@@ -488,7 +493,7 @@ test('音声を登録し, 種類の名前と, 1 件ずつの再生と波形を�
   await page.getByRole('button', { name: 'このフォルダを選ぶ' }).click()
   await expect(page.getByLabel('読み込み', { exact: true })).toHaveValue('audio_folder')
   await page.getByRole('button', { name: '登録', exact: true }).click()
-  await expectKind(page, '音声', 'audio_folder')
+  await expectKind(page, '音声', '音声のフォルダ')
 
   // 中身を見る: 長い録音は先頭の 30 秒だけを再生と波形にする
   await page.getByRole('tab', { name: '中身を見る' }).click()
@@ -513,7 +518,7 @@ test('音声で 1 件ごとの前処理を分析から作り, 数件で試して
   await page.getByRole('button', { name: '移動' }).click()
   await page.getByRole('button', { name: 'このフォルダを選ぶ' }).click()
   await page.getByRole('button', { name: '登録', exact: true }).click()
-  await expectKind(page, '音声', 'audio_folder')
+  await expectKind(page, '音声', '音声のフォルダ')
 
   // 分析 (8000 Hz, 1 チャンネル, 長さの中央値 18 秒) から, 周波数, チャンネル, 長さの順の手順を作る
   await page.getByRole('tab', { name: '前処理と書き出し' }).click()
@@ -524,9 +529,9 @@ test('音声で 1 件ごとの前処理を分析から作り, 数件で試して
   const names = steps.locator('ol > li button > span[title]')
   await expect(names).toHaveText(['リサンプリング', 'チャンネル数の統一', '長さの統一'])
   await expect(names.first()).toHaveAttribute('title', /^resample: /)
-  await expect(steps.getByLabel('rate', { exact: true })).toHaveValue('8000')
-  await expect(steps.getByLabel('channels', { exact: true })).toHaveValue('1')
-  await expect(steps.getByLabel('seconds', { exact: true })).toHaveValue('18')
+  await expect(steps.getByLabel('標本化の周波数', { exact: true })).toHaveValue('8000')
+  await expect(steps.getByLabel('チャンネルの数', { exact: true })).toHaveValue('1')
+  await expect(steps.getByLabel('長さの秒数', { exact: true })).toHaveValue('18')
 
   // 数件で試すと, 選んだ 1 件の前と後の再生と波形が出る
   const preview = page.getByRole('region', { name: '1 件ごとの前処理の前と後' })
@@ -558,7 +563,7 @@ test('外を指すリンクの件は理由を出して読まず, 読み込みの
   await page.getByRole('button', { name: '移動' }).click()
   await page.getByRole('button', { name: 'このフォルダを選ぶ' }).click()
   await page.getByRole('button', { name: '登録', exact: true }).click()
-  await expectKind(page, '音声', 'audio_folder')
+  await expectKind(page, '音声', '音声のフォルダ')
 
   // 既定では一覧に理由が出て, 1 件の中身も理由付きで読まない
   await page.getByRole('tab', { name: '中身を見る' }).click()
@@ -570,7 +575,7 @@ test('外を指すリンクの件は理由を出して読まず, 読み込みの
 
   // follow_links を true にして読み直すと, 一覧も中身も読む
   await page.getByRole('button', { name: '読み込みの設定', exact: true }).click()
-  await page.getByLabel('follow_links').selectOption('true')
+  await page.getByLabel('外を指すリンクの先も読む').selectOption('true')
   await page.getByRole('button', { name: '読み込み直す' }).click()
   await page.getByRole('tab', { name: '中身を見る' }).click()
   await expect(outside).toContainText('8,000 Hz', { timeout: 20_000 })
@@ -587,16 +592,17 @@ test('1 件ごとの前処理の引数が上限を超えると, 理由を出し�
   await page.getByRole('button', { name: '移動' }).click()
   await page.getByRole('button', { name: 'このフォルダを選ぶ' }).click()
   await page.getByRole('button', { name: '登録', exact: true }).click()
-  await expectKind(page, '音声', 'audio_folder')
+  await expectKind(page, '音声', '音声のフォルダ')
 
   // 周波数を上限 (192000 Hz) より大きくすると, 理由が出て試すと書き出すを押せない
   await page.getByRole('tab', { name: '前処理と書き出し' }).click()
   await page.getByRole('button', { name: '学習用の配列にする手順を作る' }).click()
   const steps = page.getByRole('region', { name: '1 件ごとの前処理', exact: true })
-  const rate = steps.getByLabel('rate', { exact: true })
+  const rate = steps.getByLabel('標本化の周波数', { exact: true })
   await rate.fill('200000')
   await rate.blur()
-  const reason = '1 件ごとの前処理の手順 1 (resample) の rate は 192000 以下にしてください'
+  const reason =
+    '1 件ごとの前処理の手順 1 (リサンプリング) の標本化の周波数は 192000 以下にしてください。'
   await expect(steps.getByText(reason)).toBeVisible()
   const trial = page.getByRole('button', { name: '数件で試す' })
   const exporter = page.getByRole('button', { name: '学習用に書き出す' })
@@ -741,26 +747,24 @@ test('大きさの混ざった画像を 1 件ごとの前処理でそろえて�
   await form.getByRole('button', { name: '画像に手順を足す' }).click()
   const button = page.getByRole('button', { name: 'ファイルの組を書き出す' })
   await expect(button).toBeDisabled()
-  await expect(
-    form.getByText('画像の手順 1 (画像のリサイズ) の width を入れてください'),
-  ).toBeVisible()
-  await form.getByLabel('画像の手順 1 の width').fill('20')
-  await form.getByLabel('画像の手順 1 の height').fill('16')
+  await expect(form.getByText('画像の手順 1 (画像のリサイズ) の幅を入れてください')).toBeVisible()
+  await form.getByLabel('画像の手順 1 の幅').fill('20')
+  await form.getByLabel('画像の手順 1 の高さ').fill('16')
   await button.click()
 
   // バージョン 3 で書き出し, 領域には同じ大きさの resize_mask がかかる
   await expect(page.getByText(/書き出しました/)).toBeVisible({ timeout: 20_000 })
   await expect(page.getByText('バージョン: 3')).toBeVisible()
-  await expect(page.getByText('image: resize (width 20, height 16)')).toBeVisible()
-  await expect(page.getByText('mask: resize_mask (width 20, height 16)')).toBeVisible()
+  await expect(page.getByText('image: 画像のリサイズ (幅 20, 高さ 16)')).toBeVisible()
+  await expect(page.getByText('mask: マスクのリサイズ (幅 20, 高さ 16)')).toBeVisible()
   await expect(page.getByText(/transform_entry\(dataset, 項目の名前, 中身\)/)).toBeVisible()
 
   // 一覧にバージョン 3 として並び, 項目ごとの手順が出る
   await page.getByRole('link', { name: 'データセットの一覧へ' }).click()
   const card = page.locator('section', { has: page.getByText('resized', { exact: true }) })
   await expect(card.getByText('バージョン 3 · ファイルの組')).toBeVisible()
-  await expect(card.getByText('resize (width 20, height 16)', { exact: true })).toBeVisible()
-  await expect(card.getByText('resize_mask (width 20, height 16)', { exact: true })).toBeVisible()
+  await expect(card.getByText('画像のリサイズ (幅 20, 高さ 16)', { exact: true })).toBeVisible()
+  await expect(card.getByText('マスクのリサイズ (幅 20, 高さ 16)', { exact: true })).toBeVisible()
   await expect(card.getByText(/全て 6 件/)).toBeVisible()
   // モデルの入力は手順の後の大きさ (チャンネル, 高さ, 幅)
   await expect(card.getByText('[バッチ, 3, 16, 20] float32')).toBeVisible()
@@ -782,15 +786,15 @@ test('撮影と点群の組を 1 件ごとの前処理でそろえ, グループ
   // 撮影の大きさと点群の点の数を中身の手順でそろえる (上限を超えると書き出せない)
   await form.getByLabel('撮影に追加する 1 件ごとの前処理').selectOption('resize')
   await form.getByRole('button', { name: '撮影に手順を足す' }).click()
-  await form.getByLabel('撮影の手順 1 の width').fill('4097')
-  await form.getByLabel('撮影の手順 1 の height').fill('24')
+  await form.getByLabel('撮影の手順 1 の幅').fill('4097')
+  await form.getByLabel('撮影の手順 1 の高さ').fill('24')
   await expect(
-    form.getByText('撮影の手順 1 (画像のリサイズ) の width は 4096 以下にしてください'),
+    form.getByText('撮影の手順 1 (画像のリサイズ) の幅は 4096 以下にしてください'),
   ).toBeVisible()
-  await form.getByLabel('撮影の手順 1 の width').fill('32')
+  await form.getByLabel('撮影の手順 1 の幅').fill('32')
   await form.getByLabel('点群に追加する 1 件ごとの前処理').selectOption('sample_points')
   await form.getByRole('button', { name: '点群に手順を足す' }).click()
-  await form.getByLabel('点群の手順 1 の points').fill('50')
+  await form.getByLabel('点群の手順 1 の点の数').fill('50')
   await form.getByLabel('データセットの名前').fill('objects')
   await form.getByLabel('同じ名前があれば上書きする').check()
   await page.getByRole('button', { name: 'ファイルの組を書き出す' }).click()
@@ -819,8 +823,8 @@ test('撮影と点群の組を 1 件ごとの前処理でそろえ, グループ
   await expect(card.getByText('view_center', { exact: false })).toBeVisible()
   await expect(card.getByText(/作った正確な正解 \(synthetic\)/)).toBeVisible()
   await expect(card.getByText('バージョン 3 · ファイルの組')).toBeVisible()
-  await expect(card.getByText('resize (width 32, height 24)', { exact: true })).toBeVisible()
-  await expect(card.getByText('sample_points (points 50)', { exact: true })).toBeVisible()
+  await expect(card.getByText('画像のリサイズ (幅 32, 高さ 24)', { exact: true })).toBeVisible()
+  await expect(card.getByText('点の数の統一 (点の数 50)', { exact: true })).toBeVisible()
   await expect(card.getByText('[バッチ, 512, 3] float32')).toBeVisible()
   await expect(card.getByText(/出す値: 50 \(出す点の数/)).toBeVisible()
   // 深度から点に戻す決まり (合成の見本は z と +0.5)
@@ -861,7 +865,7 @@ test('領域の問題から始め, 下書きのまま学習のプロジェクト
   await expect(page.getByText(/書き出しました: .*mask_project/)).toBeVisible({ timeout: 20_000 })
   await expect(page.getByText('問題の設定に反映しました。')).toBeVisible()
   await expect(page.getByText(/orphan/)).toBeVisible()
-  await expect(page.getByText('image: grayscale')).toBeVisible()
+  await expect(page.getByText('image: グレースケール化')).toBeVisible()
 
   // 開き直すと反映した設定で, データセットの一覧にプロジェクトとして並ぶ
   const problem = path.resolve(

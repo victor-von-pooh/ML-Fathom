@@ -33,6 +33,7 @@ import { TimeSeriesTab } from './TimeSeriesTab'
 import { ReactionsView } from './ReactionsView'
 import { TrajectoryView } from './TrajectoryView'
 import { useShortPath } from '../../lib/useShortPath'
+import { loaderName } from '../../lib/stepNames'
 
 type TabId =
   'overview' | 'columns' | 'relations' | 'timeseries' | 'samples' | 'groups' | 'data' | 'recipe'
@@ -273,7 +274,7 @@ export function SourcePage() {
               <dt className="text-ink-2">種類</dt>
               <dd>{KIND_LABELS[source.kind] ?? source.kind}</dd>
               <dt className="text-ink-2">読み込み</dt>
-              <dd className="font-mono">{source.loader}</dd>
+              <dd title={source.loader}>{loaderName(source.loader)}</dd>
               {data && (
                 <>
                   <dt className="text-ink-2">メモリ</dt>

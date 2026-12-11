@@ -43,7 +43,7 @@ test('follow_links を選んで真偽の値で読み直す', async () => {
   const update = vi.spyOn(api, 'updateSource').mockResolvedValue(SOURCE)
   renderOptions(SOURCE)
   fireEvent.click(screen.getByRole('button', { name: '読み込みの設定' }))
-  const field = screen.getByLabelText('follow_links')
+  const field = screen.getByLabelText('外を指すリンクの先も読む')
   expect(field.tagName).toBe('SELECT')
   expect(field).toHaveValue('')
   expect(field).toHaveAccessibleDescription('外を指すリンクの先も読むか')
@@ -58,9 +58,9 @@ test('文字で保存した真偽の設定も選んだ形で出し, 既定に戻
   const update = vi.spyOn(api, 'updateSource').mockResolvedValue(SOURCE)
   renderOptions({ ...SOURCE, options: { follow_links: ' Yes ', digest: false } })
   fireEvent.click(screen.getByRole('button', { name: '読み込みの設定' }))
-  expect(screen.getByLabelText('follow_links')).toHaveValue('true')
-  expect(screen.getByLabelText('digest')).toHaveValue('false')
-  fireEvent.change(screen.getByLabelText('follow_links'), { target: { value: '' } })
+  expect(screen.getByLabelText('外を指すリンクの先も読む')).toHaveValue('true')
+  expect(screen.getByLabelText('中身のハッシュを求める')).toHaveValue('false')
+  fireEvent.change(screen.getByLabelText('外を指すリンクの先も読む'), { target: { value: '' } })
   fireEvent.click(screen.getByRole('button', { name: '読み込み直す' }))
   await waitFor(() => expect(update).toHaveBeenCalledWith('s1', { options: { digest: false } }))
 })
@@ -77,17 +77,17 @@ test.each([
 ])('保存した %j を ML-EDA と同じく %s と出す', (value, shown) => {
   renderOptions({ ...SOURCE, options: { follow_links: value } })
   fireEvent.click(screen.getByRole('button', { name: '読み込みの設定' }))
-  expect(screen.getByLabelText('follow_links')).toHaveValue(shown)
+  expect(screen.getByLabelText('外を指すリンクの先も読む')).toHaveValue(shown)
 })
 
 test('知らない文字は書いてある文字のまま選択肢に出し, 変えなければ送らない', async () => {
   const update = vi.spyOn(api, 'updateSource').mockResolvedValue(SOURCE)
   renderOptions({ ...SOURCE, options: { follow_links: 'maybe' } })
   fireEvent.click(screen.getByRole('button', { name: '読み込みの設定' }))
-  const field = screen.getByLabelText('follow_links')
+  const field = screen.getByLabelText('外を指すリンクの先も読む')
   expect(field).toHaveValue('maybe')
   expect(screen.getByRole('option', { name: 'maybe' })).toBeInTheDocument()
-  fireEvent.change(screen.getByLabelText('digest'), { target: { value: 'false' } })
+  fireEvent.change(screen.getByLabelText('中身のハッシュを求める'), { target: { value: 'false' } })
   fireEvent.click(screen.getByRole('button', { name: '読み込み直す' }))
   await waitFor(() =>
     expect(update).toHaveBeenCalledWith('s1', {
@@ -133,7 +133,7 @@ test('読み方を決めた CSV は, 表に整える設定を出さずにその�
   // 表に整える設定と一緒に使えない header も出さない
   expect(screen.queryByLabelText('header')).not.toBeInTheDocument()
   expect(screen.getByText(/「読み方を決める」で決めたまま読みます/)).toBeInTheDocument()
-  fireEvent.change(screen.getByLabelText('sep'), { target: { value: ';' } })
+  fireEvent.change(screen.getByLabelText('区切り文字'), { target: { value: ';' } })
   fireEvent.click(screen.getByRole('button', { name: '読み込み直す' }))
   await waitFor(() =>
     expect(update).toHaveBeenCalledWith('s1', { options: { ...shaped, sep: ';' } }),
@@ -157,6 +157,6 @@ test('npy の columns は, 表に整える設定と同じ名前でも欄に出�
     </QueryClientProvider>,
   )
   fireEvent.click(screen.getByRole('button', { name: '読み込みの設定' }))
-  expect(screen.getByLabelText('columns')).toHaveValue('["a","b"]')
+  expect(screen.getByLabelText('列の名前')).toHaveValue('["a","b"]')
   expect(screen.queryByText(/「読み方を決める」で決めたまま読みます/)).not.toBeInTheDocument()
 })

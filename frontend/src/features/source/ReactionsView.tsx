@@ -24,6 +24,7 @@ import { Stat } from './ColumnsTab'
 import { DataTab } from './DataTab'
 import { Notes } from './TrajectoryView'
 import { useShortPath } from '../../lib/useShortPath'
+import { loaderName } from '../../lib/stepNames'
 
 type TabId = 'overview' | 'bias' | 'data' | 'export'
 
@@ -345,7 +346,8 @@ export function ReactionsView({ source }: { source: Source }) {
         title={source.name}
         subtitle={
           <span className="font-mono" title={source.path}>
-            {KIND_LABELS[source.kind] ?? source.kind} · {source.loader} · {short(source.path)}
+            {KIND_LABELS[source.kind] ?? source.kind} · {loaderName(source.loader)} ·{' '}
+            {short(source.path)}
           </span>
         }
       />

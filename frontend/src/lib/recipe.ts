@@ -9,6 +9,7 @@ import type {
   UpliftOutcome,
   UpliftSplits,
 } from '../api/types'
+import { paramName, stepName } from './stepNames'
 
 /** 目的の列の欠けた行の扱い (ML-EDA の split.unlabeled. normal は異常の検知だけ) */
 export type UnlabeledMode = 'drop' | 'keep' | 'normal'
@@ -169,8 +170,8 @@ export function priceStepErrors(recipe: Recipe): string[] {
     for (const name of blocked) {
       errors.push(
         name === recipe.price
-          ? `手順 ${index + 1} (${step.op}) は値段の列 ${name} を変えられません。値段の列を変えられるのは ${PRICE_STEPS.join('、')} だけです (候補の値段にも同じ手順をかけ直すため)。`
-          : `手順 ${index + 1} (${step.op}) には ${name} を書けません (原価と商品の id の列は学習に使わず、元の値のまま残すため。削除する drop_columns だけは書けます)。`,
+          ? `手順 ${index + 1} (${stepName(step.op)}) は値段の列 ${name} を変えられません。値段の列を変えられるのは ${PRICE_STEPS.map((op) => `「${stepName(op)}」`).join('')}の手順だけです (候補の値段にも同じ手順をかけ直すため)。`
+          : `手順 ${index + 1} (${stepName(step.op)}) には ${name} を書けません (原価と商品の id の列は学習に使わず、元の値のまま残すため。「${stepName('drop_columns')}」の手順だけは書けます)。`,
       )
     }
   })
@@ -250,11 +251,11 @@ export function demandStepErrors(recipe: Recipe, fits: (op: string) => boolean):
   const errors: string[] = []
   const head = recipe.steps.findIndex((step) => fits(step.op))
   recipe.steps.forEach((step, index) => {
-    const label = `手順 ${index + 1} (${step.op})`
+    const label = `手順 ${index + 1} (${stepName(step.op)})`
     const named = Array.isArray(step.columns) ? (step.columns as string[]) : []
     for (const name of demandBlockedColumns(recipe, step.op).filter((item) => named.includes(item)))
       errors.push(
-        `${label} には ${name} を書けません (商品の id と在庫の数の列は学習に使わず、元の値のまま残すため。削除する drop_columns だけは書けます)。`,
+        `${label} には ${name} を書けません (商品の id と在庫の数の列は学習に使わず、元の値のまま残すため。「${stepName('drop_columns')}」の手順だけは書けます)。`,
       )
     if (step.op !== 'lag') return
     if (head >= 0 && index > head)
@@ -267,16 +268,16 @@ export function demandStepErrors(recipe: Recipe, fits: (op: string) => boolean):
       !lags.every((lag) => typeof lag === 'number' && Number.isInteger(lag) && lag >= 1)
     )
       errors.push(
-        `${label} の lags は 1 以上の整数の並びにしてください (0 以下は発注を決める日か先の日の販売数で、目的の値が入るため)`,
+        `${label} の${paramName('lags')}は 1 以上の整数の並びにしてください (0 以下は発注を決める日か先の日の販売数で、目的の値が入るため)。`,
       )
     const by = typeof step.by === 'string' ? [step.by] : Array.isArray(step.by) ? step.by : []
     if (recipe.product && !by.includes(recipe.product))
       errors.push(
-        `${label} の by に商品の id の列 ${recipe.product} を書いてください (別の商品の販売数を読まないように)`,
+        `${label} の${paramName('by')}に商品の id の列 ${recipe.product} を書いてください (別の商品の販売数を読まないように)。`,
       )
     if (recipe.date && step.time !== recipe.date)
       errors.push(
-        `${label} の time に日付の列 ${recipe.date} を書いてください (表の並びに依らず前の日の値を読むように)`,
+        `${label} の${paramName('time')}に日付の列 ${recipe.date} を書いてください (表の並びに依らず前の日の値を読むように)。`,
       )
   })
   return errors
@@ -525,7 +526,7 @@ export function itemLimitErrors(steps: RecipeStep[], infos: ItemStepInfo[]): str
       const value = step[name]
       if (typeof value === 'number' && value > highest) {
         errors.push(
-          `1 件ごとの前処理の手順 ${index + 1} (${step.op}) の ${name} は ${highest} 以下にしてください`,
+          `1 件ごとの前処理の手順 ${index + 1} (${stepName(step.op)}) の${paramName(name, step.op)}は ${highest} 以下にしてください。`,
         )
       }
     }

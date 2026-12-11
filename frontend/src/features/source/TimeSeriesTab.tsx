@@ -32,7 +32,7 @@ export function TimeSeriesTab({ series }: { series: TimeSeriesInfo }) {
   const acfOption: (() => EChartsOption) | null = acf
     ? () => ({
         tooltip: { trigger: 'axis' },
-        xAxis: { type: 'category', data: acf.acf.map((_, index) => index + 1), name: 'ずらし幅' },
+        xAxis: { type: 'category', data: acf.acf.map((_, index) => index + 1), name: 'ラグ幅' },
         yAxis: { type: 'value', min: -1, max: 1 },
         series: [
           {
@@ -104,7 +104,7 @@ export function TimeSeriesTab({ series }: { series: TimeSeriesInfo }) {
           <Chart label="自己相関のグラフ" option={acfOption} />
           <p className="mt-1 text-xs text-ink-3">
             {acf?.period
-              ? `ずらし幅 ${acf.period} に山があり、周期の候補です (色の違う棒)。過去の値の列 (lag) や移動平均の幅の目安になります。`
+              ? `ラグ幅 ${acf.period} に山があり、周期の候補です (色の違う棒)。「ラグと移動平均」の手順のラグ幅や移動平均の幅の目安になります。`
               : 'はっきりした周期は見つかりませんでした。'}
           </p>
         </Card>

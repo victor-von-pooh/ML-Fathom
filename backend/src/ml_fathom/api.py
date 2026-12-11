@@ -87,6 +87,30 @@ STEP_LIMITS: dict[str, int | float] = {
     "max_tokens": 65_536, "length": 65_536,
 }
 
+# 上限のある引数の画面の名前 (frontend/src/lib/stepNames.ts の PARAM_NAMES と
+# 同じ. エラーメッセージに英字のキーを出さないため)
+LIMIT_NAMES: dict[str, str] = {
+    "width": "幅", "height": "高さ", "points": "点の数",
+    "rate": "標本化の周波数", "seconds": "長さの秒数",
+    "channels": "チャンネルの数", "max_tokens": "語彙の上限",
+    "length": "並びの長さ",
+}
+
+# 1 件ごとの前処理の手順と項目の画面の名前 (frontend/src/lib/stepNames.ts の
+# STEP_NAMES と, PairExportPage.tsx の ENTRY_LABELS と同じ. エラーメッセージを
+# 画面の検査の文と同じ形にするため)
+ITEM_STEP_NAMES: dict[str, str] = {
+    "resize": "画像のリサイズ", "grayscale": "グレースケール化",
+    "rgb": "RGB への変換", "normalize": "画素の正規化",
+    "vocabulary": "語彙の作成とトークン化", "resize_mask": "マスクのリサイズ",
+    "sample_points": "点の数の統一", "normalize_cloud": "点群の正規化",
+    "resample": "リサンプリング", "mix_channels": "チャンネル数の統一",
+    "fix_length": "長さの統一", "normalize_text": "表記ゆれの統一",
+}
+ENTRY_NAMES: dict[str, str] = {
+    "image": "画像", "capture": "撮影", "cloud": "点群",
+}
+
 
 class Cache:
     def __init__(self, size: int):
@@ -544,7 +568,10 @@ def check_step_limits(item_steps: Any) -> None:
     for entry, steps in item_steps.items():
         if not isinstance(steps, list):
             continue
-        label = entry if entry == "1 件ごとの前処理の" else f"{entry} の"
+        label = (
+            entry if entry == "1 件ごとの前処理の"
+            else f"{ENTRY_NAMES.get(entry, entry)}の"
+        )
         for number, spec in enumerate(steps, 1):
             if not isinstance(spec, dict):
                 continue
@@ -555,9 +582,12 @@ def check_step_limits(item_steps: Any) -> None:
                 ):
                     continue
                 if value > highest:
+                    op = str(spec.get("op"))
                     raise HTTPException(
-                        422, f"{label}手順 {number} の {spec.get('op')} の "
-                        f"{name} ({value}) は {highest} 以下にしてください。"
+                        422, f"{label}手順 {number} "
+                        f"({ITEM_STEP_NAMES.get(op, op)}) の"
+                        f"{LIMIT_NAMES.get(name, name)}は {highest} 以下に"
+                        f"してください (入れた値は {value})。"
                     )
 
 

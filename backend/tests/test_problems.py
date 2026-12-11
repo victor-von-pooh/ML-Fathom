@@ -692,7 +692,8 @@ def test_export_project(client: TestClient, tmp_path: Path) -> None:
         "recipe": wrong, "overwrite": True
     })
     assert refused.status_code == 422
-    assert "手順 1 の resample の rate (192001)" in refused.json()["detail"]
+    detail = refused.json()["detail"]
+    assert "手順 1 (リサンプリング) の標本化の周波数は" in detail
 
     # 置き換えは指定した場合だけ
     again = client.post(f"{url}/export_project", json={"recipe": recipe})
