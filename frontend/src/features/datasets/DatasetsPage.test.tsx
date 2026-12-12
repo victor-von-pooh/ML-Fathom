@@ -253,7 +253,7 @@ test('バージョン 3 は項目と 1 件ごとの前処理と出どころ, バ
   const project = within(screen.getByText('dataset').closest('section')!)
   expect(project.getAllByText('学習のプロジェクト')).toHaveLength(2)
   expect(project.getByText(/データ 総菜を作る量 から学習のプロジェクトへ/)).toBeInTheDocument()
-  expect(project.getByText(/1 \(値\)/)).toBeInTheDocument()
+  expect(project.getByText(/1 \(予測する列の数。列ごとに値を 1 つ出す\)/)).toBeInTheDocument()
 
   // 知らないバージョンも消さずに理由を出す
   const future = within(screen.getByText('future').closest('section')!)

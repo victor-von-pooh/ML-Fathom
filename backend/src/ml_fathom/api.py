@@ -2123,8 +2123,10 @@ def model_hints(
     ----------
     hints: dict[str, Any]
         input_shape (1 件の入力の形), input_dtype, vocabulary (文の語彙の
-        大きさ. 文だけ), outputs (出力の幅. 分類はクラスの数, 目的が無ければ
-        None, それ以外は 1)
+        大きさ. 文だけ), outputs (出力の幅. ML-EDA の model_inputs に従い,
+        分類はクラスの数, 回帰と時系列の予測は予測する列の数, 異常の検知は
+        学習に使う列の数, 効果を見積もる, 価格の最適化, 需要の予測は 1.
+        目的が無ければ None)
     """
     # 入力の形と型と出力の幅は ML-EDA の model_inputs (バッチの次元を除く)
     model = ml_eda.model_inputs(path, parent=parent)
