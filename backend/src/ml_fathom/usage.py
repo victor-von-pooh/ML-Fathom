@@ -33,20 +33,28 @@ DECISIVE_VALUES = 0.2
 # 決まりの文で, 値とクラスの組を並べて書く値の種類の上限
 DECISIVE_LISTED = 4
 
-# 同じ値の行ごとに決まると書く, 値の種類の数 (これより多い列. 顧客の ID の
-# ような列は, 答えから作った列でなく, 同じ値の行が同じ答えを持つ列のため)
+# 値の種類がこれより多い列は, 同じ値の行ごとに決まると書く (顧客の ID の
+# ような列は, 答えから作った列でなく, 同じ値の行が同じ答えを持つため)
 DECISIVE_GROUPED = 20
+
+# 同じ値の行ごとに決まると書く, 1 つの値あたりの行の数の中央値の上限 (答え
+# から作った理由コードのように, 種類が多くても 1 つの値に行の多い列は, 答え
+# から作った列と推す)
+DECISIVE_GROUP_ROWS = 20
 
 # 欠損を 1 つの値として数えるときの値 (画面の文では「欠損」と書く)
 MISSING = "\x00missing"
 
-# 日時として読める文字列の列とみなす, 値の種類の割合の下限
-DATE_SHARE = 0.95
+# 値の種類のうち日時として読めるものがこの割合以上なら, 日時の文字列の列
+# とみなす (ML-EDA の読み込みと同じ割合)
+DATE_SHARE = 0.8
 
-# 日時らしい文字列の形 (2024-01-05, 2024/1/5, 1/5/2024, 2024年1月5日 など)
-DATE_FORM = re.compile(
-    r"^\s*(\d{4}[-/.年]\d{1,2}|\d{1,2}[-/.]\d{1,2}[-/.]\d{2,4})"
-)
+# 日付の区切り (- / : 年) を含む値の形 (ML-EDA の読み込みと同じ. 1.2.10 や
+# 1999.1 のような点で区切ったコードは日時にしない)
+DATE_FORM = re.compile(r"\d[-/:年]\d|\d年|\d{4}-\d")
+
+# 日時とみなす年の範囲 (ML-EDA の読み込みと同じ)
+DATE_YEARS = (1800, 2200)
 
 # 調べる行の上限 (大きな表は無作為に選んだ行で調べる)
 DECISIVE_SAMPLE = 200_000
@@ -85,7 +93,9 @@ def date_strings(values: pd.Series) -> bool:
     日時として読める文字列の列かを返す関数
 
     日付を文字列のまま持つ列は, 日ごとに決まる目的変数で当たって見えるので,
-    日時の列と同じく調べない
+    日時の列と同じく調べない. 読み込みと食い違わないよう, ML-EDA の読み込み
+    が文字の列を日時に変える決まり (区切りを含む値の割合, 読めた値の割合,
+    年の範囲) と同じ決まりにする
 
     Parameters
     ----------
@@ -95,25 +105,33 @@ def date_strings(values: pd.Series) -> bool:
     Returns
     ----------
     dates: bool
-        値の種類のほぼ全て (95% 以上) が日時の形で, 日時として読めるなら
-        True
+        値の種類の 8 割以上が日付の区切りを含み, 日時として読め, 年が
+        1800 年から 2200 年なら True
     """
     # 値の種類ごとに (大きな表でも重くならないよう, 500 種まで)
     text = pd.Series(values.dropna().astype(str).unique()[:500])
-    if text.empty or text.str.match(DATE_FORM).mean() < DATE_SHARE:
+    if text.empty or text.str.contains(DATE_FORM).mean() < DATE_SHARE:
         return False
-    plain = text.str.replace(r"[年月]", "-", regex=True).str.replace(
-        "日", "", regex=False
+
+    # 2024年1月3日 の書き方は - の書き方に直して読む
+    plain = text.str.replace(
+        r"(\d{4})年(\d{1,2})月(?:(\d{1,2})日?)?",
+        lambda match: "-".join(part for part in match.groups() if part),
+        regex=True,
     )
-    parsed = pd.to_datetime(plain, errors="coerce", format="mixed")
-    dates = bool(parsed.notna().mean() >= DATE_SHARE)
+    parsed = pd.to_datetime(plain, errors="coerce", format="mixed", utc=True)
+    years = parsed.dropna().dt.year
+    low, high = DATE_YEARS
+    dates = bool(parsed.notna().mean() >= DATE_SHARE) and bool(
+        len(years) and years.between(low, high).mean() >= DATE_SHARE
+    )
 
     return dates
 
 
 def labeled(values: pd.Series, labels: pd.Series) -> pd.DataFrame:
     """
-    目的変数に値がある行の, 列の値と目的変数の表を作る関数
+    目的変数に値がある行で, 列の値と目的変数を並べた表を作る関数
 
     Parameters
     ----------
@@ -253,8 +271,8 @@ def value_rule(
     rule: Optional[dict[str, Any]]
         rows (調べた行の数), misses (一致しない行の数), dropped (除いた
         欠損の行の数), groups (クラスごとの値の並び. label, values. 行の
-        多いクラスの順. 欠損は MISSING), grouped (値の種類が多く, 同じ値の
-        行ごとに決まるなら True). 決まらない場合と, 調べない場合は None
+        多いクラスの順. 欠損は MISSING), grouped (値の種類が多く, 1 つの値
+        あたりの行が少なく, 同じ値の行ごとに決まるなら True). 決まらない場合と, 調べない場合は None
     """
     # 欠損は 1 つの値に
     text = values.astype(object).where(values.notna(), MISSING).astype(str)
@@ -282,9 +300,12 @@ def value_rule(
             )}
             for label in part["y"].value_counts().index
         ]
-        kinds = int((rows.index != MISSING).sum())
+        kinds = rows[rows.index != MISSING]
+        grouped = len(kinds) > DECISIVE_GROUPED and (
+            float(kinds.median()) <= DECISIVE_GROUP_ROWS
+        )
         rule = {"rows": len(part), "misses": misses, "dropped": dropped,
-                "groups": groups, "grouped": kinds > DECISIVE_GROUPED}
+                "groups": groups, "grouped": grouped}
         return rule
 
     return None
@@ -318,7 +339,8 @@ def range_rule(
     """
     pair = labeled(values.astype(float), labels)
     for part, dropped in with_and_without(pair, pair["x"].isna()):
-        # 値のある行の値ごとの多いクラスと, 欠損の行の多いクラス
+        # 値のある行は値ごとに多いクラスを, 欠損の行はまとめて多いクラスを
+        # 求める
         present = part[part["x"].notna()]
         if not enough(part) or present.empty:
             continue
@@ -604,22 +626,25 @@ def reason_text(
     """
     # 値ごとと同じ値の行ごとに決まる列は削除するしかないので, 分かる場合に
     # 対応表で足りることと, 戻る先 (問題の設定) を示す
+    # 同じ値の行ごとに決まる列は, 行が分かれないグループの分割も示す (列を
+    # 削除しても, 同じ値の行ごとに同じ値の列が残れば漏れるため)
     if kind == "group":
         message = (
-            f"{rule}同じ {column} の行が学習用と検証用に分かれると答えが"
-            "漏れるので、検証では良く当たって見えても、表に無い "
-            f"{column} の予測には使えません。学習に使う列から {column} を"
-            f"削除してください。予測する {column} が全て表にあるなら機械"
-            f"学習は要らず、{column} と {target} の対応表で答えが出ます。"
-            "その場合は問題の設定に戻り、機械学習を使うかを見直して"
-            "ください。"
+            f"{rule}同じ {column} の行が学習用と検証用に分かれると、答えが"
+            "漏れます。検証では良く当たって見えても、表に無い "
+            f"{column} の予測には使えません。「目的と分割」のグループの列を"
+            f" {column} にすると、同じ {column} の行が分かれなくなります。"
+            f"そのうえで、学習に使う列から {column} を削除してください。"
+            f"予測する {column} が全て表にあるなら機械学習は要らず、"
+            f"{column} と {target} の対応表で答えが出ます。その場合は問題の"
+            "設定に戻り、機械学習を使うかを見直してください。"
         )
     elif kind == "value":
         message = (
             f"{rule}{target} は {column} から作った列かもしれません。予測"
-            f"するときに {column} の値がまだ分からないなら、学習に使うと"
-            "検証では良く当たって見えても実際には使えないので、学習に使う"
-            f"列から {column} を削除してください。分かるなら機械学習は要らず"
+            f"するときに {column} の値がまだ分からないなら、学習に使う列"
+            f"から {column} を削除してください。学習に使うと、検証では良く"
+            "当たって見えても実際には使えません。分かるなら機械学習は要らず"
             f"、{column} と {target} の対応表で答えが出ます。その場合は問題"
             "の設定に戻り、機械学習を使うかを見直してください。"
         )
@@ -672,7 +697,7 @@ def made_from(
             f"どちらの場合も、学習に使う列から {column} を削除してください。"
         )
         found.append({"column": column, "rule": rule, "guess": "",
-                      "message": message})
+                      "message": message, "kind": "made"})
 
     return found
 
@@ -727,7 +752,8 @@ def decisive_columns(
     found: list[dict[str, str]]
         column (列), rule (決まりの文), guess (目的変数をその列から作った
         と推す文. 手順で作ったと分かるときと, 同じ値の行ごとに決まるときは
-        空), message (学習に使うとまずい理由と, すること) の並び (表の列の
+        空), message (学習に使うとまずい理由と, すること), kind (決まりの
+        種類. rule_kind の結果か, 手順で作ったなら made) の並び (表の列の
         順)
     """
     # 分類で, 先へずらさないこと. 目的変数を手順で作るなら元の列
@@ -763,6 +789,7 @@ def decisive_columns(
             "guess": "" if kind == "group"
             else f"{target} は {column} から作った列かもしれません。",
             "message": reason_text(column, target, text, kind),
+            "kind": kind,
         })
 
     return found

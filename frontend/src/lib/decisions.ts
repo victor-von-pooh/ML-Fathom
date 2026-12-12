@@ -1,4 +1,4 @@
-import type { ColumnInfo, DecisiveColumn, Profile, Recipe, RecipeStep } from '../api/types'
+import type { ColumnInfo, DecisiveColumn, Finding, Profile, Recipe, RecipeStep } from '../api/types'
 import { looksLikeDatetime } from './recipe'
 import { autoItemSteps, autoRecipe, ITEM_KINDS, unreadableFilter } from './suggest'
 
@@ -80,17 +80,17 @@ function usesDirectly(step: RecipeStep, column: string): boolean {
 /**
  * 列を落とす手順に列を足す
  *
- * 列の並びでない引数で列を使う手順 (目的変数を作る condition など) があれば, その最後の手順より後ろの
- * 落とす手順に足し, 無ければその直後に手順を作る (使う前に消すと前処理が失敗するため). そうした手順が
- * 無ければ, 最初の落とす手順に足すか, 先頭に手順を作る. 落とした後の手順の列の並び (`one_hot` の
- * `columns` など) からも列を外し, 空になった手順は消す. 消した列を後の手順が指すと, 前処理が失敗するため
+ * 列の並びでない引数で列を使う手順 (目的変数を作る condition など) があれば, その最後の手順の直後に
+ * 落とす手順を作る (使う前に消すと前処理が失敗するため). そうした手順が無ければ, 最初の落とす手順に
+ * 足すか, 先頭に手順を作る. 落とした後の手順の列の並び (`one_hot` の `columns` など) からも列を外し,
+ * 空になった手順は消す. 消した列を後の手順が指すと, 前処理が失敗するため
  */
 export function addDrop(recipe: Recipe, column: string): Recipe {
   let last = -1
   recipe.steps.forEach((step, index) => {
     if (usesDirectly(step, column)) last = index
   })
-  const found = recipe.steps.findIndex((step, index) => index > last && step.op === 'drop_columns')
+  const found = last < 0 ? recipe.steps.findIndex((step) => step.op === 'drop_columns') : -1
   const index = found < 0 ? last + 1 : found
   const steps: RecipeStep[] = [...recipe.steps]
   if (found < 0) steps.splice(index, 0, { op: 'drop_columns', columns: [] })
@@ -108,19 +108,49 @@ export function addDrop(recipe: Recipe, column: string): Recipe {
   return { ...recipe, steps: [...steps.slice(0, index + 1), ...tail] }
 }
 
-/** 自動の手順で, 引数まで同じ種類とみなす手順 (埋め方の違う欠損の埋め方は別の手順) */
+/** 列を足してよい同じ種類の手順か (columns の他の引数が全て同じものだけ. 欠損の埋め方は strategy まで) */
 function sameKind(left: RecipeStep, right: RecipeStep): boolean {
-  return left.op === right.op && left.strategy === right.strategy
+  const { columns: _left, ...leftRest } = left
+  const { columns: _right, ...rightRest } = right
+  return (
+    JSON.stringify(Object.entries(leftRest).sort()) ===
+    JSON.stringify(Object.entries(rightRest).sort())
+  )
+}
+
+/** 列の型から作る手順を置く前の手順 (欠損を埋めてから符号化し, 最後に標準化するため) */
+const LATER_OPS = new Set(['one_hot', 'label_encode', 'standardize'])
+
+/**
+ * 外した列を, 列の型から作る手順に通す手順を返す
+ *
+ * 前の扱いではなく, 今の型から作り直す (偏った数値の列の対数も). 型で落とす列は通さない. ただし文字列の
+ * ID の列は, 符号化しないと学習で止まるので番号にする
+ */
+function remakeSteps(column: string, info: ColumnInfo, findings: Finding[]): RecipeStep[] {
+  const skewed = findings.filter((item) => item.code === 'skewed' && item.columns.includes(column))
+  const made = autoRecipe({ [column]: info }, null, skewed, {})
+  if (!made.some((step) => step.op === 'drop_columns')) return made
+  const stringLike = !/int|float|bool/.test(info.dtype)
+  return info.type === 'id' && stringLike ? [{ op: 'label_encode', columns: [column] }] : []
 }
 
 /**
  * 列を落とす手順から列を外す (空になった手順は消す)
  *
- * 列の情報を渡すと, 外した列を列の型から作る手順 (`autoRecipe`) に通し直す. 落とすときに後の手順の列の
+ * 列の情報を渡すと, 外した列を列の型から作る手順に通し直す (`remakeSteps`). 落とすときに後の手順の列の
  * 並びから外しているので, 戻すだけでは文字列のカテゴリが符号化されずに残るため. 同じ種類の手順が
- * あれば列の並びに足し, 無ければ標準化の前 (無ければ最後) に置く. 落とす列は戻さない
+ * あれば列の並びに足し (並びが auto なら足さない), 無ければ最初の符号化か標準化の手順の前 (無ければ
+ * 最後) に置く
+ *
+ * @param findings - 分析の気付き (偏った数値の列に対数を取り直すため)
  */
-export function removeDrop(recipe: Recipe, column: string, info?: ColumnInfo): Recipe {
+export function removeDrop(
+  recipe: Recipe,
+  column: string,
+  info?: ColumnInfo,
+  findings: Finding[] = [],
+): Recipe {
   const steps: RecipeStep[] = []
   let removed = false
   for (const step of recipe.steps) {
@@ -133,10 +163,10 @@ export function removeDrop(recipe: Recipe, column: string, info?: ColumnInfo): R
     if (columns.length) steps.push({ ...step, columns })
   }
   if (!removed || !info) return { ...recipe, steps }
-  const made = autoRecipe({ [column]: info }, null, [], {})
-  if (made.some((step) => step.op === 'drop_columns')) return { ...recipe, steps }
-  for (const step of made) {
+  for (const step of remakeSteps(column, info, findings)) {
     if (!Array.isArray(step.columns) || !(step.columns as string[]).includes(column)) continue
+    // 同じ手順が型から列を選ぶ (auto) なら, その手順が拾う
+    if (steps.some((current) => current.op === step.op && current.columns === 'auto')) continue
     const same = steps.findIndex(
       (current) => sameKind(current, step) && Array.isArray(current.columns),
     )
@@ -146,10 +176,23 @@ export function removeDrop(recipe: Recipe, column: string, info?: ColumnInfo): R
       if (!columns.includes(column)) steps[same] = { ...current, columns: [...columns, column] }
       continue
     }
-    const before = steps.findIndex((current) => current.op === 'standardize')
+    const before = steps.findIndex((current) => LATER_OPS.has(current.op))
     steps.splice(before < 0 ? steps.length : before, 0, { ...step, columns: [column] })
   }
   return { ...recipe, steps }
+}
+
+/**
+ * 列をグループの列にして, 学習に使う列から削除する
+ *
+ * 同じ値の行が学習用と検証用に分かれると答えが漏れるので, 同じ値の行を同じ分割に入れる. 時刻の順に
+ * 分けていればグループと時刻の組にし, 他は層化したグループにする (目的変数を決める列は分類で出るため).
+ * 列を削除しても, 分割は削除する前の表の列で分ける
+ */
+function groupAndDrop(recipe: Recipe, column: string): Recipe {
+  const timed = ['time', 'group_time'].includes(recipe.split.method)
+  const method = timed ? 'group_time' : 'stratified_group'
+  return { ...addDrop(recipe, column), split: { ...recipe.split, method, column } }
 }
 
 /** 目的の列の候補 (よくある名前, 無ければ後ろの方の数値かカテゴリの列) */
@@ -273,9 +316,20 @@ export function findDecisions({
         title: `${item.column} の値で目的変数 ${target} が決まります`,
         message: item.message,
         choices: [
+          // 同じ値の行ごとに決まる列は, 行が分かれないグループの分割を先に勧める (削除しても,
+          // 同じ値の行ごとに同じ値の列が残れば漏れるため)
+          ...(item.kind === 'group'
+            ? [
+                {
+                  label: `${item.column} をグループの列にして削除する`,
+                  primary: true,
+                  action: { kind: 'recipe', recipe: groupAndDrop(recipe, item.column) } as const,
+                },
+              ]
+            : []),
           {
             label: `${item.column} を削除する`,
-            primary: true,
+            primary: item.kind !== 'group',
             action: { kind: 'recipe', recipe: addDrop(recipe, item.column) },
           },
         ],
@@ -314,7 +368,10 @@ export function findDecisions({
             {
               label: '残す',
               remember: true,
-              action: { kind: 'recipe', recipe: removeDrop(recipe, name, profile.columns[name]) },
+              action: {
+                kind: 'recipe',
+                recipe: removeDrop(recipe, name, profile.columns[name], profile.findings),
+              },
             },
           ],
         })

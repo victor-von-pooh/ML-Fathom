@@ -5,13 +5,7 @@ import { useEffect, useId, useState } from 'react'
 import { Link } from 'react-router'
 
 import { ApiError, useApi } from '../../api/client'
-import type {
-  ColumnInfo,
-  GroupProblem,
-  ProblemChoice,
-  ProblemFinding,
-  Recipe,
-} from '../../api/types'
+import type { GroupProblem, ProblemChoice, ProblemFinding, Profile, Recipe } from '../../api/types'
 import { Button, Card, ErrorBox, Spinner } from '../../components/common'
 import { removeDrop } from '../../lib/decisions'
 import { useStage } from '../../lib/stage'
@@ -44,7 +38,7 @@ export function ProblemCard({
   notes = [],
   recipe,
   latest,
-  columns = {},
+  profile,
   paused = false,
   onRecipe,
   onWritten,
@@ -56,8 +50,8 @@ export function ProblemCard({
   recipe: Recipe | null
   /** 待つ前の最新の編集中のレシピ (反映するのはこれ) */
   latest: Recipe | null
-  /** 分析した列の情報 (「レシピで使う」で戻した列を, 列の型から作る手順に通し直すため) */
-  columns?: Record<string, ColumnInfo>
+  /** 分析の結果 (「レシピで使う」で戻した列を, 列の型から作る手順に通し直すため) */
+  profile?: Pick<Profile, 'columns' | 'findings'>
   /** 問題の設定の役割を読み直している間は確かめない (読み直した後に確かめ直す) */
   paused?: boolean
   /** 編集中のレシピを置き換える (分かる列の削除を外す「レシピで使う」で使う) */
@@ -202,7 +196,14 @@ export function ProblemCard({
                       // 結果を見てから反映する)
                       if (option === 'use') {
                         if (latest) {
-                          onRecipe(removeDrop(latest, choice.column, columns[choice.column]))
+                          onRecipe(
+                            removeDrop(
+                              latest,
+                              choice.column,
+                              profile?.columns[choice.column],
+                              profile?.findings,
+                            ),
+                          )
                         }
                         return
                       }

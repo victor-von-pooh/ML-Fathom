@@ -747,6 +747,11 @@ export interface DecisiveColumn {
   guess?: string
   /** 学習に使うとまずい理由と, すること */
   message: string
+  /**
+   * 決まりの種類. range (数の列の値の範囲), value (文字列とカテゴリの列の値ごと), group (同じ値の
+   * 行ごと. 顧客の ID など), made (レシピの手順で目的変数を作る元の列)
+   */
+  kind?: 'range' | 'value' | 'group' | 'made'
 }
 
 export interface FrameView {

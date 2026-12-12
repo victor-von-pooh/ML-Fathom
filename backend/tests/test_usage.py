@@ -314,12 +314,13 @@ def test_decisive_categories() -> None:
     )
     assert found["plan"]["message"] == (
         found["plan"]["rule"] + "churned は plan から作った列かもしれません。"
-        "予測するときに plan の値がまだ分からないなら、学習に使うと検証では"
-        "良く当たって見えても実際には使えないので、学習に使う列から plan を"
-        "削除してください。分かるなら機械学習は要らず、plan と churned の"
+        "予測するときに plan の値がまだ分からないなら、学習に使う列から plan"
+        " を削除してください。学習に使うと、検証では良く当たって見えても実際"
+        "には使えません。分かるなら機械学習は要らず、plan と churned の"
         "対応表で答えが出ます。その場合は問題の設定に戻り、機械学習を使うかを"
         "見直してください。"
     )
+    assert found["plan"]["kind"] == "value"
 
     # カテゴリの型の列も同じ. 数の列の文は今までどおり
     typed = frame.astype({"plan": "category"})
@@ -411,10 +412,25 @@ def test_decisive_groups_and_dates() -> None:
         "customer_id が同じ行は、churned も同じです。1,000 行の全てで"
         "一致します。"
     )
-    assert item["guess"] == ""
+    assert item["guess"] == "" and item["kind"] == "group"
     assert "から作った列" not in item["message"]
-    assert "同じ customer_id の行が学習用と検証用に分かれると答えが漏れる" in (
-        item["message"]
+    assert (
+        "同じ customer_id の行が学習用と検証用に分かれると、答えが漏れます。"
+        "検証では良く当たって見えても、表に無い customer_id の予測には使え"
+        "ません。「目的と分割」のグループの列を customer_id にすると、同じ "
+        "customer_id の行が分かれなくなります。"
+    ) in item["message"]
+
+    # 答えから作った 25 種の理由コード (1 つの値に行が多い) は, 同じ値の
+    # 行ごとと言わず, 作った列と推す
+    codes = pd.Series([f"R{index % 25:02d}" for index in range(1000)])
+    labels = codes.map(lambda code: "yes" if code < "R12" else "no")
+    found = decisive_columns(
+        pd.DataFrame({"reason": codes, "churned": labels}), recipe
+    )
+    assert found[0]["kind"] == "value"
+    assert "churned は reason から作った列かもしれません。" in (
+        found[0]["message"]
     )
 
     # 日付の文字列は, 形を変えても調べない. 日付に見えないコードは調べる
@@ -425,6 +441,13 @@ def test_decisive_groups_and_dates() -> None:
         assert decisive_rule(dates, frame["churned"]) is None, form
     codes = frame["customer_id"].str.replace("u", "2024-", regex=False)
     assert decisive_rule(codes, frame["churned"]) is not None
+
+    # 点で区切ったコードは日時とみなさない (読み込みと同じ決まり)
+    for dotted in ([f"1.{index % 5}.10" for index in range(1000)],
+                   [f"1999.{index % 5}" for index in range(1000)]):
+        values = pd.Series(dotted)
+        labels = pd.Series(np.where(values < dotted[2], "yes", "no"))
+        assert decisive_rule(values, labels) is not None, dotted[0]
 
 
 def test_decisive_encoded() -> None:
