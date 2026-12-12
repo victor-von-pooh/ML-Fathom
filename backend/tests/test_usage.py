@@ -2,13 +2,14 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import quote
 
+import ml_eda
 import ml_quest
 import numpy as np
 import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 
-from ml_fathom.api import feature_issues
+from ml_fathom.api import all_decisive, decisive_used, feature_issues
 from ml_fathom.app import create_app
 from ml_fathom.store import SourceStore
 from ml_fathom.usage import (
@@ -236,6 +237,300 @@ def test_decisive_rule() -> None:
     ) == []
 
 
+def churn(rows: int = 1000) -> pd.DataFrame:
+    """
+    解約の表を作る関数 (churned は plan から作った列)
+
+    Parameters
+    ----------
+    rows: int = 1000
+        行の数
+
+    Returns
+    ----------
+    frame: pd.DataFrame
+        plan (答えから作った列), code (20 種のコードが 3 クラスにまとまる
+        列), strong (97% が一致する列), status (一部のクラスだけが決まる
+        列), name (2 回ずつ出る名前で, 同じ名前は同じクラス), usage,
+        churned の表
+    """
+    # 3 クラスの目的変数
+    generator = np.random.default_rng(0)
+    churned = generator.choice(["yes", "no", "maybe"], rows, p=[0.3, 0.5, 0.2])
+    plan = pd.Series(churned).map(
+        {"yes": "premium", "no": "basic", "maybe": "trial"}
+    )
+
+    # 20 種のコードを 3 クラスに分け, クラスの中で無作為に選ぶ
+    pools = {"yes": [f"A{n}" for n in range(7)],
+             "no": [f"B{n}" for n in range(7)],
+             "maybe": [f"C{n}" for n in range(6)]}
+    code = [generator.choice(pools[label]) for label in churned]
+
+    # 3% の行だけ別のクラスの値にした列
+    strong = plan.copy()
+    flipped = generator.random(rows) < 0.03
+    strong[flipped] = generator.choice(["premium", "basic", "trial"],
+                                       int(flipped.sum()))
+    strong[flipped & (strong == plan)] = "other"
+
+    # 手続き中なら必ず yes. 他の値には 3 クラスが散らばる
+    status = generator.choice(["利用中", "休止"], rows).astype(object)
+    status[(churned == "yes") & (generator.random(rows) < 0.5)] = "手続き中"
+
+    # 2 回ずつ出る名前 (同じ名前は同じクラス)
+    order = np.argsort(churned, kind="stable")
+    name = np.empty(rows, dtype=object)
+    name[order] = [f"user{index // 2}" for index in range(rows)]
+    frame = pd.DataFrame({
+        "plan": plan, "code": code, "strong": strong, "status": status,
+        "name": name, "usage": np.round(generator.normal(10, 3, rows), 1),
+        "churned": churned,
+    })
+
+    return frame
+
+
+def test_decisive_categories() -> None:
+    """
+    文字列とカテゴリの列は, 値ごとに目的変数が決まる列だけを止めることを
+    確かめる関数
+
+    Returns
+    ----------
+    None
+    """
+    # 答えから作った列と, コードがクラスにまとまる列は止める
+    frame = churn()
+    recipe = {"target": "churned", "task": "classification", "steps": []}
+    found = {item["column"]: item for item in decisive_columns(frame, recipe)}
+    assert list(found) == ["plan", "code"]
+    assert found["plan"]["rule"] == (
+        "plan が basic なら churned は no、premium なら yes、trial なら "
+        "maybe です。1,000 行の全てで一致します。"
+    )
+    assert found["code"]["rule"].startswith(
+        "code の値ごとに、churned の値が 1 つに決まります。"
+    )
+    assert found["plan"]["message"] == (
+        found["plan"]["rule"] + "churned は plan から作った列かもしれません。"
+        "予測するときに plan の値がまだ分からないなら、学習に使う列から plan"
+        " を削除してください。学習に使うと、検証では良く当たって見えても実際"
+        "には使えません。分かるなら機械学習は要らず、plan と churned の"
+        "対応表で答えが出ます。その場合は問題の設定に戻り、機械学習を使うかを"
+        "見直してください。"
+    )
+    assert found["plan"]["kind"] == "value"
+
+    # カテゴリの型の列も同じ. 数の列の文は今までどおり
+    typed = frame.astype({"plan": "category"})
+    assert "plan" in [item["column"]
+                      for item in decisive_columns(typed, recipe)]
+    rule = decisive_rule(frame["plan"], frame["churned"])
+    assert rule is not None and rule["misses"] == 0
+    assert [group["label"] for group in rule["groups"]] == [
+        "no", "yes", "maybe"
+    ]
+
+    # 97% 一致, 一部のクラスだけ決まる, 値の種類が多い列は止めない
+    assert decisive_rule(frame["strong"], frame["churned"]) is None
+    assert decisive_rule(frame["status"], frame["churned"]) is None
+    assert decisive_rule(frame["name"], frame["churned"]) is None
+
+    # わずかな食い違い (0.2% 以下) は止め, 日時の列は調べない
+    near = frame.copy()
+    near.loc[near["plan"] != "trial", "plan"] = near["plan"].where(
+        near.index >= 2, "trial"
+    )
+    found = {item["column"]: item for item in decisive_columns(near, recipe)}
+    assert "1,000 行のうち 998 行で一致します。" in found["plan"]["rule"]
+    dates = pd.Series(pd.date_range("2024-01-01", periods=len(frame)))
+    assert decisive_rule(dates, frame["churned"]) is None
+
+
+def test_decisive_missing() -> None:
+    """
+    欠損の有無で目的変数が決まる列を止め, 欠損の行を除いて調べたときは
+    除いたと分かる文にすることを確かめる関数
+
+    Returns
+    ----------
+    None
+    """
+    # 解約した行にだけ理由と日数が入る列 (解約したかの 2 クラス)
+    frame = churn()
+    frame["churned"] = frame["churned"].replace({"maybe": "no"})
+    churned = frame["churned"] == "yes"
+    generator = np.random.default_rng(1)
+    frame["reason"] = np.where(
+        churned, generator.choice(["price", "service"], len(frame)), None
+    )
+    frame["days"] = np.where(
+        churned, generator.integers(1, 90, len(frame)), np.nan
+    )
+    recipe = {"target": "churned", "task": "classification", "steps": []}
+    found = {item["column"]: item for item in decisive_columns(frame, recipe)}
+    reason = found["reason"]["rule"]
+    assert reason.startswith("reason が欠損なら churned は no、")
+    assert reason.endswith(" なら yes です。1,000 行の全てで一致します。")
+    assert found["days"]["rule"] == (
+        "days に値があれば churned は yes、欠損なら no です。1,000 行の全て"
+        "で一致します。"
+    )
+
+    # 欠損の多い列は, 残りの行で決まれば, 除いた行の数と分かる文にする
+    sparse = frame[["plan", "churned"]].copy()
+    sparse.loc[sparse.index[100:], "plan"] = None
+    rule = decisive_columns(sparse, recipe)[0]["rule"]
+    assert "plan が欠損の行を除いた 100 行の全てで一致します。" in rule
+
+
+def test_decisive_groups_and_dates() -> None:
+    """
+    値の種類が多い列は同じ値の行ごとに決まると言い, 日付の文字列の列は
+    調べないことを確かめる関数
+
+    Returns
+    ----------
+    None
+    """
+    # 顧客ごとに解約が決まる表 (200 人が 5 行ずつ)
+    generator = np.random.default_rng(2)
+    answer = generator.choice(["yes", "no"], 200)
+    frame = pd.DataFrame({
+        "customer_id": [f"u{index:03d}" for index in range(200)] * 5,
+        "date": pd.date_range("2024-01-01", periods=200).strftime(
+            "%Y/%m/%d"
+        ).tolist() * 5,
+        "churned": list(answer) * 5,
+    })
+    recipe = {"target": "churned", "task": "classification", "steps": []}
+    found = decisive_columns(frame, recipe)
+    assert [item["column"] for item in found] == ["customer_id"]
+    item = found[0]
+    assert item["rule"] == (
+        "customer_id が同じ行は、churned も同じです。1,000 行の全てで"
+        "一致します。"
+    )
+    assert item["guess"] == "" and item["kind"] == "group"
+    assert "から作った列" not in item["message"]
+    assert (
+        "同じ customer_id の行が学習用と検証用に分かれると、答えが漏れます。"
+        "検証では良く当たって見えても、表に無い customer_id の予測には使え"
+        "ません。「目的と分割」のグループの列を customer_id にすると、同じ "
+        "customer_id の行が分かれなくなります。"
+    ) in item["message"]
+
+    # 答えから作った 25 種の理由コード (1 つの値に行が多い) は, 同じ値の
+    # 行ごとと言わず, 作った列と推す
+    codes = pd.Series([f"R{index % 25:02d}" for index in range(1000)])
+    labels = codes.map(lambda code: "yes" if code < "R12" else "no")
+    found = decisive_columns(
+        pd.DataFrame({"reason": codes, "churned": labels}), recipe
+    )
+    assert found[0]["kind"] == "value"
+    assert "churned は reason から作った列かもしれません。" in (
+        found[0]["message"]
+    )
+
+    # 日付の文字列は, 形を変えても調べない. 日付に見えないコードは調べる
+    for form in ("%Y-%m-%d", "%Y年%m月%d日", "%m/%d/%Y"):
+        dates = pd.Series(pd.date_range("2024-01-01", periods=200).strftime(
+            form
+        ).tolist() * 5)
+        assert decisive_rule(dates, frame["churned"]) is None, form
+    codes = frame["customer_id"].str.replace("u", "2024-", regex=False)
+    assert decisive_rule(codes, frame["churned"]) is not None
+
+    # 日と時刻を日本語で書いた値も, 読み込みと同じく日時とみなす
+    stamps = pd.Series([f"2024年1月{day % 28 + 1}日 12時30分"
+                        for day in range(1000)])
+    daily = pd.Series(["yes" if day % 28 < 14 else "no"
+                       for day in range(1000)])
+    assert decisive_rule(stamps, daily) is None
+    assert decisive_rule(stamps.str.replace("年", "Y"), daily) is not None
+
+    # 時刻だけの列も, 読み込みと同じく日時とみなす
+    clock = pd.Series([f"{index % 24:02d}:30" for index in range(1000)])
+    hours = pd.Series(np.where(clock < "12:00", "yes", "no"))
+    assert decisive_rule(clock, hours) is None
+    assert decisive_rule(clock, hours, dated=True) is not None
+
+    # 点で区切ったコードは日時とみなさない (読み込みと同じ決まり)
+    for dotted in ([f"1.{index % 5}.10" for index in range(1000)],
+                   [f"1999.{index % 5}" for index in range(1000)]):
+        values = pd.Series(dotted)
+        labels = pd.Series(np.where(values < dotted[2], "yes", "no"))
+        assert decisive_rule(values, labels) is not None, dotted[0]
+
+
+def test_decisive_dated() -> None:
+    """
+    設定を渡して読んだ表だけで, 日付の文字列の列を日時として除くことを
+    確かめる関数
+
+    Returns
+    ----------
+    None
+    """
+    # 日ごとに決まる目的変数と, 日付の文字列の列
+    days = pd.date_range("2024-01-01", periods=40).strftime("%Y-%m-%d")
+    frame = pd.DataFrame({
+        "day": list(days) * 25,
+        "churned": ["yes" if index % 40 < 20 else "no"
+                    for index in range(1000)],
+    })
+    recipe = {"target": "churned", "task": "classification", "steps": []}
+
+    # 設定 (kind) を渡して読んだ表は, 文字列のまま残った日付を除く
+    data = ml_eda.Data(kind="table", frame=frame,
+                       source={"options": {"kind": "table"}})
+    assert all_decisive(data, "dated-0", recipe, None) == []
+
+    # 渡さずに読んだ表は, 日付なら既に日時の型なので, 文字列の列を調べる
+    plain = ml_eda.Data(kind="table", frame=frame, source={"options": {}})
+    found = all_decisive(plain, "dated-1", recipe, None)
+    assert [item["column"] for item in found] == ["day"]
+    assert decisive_columns(frame, recipe) == []
+    assert decisive_columns(frame, recipe, dated=True) != []
+
+
+def test_decisive_encoded() -> None:
+    """
+    one_hot と label_encode の後でも, 学習に使う列と元の列を突き合わせて
+    目的変数を決める列を返すことを確かめる関数
+
+    Returns
+    ----------
+    None
+    """
+    # 自動の手順と同じ形 (細かい列は番号, 少ない列はワンホット)
+    data = ml_eda.Data(kind="table", frame=churn())
+    for index, (encode, hot) in enumerate([
+        (["code"], ["plan", "strong", "status"]),
+        (["plan", "code"], ["strong"]),
+    ]):
+        recipe = {"target": "churned", "task": "classification", "steps": [
+            {"op": "drop_columns", "columns": ["name"]},
+            {"op": "label_encode", "columns": encode},
+            {"op": "one_hot", "columns": hot},
+            {"op": "standardize", "columns": "auto"},
+        ]}
+        prepared = ml_eda.prepare(data, recipe, read_items=False)
+        assert "plan" not in prepared.features or index == 1
+        found = decisive_used(data, f"encoded-{index}", recipe, prepared,
+                              None)
+        assert [item["column"] for item in found] == ["plan", "code"]
+
+    # 削除すれば返さない
+    recipe = {"target": "churned", "task": "classification", "steps": [
+        {"op": "drop_columns", "columns": ["name", "plan", "code"]},
+        {"op": "one_hot", "columns": ["strong", "status"]},
+    ]}
+    prepared = ml_eda.prepare(data, recipe, read_items=False)
+    assert decisive_used(data, "encoded-2", recipe, prepared, None) == []
+
+
 def start(client: TestClient, file: Path) -> tuple[str, dict[str, Any]]:
     """
     2 段目から始め, データの ID と保存したレシピを返す関数
@@ -400,6 +695,87 @@ def test_decisive_used(client: TestClient, tmp_path: Path) -> None:
         refused.json()["detail"]
     )
     assert not (project / "data" / "dataset").exists()
+
+
+def test_group_answer(client: TestClient, tmp_path: Path) -> None:
+    """
+    レシピのグループの分割の列を, 問題で相手をまとめる列を決めていない
+    ときだけ問題に答え, 前と後の様子で問題の相手をまとめる列を返すことを
+    確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # 問題で決めていない (前と後の様子は None)
+    links = ["temp_mean", "humidity", "pressure"]
+    file = umbrella_problem(tmp_path, links)
+    source, recipe = start(client, file)
+    preview = client.post(f"/api/sources/{source}/preview", json={
+        "recipe": recipe, "upto": len(recipe["steps"])
+    }).json()
+    assert preview["problem_group"] is None
+
+    # グループの分割にすると, 反映で同じ列を答える (食い違いの注意は消す)
+    grouped = {**recipe, "split": {
+        **recipe["split"], "method": "stratified_group", "column": "humidity"
+    }}
+    checked = client.post(
+        f"/api/sources/{source}/problem/check", json={"recipe": grouped}
+    ).json()
+    assert "相手をまとめる列を humidity に反映した" in checked["changes"]
+    assert not [item for item in checked["conflicts"]
+                if item["id"] == "ml.parts.0.group_column"]
+
+    # 手順で作った列と時刻で分ける列は答えず, 食い違いの注意を残す
+    made = {**grouped, "steps": [*recipe["steps"], {
+        "op": "condition", "column": "humidity", "compare": ">=",
+        "value": 60, "name": "humid",
+    }]}
+    for column, sent in (("humid", made), ("date", grouped)):
+        sent = {**sent, "split": {**sent["split"], "column": column}}
+        response = client.post(
+            f"/api/sources/{source}/problem/check", json={"recipe": sent}
+        )
+        assert response.status_code == 200, response.text
+        checked_other = response.json()
+        assert not [text for text in checked_other["changes"]
+                    if "相手をまとめる" in text], column
+        assert [item for item in checked_other["conflicts"]
+                if item["id"] == "ml.parts.0.group_column"], column
+
+    # 反映すると, 始めた 2 段目にだけ答える
+    before = ml_quest.load_problem(file)["ml"]["parts"][0]
+    written = client.post(f"/api/sources/{source}/problem/write", json={
+        "recipe": grouped, "version": checked["version"],
+        "choices": {item["column"]: "known" if "known" in item["options"]
+                    else item["options"][0]
+                    for item in checked["choices"]},
+    })
+    assert written.status_code == 200, written.text
+    saved = ml_quest.load_problem(file)["ml"]["parts"]
+    assert saved[1]["group_column"] == "humidity"
+    assert saved[0] == before
+
+    # 問題で決めていれば答えず, 前と後の様子で返す
+    whole = ml_quest.load_problem(file)
+    whole["ml"]["parts"][1]["group_column"] = "pressure"
+    ml_quest.save_problem(whole, file.parent)
+    checked = client.post(
+        f"/api/sources/{source}/problem/check", json={"recipe": grouped}
+    ).json()
+    assert not [text for text in checked["changes"] if "相手をまとめる" in text]
+    preview = client.post(f"/api/sources/{source}/preview", json={
+        "recipe": recipe, "upto": len(recipe["steps"])
+    }).json()
+    assert preview["problem_group"] == "pressure"
 
 
 def test_decisive_kinds() -> None:

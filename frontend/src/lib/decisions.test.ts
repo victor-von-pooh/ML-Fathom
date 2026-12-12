@@ -1,7 +1,16 @@
 import { describe, expect, test } from 'vitest'
 
 import type { ColumnInfo, Finding, Profile, Recipe } from '../api/types'
-import { adviseNotes, findDecisions, toFreq, undecidedRecords, type Decision } from './decisions'
+import {
+  addDrop,
+  autoLag,
+  adviseNotes,
+  findDecisions,
+  removeDrop,
+  toFreq,
+  undecidedRecords,
+  type Decision,
+} from './decisions'
 import { autoItemSteps } from './suggest'
 
 /** 分析の結果の列の情報を作る */
@@ -125,6 +134,318 @@ describe('決めてほしいこと', () => {
     expect(decision!.choices[0]!.action).toMatchObject({
       recipe: { steps: [{ op: 'drop_columns', columns: ['a'] }] },
     })
+  })
+
+  test('削除する列は, 後の手順の列の並びからも外す (ワンホットにした列でも前処理が失敗しない)', () => {
+    const profile = profileOf({ plan: column('categorical'), y: column('categorical') }, [])
+    const decisive = [{ column: 'plan', rule: '', message: '理由' }]
+    const encoded = {
+      ...recipe,
+      steps: [
+        { op: 'drop_columns', columns: ['id'] },
+        { op: 'label_encode', columns: ['plan', 'shop'] },
+        { op: 'one_hot', columns: ['plan'] },
+        { op: 'standardize', columns: 'auto' },
+      ],
+    }
+    const [decision] = findDecisions({ ...base, profile, recipe: encoded, target: 'y', decisive })
+    expect(decision!.choices[0]!.action).toMatchObject({
+      recipe: {
+        steps: [
+          { op: 'drop_columns', columns: ['id', 'plan'] },
+          { op: 'label_encode', columns: ['shop'] },
+          { op: 'standardize', columns: 'auto' },
+        ],
+      },
+    })
+    const fresh = { ...recipe, steps: [{ op: 'one_hot', columns: ['plan'] }] }
+    const [made] = findDecisions({ ...base, profile, recipe: fresh, target: 'y', decisive })
+    const action = made!.choices[0]!.action as { recipe: Recipe }
+    expect(action.recipe.steps).toEqual([{ op: 'drop_columns', columns: ['plan'] }])
+  })
+
+  test('列の並びでない引数で使う列は, 使う手順の後ろで削除する', () => {
+    // 目的変数を条件の手順で作る元の列は, 作った後で消す
+    const made = {
+      ...recipe,
+      steps: [
+        { op: 'drop_columns', columns: ['id'] },
+        { op: 'condition', column: 'rain', compare: '>=', value: 1, name: 'umbrella' },
+        { op: 'lag', columns: ['rain', 'temp'], lags: [1] },
+        { op: 'standardize', columns: 'auto' },
+      ],
+    }
+    expect(addDrop(made, 'rain').steps).toEqual([
+      { op: 'drop_columns', columns: ['id'] },
+      { op: 'condition', column: 'rain', compare: '>=', value: 1, name: 'umbrella' },
+      { op: 'drop_columns', columns: ['rain'] },
+      { op: 'lag', columns: ['temp'], lags: [1] },
+      { op: 'standardize', columns: 'auto' },
+    ])
+    // 系列を分ける列と時刻の列も, 使う手順の直後に落とす手順を作る
+    const lagged = {
+      ...recipe,
+      steps: [
+        { op: 'lag', columns: ['sales'], by: ['store'], time: 'date', lags: [1] },
+        { op: 'drop_columns', columns: ['memo'] },
+        { op: 'one_hot', columns: ['store', 'city'] },
+      ],
+    }
+    expect(addDrop(lagged, 'store').steps).toEqual([
+      lagged.steps[0],
+      { op: 'drop_columns', columns: ['store'] },
+      { op: 'drop_columns', columns: ['memo'] },
+      { op: 'one_hot', columns: ['city'] },
+    ])
+    expect(addDrop(lagged, 'date').steps[1]).toEqual({ op: 'drop_columns', columns: ['date'] })
+  })
+
+  test('削除を外して戻す列は, 列の型から作る手順に通し直す', () => {
+    const encoded = {
+      ...recipe,
+      steps: [
+        { op: 'impute', columns: ['shop'], strategy: 'most_frequent' },
+        { op: 'one_hot', columns: ['plan', 'shop'] },
+        { op: 'standardize', columns: 'auto' },
+      ],
+    }
+    const plan = { ...column('categorical'), dtype: 'object', missing: 2 }
+    const dropped = addDrop(encoded, 'plan')
+    expect(dropped.steps[2]).toEqual({ op: 'one_hot', columns: ['shop'] })
+    // 戻すと, 欠損を埋める手順とワンホットに戻る
+    expect(removeDrop(dropped, 'plan', plan).steps).toEqual([
+      { op: 'impute', columns: ['shop', 'plan'], strategy: 'most_frequent' },
+      { op: 'one_hot', columns: ['shop', 'plan'] },
+      { op: 'standardize', columns: 'auto' },
+    ])
+    // 同じ種類の手順が無ければ, 最初の符号化か標準化の前に置く. 値が多ければ番号にする
+    const many = { ...column('categorical'), dtype: 'object', unique: 50 }
+    expect(removeDrop(dropped, 'plan', many).steps).toEqual([
+      { op: 'impute', columns: ['shop'], strategy: 'most_frequent' },
+      { op: 'label_encode', columns: ['plan'] },
+      { op: 'one_hot', columns: ['shop'] },
+      { op: 'standardize', columns: 'auto' },
+    ])
+    // 欠損を埋める手順が無ければ, 符号化より前に置く (後ろだと埋める列が無くなる)
+    const plain = addDrop(
+      {
+        ...recipe,
+        steps: [
+          { op: 'one_hot', columns: ['plan', 'shop'] },
+          { op: 'standardize', columns: 'auto' },
+        ],
+      },
+      'plan',
+    )
+    expect(removeDrop(plain, 'plan', plan).steps).toEqual([
+      { op: 'impute', columns: ['plan'], strategy: 'most_frequent' },
+      { op: 'one_hot', columns: ['shop', 'plan'] },
+      { op: 'standardize', columns: 'auto' },
+    ])
+    // 落とす型の列と, 列の情報が無いときは削除を外すだけ
+    const bare = removeDrop(dropped, 'plan', column('text'))
+    expect(bare.steps).toEqual([encoded.steps[0], ...dropped.steps.slice(2)])
+    expect(removeDrop(dropped, 'plan').steps).toEqual(bare.steps)
+  })
+
+  test('戻す列は今の型から作り直し, 引数の違う手順や auto の手順には足さない', () => {
+    const steps = [
+      { op: 'drop_columns', columns: ['when', 'income', 'user', 'city'] },
+      { op: 'datetime_parts', columns: ['date'], parts: ['weekday'], drop: false },
+      { op: 'one_hot', columns: 'auto' },
+      { op: 'standardize', columns: 'auto' },
+    ]
+    const base2 = { ...recipe, steps }
+    // 日時の列は, 引数の違う日時の分解に足さず, 自分の手順を作る
+    const when = { ...column('datetime'), dtype: 'datetime64[ns]' }
+    expect(removeDrop(base2, 'when', when).steps.slice(1, 3)).toEqual([
+      steps[1],
+      { op: 'datetime_parts', columns: ['when'] },
+    ])
+    // 型から列を選ぶ (auto) ワンホットがあれば, 何も足さない
+    const city = { ...column('categorical'), dtype: 'object' }
+    expect(removeDrop(base2, 'city', city).steps.slice(1)).toEqual(steps.slice(1))
+    // 偏った数値の列は対数を取り直す
+    const income = { ...column('numeric'), dtype: 'float64', min: 1 }
+    const skewed: Finding[] = [
+      { severity: 'info', code: 'skewed', message: '', columns: ['income'] },
+    ]
+    expect(removeDrop(base2, 'income', income, skewed).steps[2]).toEqual({
+      op: 'log',
+      columns: ['income'],
+    })
+    expect(removeDrop(base2, 'income', income).steps.slice(1)).toEqual(steps.slice(1))
+    // 文字列の ID の列は番号にする
+    const user = { ...column('id'), dtype: 'object' }
+    expect(removeDrop(base2, 'user', user).steps[2]).toEqual({
+      op: 'label_encode',
+      columns: ['user'],
+    })
+  })
+
+  test('列の並びでない引数で使う手順があれば, その直後に削除を置き, 間の手順からも外す', () => {
+    const filtered = {
+      ...recipe,
+      steps: [
+        { op: 'filter_rows', column: 'plan', compare: '!=', value: 'x' },
+        { op: 'one_hot', columns: ['plan', 'city'] },
+        { op: 'drop_columns', columns: ['memo'] },
+      ],
+    }
+    expect(addDrop(filtered, 'plan').steps).toEqual([
+      filtered.steps[0],
+      { op: 'drop_columns', columns: ['plan'] },
+      { op: 'one_hot', columns: ['city'] },
+      { op: 'drop_columns', columns: ['memo'] },
+    ])
+  })
+
+  test('同じ値の行ごとに決まる列は, グループの列にして削除する選択肢を先に出す', () => {
+    const profile = profileOf({ customer_id: column('categorical'), y: column('categorical') })
+    const decisive = [{ column: 'customer_id', rule: '', message: '理由', kind: 'group' as const }]
+    const [decision] = findDecisions({ ...base, profile, recipe, target: 'y', decisive })
+    expect(decision!.choices.map((choice) => [choice.label, choice.primary])).toEqual([
+      ['customer_id をグループの列にして削除する', true],
+      ['customer_id を削除する', false],
+    ])
+    expect(decision!.choices[0]!.action).toMatchObject({
+      recipe: {
+        steps: [{ op: 'drop_columns', columns: ['customer_id'] }],
+        split: { method: 'stratified_group', column: 'customer_id', valid: 0.2 },
+      },
+    })
+    const timed = { ...recipe, split: { method: 'time', valid: 0.2 } }
+    const [later] = findDecisions({ ...base, profile, recipe: timed, target: 'y', decisive })
+    expect(later!.choices[0]!.action).toMatchObject({
+      recipe: { split: { method: 'group_time', column: 'customer_id' } },
+    })
+  })
+
+  test('時系列の自動の手順では, 戻した列を過去の値より前で埋め, 過去の値にも戻す', () => {
+    const steps = [
+      { op: 'impute', columns: ['sales', 'temp'], strategy: 'median', indicator: true },
+      { op: 'log', columns: ['sales'] },
+      { op: 'lag', columns: ['sales', 'temp'], lags: [1, 7], windows: [7] },
+      { op: 'drop_missing' },
+      { op: 'one_hot', columns: ['shop', 'city'] },
+      { op: 'standardize', columns: 'auto' },
+    ]
+    const timed = { ...recipe, steps }
+    // 数の列は, 欠損を埋める手順と過去の値に戻る
+    const temp = { ...column('numeric'), dtype: 'float64', missing: 3 }
+    const dropped = addDrop(timed, 'temp')
+    expect(dropped.steps[3]).toEqual({ op: 'lag', columns: ['sales'], lags: [1, 7], windows: [7] })
+    expect(removeDrop(dropped, 'temp', temp).steps).toEqual(steps)
+    // 埋め方の違うカテゴリの列は, 列を指定しない欠損のある行の削除より前 (過去の値の前) に置く
+    const city = { ...column('categorical'), dtype: 'object', missing: 2 }
+    const restored = removeDrop(addDrop(timed, 'city'), 'city', city).steps
+    expect(restored.map((step) => step.op)).toEqual([
+      'impute',
+      'log',
+      'impute',
+      'lag',
+      'drop_missing',
+      'one_hot',
+      'standardize',
+    ])
+    expect(restored[2]).toEqual({ op: 'impute', columns: ['city'], strategy: 'most_frequent' })
+    expect(restored[5]).toEqual({ op: 'one_hot', columns: ['shop', 'city'] })
+  })
+
+  test('過去の値の手順ごと消えた数の列を戻すと, 列の型から作る過去の値の手順を作り直す', () => {
+    const profile = profileOf(
+      {
+        date: { ...column('datetime'), dtype: 'datetime64[ns]' },
+        temp: { ...column('numeric'), dtype: 'float64' },
+        y: { ...column('numeric'), dtype: 'float64' },
+      },
+      [],
+      {
+        overview: { roles: { time: 'date' } },
+        timeseries: { columns: { y: { period: 7 } }, series_by: null, interval_seconds: 86400 },
+      } as unknown as Partial<Profile>,
+    )
+    const timed = {
+      ...recipe,
+      target: 'y',
+      task: 'regression',
+      steps: [
+        { op: 'lag', columns: ['temp'], lags: [1, 7], windows: [7] },
+        { op: 'drop_missing' },
+        { op: 'standardize', columns: 'auto' },
+      ],
+    }
+    const lag = autoLag(profile, timed)
+    expect(lag).toMatchObject({ op: 'lag', lags: [1, 7], windows: [7] })
+    const dropped = addDrop(timed, 'temp')
+    expect(dropped.steps.map((step) => step.op)).toEqual([
+      'drop_columns',
+      'drop_missing',
+      'standardize',
+    ])
+    const restored = removeDrop(dropped, 'temp', profile.columns.temp, [], lag)
+    expect(restored.steps).toEqual([{ ...lag, columns: ['temp'] }, ...timed.steps.slice(1)])
+    // 時系列でなければ作り直さない
+    const plain = profileOf({ temp: profile.columns.temp!, y: profile.columns.y! })
+    expect(autoLag(plain, timed)).toBeNull()
+  })
+
+  test('auto の手順は引数まで同じときだけ拾うとみなす', () => {
+    const steps = [
+      { op: 'drop_columns', columns: ['plan'] },
+      { op: 'impute', columns: 'auto', strategy: 'median' },
+      { op: 'one_hot', columns: 'auto' },
+    ]
+    const plan = { ...column('categorical'), dtype: 'object', missing: 2 }
+    expect(removeDrop({ ...recipe, steps }, 'plan', plan).steps).toEqual([
+      { op: 'impute', columns: 'auto', strategy: 'median' },
+      { op: 'impute', columns: ['plan'], strategy: 'most_frequent' },
+      { op: 'one_hot', columns: 'auto' },
+    ])
+  })
+
+  test('グループの列にする選択肢は, 決まった分割を上書きしない', () => {
+    const profile = profileOf({ customer_id: column('categorical'), y: column('categorical') })
+    const decisive = [
+      { column: 'customer_id', rule: '', message: '理由。', kind: 'group' as const },
+    ]
+    const labels = (next: Recipe, problemGroup?: string | null) => {
+      const [decision] = findDecisions({
+        ...base,
+        profile,
+        recipe: next,
+        target: 'y',
+        decisive,
+        problemGroup,
+      })
+      return { labels: decision!.choices.map((choice) => choice.label), decision: decision! }
+    }
+    const offered = ['customer_id をグループの列にして削除する', 'customer_id を削除する']
+    // 既に別の列でグループに分けていれば出さず, 文で知らせる
+    const other = labels({ ...recipe, split: { method: 'group', column: 'shop', valid: 0.2 } })
+    expect(other.labels).toEqual(['customer_id を削除する'])
+    expect(other.decision.choices[0]!.primary).toBe(true)
+    expect(other.decision.message).toBe(
+      '理由。分割は既に shop でグループに分けているので、グループの列は変えません。',
+    )
+    // 分けない分割には勧めない. 既にその列で分けていれば出さない
+    expect(labels({ ...recipe, split: { method: 'none' } }).labels).toEqual([offered[1]])
+    const same = { ...recipe, split: { method: 'group', column: 'customer_id' } }
+    expect(labels(same).labels).toEqual([offered[1]])
+    // group は group のまま列だけを替える
+    const bare = labels({ ...recipe, split: { method: 'group' } })
+    expect(bare.labels).toEqual(offered)
+    expect(bare.decision.choices[0]!.action).toMatchObject({
+      recipe: { split: { method: 'group', column: 'customer_id' } },
+    })
+    // 問題で決めたグループの列が別の列なら出さない. 決めていないか同じ列なら出す
+    const decided = labels(recipe, 'shop')
+    expect(decided.labels).toEqual([offered[1]])
+    expect(decided.decision.message).toBe(
+      '理由。問題で相手をまとめる列が shop に決まっているので、グループの列は変えません。',
+    )
+    expect(labels(recipe, null).labels).toEqual(offered)
+    expect(labels(recipe, 'customer_id').labels).toEqual(offered)
   })
 
   test('時系列の分割, 偏ったクラスの分割, 時刻の欠損と過去の値の列', () => {

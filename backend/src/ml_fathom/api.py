@@ -1702,6 +1702,37 @@ def prepared_missing(prepared: ml_eda.Prepared) -> list[str]:
     return names
 
 
+def source_problem(source: dict[str, Any]) -> Optional[dict[str, Any]]:
+    """
+    問題から始めたデータの, 問題の設定を読んで返す関数
+
+    Parameters
+    ----------
+    source: dict[str, Any]
+        登録したデータ
+
+    Returns
+    ----------
+    problem: Optional[dict[str, Any]]
+        問題の設定 (段に分けた問題では始めた段だけ). 問題から始めて
+        いないか, 読めなければ None
+    """
+    # 問題の場所と段 (読めなくても他の確認は止めない)
+    place = source.get("problem")
+    if not isinstance(place, str):
+        return None
+    try:
+        problem: dict[str, Any] = ml_quest.load_problem(Path(place))
+        part = source.get("problem_part")
+        if ml_quest.is_chained(problem) and isinstance(part, str):
+            problem = ml_quest.part_problem(problem, part)
+    except (OSError, ValueError, KeyError, TypeError, AttributeError,
+            yaml.YAMLError):
+        return None
+
+    return problem
+
+
 def source_task(source: dict[str, Any]) -> Optional[str]:
     """
     問題から始めたデータの, 問題の設定のタスクを返す関数
@@ -1717,21 +1748,41 @@ def source_task(source: dict[str, Any]) -> Optional[str]:
         問題の設定 (段に分けた問題では始めた段) のタスク. 問題から始めて
         いないか, 読めなければ None
     """
-    # 問題の場所と段 (読めなくても他の確認は止めない)
-    place = source.get("problem")
-    if not isinstance(place, str):
-        return None
+    problem = source_problem(source)
     try:
-        problem = ml_quest.load_problem(Path(place))
-        part = source.get("problem_part")
-        if ml_quest.is_chained(problem) and isinstance(part, str):
-            problem = ml_quest.part_problem(problem, part)
-        task = ml_quest.active_value(problem, "ml.parts.0.task")
-    except (OSError, ValueError, KeyError, TypeError, AttributeError,
-            yaml.YAMLError):
+        task = None if problem is None else ml_quest.active_value(
+            problem, "ml.parts.0.task"
+        )
+    except (ValueError, KeyError, TypeError, AttributeError):
         return None
 
     return task if isinstance(task, str) else None
+
+
+def source_group(source: dict[str, Any]) -> tuple[bool, Optional[str]]:
+    """
+    問題から始めたデータの, 問題の設定の相手をまとめる列を返す関数
+
+    Parameters
+    ----------
+    source: dict[str, Any]
+        登録したデータ
+
+    Returns
+    ----------
+    found: tuple[bool, Optional[str]]
+        問題の設定を読めたか (問題から始めていなければ False) と, 相手を
+        まとめる列 (group_column. 決めていなければ None)
+    """
+    problem = source_problem(source)
+    if problem is None:
+        return False, None
+    try:
+        group = ml_quest.active_value(problem, "ml.parts.0.group_column")
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return False, None
+
+    return True, (group if isinstance(group, str) and group else None)
 
 
 def all_decisive(
@@ -1769,7 +1820,11 @@ def all_decisive(
     )
     cached: Optional[list[dict[str, str]]] = DECISIVE_CACHE.get(key)
     if cached is None:
-        cached = decisive_columns(data.frame, recipe, task)
+        # 設定 (time_column, kind) を渡さずに読んだ表は, 日時の列が既に
+        # 日時の型 (渡すと, 読み込みは他の列を日時にしない)
+        options = (data.source or {}).get("options") or {}
+        dated = not (options.get("time_column") or options.get("kind"))
+        cached = decisive_columns(data.frame, recipe, task, dated)
         DECISIVE_CACHE.put(key, cached)
 
     return cached
@@ -1783,7 +1838,8 @@ def decisive_used(
     前処理した後に学習に使う列のうち, 目的変数を決める列を返す関数
 
     決まりは元の表の値で調べる (画面の文の境目の値を, 標準化する前の値に
-    するため). 表と時系列の他は調べない
+    するため). one_hot で作った列は元の列に戻して突き合わせる (label_encode
+    は名前を変えない). 表と時系列の他は調べない
 
     Parameters
     ----------
@@ -1804,12 +1860,39 @@ def decisive_used(
         column, rule, message の並び (all_decisive の結果のうち, 学習に
         使う列)
     """
-    # 学習に使う列と同じ名前の元の列
-    features = {str(name) for name in prepared.features}
+    # 学習に使う列 (one_hot で作った列は元の列) と同じ名前の元の列
+    features = source_columns(prepared)
     found = [item for item in all_decisive(data, data_key, recipe, task)
              if item["column"] in features]
 
     return found
+
+
+def source_columns(prepared: ml_eda.Prepared) -> set[str]:
+    """
+    学習に使う列を, one_hot で作った列は元の列に戻して返す関数
+
+    Parameters
+    ----------
+    prepared: ml_eda.Prepared
+        前処理の結果 (当てはめた値を含むレシピを見る)
+
+    Returns
+    ----------
+    columns: set[str]
+        学習に使う列の名前 (plan=premium は plan にする)
+    """
+    # one_hot の当てはめた値のカテゴリから, 作った列と元の列の対応
+    origin: dict[str, str] = {}
+    for step in prepared.recipe.get("steps") or []:
+        state = step.get("state") if step.get("op") == "one_hot" else None
+        categories = (state or {}).get("categories") or {}
+        for name, values in categories.items():
+            origin.update({f"{name}={value}": str(name) for value in values})
+    columns = {origin.get(str(name), str(name))
+               for name in prepared.features}
+
+    return columns
 
 
 def feature_issues(
@@ -1927,7 +2010,8 @@ def preview(
     result: dict[str, Any]
         前と後の行数, 列, 先頭の行, 足した列と消えた列,
         upto が全ての手順なら学習に使う列, 数値でない列, 欠損の残る列,
-        目的変数を決める列 (decisive_columns),
+        目的変数を決める列 (decisive_columns), 問題から始めたデータなら
+        問題の相手をまとめる列 (problem_group. 決めていなければ None),
         注意, 分割の後の気付き,
         異常の検知の行の数 (anomaly), 効果の見積もりの群の数 (uplift),
         価格の最適化の値段の範囲 (price), 需要の予測の発注を決める日の
@@ -1952,6 +2036,12 @@ def preview(
             result["decisive_columns"] = decisive_used(
                 data, data_key, body.recipe, prepared, task
             )
+            # 問題から始めたデータの相手をまとめる列 (目的変数を決める列を
+            # グループの列にする選択肢を, 問題で決めた列と食い違わせない
+            # ため. 問題から始めていなければ書かない)
+            linked, group = source_group(source)
+            if linked:
+                result["problem_group"] = group
             TEXT_CACHE.put(
                 text_key(data_key, body.recipe, task),
                 {"names": result["text_columns"],

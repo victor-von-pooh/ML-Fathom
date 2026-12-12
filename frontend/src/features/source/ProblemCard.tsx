@@ -5,9 +5,9 @@ import { useEffect, useId, useState } from 'react'
 import { Link } from 'react-router'
 
 import { ApiError, useApi } from '../../api/client'
-import type { GroupProblem, ProblemChoice, ProblemFinding, Recipe } from '../../api/types'
+import type { GroupProblem, ProblemChoice, ProblemFinding, Profile, Recipe } from '../../api/types'
 import { Button, Card, ErrorBox, Spinner } from '../../components/common'
-import { removeDrop } from '../../lib/decisions'
+import { autoLag, removeDrop } from '../../lib/decisions'
 import { useStage } from '../../lib/stage'
 import { useShortPath } from '../../lib/useShortPath'
 
@@ -38,6 +38,7 @@ export function ProblemCard({
   notes = [],
   recipe,
   latest,
+  profile,
   paused = false,
   onRecipe,
   onWritten,
@@ -49,6 +50,8 @@ export function ProblemCard({
   recipe: Recipe | null
   /** 待つ前の最新の編集中のレシピ (反映するのはこれ) */
   latest: Recipe | null
+  /** 分析の結果 (「レシピで使う」で戻した列を, 列の型から作る手順に通し直すため) */
+  profile?: Profile
   /** 問題の設定の役割を読み直している間は確かめない (読み直した後に確かめ直す) */
   paused?: boolean
   /** 編集中のレシピを置き換える (分かる列の削除を外す「レシピで使う」で使う) */
@@ -95,6 +98,8 @@ export function ProblemCard({
       setPicked({})
       queryClient.setQueryData(['recipe', sourceId], result.recipe)
       void queryClient.invalidateQueries({ queryKey: ['problem-check', sourceId] })
+      // 反映で問題の相手をまとめる列が替わるので, 前後の様子 (problem_group) も読み直す
+      void queryClient.invalidateQueries({ queryKey: ['preview', sourceId] })
       onWritten(result.recipe)
       // 答えで後ろの段階が要らないかも替わるので, ML-Studio に進みを読み直してもらう
       onProgressChange()
@@ -192,7 +197,17 @@ export function ProblemCard({
                       // レシピで使うは, その場で削除を外す (学習に使う列が変わるので, 確認し直した
                       // 結果を見てから反映する)
                       if (option === 'use') {
-                        if (latest) onRecipe(removeDrop(latest, choice.column))
+                        if (latest) {
+                          onRecipe(
+                            removeDrop(
+                              latest,
+                              choice.column,
+                              profile?.columns[choice.column],
+                              profile?.findings,
+                              profile ? autoLag(profile, latest) : null,
+                            ),
+                          )
+                        }
                         return
                       }
                       setPicked({ ...picked, [choice.column]: option })
