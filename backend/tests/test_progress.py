@@ -11,6 +11,7 @@ import pytest
 from fastapi.testclient import TestClient
 from ml_quest import example_problem
 from samples import FORECAST_SAMPLE
+from starlette.routing import Mount
 
 from ml_fathom import api, problems
 from ml_fathom.app import create_app
@@ -563,6 +564,66 @@ def test_single_file(client: TestClient, tmp_path: Path) -> None:
     assert body["state"] == "stale" and body["back"] == "problem"
     assert body["next"]["label"] == "学習のプロジェクトへ書き出す"
     assert body["next"]["path"] == f"/sources/{source}?tab=export"
+
+
+def test_done_without_ledger(client: TestClient, tmp_path: Path) -> None:
+    """
+    書き出しの後に目印のファイルを書けなくても, 進捗が done になることを
+    確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    project = tmp_path / "proj"
+    project.mkdir()
+    dataset = project / "data" / "dataset"
+    path = save(tmp_path, project, dataset)
+    file = path / "problem.yaml"
+    written(dataset)
+    # 書き出しが使うのは, /api に mount したアプリの保存場所
+    inner = next(
+        route.app for route in client.app.routes  # type: ignore[attr-defined]
+        if isinstance(route, Mount) and route.path == "/api"
+    )
+    store: SourceStore = inner.state.store
+
+    # 目印のファイルの場所がディレクトリで, 読めず書けない
+    store.answers_path.mkdir(parents=True)
+    problem = ml_quest.load_problem(file)
+    problems.remember_answers(store, problem, file)
+    assert store.answers_path.is_dir()
+    body = progress(client)
+    assert body["state"] == "done" and body["back"] is None
+    assert "書き出しました" in body["summary"]
+
+    # 書けるようになれば, 次の書き出しで持っていた目印もファイルへ書く
+    store.answers_path.rmdir()
+    store.write_answer(str(tmp_path / "other"), str(file), None, None)
+    saved = json.loads(store.answers_path.read_text(encoding="utf-8"))
+    assert set(saved) == {key_of(dataset), str(tmp_path / "other")}
+    assert store.kept_answers == {}
+    assert progress(client)["state"] == "done"
+
+    # 書けない書き出し先 A の後に書ける書き出し先 B を書き出すと, A と B の
+    # 目印が両方ファイルに入る
+    first = str(tmp_path / "first")
+    second = str(tmp_path / "second")
+    store.answers_path.unlink()
+    store.answers_path.mkdir()
+    with pytest.raises(OSError):
+        store.write_answer(first, str(file), None, None)
+    store.answers_path.rmdir()
+    store.write_answer(second, str(file), None, None)
+    saved = json.loads(store.answers_path.read_text(encoding="utf-8"))
+    assert {first, second} <= set(saved)
 
 
 def test_next_other_problem(client: TestClient, tmp_path: Path) -> None:

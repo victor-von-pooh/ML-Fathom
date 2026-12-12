@@ -2583,7 +2583,8 @@ def remember_answers(
             dataset, str(path), version, data_source(problem), recipe
         )
     except OSError:
-        # 書き出しは済んでいる. 残せなければ目印が無い扱い (他の記録は消さない)
+        # 書き出しは済んでいる. 目印は store がアプリの中に持つので, 進捗は
+        # 済みと数える (他の記録は消さない)
         return
 
 
