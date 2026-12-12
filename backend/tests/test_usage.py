@@ -9,7 +9,7 @@ import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 
-from ml_fathom.api import decisive_used, feature_issues
+from ml_fathom.api import all_decisive, decisive_used, feature_issues
 from ml_fathom.app import create_app
 from ml_fathom.store import SourceStore
 from ml_fathom.usage import (
@@ -442,12 +442,51 @@ def test_decisive_groups_and_dates() -> None:
     codes = frame["customer_id"].str.replace("u", "2024-", regex=False)
     assert decisive_rule(codes, frame["churned"]) is not None
 
+    # 日と時刻を日本語で書いた値も, 読み込みと同じく日時とみなす
+    stamps = pd.Series([f"2024年1月{day % 28 + 1}日 12時30分"
+                        for day in range(1000)])
+    daily = pd.Series(["yes" if day % 28 < 14 else "no"
+                       for day in range(1000)])
+    assert decisive_rule(stamps, daily) is None
+    assert decisive_rule(stamps.str.replace("年", "Y"), daily) is not None
+
     # 点で区切ったコードは日時とみなさない (読み込みと同じ決まり)
     for dotted in ([f"1.{index % 5}.10" for index in range(1000)],
                    [f"1999.{index % 5}" for index in range(1000)]):
         values = pd.Series(dotted)
         labels = pd.Series(np.where(values < dotted[2], "yes", "no"))
         assert decisive_rule(values, labels) is not None, dotted[0]
+
+
+def test_decisive_dated() -> None:
+    """
+    設定を渡して読んだ表だけで, 日付の文字列の列を日時として除くことを
+    確かめる関数
+
+    Returns
+    ----------
+    None
+    """
+    # 日ごとに決まる目的変数と, 日付の文字列の列
+    days = pd.date_range("2024-01-01", periods=40).strftime("%Y-%m-%d")
+    frame = pd.DataFrame({
+        "day": list(days) * 25,
+        "churned": ["yes" if index % 40 < 20 else "no"
+                    for index in range(1000)],
+    })
+    recipe = {"target": "churned", "task": "classification", "steps": []}
+
+    # 設定 (kind) を渡して読んだ表は, 文字列のまま残った日付を除く
+    data = ml_eda.Data(kind="table", frame=frame,
+                       source={"options": {"kind": "table"}})
+    assert all_decisive(data, "dated-0", recipe, None) == []
+
+    # 渡さずに読んだ表は, 日付なら既に日時の型なので, 文字列の列を調べる
+    plain = ml_eda.Data(kind="table", frame=frame, source={"options": {}})
+    found = all_decisive(plain, "dated-1", recipe, None)
+    assert [item["column"] for item in found] == ["day"]
+    assert decisive_columns(frame, recipe) == []
+    assert decisive_columns(frame, recipe, dated=True) != []
 
 
 def test_decisive_encoded() -> None:
@@ -650,6 +689,57 @@ def test_decisive_used(client: TestClient, tmp_path: Path) -> None:
         refused.json()["detail"]
     )
     assert not (project / "data" / "dataset").exists()
+
+
+def test_group_answer(client: TestClient, tmp_path: Path) -> None:
+    """
+    レシピのグループの分割の列を, 問題で相手をまとめる列を決めていない
+    ときだけ問題に答え, 前と後の様子で問題の相手をまとめる列を返すことを
+    確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # 問題で決めていない (前と後の様子は None)
+    links = ["temp_mean", "humidity", "pressure"]
+    file = umbrella_problem(tmp_path, links)
+    source, recipe = start(client, file)
+    preview = client.post(f"/api/sources/{source}/preview", json={
+        "recipe": recipe, "upto": len(recipe["steps"])
+    }).json()
+    assert preview["problem_group"] is None
+
+    # グループの分割にすると, 反映で同じ列を答える (食い違いの注意は消す)
+    grouped = {**recipe, "split": {
+        **recipe["split"], "method": "stratified_group", "column": "humidity"
+    }}
+    checked = client.post(
+        f"/api/sources/{source}/problem/check", json={"recipe": grouped}
+    ).json()
+    assert "相手をまとめる列を humidity に反映した" in checked["changes"]
+    assert not [item for item in checked["conflicts"]
+                if item["id"] == "ml.parts.0.group_column"]
+
+    # 問題で決めていれば答えず, 前と後の様子で返す
+    whole = ml_quest.load_problem(file)
+    whole["ml"]["parts"][1]["group_column"] = "pressure"
+    ml_quest.save_problem(whole, file.parent)
+    checked = client.post(
+        f"/api/sources/{source}/problem/check", json={"recipe": grouped}
+    ).json()
+    assert not [text for text in checked["changes"] if "相手をまとめる" in text]
+    preview = client.post(f"/api/sources/{source}/preview", json={
+        "recipe": recipe, "upto": len(recipe["steps"])
+    }).json()
+    assert preview["problem_group"] == "pressure"
 
 
 def test_decisive_kinds() -> None:

@@ -7,9 +7,9 @@ churned が yes のように, 1 つの列の値で目的変数が決まる列) �
 ML-Quest の apply_recipe が返さないもの (分かる列をレシピで削除している,
 前の段が予測しない列を後ろの段で使う) をここで足す
 """
-import re
 from typing import Any, Optional
 
+import ml_eda
 import ml_quest
 import pandas as pd
 
@@ -37,24 +37,13 @@ DECISIVE_LISTED = 4
 # ような列は, 答えから作った列でなく, 同じ値の行が同じ答えを持つため)
 DECISIVE_GROUPED = 20
 
-# 同じ値の行ごとに決まると書く, 1 つの値あたりの行の数の中央値の上限 (答え
-# から作った理由コードのように, 種類が多くても 1 つの値に行の多い列は, 答え
-# から作った列と推す)
+# 値ごとに行を数えた中央値の上限. これ以下の列だけ, 同じ値の行ごとに決まる
+# と書く (答えから作った理由コードのように, 種類が多くても 1 つの値に行の
+# 多い列は, 答えから作った列とみなす)
 DECISIVE_GROUP_ROWS = 20
 
 # 欠損を 1 つの値として数えるときの値 (画面の文では「欠損」と書く)
 MISSING = "\x00missing"
-
-# 値の種類のうち日時として読めるものがこの割合以上なら, 日時の文字列の列
-# とみなす (ML-EDA の読み込みと同じ割合)
-DATE_SHARE = 0.8
-
-# 日付の区切り (- / : 年) を含む値の形 (ML-EDA の読み込みと同じ. 1.2.10 や
-# 1999.1 のような点で区切ったコードは日時にしない)
-DATE_FORM = re.compile(r"\d[-/:年]\d|\d年|\d{4}-\d")
-
-# 日時とみなす年の範囲 (ML-EDA の読み込みと同じ)
-DATE_YEARS = (1800, 2200)
 
 # 調べる行の上限 (大きな表は無作為に選んだ行で調べる)
 DECISIVE_SAMPLE = 200_000
@@ -93,9 +82,11 @@ def date_strings(values: pd.Series) -> bool:
     日時として読める文字列の列かを返す関数
 
     日付を文字列のまま持つ列は, 日ごとに決まる目的変数で当たって見えるので,
-    日時の列と同じく調べない. 読み込みと食い違わないよう, ML-EDA の読み込み
-    が文字の列を日時に変える決まり (区切りを含む値の割合, 読めた値の割合,
-    年の範囲) と同じ決まりにする
+    日時の列と同じく調べない. 設定 (time_column, kind) を渡さずに読み込むと
+    日時の型になる列を, 読み込みと同じ決まり (ml_eda.readable_as_datetime)
+    で見分ける. 時刻だけの列 (12:30 など) も, 読み込みと同じく日時とみなす.
+    設定を渡さずに読んだ表では, そうした列は既に日時の型なので呼ばない
+    (decisive_columns の dated)
 
     Parameters
     ----------
@@ -105,26 +96,10 @@ def date_strings(values: pd.Series) -> bool:
     Returns
     ----------
     dates: bool
-        値の種類の 8 割以上が日付の区切りを含み, 日時として読め, 年が
-        1800 年から 2200 年なら True
+        設定を渡さずに読み込めば日時の型になる列なら True
     """
-    # 値の種類ごとに (大きな表でも重くならないよう, 500 種まで)
-    text = pd.Series(values.dropna().astype(str).unique()[:500])
-    if text.empty or text.str.contains(DATE_FORM).mean() < DATE_SHARE:
-        return False
-
-    # 2024年1月3日 の書き方は - の書き方に直して読む
-    plain = text.str.replace(
-        r"(\d{4})年(\d{1,2})月(?:(\d{1,2})日?)?",
-        lambda match: "-".join(part for part in match.groups() if part),
-        regex=True,
-    )
-    parsed = pd.to_datetime(plain, errors="coerce", format="mixed", utc=True)
-    years = parsed.dropna().dt.year
-    low, high = DATE_YEARS
-    dates = bool(parsed.notna().mean() >= DATE_SHARE) and bool(
-        len(years) and years.between(low, high).mean() >= DATE_SHARE
-    )
+    # 大きな列は ML-EDA が標本で判定する
+    dates = bool(ml_eda.readable_as_datetime(values))
 
     return dates
 
@@ -376,7 +351,7 @@ def range_rule(
 
 
 def decisive_rule(
-    values: pd.Series, labels: pd.Series
+    values: pd.Series, labels: pd.Series, dated: bool = False
 ) -> Optional[dict[str, Any]]:
     """
     1 つの列の値で, 分類の目的変数が決まるかを調べる関数
@@ -391,6 +366,9 @@ def decisive_rule(
         列
     labels: pd.Series
         目的変数
+    dated: bool = False
+        読み込みが日時の列を既に日時の型にした表なら True (文字列の列を
+        日時として読めるかを調べない)
 
     Returns
     ----------
@@ -407,7 +385,7 @@ def decisive_rule(
         pd.api.types.is_bool_dtype(values)
     ):
         return range_rule(values, labels)
-    if date_strings(values):
+    if not dated and date_strings(values):
         return None
     rule = value_rule(values, labels)
 
@@ -728,7 +706,8 @@ def effective_task(
 
 
 def decisive_columns(
-    frame: pd.DataFrame, recipe: dict[str, Any], task: Optional[str] = None
+    frame: pd.DataFrame, recipe: dict[str, Any], task: Optional[str] = None,
+    dated: bool = False
 ) -> list[dict[str, str]]:
     """
     元の表で, 分類の目的変数を決める列を求める関数
@@ -746,6 +725,9 @@ def decisive_columns(
         レシピ (target, task, steps を見る)
     task: Optional[str] = None
         レシピのタスクが空のときに使うタスク (問題の設定のタスク)
+    dated: bool = False
+        読み込みが日時の列を既に日時の型にした表なら True (decisive_rule
+        の dated)
 
     Returns
     ----------
@@ -779,7 +761,7 @@ def decisive_columns(
     found = []
     for name in names:
         column = str(name)
-        rule = decisive_rule(frame[name], labels)
+        rule = decisive_rule(frame[name], labels, dated)
         if rule is None:
             continue
         text = rule_text(column, target, rule)

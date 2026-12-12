@@ -108,7 +108,7 @@ export function addDrop(recipe: Recipe, column: string): Recipe {
   return { ...recipe, steps: [...steps.slice(0, index + 1), ...tail] }
 }
 
-/** 列を足してよい同じ種類の手順か (columns の他の引数が全て同じものだけ. 欠損の埋め方は strategy まで) */
+/** 列を足してよい同じ種類の手順か (columns の他の引数が全て同じものだけ) */
 function sameKind(left: RecipeStep, right: RecipeStep): boolean {
   const { columns: _left, ...leftRest } = left
   const { columns: _right, ...rightRest } = right
@@ -118,8 +118,16 @@ function sameKind(left: RecipeStep, right: RecipeStep): boolean {
   )
 }
 
-/** 列の型から作る手順を置く前の手順 (欠損を埋めてから符号化し, 最後に標準化するため) */
-const LATER_OPS = new Set(['one_hot', 'label_encode', 'standardize'])
+/**
+ * 戻した列の手順は, この中で一番前の手順の前に置く (欠損を埋めてから符号化し, 最後に標準化するため).
+ * 時系列の自動の手順は過去の値 (lag) と列を指定しない欠損のある行の削除を埋めた後に置くので, その前にも
+ * 置く (後ろだと, 埋める前に欠損のある行が全て落ちるため)
+ */
+function isLater(step: RecipeStep): boolean {
+  if (step.op === 'drop_missing') return step.columns === undefined
+  return LATER_OPS.has(step.op)
+}
+const LATER_OPS = new Set(['one_hot', 'label_encode', 'standardize', 'lag'])
 
 /**
  * 外した列を, 列の型から作る手順に通す手順を返す
@@ -140,8 +148,8 @@ function remakeSteps(column: string, info: ColumnInfo, findings: Finding[]): Rec
  *
  * 列の情報を渡すと, 外した列を列の型から作る手順に通し直す (`remakeSteps`). 落とすときに後の手順の列の
  * 並びから外しているので, 戻すだけでは文字列のカテゴリが符号化されずに残るため. 同じ種類の手順が
- * あれば列の並びに足し (並びが auto なら足さない), 無ければ最初の符号化か標準化の手順の前 (無ければ
- * 最後) に置く
+ * あれば列の並びに足し (引数まで同じ手順の並びが auto なら足さない), 無ければ `isLater` の手順の前
+ * (無ければ最後) に置く. 数の列は過去の値の手順にも足す
  *
  * @param findings - 分析の気付き (偏った数値の列に対数を取り直すため)
  */
@@ -165,8 +173,8 @@ export function removeDrop(
   if (!removed || !info) return { ...recipe, steps }
   for (const step of remakeSteps(column, info, findings)) {
     if (!Array.isArray(step.columns) || !(step.columns as string[]).includes(column)) continue
-    // 同じ手順が型から列を選ぶ (auto) なら, その手順が拾う
-    if (steps.some((current) => current.op === step.op && current.columns === 'auto')) continue
+    // 引数まで同じ手順が型から列を選ぶ (auto) なら, その手順が拾う
+    if (steps.some((current) => current.columns === 'auto' && sameKind(current, step))) continue
     const same = steps.findIndex(
       (current) => sameKind(current, step) && Array.isArray(current.columns),
     )
@@ -176,22 +184,71 @@ export function removeDrop(
       if (!columns.includes(column)) steps[same] = { ...current, columns: [...columns, column] }
       continue
     }
-    const before = steps.findIndex((current) => LATER_OPS.has(current.op))
+    const before = steps.findIndex(isLater)
     steps.splice(before < 0 ? steps.length : before, 0, { ...step, columns: [column] })
   }
+  // 数の列は, 過去の値の手順 (列の並びのあるもの) にも足す. 時系列の自動の手順は数の列の過去の値を
+  // 作るので, 型から作り直すと過去の値の列も戻る
+  if (info.type === 'numeric') {
+    steps.forEach((current, index) => {
+      const columns = current.columns
+      if (current.op !== 'lag' || !Array.isArray(columns) || columns.includes(column)) return
+      steps[index] = { ...current, columns: [...(columns as string[]), column] }
+    })
+  }
   return { ...recipe, steps }
+}
+
+/** グループで分ける分割 (相手をまとめる列で分ける) */
+const GROUP_SPLITS = ['group', 'group_time', 'stratified_group']
+
+/**
+ * 同じ値の行ごとに決まる列を, グループの列にできるか
+ *
+ * 問題から始めたデータで問題の相手をまとめる列が別の列に決まっているときと, レシピが既に別の列で
+ * グループに分けているときは, 決まった分割を上書きしないので出さず, 文で知らせる. 既にその列で
+ * 分けているときと, 分けない分割 (`none`) にも出さない
+ *
+ * @param problemGroup - 問題の相手をまとめる列 (問題から始めていなければ undefined, 決めていなければ null)
+ * @returns 出せるか (ok) と, カードの文に足す文 (note)
+ */
+function groupable(
+  recipe: Recipe,
+  column: string,
+  problemGroup: string | null | undefined,
+): { ok: boolean; note: string } {
+  const { method, column: current } = recipe.split
+  if (problemGroup && problemGroup !== column) {
+    return {
+      ok: false,
+      note: `問題で相手をまとめる列が ${problemGroup} に決まっているので、グループの列は変えません。`,
+    }
+  }
+  if (GROUP_SPLITS.includes(method) && current && current !== column) {
+    return {
+      ok: false,
+      note: `分割は既に ${current} でグループに分けているので、グループの列は変えません。`,
+    }
+  }
+  const already = GROUP_SPLITS.includes(method) && current === column
+  return { ok: !already && method !== 'none', note: '' }
 }
 
 /**
  * 列をグループの列にして, 学習に使う列から削除する
  *
- * 同じ値の行が学習用と検証用に分かれると答えが漏れるので, 同じ値の行を同じ分割に入れる. 時刻の順に
- * 分けていればグループと時刻の組にし, 他は層化したグループにする (目的変数を決める列は分類で出るため).
- * 列を削除しても, 分割は削除する前の表の列で分ける
+ * 同じ値の行が学習用と検証用に分かれると答えが漏れるので, 同じ値の行を同じ分割に入れる. グループの
+ * 分割はそのまま列だけを替え, 時刻の順に分けていればグループと時刻の組にし, 他は層化したグループに
+ * する (目的変数を決める列は分類で出るため). 列を削除しても, 分割は削除する前の表の列で分ける.
+ * 問題から始めたデータでは, 反映するときに backend が同じ列を問題の相手をまとめる列に答える
  */
 function groupAndDrop(recipe: Recipe, column: string): Recipe {
-  const timed = ['time', 'group_time'].includes(recipe.split.method)
-  const method = timed ? 'group_time' : 'stratified_group'
+  const { method: current } = recipe.split
+  const method = GROUP_SPLITS.includes(current)
+    ? current
+    : current === 'time'
+      ? 'group_time'
+      : 'stratified_group'
   return { ...addDrop(recipe, column), split: { ...recipe.split, method, column } }
 }
 
@@ -224,6 +281,7 @@ export function findDecisions({
   options,
   decided,
   decisive = [],
+  problemGroup,
 }: {
   profile: Profile
   recipe: Recipe
@@ -234,6 +292,8 @@ export function findDecisions({
   decided: ReadonlySet<string>
   /** 学習に使う列のうち, 目的変数を決める列 (全ての手順の後の様子から. 届くまでは空) */
   decisive?: DecisiveColumn[]
+  /** 問題の相手をまとめる列 (問題から始めていなければ undefined, 決めていなければ null) */
+  problemGroup?: string | null
 }): Decision[] {
   const found: Decision[] = []
   const codes = (code: string) => profile.findings.filter((item) => item.code === code)
@@ -311,14 +371,18 @@ export function findDecisions({
   // 残す選択肢を出さず, 保存もしない (削除すると, 全ての手順の後の様子から消える)
   if (target) {
     for (const item of decisive) {
+      const group =
+        item.kind === 'group'
+          ? groupable(recipe, item.column, problemGroup)
+          : { ok: false, note: '' }
       found.push({
         id: `decisive:${target}:${item.column}`,
         title: `${item.column} の値で目的変数 ${target} が決まります`,
-        message: item.message,
+        message: item.message + group.note,
         choices: [
           // 同じ値の行ごとに決まる列は, 行が分かれないグループの分割を先に勧める (削除しても,
           // 同じ値の行ごとに同じ値の列が残れば漏れるため)
-          ...(item.kind === 'group'
+          ...(group.ok
             ? [
                 {
                   label: `${item.column} をグループの列にして削除する`,
@@ -329,7 +393,7 @@ export function findDecisions({
             : []),
           {
             label: `${item.column} を削除する`,
-            primary: item.kind !== 'group',
+            primary: !group.ok,
             action: { kind: 'recipe', recipe: addDrop(recipe, item.column) },
           },
         ],

@@ -262,6 +262,10 @@ class ProblemWrite(BaseModel):
     )
 
 
+# グループで分ける分割 (相手をまとめる列で分ける. ML-EDA の分割の方法)
+GROUP_SPLITS = ("group", "group_time", "stratified_group")
+
+
 def problem_file(text: str) -> Path:
     """
     画面から受け取った問題の設定の場所を, problem.yaml の絶対パスにする
@@ -977,6 +981,53 @@ def trial_of(
 COLUMN_TASKS = (None, "", "classification", "regression", "forecasting")
 
 
+def group_answer(
+    trial: dict[str, Any], problem: dict[str, Any], recipe: dict[str, Any]
+) -> dict[str, Any]:
+    """
+    レシピのグループの分割の列を, 問題の相手をまとめる列に答える関数
+
+    目的変数を決める列のカードで「グループの列にして削除する」を選ぶと,
+    レシピの分割がグループの分割になる. 問題で相手をまとめる列を決めて
+    いなければ, 反映するときに同じ列を問題に答える (問題とレシピの食い
+    違いを残さないため). 問題で決めていれば何もしない (画面はこの場合に
+    選択肢を出さない)
+
+    Parameters
+    ----------
+    trial: dict[str, Any]
+        trial_of の結果
+    problem: dict[str, Any]
+        段だけを持つ問題の設定
+    recipe: dict[str, Any]
+        編集中のレシピ
+
+    Returns
+    ----------
+    answered: dict[str, Any]
+        trial と同じ形. 答えたなら, problem に答えを入れ, changes に足し,
+        相手をまとめる列の食い違いの注意を除く
+    """
+    # グループの分割で列があり, 問題で決めていないときだけ
+    key = "ml.parts.0.group_column"
+    split = recipe.get("split") or {}
+    column = split.get("column")
+    if split.get("method") not in GROUP_SPLITS or not isinstance(
+        column, str
+    ) or not column or ml_quest.active_value(problem, key):
+        return trial
+    answered = {
+        **trial,
+        "problem": ml_quest.answer(trial["problem"], key, column),
+        "changes": [*trial["changes"],
+                    f"相手をまとめる列を {column} に反映した"],
+        "conflicts": [item for item in trial["conflicts"]
+                      if item["id"] != key or item["level"] == "error"],
+    }
+
+    return answered
+
+
 def checked_trial(
     source: dict[str, Any], path: Path, problem: dict[str, Any],
     recipe: dict[str, Any]
@@ -1023,6 +1074,7 @@ def checked_trial(
     # 列の予測のレシピだけ
     if recipe.get("task") not in COLUMN_TASKS:
         return trial
+    trial = group_answer(trial, problem, recipe)
 
     # 元の表で目的変数を決める列と, そのうち学習に使う列 (読めなければ
     # 確かめない. 読めない理由は前処理の欄に出る)

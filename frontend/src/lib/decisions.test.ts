@@ -320,6 +320,95 @@ describe('決めてほしいこと', () => {
     })
   })
 
+  test('時系列の自動の手順では, 戻した列を過去の値より前で埋め, 過去の値にも戻す', () => {
+    const steps = [
+      { op: 'impute', columns: ['sales', 'temp'], strategy: 'median', indicator: true },
+      { op: 'log', columns: ['sales'] },
+      { op: 'lag', columns: ['sales', 'temp'], lags: [1, 7], windows: [7] },
+      { op: 'drop_missing' },
+      { op: 'one_hot', columns: ['shop', 'city'] },
+      { op: 'standardize', columns: 'auto' },
+    ]
+    const timed = { ...recipe, steps }
+    // 数の列は, 欠損を埋める手順と過去の値に戻る
+    const temp = { ...column('numeric'), dtype: 'float64', missing: 3 }
+    const dropped = addDrop(timed, 'temp')
+    expect(dropped.steps[3]).toEqual({ op: 'lag', columns: ['sales'], lags: [1, 7], windows: [7] })
+    expect(removeDrop(dropped, 'temp', temp).steps).toEqual(steps)
+    // 埋め方の違うカテゴリの列は, 列を指定しない欠損のある行の削除より前 (過去の値の前) に置く
+    const city = { ...column('categorical'), dtype: 'object', missing: 2 }
+    const restored = removeDrop(addDrop(timed, 'city'), 'city', city).steps
+    expect(restored.map((step) => step.op)).toEqual([
+      'impute',
+      'log',
+      'impute',
+      'lag',
+      'drop_missing',
+      'one_hot',
+      'standardize',
+    ])
+    expect(restored[2]).toEqual({ op: 'impute', columns: ['city'], strategy: 'most_frequent' })
+    expect(restored[5]).toEqual({ op: 'one_hot', columns: ['shop', 'city'] })
+  })
+
+  test('auto の手順は引数まで同じときだけ拾うとみなす', () => {
+    const steps = [
+      { op: 'drop_columns', columns: ['plan'] },
+      { op: 'impute', columns: 'auto', strategy: 'median' },
+      { op: 'one_hot', columns: 'auto' },
+    ]
+    const plan = { ...column('categorical'), dtype: 'object', missing: 2 }
+    expect(removeDrop({ ...recipe, steps }, 'plan', plan).steps).toEqual([
+      { op: 'impute', columns: 'auto', strategy: 'median' },
+      { op: 'impute', columns: ['plan'], strategy: 'most_frequent' },
+      { op: 'one_hot', columns: 'auto' },
+    ])
+  })
+
+  test('グループの列にする選択肢は, 決まった分割を上書きしない', () => {
+    const profile = profileOf({ customer_id: column('categorical'), y: column('categorical') })
+    const decisive = [
+      { column: 'customer_id', rule: '', message: '理由。', kind: 'group' as const },
+    ]
+    const labels = (next: Recipe, problemGroup?: string | null) => {
+      const [decision] = findDecisions({
+        ...base,
+        profile,
+        recipe: next,
+        target: 'y',
+        decisive,
+        problemGroup,
+      })
+      return { labels: decision!.choices.map((choice) => choice.label), decision: decision! }
+    }
+    const offered = ['customer_id をグループの列にして削除する', 'customer_id を削除する']
+    // 既に別の列でグループに分けていれば出さず, 文で知らせる
+    const other = labels({ ...recipe, split: { method: 'group', column: 'shop', valid: 0.2 } })
+    expect(other.labels).toEqual(['customer_id を削除する'])
+    expect(other.decision.choices[0]!.primary).toBe(true)
+    expect(other.decision.message).toBe(
+      '理由。分割は既に shop でグループに分けているので、グループの列は変えません。',
+    )
+    // 分けない分割には勧めない. 既にその列で分けていれば出さない
+    expect(labels({ ...recipe, split: { method: 'none' } }).labels).toEqual([offered[1]])
+    const same = { ...recipe, split: { method: 'group', column: 'customer_id' } }
+    expect(labels(same).labels).toEqual([offered[1]])
+    // group は group のまま列だけを替える
+    const bare = labels({ ...recipe, split: { method: 'group' } })
+    expect(bare.labels).toEqual(offered)
+    expect(bare.decision.choices[0]!.action).toMatchObject({
+      recipe: { split: { method: 'group', column: 'customer_id' } },
+    })
+    // 問題で決めたグループの列が別の列なら出さない. 決めていないか同じ列なら出す
+    const decided = labels(recipe, 'shop')
+    expect(decided.labels).toEqual([offered[1]])
+    expect(decided.decision.message).toBe(
+      '理由。問題で相手をまとめる列が shop に決まっているので、グループの列は変えません。',
+    )
+    expect(labels(recipe, null).labels).toEqual(offered)
+    expect(labels(recipe, 'customer_id').labels).toEqual(offered)
+  })
+
   test('時系列の分割, 偏ったクラスの分割, 時刻の欠損と過去の値の列', () => {
     const findings: Finding[] = [
       { severity: 'info', code: 'irregular_interval', message: '', columns: ['date'] },

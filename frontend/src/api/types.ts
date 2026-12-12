@@ -773,6 +773,8 @@ export interface PreviewResult {
   missing_columns?: string[]
   /** 学習に使う列のうち, 目的変数を決める列 (全ての手順の後だけ. 残る間は学習のプロジェクトへ書き出せない) */
   decisive_columns?: DecisiveColumn[]
+  /** 問題から始めたデータの, 問題の相手をまとめる列 (決めていなければ null. 問題から始めていなければ無い) */
+  problem_group?: string | null
   /** 分割の後に分かる気付き (分割をまたぐグループや画像の重なり. 文は notes にも入る) */
   findings?: Finding[]
   splits?: Record<string, number>
