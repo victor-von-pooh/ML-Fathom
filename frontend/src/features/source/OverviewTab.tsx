@@ -105,9 +105,12 @@ function TargetClasses({
 export function OverviewTab({
   profile,
   onColumn,
+  findingsAbove = false,
 }: {
   profile: Profile
   onColumn: (column: string) => void
+  /** 気付きを要点のすぐ下に出しているか (出していれば, ここには出さない) */
+  findingsAbove?: boolean
 }) {
   const overview = profile.overview
   // 型ごとの列の数
@@ -138,12 +141,16 @@ export function OverviewTab({
           <AnomalyCounts anomaly={profile.anomaly} />
         </Card>
       )}
-      <Card
-        name="気付き"
-        title={`気付き (注意 ${warnings} 件、参考 ${profile.findings.length - warnings} 件)`}
-      >
-        <Findings findings={profile.findings} onColumn={onColumn} />
-      </Card>
+      {findingsAbove ? (
+        <p className="text-sm text-ink-2">気付きは、上の要点のすぐ下に出しています。</p>
+      ) : (
+        <Card
+          name="気付き"
+          title={`気付き (注意 ${warnings} 件、参考 ${profile.findings.length - warnings} 件)`}
+        >
+          <Findings findings={profile.findings} onColumn={onColumn} />
+        </Card>
+      )}
       <Card title="列の型">
         <div className="flex flex-wrap gap-2">
           {Object.entries(types).map(([type, count]) => (
