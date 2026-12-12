@@ -643,6 +643,19 @@ def test_done_without_ledger(client: TestClient, tmp_path: Path) -> None:
     assert store.kept_answers == {}
     assert progress(client)["state"] == "done"
 
+    # 書けない書き出し先 A の後に書ける書き出し先 B を書き出すと, A と B の
+    # 目印が両方ファイルに入る
+    first = str(tmp_path / "first")
+    second = str(tmp_path / "second")
+    store.answers_path.unlink()
+    store.answers_path.mkdir()
+    with pytest.raises(OSError):
+        store.write_answer(first, str(file), None, None)
+    store.answers_path.rmdir()
+    store.write_answer(second, str(file), None, None)
+    saved = json.loads(store.answers_path.read_text(encoding="utf-8"))
+    assert {first, second} <= set(saved)
+
 
 def test_next_other_problem(client: TestClient, tmp_path: Path) -> None:
     """

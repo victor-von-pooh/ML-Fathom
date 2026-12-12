@@ -31,8 +31,9 @@ class SourceStore:
         # 保存場所を保存
         self.home = home
         self.lock = threading.Lock()
-        # answer_versions.json に書けなかった目印 (書き出し先のパスから記録へ.
-        # 書けるまでアプリの中に持つ)
+        # 書き出し先のパスごとに, 書けなかった目印を, ファイルに書けるまで
+        # 持つ. 読む側はロック無しで読み, 書く側はファイルを replace した
+        # 後に clear する順序に頼る (読む側が目印を見失わないため)
         self.kept_answers: dict[str, dict[str, Optional[str]]] = {}
 
     @property
