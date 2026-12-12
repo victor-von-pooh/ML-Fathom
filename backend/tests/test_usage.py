@@ -17,6 +17,7 @@ from ml_fathom.usage import (
     chain_gap,
     decisive_columns,
     decisive_rule,
+    is_sequence,
     number_text,
 )
 
@@ -930,7 +931,7 @@ def test_decisive_kinds() -> None:
     found = [item["column"] for item in decisive_columns(frame, recipe)]
     assert found == ["rain", "flag"]
 
-    # 行番号を混ぜても, ほぼ全て異なる 1 刻みなら連番
+    # 行番号を混ぜても, ほぼ全て異なり差がそろうなら連番
     shuffled = frame.sample(frac=1, random_state=1).reset_index(drop=True)
     found = [item["column"] for item in decisive_columns(shuffled, recipe)]
     assert "no" not in found and "rain" in found
@@ -955,6 +956,78 @@ def test_decisive_kinds() -> None:
     assert [item["column"] for item in found_made] == ["rain"]
     assert "レシピの手順で rain から作っています" in found_made[0]["rule"]
     assert "かもしれません" not in found_made[0]["message"]
+
+
+def test_decisive_sorted() -> None:
+    """
+    目的変数を決める列の順に並べた表でも, 値の種類が多い整数の列を連番と
+    せずに見つけ, 本当の連番は除き, 行を並べ替えても同じ列を返すことを
+    確かめる関数
+
+    Returns
+    ----------
+    None
+    """
+    # rain の昇順に並べた表. 0.1 刻みの整数の雨の量と, 差のそろわない
+    # 全て異なる整数は, どちらも rain と同じ順に増える
+    frame = weather().sort_values("rain", kind="stable").reset_index(
+        drop=True
+    )
+    frame["rain_tenth"] = (frame["rain"] * 10).astype(int)
+    steps = np.random.default_rng(1).integers(1, 6, len(frame))
+    frame["rain_rank"] = np.cumsum(steps)
+    frame["no"] = range(len(frame))
+    frame["code"] = range(1000, 1000 + 10 * len(frame), 10)
+    recipe = {"target": "umbrella", "task": "classification", "steps": []}
+    found = [item["column"] for item in decisive_columns(frame, recipe)]
+    assert found == ["rain", "rain_tenth", "rain_rank"]
+
+    # 行を並べ替えても同じ列
+    for seed in range(3):
+        shuffled = frame.sample(frac=1, random_state=seed).reset_index(
+            drop=True
+        )
+        assert [item["column"] for item
+                in decisive_columns(shuffled, recipe)] == found
+
+
+def test_is_sequence() -> None:
+    """
+    値がほぼ全て異なり, 差がそろう整数の列だけを連番とし, 行の順で
+    判定が変わらないことを確かめる関数
+
+    Returns
+    ----------
+    None
+    """
+    generator = np.random.default_rng(0)
+    rows = 200
+    columns = {
+        # 行番号, 10 刻みの ID, 1 行だけ抜けた行番号
+        "no": (pd.Series(range(rows)), True),
+        "code": (pd.Series(range(0, 10 * rows, 10)), True),
+        "gap": (pd.Series([*range(100), *range(101, rows + 1)]), True),
+        # 同じ値の行が多い列, 差のそろわない列, 小数, 真偽値, 文字列
+        "count": (pd.Series(generator.integers(0, 50, rows)), False),
+        "spread": (pd.Series(np.cumsum(generator.integers(1, 6, rows))),
+                   False),
+        "real": (pd.Series(np.arange(rows) + 0.5), False),
+        "flag": (pd.Series([True, False] * (rows // 2)), False),
+        "name": (pd.Series([f"id{index}" for index in range(rows)]),
+                 False),
+    }
+    for name, (values, expected) in columns.items():
+        assert is_sequence(values) is expected, name
+
+        # 並べ替えても, 小さい順に並べても同じ判定
+        shuffled = values.sample(frac=1, random_state=0)
+        assert is_sequence(shuffled) is expected, name
+        if name not in ("flag", "name"):
+            assert is_sequence(values.sort_values()) is expected, name
+
+    # 年のように同じ値の行が多い列は, 順に増えても連番としない
+    years = pd.Series(sorted(generator.integers(2000, 2010, rows)))
+    assert not is_sequence(years)
 
 
 def test_number_text() -> None:
