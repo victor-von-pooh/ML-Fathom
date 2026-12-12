@@ -48,7 +48,7 @@ MISSING = "\x00missing"
 # 調べる行の上限 (大きな表は無作為に選んだ行で調べる)
 DECISIVE_SAMPLE = 200_000
 
-# 連番とみなす, 値の異なる割合と 1 刻みの割合の下限
+# 連番とみなす, 値の異なる割合と, 差がそろう割合の下限
 SEQUENCE_UNIQUE = 0.95
 
 # 段の問題の列の使い方の場所 (段だけを持つ問題の設定では 0 番の段)
@@ -392,22 +392,24 @@ def decisive_rule(
     return rule
 
 
-def is_sequence(values: pd.Series, classes: int) -> bool:
+def is_sequence(values: pd.Series) -> bool:
     """
-    行番号や年のような, 整数の連番の列かを返す関数
+    行番号や ID のような, 整数の連番の列かを返す関数
 
-    目的変数で並べた表では, 行番号や年の列も値の範囲で目的変数が決まって
-    見えるので, 目的変数を決める列から外す. 次のどちらかなら連番とする.
-    整数の値が表の行の順に増えるか減るだけで, 値の種類がクラスの数より
-    多い (目的変数と同じ 2 値の列は外さない). または, 値がほぼ全て異なり,
-    並べると 1 ずつ増える
+    目的変数で並べた表では, 行番号の列も値の範囲で目的変数が決まって
+    見えるので, 目的変数を決める列から外す. 値がほぼ全て異なり, 小さい
+    順に並べた値の差がほぼ全て同じなら連番とする. 行の順は見ないので,
+    表の並べ方で結果は変わらない. 値の種類が多い整数の列でも,
+    差がそろわなければ連番としない. 同じ値の行が多い列 (年など) も
+    連番としない. そのため, 欠けが 5% を超える ID, 間隔のそろわない
+    整数 (時刻など), 年は, 目的変数の順に並んだ表では目的変数を決める
+    列に出ることがある. 見逃すよりは出す方を選ぶ. 出た列を除くかどうかは,
+    ユーザーが画面で判断できるため
 
     Parameters
     ----------
     values: pd.Series
-        元の表の行の順の列
-    classes: int
-        目的変数のクラスの数
+        元の表の列
 
     Returns
     ----------
@@ -423,15 +425,15 @@ def is_sequence(values: pd.Series, classes: int) -> bool:
     if len(numbers) < 2 or not bool((numbers % 1 == 0).all()):
         return False
 
-    # 行の順に単調で値の種類がクラスより多いか, ほぼ全て異なる 1 刻み
+    # 値がほぼ全て異なり, 並べた値の差がほぼ全て一番多い差と同じ
     unique = numbers.drop_duplicates().sort_values()
-    if len(unique) > classes and (
-        numbers.is_monotonic_increasing or numbers.is_monotonic_decreasing
-    ):
-        return True
+    if len(unique) < SEQUENCE_UNIQUE * len(numbers):
+        return False
+    # 一番多い差が複数あれば mode は小さい順に返すので, 一番小さい差.
+    # どれも半分以下の割合なので, どれを選んでも連番にはならない
     steps = unique.diff().dropna()
-    sequence = len(unique) >= SEQUENCE_UNIQUE * len(numbers) and bool(
-        (steps == 1).mean() >= SEQUENCE_UNIQUE
+    sequence = bool(
+        (steps == steps.mode().iloc[0]).mean() >= SEQUENCE_UNIQUE
     )
 
     return sequence
@@ -812,9 +814,10 @@ def decisive_columns(
 
     タスクが分類で, 目的変数を先へずらさないレシピだけを調べる (先へ
     ずらすと, 同じ行の値は答えにならないため). レシピのタスクを決めて
-    いない (空か none) なら task を使い, それも無ければ調べない. 行番号や年のような整数の連番の
-    列は除く. 目的変数を条件の手順で別の列から作るなら, その列を返す.
-    目的変数を条件の手順で書き換えるなら, 書き換えた後の目的変数で調べる
+    いない (空か none) なら task を使い, それも無ければ調べない. 行番号や
+    ID のような整数の連番の列は除く. 目的変数を条件の手順で別の列から
+    作るなら, その列を返す. 目的変数を条件の手順で書き換えるなら,
+    書き換えた後の目的変数で調べる
 
     Parameters
     ----------
@@ -851,10 +854,9 @@ def decisive_columns(
     # 目的変数を書き換える条件の手順があれば, 書き換えた後の目的変数で
     labels = rewritten_target(frame, target, steps)
 
-    # 連番の列は, 並べ替える前の行の順で除く. 大きな表は無作為に選んだ行で
-    classes = int(labels.nunique())
+    # 連番の列は, 選ぶ前の全ての行で除く. 大きな表は無作為に選んだ行で
     names = [name for name in frame.columns
-             if str(name) != target and not is_sequence(frame[name], classes)]
+             if str(name) != target and not is_sequence(frame[name])]
     if len(frame) > DECISIVE_SAMPLE:
         # 行の名前が重なる表でも, 表と目的変数で同じ行を選ぶため位置で
         picked = pd.Series(range(len(frame))).sample(
