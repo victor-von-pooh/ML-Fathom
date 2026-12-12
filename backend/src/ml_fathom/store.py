@@ -457,8 +457,9 @@ class SourceStore:
         ----------
         answer: Optional[dict[str, Optional[str]]]
             problem, dataset_answer_version, data_source, recipe_version,
-            dataset_stamp (残していなければ None. 値の意味は read_answers と同じ. ファイルに
-            書けずにアプリの中に持つ目印があれば, ファイルより先に返す)
+            dataset_stamp の記録. 残していなければ全体で None. 値の意味は
+            read_answers と同じ. ファイルに書けずにアプリの中に持つ目印が
+            あれば, ファイルより先に返す
 
         Raises
         ----------

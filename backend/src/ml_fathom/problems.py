@@ -2542,7 +2542,7 @@ def answer_key(record: Optional[dict[str, str]]) -> str:
 
 def remember_answers(
     store: SourceStore, problem: dict[str, Any], path: Path,
-    recipe: Optional[str] = None
+    recipe: Optional[str] = None, stamped: bool = True
 ) -> None:
     """
     書き出し先に, 問題の場所と書き出したときの目印を残す関数
@@ -2565,6 +2565,10 @@ def remember_answers(
     recipe: Optional[str] = None
         書き出しが保存したレシピのバージョン (recipe_version. レシピを使わ
         ない書き出しは None)
+    stamped: bool = True
+        書き出したファイルの大きさと更新時刻を残すか (書き出し先が登録した
+        表そのもので写さなかったときは False. 元の表を直しただけで古いと
+        出さないため)
 
     Returns
     ----------
@@ -2577,7 +2581,7 @@ def remember_answers(
         # 問題の設定の段階が元の表を写すのは, ランキングとクラスタリング
         stamp = (
             dataset_stamp(export_place(record))
-            if is_rank(problem) or is_group(problem) else None
+            if stamped and (is_rank(problem) or is_group(problem)) else None
         )
     except HTTPException:
         return
@@ -3854,9 +3858,8 @@ def progress_next(
     )
     if again and reason == "replaced":
         detail = (
-            "書き出した後に、問題の設定の段階がファイルを"
-            "元の表で置き換えました。"
-            "書き出し直してください。"
+            "書き出した後に、書き出し先のファイルが変わりました。問題の設定の"
+            "段階で書き出し直した可能性があります。書き出し直してください。"
         )
     if is_items_part(problem):
         # ファイルの組はデータを登録せず, 始めたときと同じ書き出しの画面
@@ -3940,9 +3943,9 @@ def export_detail(
         )
     elif again and reason == "replaced":
         detail = (
-            "書き出した後に、問題の設定の段階がファイルを"
-            "元の表で置き換えました。"
-            f"{where}で書き出し直してください。"
+            "書き出した後に、書き出し先のファイルが変わりました。問題の設定の"
+            f"段階で書き出し直した可能性があります。{where}で書き出し直して"
+            "ください。"
         )
     elif again and not group:
         detail = (
@@ -4056,7 +4059,7 @@ def answer_state(
 
 def replaced_summary(thing: str) -> str:
     """
-    書き出した後に書き出し先のファイルが置き換わったときの文を返す関数
+    書き出した後に書き出し先のファイルが変わったときの文を返す関数
 
     進みの state (stale) と書き出しの欄の古さで同じ文を使う
 
@@ -4068,13 +4071,14 @@ def replaced_summary(thing: str) -> str:
     Returns
     ----------
     summary: str
-        置き換わった旨と, 書き出し直す案内
+        変わった旨, 考えられる原因, 書き出し直す案内
     """
-    # 問題の設定の段階で書き出すと, 前処理していない元の表が写される
+    # 判定するのは大きさと更新時刻が変わったことだけなので, 原因は
+    # 断定しない (手で直したときや同期のツールで置き換わったときも同じ)
     summary = (
-        f"この段階で書き出した後に、書き出し先の{thing}が置き換わりました "
-        "(問題の設定の段階で書き出すと、前処理していない元の表が写されます)。"
-        "上書きして書き出し直してください。"
+        f"この段階で書き出した後に、書き出し先の{thing}が変わりました。問題"
+        "の設定の段階で書き出し直した可能性があります。上書きして書き出し"
+        "直してください。"
     )
 
     return summary
@@ -4535,7 +4539,7 @@ def export_reactions(
     target, copied = copy_to_project(
         record, data_path, body.overwrite, "反応の表"
     )
-    remember_answers(get_store(request), problem, path)
+    remember_answers(get_store(request), problem, path, stamped=copied)
     result = {
         "path": str(target), "copied": copied,
         "reactions": summary["reactions"],
@@ -4833,7 +4837,7 @@ def export_group_project(
         project_record(problem), Path(source["path"]), body.overwrite,
         "クラスタリングの表"
     )
-    remember_answers(get_store(request), problem, path)
+    remember_answers(get_store(request), problem, path, stamped=copied)
     result = {
         "path": str(target), "copied": copied, "rows": len(data.frame),
         "columns": answers["columns"], "id": answers["id"],

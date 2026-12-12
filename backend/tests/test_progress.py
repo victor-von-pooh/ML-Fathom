@@ -574,13 +574,17 @@ def test_single_file(client: TestClient, tmp_path: Path) -> None:
     copied.replace(target)
     body = progress(client)
     assert body["state"] == "stale" and body["back"] is None
-    assert "置き換わりました" in body["summary"]
+    assert "ファイルが変わりました" in body["summary"]
+    assert "可能性があります" in body["summary"]
     assert body["next"]["label"] == "学習のプロジェクトへ書き出す"
-    assert "元の表で置き換えました" in body["next"]["detail"]
+    assert body["next"]["detail"] == (
+        "書き出した後に、書き出し先のファイルが変わりました。問題の設定の"
+        "段階で書き出し直した可能性があります。書き出し直してください。"
+    )
     assert body["next"]["path"] == f"/sources/{source}?tab=export"
     project_state = client.get(f"/api/sources/{source}/project").json()
     assert project_state["stale"] is True
-    assert "置き換わりました" in project_state["stale_summary"]
+    assert project_state["stale_summary"] == body["summary"]
 
     # 前の形の目印 (大きさと更新時刻が無い) は比べないので done
     mark(SourceStore(tmp_path / "home"), target, path / "problem.yaml")
