@@ -680,14 +680,56 @@ def made_from(
     return found
 
 
+def touches_target(step: dict[str, Any], target: str) -> bool:
+    """
+    手順が目的変数の値を変えうるかを返す関数
+
+    ML-EDA の手順のうち, 列の並び (columns) を持ち, 行でなく値を変える
+    手順で, columns に目的変数を名前で書いたものが当たる (cast, impute
+    など). columns が auto か省略なら, ML-EDA は目的変数を選ばないので
+    当たらない. 行を落とす手順, 過去の値の手順 (lag. 目的変数は読むだけ),
+    条件の手順, 先へずらす手順は当たらない
+
+    Parameters
+    ----------
+    step: dict[str, Any]
+        レシピの手順
+    target: str
+        目的変数
+
+    Returns
+    ----------
+    touched: bool
+        目的変数の値を変えうるなら True
+    """
+    # 値を変え, 列の並びを持つ手順だけ
+    op = step.get("op")
+    known = ml_eda.STEPS.get(str(op))
+    if known is None or known.changes_rows or op in ("lag", "condition") or (
+        "columns" not in known.params
+    ):
+        return False
+
+    # 名前で書いた列の並び (auto と省略は目的変数を除く)
+    columns = step.get("columns")
+    if columns in (None, "auto"):
+        return False
+    names = [columns] if isinstance(columns, str) else list(columns)
+    touched = target in names
+
+    return touched
+
+
 def rewritten_target(
     frame: pd.DataFrame, target: str, steps: list[dict[str, Any]]
 ) -> pd.Series:
     """
     条件の手順 (condition) で書き換えた後の目的変数を返す関数
 
-    目的変数の列だけに, 目的変数を書き換える条件の手順 (name が無いか目的変数) を
-    順にかける. 表を読み直さず, 他の手順はかけない
+    目的変数の列だけに, 目的変数を書き換える条件の手順 (name が無いか
+    目的変数) を順にかける. 表を読み直さず, 他の手順はかけない. 書き換える
+    手順より前に目的変数の値を変えうる手順 (touches_target) があれば,
+    書き換えない
 
     Parameters
     ----------
@@ -701,26 +743,32 @@ def rewritten_target(
     Returns
     ----------
     labels: pd.Series
-        書き換えた後の目的変数. 書き換える手順が無いときと, 手順を
-        かけられないときは元の表の目的変数
+        書き換えた後の目的変数. 書き換える手順が無いとき, その前に目的変数の
+        値を変えうる手順があるとき, 手順をかけられないときは元の表の
+        目的変数
     """
-    # 目的変数を書き換える条件の手順 (name が無いか目的変数)
-    rewrites = [
-        step for step in steps
+    # 目的変数を書き換える条件の手順 (name が無いか目的変数) の位置
+    places = [
+        index for index, step in enumerate(steps)
         if step.get("op") == "condition" and step.get("column") == target
         and step.get("name") in (None, "", target)
     ]
     labels: pd.Series = frame[target]
-    if not rewrites:
+    if not places:
         return labels
 
-    # 目的変数の列だけの表にかける (かけられなければ前処理も同じエラーで
-    # 止まり, 前処理と書き出しのタブに出るので, 元の目的変数のまま)
+    # 書き換える前に目的変数の値が変わると, 元の列にかけた結果は前処理と
+    # 合わない. そのときは元の目的変数のまま
+    if any(touches_target(step, target) for step in steps[:places[-1]]):
+        return labels
+
+    # 目的変数の列だけの表にかける. かけられないときは元の目的変数のまま
+    # 返す. 前処理のエラーは前処理と書き出しのタブに出る
     part = frame[[target]]
     condition = ml_eda.STEPS["condition"]
     try:
-        for step in rewrites:
-            params = {key: value for key, value in step.items()
+        for index in places:
+            params = {key: value for key, value in steps[index].items()
                       if key not in ("op", "state")}
             part = condition.apply(part, params, {})
     except (ValueError, TypeError, KeyError):
