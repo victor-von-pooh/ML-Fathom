@@ -915,7 +915,7 @@ export function RecipeTab({
   // 学習に使う列に残る欠損 (数値でない列と同じく, 残る間は書き出しを押せない. 学習の loss が nan になる)
   const missingColumns = previewed ? (result.missing_columns ?? []) : []
   const untrainable = textColumns.length > 0 || missingColumns.length > 0
-  // 下書きが学習できる形 (数値でない列も欠損も残らない) で, 保存すれば進みの「次にすること」が進む
+  // 下書きが学習できる形 (数値でない列も欠損も残らない) で, 書き出せば手順も保存して段階が済みになる
   const trainableDraft = checking && dirty && Boolean(previewed) && !untrainable
   // 開いたときに自動で学習できる形にするか. ML-Studio の進捗の次にすることが, このデータの
   // 「学習できる形にする手順を作る」で, 保存していない変更が無く, 数値でない列か欠損が残るとき
@@ -1556,8 +1556,9 @@ export function RecipeTab({
           </div>
           {checking && !media && (
             <p id="recipe-draft-help" className="mb-2 text-xs text-ink-2">
-              「列の型から手順を作る (下書き)」で作った手順は下書きです。
-              「レシピを保存」で保存すると次へ進みます
+              {
+                '「列の型から手順を作る (下書き)」で作った手順は下書きです。「保存と書き出し」の欄で書き出すと、手順も保存して次へ進みます。'
+              }
             </p>
           )}
           <ol className="space-y-2">
@@ -1877,7 +1878,9 @@ export function RecipeTab({
                 保存していない変更があります (タブを移っても、読み込み直しても残ります)
               </span>
             )}
-            {trainableDraft && <span className="text-xs text-ink-2">保存すると次へ進みます</span>}
+            {trainableDraft && (
+              <span className="text-xs text-ink-2">書き出すと手順も保存して次へ進みます</span>
+            )}
           </div>
           <AutoTrainable
             sourceId={sourceId}
@@ -1987,6 +1990,7 @@ export function RecipeTab({
                     uplift={exportedUplift !== null}
                     price={exportedPrice !== null}
                     demand={exportedDemand !== null}
+                    task={exporter.data.info.task}
                   />
                 )}
                 <p className="text-xs text-ink-3">学習のプロジェクトの学習スクリプトでの使い方:</p>
