@@ -960,7 +960,7 @@ def test_decisive_kinds() -> None:
 
 def test_decisive_sorted() -> None:
     """
-    目的変数を決める列の順に並べた表でも, 値の種類が多い整数の列を連番と
+    目的変数を決める列の値の順に並べた表でも, 値の種類が多い整数の列を連番と
     せずに見つけ, 本当の連番は除き, 行を並べ替えても同じ列を返すことを
     確かめる関数
 
@@ -968,7 +968,7 @@ def test_decisive_sorted() -> None:
     ----------
     None
     """
-    # rain の昇順に並べた表. 0.1 刻みの整数の雨の量と, 差のそろわない
+    # rain の昇順に並べた表. 雨の量を 10 倍した整数の列と, 差のそろわない
     # 全て異なる整数は, どちらも rain と同じ順に増える
     frame = weather().sort_values("rain", kind="stable").reset_index(
         drop=True
@@ -1028,6 +1028,27 @@ def test_is_sequence() -> None:
     # 年のように同じ値の行が多い列は, 順に増えても連番としない
     years = pd.Series(sorted(generator.integers(2000, 2010, rows)))
     assert not is_sequence(years)
+
+    # 欠損を含む連番と, 負の値の連番は連番
+    missing = pd.Series(range(rows), dtype=float)
+    missing.iloc[::20] = np.nan
+    assert is_sequence(missing)
+    assert is_sequence(pd.Series(range(-100, 100)))
+
+    # 10 行の表. 10 行の連番は連番で, 1 つ欠けると連番としない
+    assert is_sequence(pd.Series(range(10)))
+    assert not is_sequence(pd.Series([*range(5), *range(6, 11)]))
+
+    # 欠けが 5% を超える ID (行の 1 割を抜いた行番号) は連番としない
+    kept = pd.Series(range(rows))
+    assert not is_sequence(kept[kept % 10 != 3])
+
+    # 値が 2 つだけの列は連番としない
+    assert not is_sequence(pd.Series([0, 1] * (rows // 2)))
+    assert not is_sequence(pd.Series([3, 7] * (rows // 2)))
+
+    # 一番多い差が 2 つある (1 と 2 が半分ずつ) 列は連番としない
+    assert not is_sequence(pd.Series(np.cumsum([1, 2] * (rows // 2))))
 
 
 def test_number_text() -> None:
