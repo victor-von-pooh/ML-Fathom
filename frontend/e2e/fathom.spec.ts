@@ -1,3 +1,4 @@
+import { writeFileSync } from 'node:fs'
 import path from 'node:path'
 
 import { expect, test, type Page } from '@playwright/test'
@@ -87,11 +88,48 @@ test('フォルダをたどって表を登録し, 気付きと列を見る', asy
   expect(findingsBox!.y).toBeGreaterThanOrEqual(summaryBox!.y + summaryBox!.height)
   expect(findingsBox!.y + findingsBox!.height).toBeLessThanOrEqual(tabsBox!.y)
   await expect(page.getByText('気付きは、上の要点のすぐ下に出しています。')).toBeVisible()
+  // タブの中に一覧が無い間は, 概要のタブに件数を出さない
+  await expect(page.getByRole('tab', { name: '概要と気付き' })).toHaveText('概要と気付き')
 
   // 気付きの列の名前を押すと, 列の詳細に移る
   await page.getByRole('button', { name: 'age', exact: true }).first().click()
   await expect(page.getByRole('tab', { name: /列/ })).toHaveAttribute('aria-selected', 'true')
   await expect(page.getByText('中央値')).toBeVisible()
+})
+
+test('注意の気付きが無いデータでは気付きを概要のタブに出し, 幅 390 では要点の数字を 2 列に並べる', async ({
+  page,
+}) => {
+  // 欠損, ID らしい列, 定数の列, 重複した行の無い表
+  const clean = path.join(path.dirname(TABLE), 'clean.csv')
+  const rows = Array.from(
+    { length: 60 },
+    (_, i) => `${(i % 7) * 1.5},${'pqr'[i % 3]},${(i * 13) % 11}`,
+  )
+  writeFileSync(clean, ['x,kind,z', ...rows].join('\n') + '\n')
+  const created = await page.request.post('/api/sources', {
+    data: { path: clean, name: 'clean' },
+  })
+  expect(created.ok()).toBe(true)
+  const { id } = (await created.json()) as { id: string }
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto(`/sources/${id}`)
+
+  // 気付きは要点の下に出さず, 概要のタブの中に件数付きで出す
+  const panel = page.getByRole('tabpanel')
+  await expect(panel.getByRole('region', { name: '気付き' })).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByRole('region', { name: '気付き' })).toHaveCount(1)
+  await expect(page.getByText('気付きは、上の要点のすぐ下に出しています。')).toHaveCount(0)
+  await expect(page.getByRole('tab', { name: /概要と気付き/ })).not.toHaveText('概要と気付き')
+
+  // 要点の数字の枠 (行, 列, 欠損したセル, 重複した行, 気付き) は 2 列の格子に並ぶ
+  const tiles = page.getByRole('region', { name: '要点' }).locator('dl > div')
+  await expect(tiles).toHaveCount(5)
+  const lefts = new Set<number>()
+  for (const tile of await tiles.all()) {
+    lefts.add(Math.round((await tile.boundingBox())!.x))
+  }
+  expect(lefts.size).toBe(2)
 })
 
 test('目的変数を選び, 手順を作って書き出す', async ({ page }) => {
@@ -119,13 +157,29 @@ test('目的変数を選び, 手順を作って書き出す', async ({ page }) =
 test('単独の起動では, 前処理と書き出しのタブでもページ全体がはみ出してスクロールしない', async ({
   page,
 }) => {
-  await page.goto('/')
-  await page.getByRole('link', { name: 'people.csv' }).first().click()
-  // 前のテストで決めた目的変数と読み方は 1 行にたたみ, 「変える」で欄を開く
-  await expect(page.getByText('目的変数 bought', { exact: true })).toBeVisible()
+  // 他のテストに頼らないように, 別の名前で登録して目的変数を決める
+  const created = await page.request.post('/api/sources', {
+    data: { path: TABLE, name: 'people-folded' },
+  })
+  expect(created.ok()).toBe(true)
+  const { id } = (await created.json()) as { id: string }
+  const patched = await page.request.patch(`/api/sources/${id}`, { data: { target: 'bought' } })
+  expect(patched.ok()).toBe(true)
+  await page.goto(`/sources/${id}`)
+  // 決めた目的変数と読み方は 1 行にたたみ, 「変える」で欄を開く
+  await expect(page.getByText('目的変数 bought', { exact: true })).toBeVisible({ timeout: 20_000 })
   await expect(page.getByRole('combobox', { name: '目的変数' })).toHaveCount(0)
-  await page.getByRole('button', { name: '変える', exact: true }).click()
+  const change = page.getByRole('button', { name: '変える', exact: true })
+  await expect(change).toHaveAttribute('aria-expanded', 'false')
+  await change.click()
   await expect(page.getByRole('combobox', { name: '目的変数' })).toBeFocused()
+  // 閉じると 1 行に戻り, フォーカスは「変える」に戻る
+  const close = page.getByRole('button', { name: '閉じる', exact: true })
+  await expect(close).toHaveAttribute('aria-expanded', 'true')
+  await close.click()
+  await expect(change).toBeFocused()
+  await expect(change).toHaveAttribute('aria-expanded', 'false')
+  await change.click()
   // 単独でも成り立つよう, 目的の列をここで選ぶ
   await page.getByRole('combobox', { name: '目的変数' }).selectOption('bought')
   await page.getByRole('tab', { name: '前処理と書き出し' }).click()

@@ -170,8 +170,14 @@ export function SourcePage() {
     )
   }
   const data = profile.data
+  const warnings = data?.findings.filter((item) => item.severity === 'warning').length ?? 0
   const items: TabItem<TabId>[] = [
-    { id: 'overview', label: '概要と気付き', count: data?.findings.length },
+    // 注意の気付きを要点の下に出している間は, タブに件数を出さない (タブの中に一覧が無いため)
+    {
+      id: 'overview',
+      label: '概要と気付き',
+      count: warnings > 0 ? undefined : data?.findings.length,
+    },
     { id: 'columns', label: '列', count: data ? Object.keys(data.columns).length : undefined },
     { id: 'relations', label: '関係' },
     ...(data?.timeseries ? [{ id: 'timeseries' as const, label: '時系列' }] : []),
@@ -184,7 +190,6 @@ export function SourcePage() {
   ]
   // 読み方を変えて無くなったタブは概要に戻す
   const tab = data && !items.some((item) => item.id === requested) ? 'overview' : requested
-  const warnings = data?.findings.filter((item) => item.severity === 'warning').length ?? 0
   const decisiveCount = decisive.id === id ? decisive.columns.length : 0
   return (
     <>

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 
 import type { Profile, Source } from '../../api/types'
 import { Button } from '../../components/common'
@@ -22,14 +22,19 @@ export function TargetChoice({
 }) {
   // 多視点の撮影は前処理と書き出しを扱わないので, 目的の列の選択は無し
   const hasTarget = source.kind !== 'capture'
-  // 開いたときに目的変数を決めていなければ開いたままにする (選んだ途端に欄が消えないように)
-  const [open, setOpen] = useState(!hasTarget || source.target == null)
-  // 「変える」を押した後は, 消えたボタンの代わりに目的変数の欄へ移る
-  const [moved, setMoved] = useState(false)
+  // 開いたときに目的変数を決めていなければ開いたままにする (選んだ途端に欄が消えないように).
+  // 多視点の撮影は目的変数が無いので, open によらず欄を出す (下の folded を見る)
+  const [open, setOpen] = useState(source.target == null)
+  // 開け閉めの後に移る先. 「変える」の後は目的変数の欄へ, 「閉じる」の後は「変える」へ
+  // (押したボタンが消えて, フォーカスが画面の頭に落ちないように)
+  const [focusTo, setFocusTo] = useState<'select' | 'toggle' | null>(null)
   const selectRef = useRef<HTMLSelectElement>(null)
+  const toggleRef = useRef<HTMLButtonElement>(null)
   useEffect(() => {
-    if (moved) selectRef.current?.focus()
-  }, [moved])
+    if (focusTo === 'select') selectRef.current?.focus()
+    if (focusTo === 'toggle') toggleRef.current?.focus()
+  }, [focusTo])
+  const panelId = useId()
   const readAs = readAsLabel(source)
   const folded = !open && hasTarget && source.target != null
   if (folded) {
@@ -54,11 +59,13 @@ export function TargetChoice({
             ・
           </span>
           <Button
+            ref={toggleRef}
             variant="ghost"
             aria-expanded={false}
+            aria-controls={panelId}
             onClick={() => {
               setOpen(true)
-              setMoved(true)
+              setFocusTo('select')
             }}
             className="h-7 px-1 text-sm text-accent-text underline"
           >
@@ -69,7 +76,7 @@ export function TargetChoice({
     )
   }
   return (
-    <div className="flex flex-wrap items-start gap-x-6 gap-y-3">
+    <div id={panelId} className="flex flex-wrap items-start gap-x-6 gap-y-3">
       {hasTarget && (
         <label className="flex min-w-0 max-w-full items-center gap-2 text-sm whitespace-nowrap">
           目的変数
@@ -91,9 +98,10 @@ export function TargetChoice({
         <Button
           variant="ghost"
           aria-expanded
+          aria-controls={panelId}
           onClick={() => {
             setOpen(false)
-            setMoved(false)
+            setFocusTo('toggle')
           }}
           className="h-8 px-2 text-sm"
         >
