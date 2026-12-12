@@ -9,6 +9,7 @@ import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 
+from ml_fathom import usage
 from ml_fathom.api import all_decisive, decisive_used, feature_issues
 from ml_fathom.app import create_app
 from ml_fathom.store import SourceStore
@@ -235,6 +236,135 @@ def test_decisive_rule() -> None:
     assert decisive_columns(
         frame, {**recipe, "steps": [{"op": "lead", "horizon": 3}]}
     ) == []
+
+
+def test_decisive_rewritten() -> None:
+    """
+    目的変数を書き換える条件の手順のとき, 書き換えた後の目的変数で目的変数を
+    決める列を調べることを確かめる関数
+
+    Returns
+    ----------
+    None
+    """
+    # 数の売上と, 売上が 1000 以上かを表す列 (big). price は無関係な列
+    generator = np.random.default_rng(0)
+    sales = np.round(generator.uniform(0, 2000, 500), 1)
+    frame = pd.DataFrame({
+        "big": np.where(sales >= 1000, "yes", "no"),
+        "price": np.round(generator.normal(50, 10, 500), 1),
+        "sales": sales,
+    })
+    rewrite = {"op": "condition", "column": "sales", "compare": ">=",
+               "value": 1000}
+    recipe = {"target": "sales", "task": "classification",
+              "steps": [rewrite]}
+
+    # 書き換えた後の 2 クラスで調べ, big が決める列になる
+    found = decisive_columns(frame, recipe)
+    assert [item["column"] for item in found] == ["big"]
+    assert found[0]["rule"].startswith(
+        "big が yes なら sales は 1、no なら 0 です。"
+    )
+
+    # name に目的変数を書いても同じ. 書き換えなければ数のままで調べない
+    named = {**recipe, "steps": [{**rewrite, "name": "sales"}]}
+    assert decisive_columns(frame, named) == found
+    plain = {**recipe, "steps": []}
+    assert decisive_columns(frame, plain) == []
+
+    # 目的変数を書き換えない条件の手順は, 今までどおり
+    other = {**recipe, "steps": [{"op": "condition", "column": "price",
+                                  "compare": ">", "value": 50}]}
+    assert decisive_columns(frame, other) == decisive_columns(frame, plain)
+    weather_frame = weather()
+    umbrella = {"target": "umbrella", "task": "classification",
+                "steps": [{"op": "condition", "column": "temp_mean",
+                           "compare": ">", "value": 10, "name": "warm"}]}
+    assert [item["column"] for item in decisive_columns(
+        weather_frame, umbrella
+    )] == ["rain"]
+
+    # 条件の手順が 2 つ続くときは順にかける (1 と 0 を入れ替える)
+    swap = {"op": "condition", "column": "sales", "compare": "==",
+            "value": 0}
+    twice = {**recipe, "steps": [rewrite, swap]}
+    found = decisive_columns(frame, twice)
+    assert [item["column"] for item in found] == ["big"]
+    assert "yes なら sales は 0" in found[0]["rule"]
+
+
+def test_decisive_rewritten_fallback() -> None:
+    """
+    書き換える条件の手順をかけられないときと, その前に目的変数の値を変えうる
+    手順があるときは, 元の目的変数で調べることを確かめる関数
+
+    Returns
+    ----------
+    None
+    """
+    # 元の目的変数 (umbrella) では rain が決める列になる表
+    frame = weather()
+    plain = {"target": "umbrella", "task": "classification", "steps": []}
+    expected = decisive_columns(frame, plain)
+    assert [item["column"] for item in expected] == ["rain"]
+
+    # かけられない手順 (数と文字列は比べられない)
+    broken = {**plain, "steps": [{"op": "condition", "column": "umbrella",
+                                  "compare": "<", "value": "many"}]}
+    assert decisive_columns(frame, broken) == expected
+
+    # 前に目的変数の型を変える手順. 元の列にかけると全ての行が 0 になる
+    # ので, 書き換えずに元の目的変数で調べる
+    flip = {"op": "condition", "column": "umbrella", "compare": "==",
+            "value": "0", "positive": "dry", "negative": "wet"}
+    cast = {"op": "cast", "columns": ["umbrella"], "to": "str"}
+    casted = {**plain, "steps": [cast, flip]}
+    assert decisive_columns(frame, casted) == expected
+
+    # auto の手順と, 書き換えた後の手順は目的変数を変えない
+    later = {**plain, "steps": [
+        {"op": "standardize", "columns": "auto"},
+        {**flip, "value": 0}, cast,
+    ]}
+    found = decisive_columns(frame, later)
+    assert [item["column"] for item in found] == ["rain"]
+    assert found != expected and "dry" in found[0]["rule"]
+
+
+def test_decisive_rewritten_sampled(monkeypatch: pytest.MonkeyPatch) -> None:
+    """
+    行の名前が重なる大きな表でも, 書き換えた後の目的変数と表で同じ行を
+    選ぶことを確かめる関数
+
+    Parameters
+    ----------
+    monkeypatch: pytest.MonkeyPatch
+        調べる行の上限を小さくするため
+
+    Returns
+    ----------
+    None
+    """
+    # 行の名前が全て 0 で, 目的変数に欠損がある表 (条件の手順が欠損の行を
+    # 欠損に戻す所も通す). 調べる行の上限を表より小さくする
+    monkeypatch.setattr(usage, "DECISIVE_SAMPLE", 300)
+    generator = np.random.default_rng(1)
+    sales = np.round(generator.uniform(0, 2000, 500), 1)
+    sales[:5] = np.nan
+    frame = pd.DataFrame({
+        "big": np.where(sales >= 1000, "yes", "no"),
+        "sales": sales,
+    }, index=[0] * 500)
+    recipe = {"target": "sales", "task": "classification", "steps": [
+        {"op": "condition", "column": "sales", "compare": ">=",
+         "value": 1000},
+    ]}
+    found = decisive_columns(frame, recipe)
+    assert [item["column"] for item in found] == ["big"]
+    # 選んだ 300 行のうち, 目的変数が欠損の 3 行を除いた全てで一致する
+    # (表と目的変数で違う行を選ぶと一致しない)
+    assert "297 行の全てで一致します。" in found[0]["rule"]
 
 
 def churn(rows: int = 1000) -> pd.DataFrame:

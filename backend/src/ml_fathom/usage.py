@@ -680,6 +680,104 @@ def made_from(
     return found
 
 
+def touches_target(step: dict[str, Any], target: str) -> bool:
+    """
+    手順が目的変数の値を変えうるかを返す関数
+
+    ML-EDA の手順のうち, 列の並び (columns) を持ち, 行でなく値を変える
+    手順で, columns に目的変数を名前で書いたものが当たる (cast, impute
+    など). columns が auto か省略なら, ML-EDA は目的変数を選ばないので
+    当たらない. 行を落とす手順, 過去の値の手順 (lag. 目的変数は読むだけ),
+    条件の手順, 先へずらす手順は当たらない
+
+    Parameters
+    ----------
+    step: dict[str, Any]
+        レシピの手順
+    target: str
+        目的変数
+
+    Returns
+    ----------
+    touched: bool
+        目的変数の値を変えうるなら True
+    """
+    # 値を変え, 列の並びを持つ手順だけ
+    op = step.get("op")
+    known = ml_eda.STEPS.get(str(op))
+    if known is None or known.changes_rows or op in ("lag", "condition") or (
+        "columns" not in known.params
+    ):
+        return False
+
+    # 名前で書いた列の並び (auto と省略は目的変数を除く)
+    columns = step.get("columns")
+    if columns in (None, "auto"):
+        return False
+    names = [columns] if isinstance(columns, str) else list(columns)
+    touched = target in names
+
+    return touched
+
+
+def rewritten_target(
+    frame: pd.DataFrame, target: str, steps: list[dict[str, Any]]
+) -> pd.Series:
+    """
+    条件の手順 (condition) で書き換えた後の目的変数を返す関数
+
+    目的変数の列だけに, 目的変数を書き換える条件の手順 (name が無いか
+    目的変数) を順にかける. 表を読み直さず, 他の手順はかけない. 書き換える
+    手順より前に目的変数の値を変えうる手順 (touches_target) があれば,
+    書き換えない
+
+    Parameters
+    ----------
+    frame: pd.DataFrame
+        元の表 (target の列を持つ)
+    target: str
+        目的変数
+    steps: list[dict[str, Any]]
+        レシピの手順
+
+    Returns
+    ----------
+    labels: pd.Series
+        書き換えた後の目的変数. 書き換える手順が無いとき, その前に目的変数の
+        値を変えうる手順があるとき, 手順をかけられないときは元の表の
+        目的変数
+    """
+    # 目的変数を書き換える条件の手順 (name が無いか目的変数) の位置
+    places = [
+        index for index, step in enumerate(steps)
+        if step.get("op") == "condition" and step.get("column") == target
+        and step.get("name") in (None, "", target)
+    ]
+    labels: pd.Series = frame[target]
+    if not places:
+        return labels
+
+    # 書き換える前に目的変数の値が変わると, 元の列にかけた結果は前処理と
+    # 合わない. そのときは元の目的変数のまま
+    if any(touches_target(step, target) for step in steps[:places[-1]]):
+        return labels
+
+    # 目的変数の列だけの表にかける. かけられないときは元の目的変数のまま
+    # 返す. 前処理のエラーは前処理と書き出しのタブに出る
+    part = frame[[target]]
+    condition = ml_eda.STEPS["condition"]
+    try:
+        for index in places:
+            params = {key: value for key, value in steps[index].items()
+                      if key not in ("op", "state")}
+            part = condition.apply(part, params, {})
+    except (ValueError, TypeError, KeyError):
+        return labels
+    labels = part[target]
+
+    return labels
+
+
 def effective_task(
     recipe: dict[str, Any], task: Optional[str]
 ) -> Optional[str]:
@@ -715,7 +813,8 @@ def decisive_columns(
     タスクが分類で, 目的変数を先へずらさないレシピだけを調べる (先へ
     ずらすと, 同じ行の値は答えにならないため). レシピのタスクを決めて
     いない (空か none) なら task を使い, それも無ければ調べない. 行番号や年のような整数の連番の
-    列は除く. 目的変数を条件の手順で別の列から作るなら, その列を返す
+    列は除く. 目的変数を条件の手順で別の列から作るなら, その列を返す.
+    目的変数を条件の手順で書き換えるなら, 書き換えた後の目的変数で調べる
 
     Parameters
     ----------
@@ -749,13 +848,20 @@ def decisive_columns(
     if made or target not in frame.columns:
         return made
 
+    # 目的変数を書き換える条件の手順があれば, 書き換えた後の目的変数で
+    labels = rewritten_target(frame, target, steps)
+
     # 連番の列は, 並べ替える前の行の順で除く. 大きな表は無作為に選んだ行で
-    classes = int(frame[target].nunique())
+    classes = int(labels.nunique())
     names = [name for name in frame.columns
              if str(name) != target and not is_sequence(frame[name], classes)]
     if len(frame) > DECISIVE_SAMPLE:
-        frame = frame.sample(n=DECISIVE_SAMPLE, random_state=0)
-    labels = frame[target]
+        # 行の名前が重なる表でも, 表と目的変数で同じ行を選ぶため位置で
+        picked = pd.Series(range(len(frame))).sample(
+            n=DECISIVE_SAMPLE, random_state=0
+        ).to_numpy()
+        frame = frame.iloc[picked]
+        labels = labels.iloc[picked]
 
     # 列ごとに
     found = []
