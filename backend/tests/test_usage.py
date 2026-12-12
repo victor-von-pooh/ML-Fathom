@@ -237,6 +237,61 @@ def test_decisive_rule() -> None:
     ) == []
 
 
+def test_decisive_rewritten() -> None:
+    """
+    目的変数を書き換える条件の手順のとき, 書き換えた後の目的変数で目的変数を
+    決める列を調べることを確かめる関数
+
+    Returns
+    ----------
+    None
+    """
+    # 数の売上と, 売上が 1000 以上かを表す列 (big). price は無関係な列
+    generator = np.random.default_rng(0)
+    sales = np.round(generator.uniform(0, 2000, 500), 1)
+    frame = pd.DataFrame({
+        "big": np.where(sales >= 1000, "yes", "no"),
+        "price": np.round(generator.normal(50, 10, 500), 1),
+        "sales": sales,
+    })
+    rewrite = {"op": "condition", "column": "sales", "compare": ">=",
+               "value": 1000}
+    recipe = {"target": "sales", "task": "classification",
+              "steps": [rewrite]}
+
+    # 書き換えた後の 2 クラスで調べ, big が決める列になる
+    found = decisive_columns(frame, recipe)
+    assert [item["column"] for item in found] == ["big"]
+    assert found[0]["rule"].startswith(
+        "big が yes なら sales は 1、no なら 0 です。"
+    )
+
+    # name に目的変数を書いても同じ. 書き換えなければ数のままで調べない
+    named = {**recipe, "steps": [{**rewrite, "name": "sales"}]}
+    assert decisive_columns(frame, named) == found
+    plain = {**recipe, "steps": []}
+    assert decisive_columns(frame, plain) == []
+
+    # 目的変数を書き換えない条件の手順は, 今までどおり
+    other = {**recipe, "steps": [{"op": "condition", "column": "price",
+                                  "compare": ">", "value": 50}]}
+    assert decisive_columns(frame, other) == decisive_columns(frame, plain)
+    weather_frame = weather()
+    umbrella = {"target": "umbrella", "task": "classification",
+                "steps": [{"op": "condition", "column": "temp_mean",
+                           "compare": ">", "value": 10, "name": "warm"}]}
+    assert [item["column"] for item in decisive_columns(
+        weather_frame, umbrella
+    )] == ["rain"]
+
+    # かけられない手順は元の目的変数で調べ, 前処理も同じエラーで止まる
+    broken = {**recipe, "steps": [{**rewrite, "value": "many"}]}
+    assert decisive_columns(frame, broken) == []
+    data = ml_eda.Data(kind="table", frame=frame)
+    with pytest.raises((ValueError, TypeError)):
+        ml_eda.prepare(data, broken, read_items=False)
+
+
 def churn(rows: int = 1000) -> pd.DataFrame:
     """
     解約の表を作る関数 (churned は plan から作った列)
