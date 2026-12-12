@@ -252,7 +252,7 @@ export function SourcePage() {
                   <dd className="flex flex-col items-start gap-1 pt-1">
                     {/* 良し悪しは短いバッジにし, 件数はバッジの外に普通の文字で出す */}
                     <VerdictBadge
-                      subject="データの確認"
+                      subject="このデータ"
                       level={decisiveCount > 0 ? 'bad' : warnings > 0 ? 'caution' : 'good'}
                     />
                     {decisiveCount > 0 && (
