@@ -991,7 +991,9 @@ def group_answer(
     レシピの分割がグループの分割になる. 問題で相手をまとめる列を決めて
     いなければ, 反映するときに同じ列を問題に答える (問題とレシピの食い
     違いを残さないため). 問題で決めていれば何もしない (画面はこの場合に
-    選択肢を出さない)
+    選択肢を出さない). 問題の列 (information.columns) に無い列 (手順で
+    作った列など) と, 目的変数, 時刻の列, 時刻で分ける列は答えず, ML-Quest
+    の食い違いの注意を残す (答えると ML-Quest が断るため)
 
     Parameters
     ----------
@@ -1016,9 +1018,24 @@ def group_answer(
         column, str
     ) or not column or ml_quest.active_value(problem, key):
         return trial
+
+    # 問題の列で, 目的変数と時刻の列でないものだけ
+    columns = ml_quest.active_value(problem, "information.columns") or []
+    reserved = {
+        recipe.get("target"),
+        ml_quest.active_value(problem, "ml.parts.0.target.column"),
+        ml_quest.active_value(problem, "ml.parts.0.time_column"),
+        ml_quest.active_value(problem, "ml.parts.0.split_time_column"),
+    }
+    if column not in columns or column in reserved:
+        return trial
+    try:
+        updated = ml_quest.answer(trial["problem"], key, column)
+    except ValueError:
+        return trial
     answered = {
         **trial,
-        "problem": ml_quest.answer(trial["problem"], key, column),
+        "problem": updated,
         "changes": [*trial["changes"],
                     f"相手をまとめる列を {column} に反映した"],
         "conflicts": [item for item in trial["conflicts"]

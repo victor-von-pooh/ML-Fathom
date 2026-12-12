@@ -450,6 +450,12 @@ def test_decisive_groups_and_dates() -> None:
     assert decisive_rule(stamps, daily) is None
     assert decisive_rule(stamps.str.replace("年", "Y"), daily) is not None
 
+    # 時刻だけの列も, 読み込みと同じく日時とみなす
+    clock = pd.Series([f"{index % 24:02d}:30" for index in range(1000)])
+    hours = pd.Series(np.where(clock < "12:00", "yes", "no"))
+    assert decisive_rule(clock, hours) is None
+    assert decisive_rule(clock, hours, dated=True) is not None
+
     # 点で区切ったコードは日時とみなさない (読み込みと同じ決まり)
     for dotted in ([f"1.{index % 5}.10" for index in range(1000)],
                    [f"1999.{index % 5}" for index in range(1000)]):
@@ -727,6 +733,36 @@ def test_group_answer(client: TestClient, tmp_path: Path) -> None:
     assert "相手をまとめる列を humidity に反映した" in checked["changes"]
     assert not [item for item in checked["conflicts"]
                 if item["id"] == "ml.parts.0.group_column"]
+
+    # 手順で作った列と時刻で分ける列は答えず, 食い違いの注意を残す
+    made = {**grouped, "steps": [*recipe["steps"], {
+        "op": "condition", "column": "humidity", "compare": ">=",
+        "value": 60, "name": "humid",
+    }]}
+    for column, sent in (("humid", made), ("date", grouped)):
+        sent = {**sent, "split": {**sent["split"], "column": column}}
+        response = client.post(
+            f"/api/sources/{source}/problem/check", json={"recipe": sent}
+        )
+        assert response.status_code == 200, response.text
+        checked_other = response.json()
+        assert not [text for text in checked_other["changes"]
+                    if "相手をまとめる" in text], column
+        assert [item for item in checked_other["conflicts"]
+                if item["id"] == "ml.parts.0.group_column"], column
+
+    # 反映すると, 始めた 2 段目にだけ答える
+    before = ml_quest.load_problem(file)["ml"]["parts"][0]
+    written = client.post(f"/api/sources/{source}/problem/write", json={
+        "recipe": grouped, "version": checked["version"],
+        "choices": {item["column"]: "known" if "known" in item["options"]
+                    else item["options"][0]
+                    for item in checked["choices"]},
+    })
+    assert written.status_code == 200, written.text
+    saved = ml_quest.load_problem(file)["ml"]["parts"]
+    assert saved[1]["group_column"] == "humidity"
+    assert saved[0] == before
 
     # 問題で決めていれば答えず, 前と後の様子で返す
     whole = ml_quest.load_problem(file)

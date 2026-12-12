@@ -120,8 +120,8 @@ function sameKind(left: RecipeStep, right: RecipeStep): boolean {
 
 /**
  * 戻した列の手順は, この中で一番前の手順の前に置く (欠損を埋めてから符号化し, 最後に標準化するため).
- * 時系列の自動の手順は過去の値 (lag) と列を指定しない欠損のある行の削除を埋めた後に置くので, その前にも
- * 置く (後ろだと, 埋める前に欠損のある行が全て落ちるため)
+ * 時系列の自動の手順は, 欠損を埋める手順の後に過去の値 (lag) と列を指定しない欠損のある行の削除を置くので,
+ * その前にも置く (後ろだと, 埋める前に欠損のある行が全て落ちるため)
  */
 function isLater(step: RecipeStep): boolean {
   if (step.op === 'drop_missing') return step.columns === undefined
@@ -144,6 +144,27 @@ function remakeSteps(column: string, info: ColumnInfo, findings: Finding[]): Rec
 }
 
 /**
+ * 列の型から作る手順の, 過去の値の手順 (時系列でなければ null)
+ *
+ * 画面の「列の型から手順を作る」と同じ引数で作る. 数の列を戻すときに, 列の並びのある過去の値の手順が
+ * 1 つも無ければ (列が 1 つだけで, 削除で手順ごと消えたなど), これを作り直して足す
+ */
+export function autoLag(profile: Profile, recipe: Recipe): RecipeStep | null {
+  const target = recipe.target
+  const made = autoRecipe(
+    profile.columns,
+    target,
+    profile.findings,
+    profile.overview.roles ?? {},
+    target ? (profile.timeseries?.columns[target]?.period ?? null) : null,
+    profile.timeseries?.series_by ?? null,
+    profile.timeseries?.interval_seconds ?? null,
+    recipe.task,
+  )
+  return made.find((step) => step.op === 'lag') ?? null
+}
+
+/**
  * 列を落とす手順から列を外す (空になった手順は消す)
  *
  * 列の情報を渡すと, 外した列を列の型から作る手順に通し直す (`remakeSteps`). 落とすときに後の手順の列の
@@ -152,12 +173,14 @@ function remakeSteps(column: string, info: ColumnInfo, findings: Finding[]): Rec
  * (無ければ最後) に置く. 数の列は過去の値の手順にも足す
  *
  * @param findings - 分析の気付き (偏った数値の列に対数を取り直すため)
+ * @param lag - 列の型から作る過去の値の手順 (`autoLag`. 列の並びのある過去の値の手順が無いときに作り直す)
  */
 export function removeDrop(
   recipe: Recipe,
   column: string,
   info?: ColumnInfo,
   findings: Finding[] = [],
+  lag: RecipeStep | null = null,
 ): Recipe {
   const steps: RecipeStep[] = []
   let removed = false
@@ -187,9 +210,14 @@ export function removeDrop(
     const before = steps.findIndex(isLater)
     steps.splice(before < 0 ? steps.length : before, 0, { ...step, columns: [column] })
   }
-  // 数の列は, 過去の値の手順 (列の並びのあるもの) にも足す. 時系列の自動の手順は数の列の過去の値を
-  // 作るので, 型から作り直すと過去の値の列も戻る
+  // 数の列は, 列の並びのある過去の値の手順の全てにも足す. 時系列の自動の手順は数の列の過去の値を
+  // 作るので, 型から作り直すと過去の値の列も戻る. そうした手順が無ければ作り直す
   if (info.type === 'numeric') {
+    const lagged = steps.some((current) => current.op === 'lag' && Array.isArray(current.columns))
+    if (!lagged && lag) {
+      const before = steps.findIndex(isLater)
+      steps.splice(before < 0 ? steps.length : before, 0, { ...lag, columns: [column] })
+    }
     steps.forEach((current, index) => {
       const columns = current.columns
       if (current.op !== 'lag' || !Array.isArray(columns) || columns.includes(column)) return
@@ -240,7 +268,7 @@ function groupable(
  * 同じ値の行が学習用と検証用に分かれると答えが漏れるので, 同じ値の行を同じ分割に入れる. グループの
  * 分割はそのまま列だけを替え, 時刻の順に分けていればグループと時刻の組にし, 他は層化したグループに
  * する (目的変数を決める列は分類で出るため). 列を削除しても, 分割は削除する前の表の列で分ける.
- * 問題から始めたデータでは, 反映するときに backend が同じ列を問題の相手をまとめる列に答える
+ * 問題から始めたデータでは, 反映するときにバックエンドが同じ列を問題の相手をまとめる列に答える
  */
 function groupAndDrop(recipe: Recipe, column: string): Recipe {
   const { method: current } = recipe.split
@@ -434,7 +462,13 @@ export function findDecisions({
               remember: true,
               action: {
                 kind: 'recipe',
-                recipe: removeDrop(recipe, name, profile.columns[name], profile.findings),
+                recipe: removeDrop(
+                  recipe,
+                  name,
+                  profile.columns[name],
+                  profile.findings,
+                  autoLag(profile, recipe),
+                ),
               },
             },
           ],

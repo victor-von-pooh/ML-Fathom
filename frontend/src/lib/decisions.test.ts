@@ -3,6 +3,7 @@ import { describe, expect, test } from 'vitest'
 import type { ColumnInfo, Finding, Profile, Recipe } from '../api/types'
 import {
   addDrop,
+  autoLag,
   adviseNotes,
   findDecisions,
   removeDrop,
@@ -349,6 +350,44 @@ describe('決めてほしいこと', () => {
     ])
     expect(restored[2]).toEqual({ op: 'impute', columns: ['city'], strategy: 'most_frequent' })
     expect(restored[5]).toEqual({ op: 'one_hot', columns: ['shop', 'city'] })
+  })
+
+  test('過去の値の手順ごと消えた数の列を戻すと, 列の型から作る過去の値の手順を作り直す', () => {
+    const profile = profileOf(
+      {
+        date: { ...column('datetime'), dtype: 'datetime64[ns]' },
+        temp: { ...column('numeric'), dtype: 'float64' },
+        y: { ...column('numeric'), dtype: 'float64' },
+      },
+      [],
+      {
+        overview: { roles: { time: 'date' } },
+        timeseries: { columns: { y: { period: 7 } }, series_by: null, interval_seconds: 86400 },
+      } as unknown as Partial<Profile>,
+    )
+    const timed = {
+      ...recipe,
+      target: 'y',
+      task: 'regression',
+      steps: [
+        { op: 'lag', columns: ['temp'], lags: [1, 7], windows: [7] },
+        { op: 'drop_missing' },
+        { op: 'standardize', columns: 'auto' },
+      ],
+    }
+    const lag = autoLag(profile, timed)
+    expect(lag).toMatchObject({ op: 'lag', lags: [1, 7], windows: [7] })
+    const dropped = addDrop(timed, 'temp')
+    expect(dropped.steps.map((step) => step.op)).toEqual([
+      'drop_columns',
+      'drop_missing',
+      'standardize',
+    ])
+    const restored = removeDrop(dropped, 'temp', profile.columns.temp, [], lag)
+    expect(restored.steps).toEqual([{ ...lag, columns: ['temp'] }, ...timed.steps.slice(1)])
+    // 時系列でなければ作り直さない
+    const plain = profileOf({ temp: profile.columns.temp!, y: profile.columns.y! })
+    expect(autoLag(plain, timed)).toBeNull()
   })
 
   test('auto の手順は引数まで同じときだけ拾うとみなす', () => {
