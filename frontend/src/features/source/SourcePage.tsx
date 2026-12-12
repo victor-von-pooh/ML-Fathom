@@ -5,13 +5,13 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { useApi } from '../../api/client'
 import { tabPanelProps } from '../../components/common-utils'
 import {
-  Badge,
   Button,
   Card,
   ErrorBox,
   PageHeader,
   Spinner,
   Tabs,
+  VerdictBadge,
   type TabItem,
 } from '../../components/common'
 import { readDraft, useRecipeDraft, writeDraft } from '../../lib/drafts'
@@ -249,14 +249,19 @@ export function SourcePage() {
                 </div>
                 <div>
                   <dt className="text-[13px] text-ink-2">気付き</dt>
-                  <dd className="pt-1">
+                  <dd className="flex flex-col items-start gap-1 pt-1">
+                    {/* 良し悪しは短いバッジにし, 件数はバッジの外に普通の文字で出す */}
+                    <VerdictBadge
+                      subject="このデータ"
+                      level={decisiveCount > 0 ? 'bad' : warnings > 0 ? 'caution' : 'good'}
+                    />
                     {decisiveCount > 0 && (
-                      <Badge tone="fail">学習に使う列に注意 {decisiveCount} 件</Badge>
+                      <span className="text-[13px] text-ink-2">
+                        学習に使う列に注意 {decisiveCount} 件
+                      </span>
                     )}
-                    {warnings > 0 ? (
-                      <Badge tone="warn">注意 {warnings} 件</Badge>
-                    ) : (
-                      decisiveCount === 0 && <Badge tone="done">注意なし</Badge>
+                    {warnings > 0 && (
+                      <span className="text-[13px] text-ink-2">注意 {warnings} 件</span>
                     )}
                   </dd>
                 </div>
