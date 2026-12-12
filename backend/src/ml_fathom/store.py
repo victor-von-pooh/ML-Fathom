@@ -15,8 +15,12 @@ SOURCES_FILE = "sources.json"
 ANSWERS_FILE = "answer_versions.json"
 
 # 書き出したときに残す目印の項目 (データセットに効く答えのバージョン, 問題に
-# 入れたデータ, 保存したレシピのバージョン)
-ANSWER_MARKS = ("dataset_answer_version", "data_source", "recipe_version")
+# 入れたデータ, 保存したレシピのバージョン, 書き出したファイルの大きさと
+# 更新時刻)
+ANSWER_MARKS = (
+    "dataset_answer_version", "data_source", "recipe_version",
+    "dataset_stamp",
+)
 
 # 書き出すデータセットの名前に使える文字
 NAME_PATTERN = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}$")
@@ -394,11 +398,13 @@ class SourceStore:
         answers: dict[str, dict[str, Optional[str]]]
             書き出し先のパスから, problem (問題の場所), dataset_answer_version
             (データセットに効く答えのバージョン), data_source (問題に入れた
-            データ), recipe_version (保存したレシピのバージョン) の記録へ.
+            データ), recipe_version (保存したレシピのバージョン),
+            dataset_stamp (書き出したファイルの大きさと更新時刻) の記録へ.
             バージョンを求められなかった記録と, 答えの全体のバージョンだけを
             持つ前の形の記録では, dataset_answer_version が None. レシピを
-            使わない書き出しと前の形の記録では, recipe_version が None (無い,
-            壊れている, 形の違う項目は含めない)
+            使わない書き出しと前の形の記録では, recipe_version が None.
+            書き出し先がファイル 1 つでない書き出しと前の形の記録では,
+            dataset_stamp が None (無い, 壊れている, 形の違う項目は含めない)
 
         Raises
         ----------
@@ -450,9 +456,10 @@ class SourceStore:
         Returns
         ----------
         answer: Optional[dict[str, Optional[str]]]
-            problem, dataset_answer_version, data_source, recipe_version
-            (残していなければ None. 値の意味は read_answers と同じ. ファイルに
-            書けずにアプリの中に持つ目印があれば, ファイルより先に返す)
+            problem, dataset_answer_version, data_source, recipe_version,
+            dataset_stamp の記録. 残していなければ全体で None. 値の意味は
+            read_answers と同じ. ファイルに書けずにアプリの中に持つ目印が
+            あれば, ファイルより先に返す
 
         Raises
         ----------
@@ -469,7 +476,8 @@ class SourceStore:
 
     def write_answer(
         self, dataset: str, problem: str, version: Optional[str],
-        source: Optional[str], recipe: Optional[str] = None
+        source: Optional[str], recipe: Optional[str] = None,
+        stamp: Optional[str] = None
     ) -> bool:
         """
         書き出し先の問題の場所と, 書き出したときの目印を残す関数
@@ -487,6 +495,9 @@ class SourceStore:
             問題に入れたデータ (data.source. 入れていなければ None)
         recipe: Optional[str] = None
             保存したレシピのバージョン (レシピを使わない書き出しは None)
+        stamp: Optional[str] = None
+            書き出したファイルの大きさと更新時刻 (書き出し先がファイル 1 つで
+            ない書き出しは None)
 
         Returns
         ----------
@@ -504,6 +515,7 @@ class SourceStore:
         entry: dict[str, Optional[str]] = {
             "problem": problem, "dataset_answer_version": version,
             "data_source": source, "recipe_version": recipe,
+            "dataset_stamp": stamp,
         }
         with self.lock:
             self.kept_answers[dataset] = entry

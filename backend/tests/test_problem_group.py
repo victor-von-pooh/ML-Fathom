@@ -1,5 +1,6 @@
 import ast
 import hashlib
+import shutil
 from collections.abc import Callable
 from pathlib import Path
 from types import SimpleNamespace
@@ -381,6 +382,37 @@ def test_group_progress_next(client: TestClient, tmp_path: Path) -> None:
         "label": "学習のプロジェクトへ書き出す",
         "detail": "下の同じ名前の欄で書き出すと、学習・評価の段階がこの"
         "データで学習できます。",
+        "path": f"/sources/{source}?tab=groups",
+    }
+
+    # この段階で書き出すと done
+    target = project / skeleton_config(project).data.dataset
+    exported = client.post(
+        f"/api/sources/{source}/export_group_project",
+        json={"overwrite": True}
+    )
+    assert exported.status_code == 200, exported.text
+    assert exported.json()["copied"] is True
+    assert progress()["state"] == "done"
+
+    # 問題の設定の段階のように, 元の表を更新時刻を保って写し直すと古い.
+    # 戻る段階は無く, 群分けのタブの書き出しの欄を指す
+    original = Path(started.json()["source"]["path"])
+    copying = target.with_name(f".{target.name}.copying")
+    shutil.copy2(original, copying)
+    copying.replace(target)
+    body = progress()
+    assert body["state"] == "stale" and body["back"] is None
+    assert body["summary"] == (
+        "この段階で書き出した後に、書き出し先のファイルが変わりました。問題"
+        "の設定の段階で書き出し直した可能性があります。上書きして書き出し"
+        "直してください。"
+    )
+    assert body["next"] == {
+        "label": "学習のプロジェクトへ書き出す",
+        "detail": "書き出した後に、書き出し先のファイルが変わりました。問題"
+        "の設定の段階で書き出し直した可能性があります。下の同じ名前の欄で"
+        "書き出し直してください。",
         "path": f"/sources/{source}?tab=groups",
     }
 
@@ -973,6 +1005,7 @@ def test_group_answer_version(client: TestClient, tmp_path: Path) -> None:
         "problem": str(file), "dataset_answer_version": first,
         "data_source": ml_quest.active_value(loaded, "data.source"),
         "recipe_version": None,
+        "dataset_stamp": problems.dataset_stamp(target),
     }
     assert store.get_answer(key) == marked
 
@@ -997,7 +1030,10 @@ def test_group_answer_version(client: TestClient, tmp_path: Path) -> None:
         assert client.post(
             f"{url}/export_group_project", json={"overwrite": True}
         ).status_code == 200
-        assert store.get_answer(key) == marked
+        # 書き出し直したファイルの更新時刻を残し直す
+        assert store.get_answer(key) == marked | {
+            "dataset_stamp": problems.dataset_stamp(target)
+        }
 
 
 def test_group_write_back_refusals(

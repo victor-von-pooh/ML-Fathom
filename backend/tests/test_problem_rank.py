@@ -14,6 +14,7 @@ from fastapi.testclient import TestClient
 from ml_quest import example_problem
 from samples import FORECAST_SAMPLE
 
+from ml_fathom import problems
 from ml_fathom.app import create_app
 from ml_fathom.store import SourceStore
 
@@ -335,7 +336,16 @@ def test_rank_start_and_export(client: TestClient, tmp_path: Path) -> None:
         "dataset_answer_version": ml_quest.dataset_answer_version(loaded),
         "data_source": ml_quest.active_value(loaded, "data.source"),
         "recipe_version": None,
+        "dataset_stamp": problems.dataset_stamp(target),
     }
+
+    # 書き出し先が登録した表そのもの (写さなかった) なら, 大きさと更新時刻は
+    # 残さない (元の表を更新しただけで古いと出さないため)
+    problems.remember_answers(
+        store, loaded, path / "problem.yaml", stamped=False
+    )
+    unstamped = store.get_answer(str(target.parent.resolve() / target.name))
+    assert unstamped is not None and unstamped["dataset_stamp"] is None
 
     # 書き出し先が無ければ, 確かめずに置く
     target.unlink()

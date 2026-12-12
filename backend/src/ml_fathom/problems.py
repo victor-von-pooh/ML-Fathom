@@ -107,8 +107,8 @@ CHANGED = (
 SHAPE_ERRORS = (ValueError, TypeError, AttributeError, KeyError)
 
 # 書き出し直す理由 (答えかデータが変わった, 決めてほしいことを決める前に書き
-# 出した, 書き出した後にレシピを変えた)
-StaleReason = Literal["answer", "undecided", "recipe"]
+# 出した, 書き出した後にレシピを変えた, 書き出したファイルが置き換わった)
+StaleReason = Literal["answer", "undecided", "recipe", "replaced"]
 
 # 問題の設定のファイルの拡張子
 SUFFIXES = (".yaml", ".yml")
@@ -2542,16 +2542,17 @@ def answer_key(record: Optional[dict[str, str]]) -> str:
 
 def remember_answers(
     store: SourceStore, problem: dict[str, Any], path: Path,
-    recipe: Optional[str] = None
+    recipe: Optional[str] = None, stamped: bool = True
 ) -> None:
     """
     書き出し先に, 問題の場所と書き出したときの目印を残す関数
 
     目印は, ML-Quest の dataset_answer_version で求めたデータセットに効く
     答えのバージョン, 問題に入れたデータ (data.source), 保存したレシピの
-    バージョン. バージョンを求められない問題は, バージョンを None にして残す
-    (この段階で書き出したことは進みに要る. 古いバージョンを今のバージョンの
-    ように見せないため, 前の記録は残さない)
+    バージョン, 書き出したファイルの大きさと更新時刻 (ランキングとクラス
+    タリングだけ). バージョンを求められない問題は, バージョンを None にして
+    残す (この段階で書き出したことは進みに要る. 古いバージョンを今の
+    バージョンのように見せないため, 前の記録は残さない)
 
     Parameters
     ----------
@@ -2564,6 +2565,10 @@ def remember_answers(
     recipe: Optional[str] = None
         書き出しが保存したレシピのバージョン (recipe_version. レシピを使わ
         ない書き出しは None)
+    stamped: bool = True
+        書き出したファイルの大きさと更新時刻を残すか (書き出し先が登録した
+        表そのもので写さなかったときは False. 元の表を直しただけで古いと
+        出さないため)
 
     Returns
     ----------
@@ -2571,7 +2576,13 @@ def remember_answers(
     """
     # 鍵は export_place が確かめた書き出し先 (記録が無い問題は残す先が無い)
     try:
-        dataset = answer_key(project_record(problem))
+        record = project_record(problem)
+        dataset = answer_key(record)
+        # 問題の設定の段階が元の表を写すのは, ランキングとクラスタリング
+        stamp = (
+            dataset_stamp(export_place(record))
+            if stamped and (is_rank(problem) or is_group(problem)) else None
+        )
     except HTTPException:
         return
     try:
@@ -2580,12 +2591,43 @@ def remember_answers(
         version = None
     try:
         store.write_answer(
-            dataset, str(path), version, data_source(problem), recipe
+            dataset, str(path), version, data_source(problem), recipe,
+            stamp
         )
     except OSError:
         # 書き出しは済んでいる. 目印は store がアプリの中に持つので, 進捗は
         # 済みと数える (他の記録は消さない)
         return
+
+
+def dataset_stamp(target: Path) -> Optional[str]:
+    """
+    書き出し先のファイルの大きさと更新時刻を返す関数
+
+    問題の設定の段階は, ランキングとクラスタリングの書き出し先に元の表を
+    写す. 写すときは元のファイルの更新時刻を保つので, この段階で書き出した
+    ときの値と比べれば, 写し直されたかが分かる
+
+    Parameters
+    ----------
+    target: Path
+        書き出し先 (project.dataset)
+
+    Returns
+    ----------
+    stamp: Optional[str]
+        "<大きさ>:<更新時刻 (ns)>" (ファイルでないか, 読めなければ None)
+    """
+    # データセットのディレクトリは問題の設定の段階が写さないので比べない
+    try:
+        if not target.is_file():
+            return None
+        info = target.stat()
+    except OSError:
+        return None
+    stamp = f"{info.st_size}:{info.st_mtime_ns}"
+
+    return stamp
 
 
 def data_source(problem: dict[str, Any]) -> Optional[str]:
@@ -3307,6 +3349,12 @@ def progress_of(
                 ),
                 "summary": f"この段階の{thing}の書き出しの記録を読めません。"
                 "書き出し直してください。"}
+    if answer == "replaced":
+        return {"state": "stale", "back": None,
+                "next": text_next(request, problem, path) or progress_next(
+                    request, problem, path, again=True, reason="replaced"
+                ),
+                "summary": replaced_summary(thing)}
     if answer == "missing":
         return {"state": "none", "back": None,
                 "next": text_next(request, problem, path) or progress_next(
@@ -3783,7 +3831,8 @@ def progress_next(
     reason: StaleReason = "answer"
         書き出し直す理由. answer (答えかデータが変わった), undecided (決めて
         ほしいことを決める前に書き出した), recipe (書き出した後にレシピを
-        変えた). 後の 2 つは答えが変わっていない
+        変えた), replaced (書き出したファイルが置き換わった). 後の 3 つは
+        答えが変わっていない
 
     Returns
     ----------
@@ -3807,6 +3856,11 @@ def progress_next(
         "ます。" if again
         else "書き出すと、学習・評価の段階がこのデータで学習できます。"
     )
+    if again and reason == "replaced":
+        detail = (
+            "書き出した後に、書き出し先のファイルが変わりました。問題の設定の"
+            "段階で書き出し直した可能性があります。書き出し直してください。"
+        )
     if is_items_part(problem):
         # ファイルの組はデータを登録せず, 始めたときと同じ書き出しの画面
         try:
@@ -3887,6 +3941,12 @@ def export_detail(
             "書き出した後にレシピを変えました。「学習のプロジェクトへ書き出"
             "す」で書き出し直してください。"
         )
+    elif again and reason == "replaced":
+        detail = (
+            "書き出した後に、書き出し先のファイルが変わりました。問題の設定の"
+            f"段階で書き出し直した可能性があります。{where}で書き出し直して"
+            "ください。"
+        )
     elif again and not group:
         detail = (
             "書き出した後に問題の答えかデータが変わりました。「学習のプロジェ"
@@ -3961,7 +4021,9 @@ def answer_state(
         同じか比べられないが, 保存したレシピが違う), unknown (この問題の
         目印はあるが, どちらかのバージョンを求められないか, 答えの全体の
         バージョンだけを持つ前の形の目印で比べる値が無い), missing (目印が
-        無いか, 別の問題の目印. この段階でこの問題から書き出していない)
+        無いか, 別の問題の目印. この段階でこの問題から書き出していない),
+        replaced (この問題の目印はあるが, 書き出したファイルがその後に
+        置き換わった. 問題の設定の段階が元の表を写し直したときなど)
 
     Raises
     ----------
@@ -3973,6 +4035,11 @@ def answer_state(
         Path(answer["problem"]).resolve() != path.resolve()
     ):
         return "missing"
+    # 書き出したファイルが置き換わっていれば, 答えより先に採る (前処理して
+    # いない元の表を済みと見せないため. 前の形の目印は比べない)
+    stamp = answer.get("dataset_stamp")
+    if stamp is not None and dataset_stamp(export_place(record)) != stamp:
+        return "replaced"
     # 前の形の目印 (答えの全体のバージョンだけ) は比べる値が無い
     version = ml_quest.dataset_answer_version(problem)
     if version is None or answer["dataset_answer_version"] is None:
@@ -3988,6 +4055,33 @@ def answer_state(
         return "recipe"
 
     return state
+
+
+def replaced_summary(thing: str) -> str:
+    """
+    書き出した後に書き出し先のファイルが変わったときの文を返す関数
+
+    進みの state (stale) と書き出しの欄の古さで同じ文を使う
+
+    Parameters
+    ----------
+    thing: str
+        書き出した物 (ファイルかデータセット)
+
+    Returns
+    ----------
+    summary: str
+        変わった旨, 考えられる原因, 書き出し直す案内
+    """
+    # 判定するのは大きさと更新時刻が変わったことだけなので, 原因は
+    # 断定しない (手で直したときや同期のツールで置き換わったときも同じ)
+    summary = (
+        f"この段階で書き出した後に、書き出し先の{thing}が変わりました。問題"
+        "の設定の段階で書き出し直した可能性があります。上書きして書き出し"
+        "直してください。"
+    )
+
+    return summary
 
 
 def recipe_changed(
@@ -4099,6 +4193,11 @@ def with_stale(
     elif answer == "recipe":
         result["stale"] = True
         result["stale_summary"] = recipe_stale_summary()
+    elif answer == "replaced":
+        result["stale"] = True
+        result["stale_summary"] = replaced_summary(
+            "ファイル" if single else "データセット"
+        )
 
     return result
 
@@ -4440,7 +4539,7 @@ def export_reactions(
     target, copied = copy_to_project(
         record, data_path, body.overwrite, "反応の表"
     )
-    remember_answers(get_store(request), problem, path)
+    remember_answers(get_store(request), problem, path, stamped=copied)
     result = {
         "path": str(target), "copied": copied,
         "reactions": summary["reactions"],
@@ -4738,7 +4837,7 @@ def export_group_project(
         project_record(problem), Path(source["path"]), body.overwrite,
         "クラスタリングの表"
     )
-    remember_answers(get_store(request), problem, path)
+    remember_answers(get_store(request), problem, path, stamped=copied)
     result = {
         "path": str(target), "copied": copied, "rows": len(data.frame),
         "columns": answers["columns"], "id": answers["id"],
