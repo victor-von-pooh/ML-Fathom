@@ -1,5 +1,6 @@
 import json
 import os
+import shutil
 from pathlib import Path
 from typing import Any, Optional
 from urllib.parse import quote
@@ -554,6 +555,36 @@ def test_single_file(client: TestClient, tmp_path: Path) -> None:
     mark(SourceStore(tmp_path / "home"), target, path / "problem.yaml")
     body = progress(client)
     assert body["state"] == "done" and "ファイル" in body["summary"]
+
+    # 書き出したファイルの大きさと更新時刻も残した目印は, ファイルが同じ
+    # 間は done のまま
+    target.write_text("member,item_id\n1,2\n", encoding="utf-8")
+    loaded = ml_quest.load_problem(path / "problem.yaml")
+    SourceStore(tmp_path / "home").write_answer(
+        key_of(target), str(path / "problem.yaml"),
+        ml_quest.dataset_answer_version(loaded),
+        problems.data_source(loaded), None, problems.dataset_stamp(target)
+    )
+    assert progress(client)["state"] == "done"
+
+    # 問題の設定の段階が元の表を写し直すと (元の更新時刻を保つ) 古い. 戻る
+    # 段階は無く, この段階で書き出し直す
+    copied = target.with_name(".reactions.csv.copying")
+    shutil.copy2(raw, copied)
+    copied.replace(target)
+    body = progress(client)
+    assert body["state"] == "stale" and body["back"] is None
+    assert "置き換わりました" in body["summary"]
+    assert body["next"]["label"] == "学習のプロジェクトへ書き出す"
+    assert "元の表で置き換えました" in body["next"]["detail"]
+    assert body["next"]["path"] == f"/sources/{source}?tab=export"
+    project_state = client.get(f"/api/sources/{source}/project").json()
+    assert project_state["stale"] is True
+    assert "置き換わりました" in project_state["stale_summary"]
+
+    # 前の形の目印 (大きさと更新時刻が無い) は比べないので done
+    mark(SourceStore(tmp_path / "home"), target, path / "problem.yaml")
+    assert progress(client)["state"] == "done"
 
     # バージョンが違えば古い
     SourceStore(tmp_path / "home").write_answer(

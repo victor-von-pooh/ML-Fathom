@@ -14,6 +14,7 @@ from fastapi.testclient import TestClient
 from ml_quest import example_problem
 from samples import FORECAST_SAMPLE
 
+from ml_fathom import problems
 from ml_fathom.app import create_app
 from ml_fathom.store import SourceStore
 
@@ -335,6 +336,7 @@ def test_rank_start_and_export(client: TestClient, tmp_path: Path) -> None:
         "dataset_answer_version": ml_quest.dataset_answer_version(loaded),
         "data_source": ml_quest.active_value(loaded, "data.source"),
         "recipe_version": None,
+        "dataset_stamp": problems.dataset_stamp(target),
     }
 
     # 書き出し先が無ければ, 確かめずに置く

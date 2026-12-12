@@ -973,6 +973,7 @@ def test_group_answer_version(client: TestClient, tmp_path: Path) -> None:
         "problem": str(file), "dataset_answer_version": first,
         "data_source": ml_quest.active_value(loaded, "data.source"),
         "recipe_version": None,
+        "dataset_stamp": problems.dataset_stamp(target),
     }
     assert store.get_answer(key) == marked
 
@@ -997,7 +998,10 @@ def test_group_answer_version(client: TestClient, tmp_path: Path) -> None:
         assert client.post(
             f"{url}/export_group_project", json={"overwrite": True}
         ).status_code == 200
-        assert store.get_answer(key) == marked
+        # 書き出し直したファイルの更新時刻を残し直す
+        assert store.get_answer(key) == marked | {
+            "dataset_stamp": problems.dataset_stamp(target)
+        }
 
 
 def test_group_write_back_refusals(

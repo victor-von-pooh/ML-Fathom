@@ -1083,6 +1083,7 @@ def test_choices_make_export_stale(
         "recipe_version": problems.recipe_version(
             store.read_recipe(source["id"])
         ),
+        "dataset_stamp": None,
     }
     assert store.get_answer(key) == marked
     assert client.get(f"{url}/project").json()["stale"] is False
@@ -1147,6 +1148,7 @@ def test_answer_records(
     assert store.get_answer(key) == {
         "problem": str(other), "dataset_answer_version": None,
         "data_source": None, "recipe_version": None,
+        "dataset_stamp": None,
     }
 
     # 書き出すと, 新しい形の目印で置き換える
@@ -1154,7 +1156,8 @@ def test_answer_records(
     assert set(json.loads(
         store.answers_path.read_text(encoding="utf-8")
     )[key]) == {
-        "problem", "dataset_answer_version", "data_source", "recipe_version"
+        "problem", "dataset_answer_version", "data_source", "recipe_version",
+        "dataset_stamp",
     }
     found = store.get_answer(key)
     assert found is not None and found["problem"] == str(mine)
@@ -1169,6 +1172,7 @@ def test_answer_records(
     assert store.get_answer(key) == {
         "problem": str(other), "dataset_answer_version": None,
         "data_source": None, "recipe_version": None,
+        "dataset_stamp": None,
     }
     monkeypatch.undo()
 

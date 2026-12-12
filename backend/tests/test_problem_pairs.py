@@ -272,6 +272,7 @@ def test_start_and_export(
         "dataset_answer_version": ml_quest.dataset_answer_version(saved),
         "data_source": ml_quest.active_value(saved, "data.source"),
         "recipe_version": None,
+        "dataset_stamp": None,
     }
 
     # 反映した問題の設定から ML-Quest が書き出す骨組みは, このデータ
