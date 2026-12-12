@@ -256,6 +256,20 @@ test('書き出した後に答えが変わっていれば古い旨を出し, 書
   expect(onProgressChange).toHaveBeenCalledTimes(1)
 })
 
+test('時系列の予測を学習のプロジェクトへ書き出したら, 出力の幅をクラスの数でなく予測する列の数と出す', async () => {
+  vi.spyOn(api, 'groupProblem').mockResolvedValue(linked(null))
+  vi.spyOn(window, 'confirm').mockReturnValue(true)
+  vi.spyOn(api, 'exportProject').mockResolvedValue({
+    ...EXPORTED,
+    info: { format_version: 2, splits: {}, entries: {}, task: 'forecasting' },
+    hints: { input_shape: [7], input_dtype: 'float32', outputs: 3 },
+  })
+  renderTab({}, { ...PLACE, state: 'dataset' })
+  fireEvent.click(await screen.findByRole('button', { name: '学習のプロジェクトへ書き出す' }))
+  expect(await screen.findByText(/予測する列の数。列ごとに値を 1 つ出す/)).toBeInTheDocument()
+  expect(screen.queryByText(/クラスの数/)).toBeNull()
+})
+
 test('書き出した後の読み直しに失敗したら, 前に読んだ古い旨を出さない', async () => {
   vi.spyOn(api, 'groupProblem').mockResolvedValue(linked(null))
   vi.spyOn(window, 'confirm').mockReturnValue(true)
@@ -617,11 +631,11 @@ test('手順の欄の「列の型から手順を作る (下書き)」は, 下書
   expect(onProgressChange).not.toHaveBeenCalled()
 })
 
-test('学習できる形の下書きを保存していなければ, 保存すると次へ進むと出す', async () => {
+test('学習できる形の下書きを保存していなければ, 書き出すと手順も保存して次へ進むと出す', async () => {
   vi.spyOn(api, 'groupProblem').mockResolvedValue(linked(null))
   renderTab({}, PLACE, '/work/problem/problem.yaml', 'table', RECIPE, previewWith([]))
   fireEvent.click(await screen.findByRole('button', { name: '列の型から手順を作る (下書き)' }))
-  expect(await screen.findByText('保存すると次へ進みます')).toBeInTheDocument()
+  expect(await screen.findByText('書き出すと手順も保存して次へ進みます')).toBeInTheDocument()
 })
 
 test('数値でない列が残らなければ, 学習のプロジェクトへ書き出せる', async () => {

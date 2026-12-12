@@ -17,7 +17,7 @@ export function ModelHintsView({
   task,
 }: {
   hints: ModelHints
-  /** dataset.yaml のタスク (出力の幅の説明を, 分類はクラスの数, 回帰と時系列の予測は列の数にする) */
+  /** dataset.yaml のタスク (出力の幅の説明を, 分類はクラスの数, 回帰と時系列の予測は予測する列の数にする) */
   task?: unknown
   /** 異常の検知のデータセットか (出力の幅は入力を作り直す値の数) */
   anomaly?: boolean
