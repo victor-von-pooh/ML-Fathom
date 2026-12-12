@@ -77,6 +77,17 @@ test('フォルダをたどって表を登録し, 気付きと列を見る', asy
   await expect(page.getByText(/age は .* が欠損しています/).first()).toBeVisible()
   await expect(page.getByText('id_like')).toHaveCount(0)
 
+  // 注意のある気付きは, 要点のすぐ下 (タブより上) に出る
+  const summary = page.getByRole('region', { name: '要点' })
+  const findings = page.getByRole('region', { name: '気付き' })
+  await expect(findings).toBeVisible()
+  const summaryBox = await summary.boundingBox()
+  const findingsBox = await findings.boundingBox()
+  const tabsBox = await page.getByRole('tablist', { name: '分析' }).boundingBox()
+  expect(findingsBox!.y).toBeGreaterThanOrEqual(summaryBox!.y + summaryBox!.height)
+  expect(findingsBox!.y + findingsBox!.height).toBeLessThanOrEqual(tabsBox!.y)
+  await expect(page.getByText('気付きは、上の要点のすぐ下に出しています。')).toBeVisible()
+
   // 気付きの列の名前を押すと, 列の詳細に移る
   await page.getByRole('button', { name: 'age', exact: true }).first().click()
   await expect(page.getByRole('tab', { name: /列/ })).toHaveAttribute('aria-selected', 'true')
@@ -110,6 +121,11 @@ test('単独の起動では, 前処理と書き出しのタブでもページ全
 }) => {
   await page.goto('/')
   await page.getByRole('link', { name: 'people.csv' }).first().click()
+  // 前のテストで決めた目的変数と読み方は 1 行にたたみ, 「変える」で欄を開く
+  await expect(page.getByText('目的変数 bought', { exact: true })).toBeVisible()
+  await expect(page.getByRole('combobox', { name: '目的変数' })).toHaveCount(0)
+  await page.getByRole('button', { name: '変える', exact: true }).click()
+  await expect(page.getByRole('combobox', { name: '目的変数' })).toBeFocused()
   // 単独でも成り立つよう, 目的の列をここで選ぶ
   await page.getByRole('combobox', { name: '目的変数' }).selectOption('bought')
   await page.getByRole('tab', { name: '前処理と書き出し' }).click()
@@ -301,6 +317,7 @@ test('正解の無い行を unlabeled の分割に残し, 保存して読み直�
   // (外したときに編集中のレシピから消し, 保存するまで編集中の目印が出る)
   const target = page.getByRole('combobox', { name: '目的変数' })
   await page.getByRole('tab', { name: '概要と気付き' }).click()
+  await page.getByRole('button', { name: '変える', exact: true }).click()
   await target.selectOption('')
   await expect(target).toHaveValue('')
   await target.selectOption('status')
@@ -355,10 +372,13 @@ test('分類の目的変数を選ぶと, 概要の気付きより先にクラス
   await expect(card).toContainText('yes')
   await expect(card).toContainText('no')
   await expect(card).toContainText('目的変数 bought の空でない')
-  // 気付きの欄より上
-  const findings = page.getByRole('region', { name: /^気付き/ })
+  // 概要のタブの頭に出る (注意のある気付きは要点のすぐ下に移るので, タブの中は短い案内だけ)
+  const panel = page.getByRole('tabpanel')
   const top = async (locator: typeof card) => (await locator.boundingBox())?.y ?? 0
-  expect(await top(card)).toBeLessThan(await top(findings))
+  await expect(panel.getByRole('region', { name: '気付き' })).toHaveCount(0)
+  expect(await top(card)).toBeLessThan(
+    await top(panel.getByText('気付きは、上の要点のすぐ下に出しています。')),
+  )
 })
 
 test('問題から始め, 分からない列を使うと選んで反映する', async ({ page }) => {

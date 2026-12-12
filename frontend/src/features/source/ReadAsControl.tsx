@@ -5,18 +5,8 @@ import { useApi } from '../../api/client'
 import type { Profile, Source } from '../../api/types'
 import { ErrorBox } from '../../components/common'
 import { clearDraft } from '../../lib/drafts'
+import { currentValue, TABLE_LOADERS } from '../../lib/readAs'
 import { useStage } from '../../lib/stage'
-
-// 表の読み込み (読み方を選べるもの)
-const TABLE_LOADERS = new Set(['csv', 'json', 'parquet', 'excel'])
-
-/** 今の読み込みの設定から, 読み方の選択肢の値を作る */
-function currentValue(options: Record<string, unknown>): string {
-  if (typeof options.text_column === 'string') return `text:${options.text_column}`
-  if (typeof options.time_column === 'string') return `time:${options.time_column}`
-  if (options.kind === 'table') return 'table'
-  return 'auto'
-}
 
 /** 表を, 表, 時系列 (日時の列), 文 (文の列) のどれとして読むかを選ぶ */
 export function ReadAsControl({ source, profile }: { source: Source; profile: Profile }) {

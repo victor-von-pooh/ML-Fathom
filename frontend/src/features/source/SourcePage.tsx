@@ -21,14 +21,15 @@ import { belongsToProject, hasUnknownPart, useStage } from '../../lib/stage'
 import { UnknownPartBanner } from '../sources/UnknownPart'
 import { ColumnsTab } from './ColumnsTab'
 import { DataTab } from './DataTab'
+import { Findings } from './Findings'
 import { GroupsTab } from './GroupsTab'
 import { OverviewTab } from './OverviewTab'
 import { ProblemReading } from './ProblemReading'
 import { LoaderOptions } from './LoaderOptions'
-import { ReadAsControl } from './ReadAsControl'
 import { RecipeTab } from './RecipeTab'
 import { RelationsTab } from './RelationsTab'
 import { SamplesTab } from './SamplesTab'
+import { TargetChoice } from './TargetChoice'
 import { TimeSeriesTab } from './TimeSeriesTab'
 import { ReactionsView } from './ReactionsView'
 import { TrajectoryView } from './TrajectoryView'
@@ -197,32 +198,17 @@ export function SourcePage() {
       <div className="mb-6 flex flex-wrap items-start gap-6">
         <div className="flex min-w-0 flex-[999_1_560px] flex-col gap-4">
           <Card title="要点">
-            <div className="flex flex-wrap items-start gap-x-6 gap-y-3">
-              {data && (
-                <>
-                  {/* 多視点の撮影は前処理と書き出しを扱わないので, 目的の列の選択は無し */}
-                  {source.kind !== 'capture' && (
-                    <label className="flex min-w-0 max-w-full items-center gap-2 text-sm whitespace-nowrap">
-                      目的変数
-                      <select
-                        value={source.target ?? ''}
-                        onChange={(event) => setTarget.mutate(event.target.value || null)}
-                        className="h-8 min-w-0 max-w-full rounded-lg border border-line bg-surface px-2 font-mono"
-                      >
-                        <option value="">-</option>
-                        {Object.keys(data.columns).map((name) => (
-                          <option key={name}>{name}</option>
-                        ))}
-                      </select>
-                    </label>
-                  )}
-                  <ReadAsControl source={source} profile={data} />
-                </>
-              )}
-            </div>
+            {data && (
+              <TargetChoice
+                key={source.id}
+                source={source}
+                profile={data}
+                onTarget={(target) => setTarget.mutate(target)}
+              />
+            )}
             {profile.isPending && !data && <p className="text-sm text-ink-3">分析しています。</p>}
             {data && (
-              <dl className="mt-4 grid grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-x-6 gap-y-3">
+              <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] sm:gap-x-6">
                 <div>
                   <dt className="text-[13px] text-ink-2">行</dt>
                   <dd className="text-xl font-semibold tabular-nums">
@@ -268,6 +254,18 @@ export function SourcePage() {
               </dl>
             )}
           </Card>
+          {/* 注意のある気付きは, 概要のタブを下までスクロールしなくても読めるよう要点のすぐ下に出す */}
+          {data && warnings > 0 && (
+            <Card
+              name="気付き"
+              title={`気付き (注意 ${warnings} 件、参考 ${data.findings.length - warnings} 件)`}
+            >
+              <Findings
+                findings={data.findings}
+                onColumn={(name) => go('columns', { column: name })}
+              />
+            </Card>
+          )}
         </div>
         <aside
           aria-label="このデータの要点"
@@ -310,7 +308,11 @@ export function SourcePage() {
         {profile.isPending && <Spinner label="分析しています" />}
         {profile.error && <ErrorBox live={false} error={profile.error} />}
         {data && tab === 'overview' && (
-          <OverviewTab profile={data} onColumn={(name) => go('columns', { column: name })} />
+          <OverviewTab
+            profile={data}
+            onColumn={(name) => go('columns', { column: name })}
+            findingsAbove={warnings > 0}
+          />
         )}
         {data && tab === 'columns' && (
           <ColumnsTab
