@@ -257,6 +257,7 @@ export function ProjectExport({
               uplift={doneUplift !== null}
               price={donePrice !== null}
               demand={doneDemand !== null}
+              task={done.info.task}
             />
           )}
           <p className="mt-2 text-xs text-ink-3">{nextStepText(stage)}</p>

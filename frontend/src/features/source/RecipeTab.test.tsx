@@ -605,11 +605,12 @@ test('手順の欄の「列の型から手順を作る (下書き)」は, 下書
   const onProgressChange = vi.fn()
   renderTab({ onProgressChange })
   const button = await screen.findByRole('button', { name: '列の型から手順を作る (下書き)' })
-  // 作った手順は下書きで, 保存すると次へ進むことをボタンの近くに出す
-  await screen.findByText(/で保存すると次へ進みます/)
+  // 作った手順は下書きで, 保存しなくても「保存と書き出し」の欄で書き出せば次へ進むことをボタンの近くに出す
+  await screen.findByText(/で書き出すと、手順も保存して次へ進みます/)
   expect(button).toHaveAccessibleDescription(
-    expect.stringContaining('「レシピを保存」で保存すると次へ進みます'),
+    expect.stringContaining('「保存と書き出し」の欄で書き出すと、手順も保存して次へ進みます'),
   )
+  expect(button).not.toHaveAccessibleDescription(expect.stringContaining('「レシピを保存」'))
   fireEvent.click(button)
   expect(await screen.findByText(/保存していない変更があります/)).toBeInTheDocument()
   expect(saved).not.toHaveBeenCalled()

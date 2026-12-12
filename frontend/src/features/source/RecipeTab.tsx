@@ -1557,7 +1557,7 @@ export function RecipeTab({
           {checking && !media && (
             <p id="recipe-draft-help" className="mb-2 text-xs text-ink-2">
               「列の型から手順を作る (下書き)」で作った手順は下書きです。
-              「レシピを保存」で保存すると次へ進みます
+              「保存と書き出し」の欄で書き出すと、手順も保存して次へ進みます
             </p>
           )}
           <ol className="space-y-2">
@@ -1987,6 +1987,7 @@ export function RecipeTab({
                     uplift={exportedUplift !== null}
                     price={exportedPrice !== null}
                     demand={exportedDemand !== null}
+                    task={exporter.data.info.task}
                   />
                 )}
                 <p className="text-xs text-ink-3">学習のプロジェクトの学習スクリプトでの使い方:</p>
