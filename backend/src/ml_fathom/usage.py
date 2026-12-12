@@ -2,11 +2,12 @@
 学習に使う列の確認
 
 目的変数を決める列 (rain が 1 以上なら umbrella が 1, plan が premium なら
-churned が yes のように, 1 つの列の値で目的変数が決まる列) と, 問題の列の使い方とレシピの食い違いを
-求める. 問題の設定とレシピの食い違いのうち, ML-Quest の apply_recipe が
-返さないもの (分かる列をレシピで削除している, 前の段が予測しない列を後ろの
-段で使う) をここで足す
+churned が yes のように, 1 つの列の値で目的変数が決まる列) と, 問題の列の
+使い方とレシピの食い違いを求める. 問題の設定とレシピの食い違いのうち,
+ML-Quest の apply_recipe が返さないもの (分かる列をレシピで削除している,
+前の段が予測しない列を後ろの段で使う) をここで足す
 """
+import re
 from typing import Any, Optional
 
 import ml_quest
@@ -25,12 +26,27 @@ DECISIVE_SLACK = 0.002
 # どの列でも少ないクラスを外すだけで一致して見えないように)
 DECISIVE_MINORITY = 0.05
 
-# 文字列とカテゴリの列で, 値の種類の行の数に対する割合の上限 (1 つの値に
-# 平均 5 行以上. 名前のような細かい列が偶然そろうのを外すため)
+# 文字列とカテゴリの列で調べる値の種類の上限 (行の数に対する割合. 1 つの
+# 値に平均 5 行以上. 名前のような細かい列が偶然そろうのを外すため)
 DECISIVE_VALUES = 0.2
 
 # 決まりの文で, 値とクラスの組を並べて書く値の種類の上限
 DECISIVE_LISTED = 4
+
+# 同じ値の行ごとに決まると書く, 値の種類の数 (これより多い列. 顧客の ID の
+# ような列は, 答えから作った列でなく, 同じ値の行が同じ答えを持つ列のため)
+DECISIVE_GROUPED = 20
+
+# 欠損を 1 つの値として数えるときの値 (画面の文では「欠損」と書く)
+MISSING = "\x00missing"
+
+# 日時として読める文字列の列とみなす, 値の種類の割合の下限
+DATE_SHARE = 0.95
+
+# 日時らしい文字列の形 (2024-01-05, 2024/1/5, 1/5/2024, 2024年1月5日 など)
+DATE_FORM = re.compile(
+    r"^\s*(\d{4}[-/.年]\d{1,2}|\d{1,2}[-/.]\d{1,2}[-/.]\d{2,4})"
+)
 
 # 調べる行の上限 (大きな表は無作為に選んだ行で調べる)
 DECISIVE_SAMPLE = 200_000
@@ -64,66 +80,152 @@ def number_text(value: float) -> str:
     return text
 
 
-def labeled_pairs(
-    values: pd.Series, labels: pd.Series, numeric: bool
-) -> Optional[pd.DataFrame]:
+def date_strings(values: pd.Series) -> bool:
     """
-    列と目的変数の両方に値がある行を, 調べられるときだけ返す関数
+    日時として読める文字列の列かを返す関数
+
+    日付を文字列のまま持つ列は, 日ごとに決まる目的変数で当たって見えるので,
+    日時の列と同じく調べない
 
     Parameters
     ----------
     values: pd.Series
-        列
-    labels: pd.Series
-        目的変数
-    numeric: bool
-        列の値を数にするなら True, 文字列にするなら False
+        列 (文字列かカテゴリ)
 
     Returns
     ----------
-    pair: Optional[pd.DataFrame]
-        x (列の値) と y (クラスの文字列) の表. 行が少ない場合と, クラスの
-        数が範囲の外の場合は None
+    dates: bool
+        値の種類のほぼ全て (95% 以上) が日時の形で, 日時として読めるなら
+        True
     """
-    # 両方に値がある行
-    pair = pd.DataFrame({
-        "x": values.astype(float) if numeric else values,
-        "y": labels.astype(str),
-    }).dropna()
-    pair = pair[~pair["y"].isin(["nan", "None", "<NA>"])]
-    if not numeric:
-        pair["x"] = pair["x"].astype(str)
-    classes = pair["y"].nunique()
-    if len(pair) < DECISIVE_ROWS or not 2 <= classes <= DECISIVE_CLASSES:
-        return None
+    # 値の種類ごとに (大きな表でも重くならないよう, 500 種まで)
+    text = pd.Series(values.dropna().astype(str).unique()[:500])
+    if text.empty or text.str.match(DATE_FORM).mean() < DATE_SHARE:
+        return False
+    plain = text.str.replace(r"[年月]", "-", regex=True).str.replace(
+        "日", "", regex=False
+    )
+    parsed = pd.to_datetime(plain, errors="coerce", format="mixed")
+    dates = bool(parsed.notna().mean() >= DATE_SHARE)
+
+    return dates
+
+
+def labeled(values: pd.Series, labels: pd.Series) -> pd.DataFrame:
+    """
+    目的変数に値がある行の, 列の値と目的変数の表を作る関数
+
+    Parameters
+    ----------
+    values: pd.Series
+        列 (欠損はそのまま残す)
+    labels: pd.Series
+        目的変数
+
+    Returns
+    ----------
+    pair: pd.DataFrame
+        x (列の値) と y (クラスの文字列) の表
+    """
+    # 目的変数の欠損は文字列にすると nan などになるので, 元の値で除く
+    pair = pd.DataFrame({"x": values, "y": labels.astype(str)})
+    pair = pair[labels.notna() & ~pair["y"].isin(["nan", "None", "<NA>"])]
 
     return pair
 
 
-def majority_misses(pair: pd.DataFrame) -> tuple[pd.Series, Optional[int]]:
+def enough(pair: pd.DataFrame) -> bool:
+    """
+    行とクラスの数が, 調べられる範囲かを返す関数
+
+    Parameters
+    ----------
+    pair: pd.DataFrame
+        labeled の結果 (の一部)
+
+    Returns
+    ----------
+    checked: bool
+        30 行以上で, クラスが 2 個から 20 個なら True (少ないと偶然そろう
+        ため)
+    """
+    classes = pair["y"].nunique()
+    checked = len(pair) >= DECISIVE_ROWS and (
+        2 <= classes <= DECISIVE_CLASSES
+    )
+
+    return checked
+
+
+def majority(pair: pd.DataFrame) -> tuple[pd.Series, int]:
     """
     値ごとに一番多いクラスと, それに一致しない行の数を求める関数
 
     Parameters
     ----------
     pair: pd.DataFrame
-        labeled_pairs の結果
+        labeled の結果 (欠損の無い行)
 
     Returns
     ----------
-    found: tuple[pd.Series, Optional[int]]
-        値ごとのクラス (値の順) と, 一致しない行の数. 一致しない行が
-        上限 (全体の 0.2% と, 最も少ないクラスの行数の 5% の小さい方) を
-        超えるなら, 行の数は None
+    found: tuple[pd.Series, int]
+        値ごとのクラス (値の順) と, 一致しない行の数
     """
-    # 値ごとの多いクラスと, それに一致しない行
     counts = pair.groupby(["x", "y"]).size().unstack(fill_value=0)
     major = counts.idxmax(axis=1).astype(str)
     misses = int((counts.sum(axis=1) - counts.max(axis=1)).sum())
-    smallest = int(pair["y"].value_counts().min())
-    limit = min(DECISIVE_SLACK * len(pair), DECISIVE_MINORITY * smallest)
 
-    return major, (misses if misses <= limit else None)
+    return major, misses
+
+
+def within_slack(pair: pd.DataFrame, misses: int) -> bool:
+    """
+    一致しない行が上限に収まるかを返す関数
+
+    Parameters
+    ----------
+    pair: pd.DataFrame
+        調べた行
+    misses: int
+        一致しない行の数
+
+    Returns
+    ----------
+    within: bool
+        全体の 0.2% 以下で, 最も少ないクラスの行数の 5% 以下なら True
+    """
+    smallest = int(pair["y"].value_counts().min())
+    within = misses <= min(
+        DECISIVE_SLACK * len(pair), DECISIVE_MINORITY * smallest
+    )
+
+    return within
+
+
+def with_and_without(
+    pair: pd.DataFrame, absent: pd.Series
+) -> list[tuple[pd.DataFrame, int]]:
+    """
+    欠損を 1 つの値として数える表と, 欠損の行を除いた表を返す関数
+
+    Parameters
+    ----------
+    pair: pd.DataFrame
+        labeled の結果
+    absent: pd.Series
+        列が欠損の行の印
+
+    Returns
+    ----------
+    tries: list[tuple[pd.DataFrame, int]]
+        調べる表と, 除いた行の数の並び (先に欠損を含む表. 欠損が無ければ
+        1 つだけ)
+    """
+    tries = [(pair, 0)]
+    if bool(absent.any()):
+        tries.append((pair[~absent], int(absent.sum())))
+
+    return tries
 
 
 def value_rule(
@@ -135,7 +237,9 @@ def value_rule(
 
     値ごとに一番多いクラスを, その値のクラスとする. 全てのクラスがどれかの
     値のクラスになり, 一致しない行がわずかなら, 決まるとする. 値の種類が
-    行の数の 1/5 より多い列は調べない
+    行の数の 1/5 より多い列は調べない. 欠損を 1 つの値として数えて調べ,
+    決まらなければ欠損の行を除いて調べる (欠損の有無で答えが決まる列と,
+    欠損の多い列の両方を拾うため)
 
     Parameters
     ----------
@@ -147,32 +251,106 @@ def value_rule(
     Returns
     ----------
     rule: Optional[dict[str, Any]]
-        rows (調べた行の数), misses (一致しない行の数), groups (クラスごと
-        の値の並び. label, values. 行の多いクラスの順). 決まらない場合と,
-        調べない場合は None
+        rows (調べた行の数), misses (一致しない行の数), dropped (除いた
+        欠損の行の数), groups (クラスごとの値の並び. label, values. 行の
+        多いクラスの順. 欠損は MISSING), grouped (値の種類が多く, 同じ値の
+        行ごとに決まるなら True). 決まらない場合と, 調べない場合は None
     """
-    # 行とクラスの数, 値の種類
-    pair = labeled_pairs(values, labels, numeric=False)
-    if pair is None or pair["x"].nunique() > DECISIVE_VALUES * len(pair):
-        return None
+    # 欠損は 1 つの値に
+    text = values.astype(object).where(values.notna(), MISSING).astype(str)
+    pair = labeled(text, labels)
+    for part, dropped in with_and_without(pair, pair["x"] == MISSING):
+        # 行とクラスの数, 値の種類
+        if not enough(part) or (
+            part["x"].nunique() > DECISIVE_VALUES * len(part)
+        ):
+            continue
 
-    # 値ごとの多いクラスが, 全てのクラスに行き渡ること
-    major, misses = majority_misses(pair)
-    if misses is None or set(major) != set(pair["y"].unique()):
-        return None
+        # 値ごとの多いクラスが, 全てのクラスに行き渡ること
+        major, misses = majority(part)
+        if not within_slack(part, misses) or (
+            set(major) != set(part["y"].unique())
+        ):
+            continue
 
-    # クラスごとの値 (行の多い値の順)
-    rows = pair["x"].value_counts()
-    groups = [
-        {"label": str(label), "values": sorted(
-            (str(value) for value in major.index[major == label]),
-            key=lambda value: -int(rows[value]),
-        )}
-        for label in pair["y"].value_counts().index
-    ]
-    rule = {"rows": len(pair), "misses": misses, "groups": groups}
+        # クラスごとの値 (行の多い値の順)
+        rows = part["x"].value_counts()
+        groups = [
+            {"label": str(label), "values": sorted(
+                (str(value) for value in major.index[major == label]),
+                key=lambda value: -int(rows[value]),
+            )}
+            for label in part["y"].value_counts().index
+        ]
+        kinds = int((rows.index != MISSING).sum())
+        rule = {"rows": len(part), "misses": misses, "dropped": dropped,
+                "groups": groups, "grouped": kinds > DECISIVE_GROUPED}
+        return rule
 
-    return rule
+    return None
+
+
+def range_rule(
+    values: pd.Series, labels: pd.Series
+) -> Optional[dict[str, Any]]:
+    """
+    1 つの数の列の値の範囲で, 分類の目的変数が決まるかを調べる関数
+
+    列の値で並べ, その値の行で一番多いクラスを, その値のクラスとする. 隣り
+    合う同じクラスの値をまとめた範囲が, クラスの数の 2 倍までに収まり,
+    全てのクラスが現れ, 一致しない行がわずかなら, 決まるとする. 欠損の行は
+    1 つのまとまりとして数えて調べ, 決まらなければ除いて調べる
+
+    Parameters
+    ----------
+    values: pd.Series
+        列 (数か真偽値)
+    labels: pd.Series
+        目的変数
+
+    Returns
+    ----------
+    rule: Optional[dict[str, Any]]
+        rows (調べた行の数), misses (一致しない行の数), dropped (除いた
+        欠損の行の数), runs (値の範囲の並び. low, high, label), missing
+        (欠損の行のクラス. 欠損を数えないなら None). 決まらない場合と,
+        行が少ない場合は None
+    """
+    pair = labeled(values.astype(float), labels)
+    for part, dropped in with_and_without(pair, pair["x"].isna()):
+        # 値のある行の値ごとの多いクラスと, 欠損の行の多いクラス
+        present = part[part["x"].notna()]
+        if not enough(part) or present.empty:
+            continue
+        major, misses = majority(present)
+        absent = part.loc[part["x"].isna(), "y"].value_counts()
+        missing = None if absent.empty else str(absent.index[0])
+        misses += int(absent.sum() - absent.max()) if missing else 0
+        if not within_slack(part, misses):
+            continue
+
+        # 隣り合う同じクラスの値をまとめた範囲
+        runs: list[dict[str, Any]] = []
+        for value, label in zip(
+            major.index.astype(float), major.astype(str), strict=True
+        ):
+            if runs and runs[-1]["label"] == label:
+                runs[-1]["high"] = float(value)
+            else:
+                runs.append({"low": float(value), "high": float(value),
+                             "label": str(label)})
+        found = {run["label"] for run in runs} | (
+            {missing} if missing else set()
+        )
+        if len(runs) > 2 * part["y"].nunique() or found != set(
+            part["y"].unique()
+        ):
+            continue
+        rule = {"rows": len(part), "misses": misses, "dropped": dropped,
+                "runs": runs, "missing": missing}
+        return rule
+
+    return None
 
 
 def decisive_rule(
@@ -181,11 +359,9 @@ def decisive_rule(
     """
     1 つの列の値で, 分類の目的変数が決まるかを調べる関数
 
-    数の列は値の範囲で調べる. 列の値で並べ, その値の行で一番多いクラスを,
-    その値のクラスとする. 隣り合う同じクラスの値をまとめた範囲が, クラスの
-    数の 2 倍までに収まり, 全てのクラスが現れ, 一致しない行がわずかなら,
-    決まるとする. 文字列とカテゴリの列は value_rule で値ごとに調べる. 日時の
-    列は調べない
+    数の列は range_rule で値の範囲ごとに, 文字列とカテゴリの列は
+    value_rule で値ごとに調べる. 日時の列と, 日時として読める文字列の列は
+    調べない (日ごとに決まる目的変数で当たって見えるため)
 
     Parameters
     ----------
@@ -197,47 +373,21 @@ def decisive_rule(
     Returns
     ----------
     rule: Optional[dict[str, Any]]
-        rows (調べた行の数), misses (一致しない行の数) と, 数の列では
-        runs (値の範囲の並び. low, high, label), 文字列とカテゴリの列では
-        groups (value_rule の結果). 決まらない場合, 日時の列の場合と,
+        range_rule か value_rule の結果. 決まらない場合, 日時の列の場合と,
         行が少ない場合は None
     """
-    # 文字列とカテゴリの列は値ごとに. 日時の列は調べない
+    # 日時の列は調べない
     if pd.api.types.is_datetime64_any_dtype(values) or (
         pd.api.types.is_timedelta64_dtype(values)
     ):
         return None
-    if not (pd.api.types.is_numeric_dtype(values)
-            or pd.api.types.is_bool_dtype(values)):
-        return value_rule(values, labels)
-
-    # 数か真偽値の列で, 両方に値がある行
-    pair = labeled_pairs(values, labels, numeric=True)
-    if pair is None:
-        return None
-    rows = len(pair)
-    classes = pair["y"].nunique()
-
-    # 値ごとの多いクラスと, それに一致しない行
-    major, misses = majority_misses(pair)
-    if misses is None:
-        return None
-
-    # 隣り合う同じクラスの値をまとめた範囲
-    runs: list[dict[str, Any]] = []
-    for value, label in zip(
-        major.index.astype(float), major.astype(str), strict=True
+    if pd.api.types.is_numeric_dtype(values) or (
+        pd.api.types.is_bool_dtype(values)
     ):
-        if runs and runs[-1]["label"] == label:
-            runs[-1]["high"] = float(value)
-        else:
-            runs.append({"low": float(value), "high": float(value),
-                         "label": str(label)})
-    if len(runs) > 2 * classes or {run["label"] for run in runs} != set(
-        pair["y"].unique()
-    ):
+        return range_rule(values, labels)
+    if date_strings(values):
         return None
-    rule = {"rows": rows, "misses": misses, "runs": runs}
+    rule = value_rule(values, labels)
 
     return rule
 
@@ -287,6 +437,112 @@ def is_sequence(values: pd.Series, classes: int) -> bool:
     return sequence
 
 
+def rule_kind(rule: dict[str, Any]) -> str:
+    """
+    決まりの種類を返す関数
+
+    Parameters
+    ----------
+    rule: dict[str, Any]
+        decisive_rule の結果
+
+    Returns
+    ----------
+    kind: str
+        range (数の列の値の範囲), value (文字列とカテゴリの列の値ごと),
+        group (値の種類が多く, 同じ値の行ごとに決まる) のどれか
+    """
+    if "runs" in rule:
+        return "range"
+    kind = "group" if rule.get("grouped") else "value"
+
+    return kind
+
+
+def value_text(column: str, target: str, rule: dict[str, Any]) -> str:
+    """
+    文字列とカテゴリの列の決まりを, 画面の文にする関数
+
+    Parameters
+    ----------
+    column: str
+        列
+    target: str
+        目的変数
+    rule: dict[str, Any]
+        value_rule の結果
+
+    Returns
+    ----------
+    text: str
+        決まりの文 (一致する行の数は含まない)
+    """
+    # 値の種類が多ければ同じ値の行ごと, 少なければ値とクラスを並べる
+    pairs = [(value, group["label"]) for group in rule["groups"]
+             for value in group["values"]]
+    if rule.get("grouped"):
+        return f"{column} が同じ行は、{target} も同じです。"
+    if len(pairs) <= DECISIVE_LISTED:
+        said = [
+            ("欠損" if value == MISSING else f" {value} ", label)
+            for value, label in pairs
+        ]
+        (when, label), *rest = said
+        text = f"{column} が{when}なら {target} は {label}" + "".join(
+            f"、{when.strip()} なら {label}" for when, label in rest
+        ) + " です。"
+        return text.replace("、欠損 なら", "、欠損なら")
+    text = f"{column} の値ごとに、{target} の値が 1 つに決まります。"
+    missing = next((label for value, label in pairs if value == MISSING),
+                   None)
+    if missing is not None:
+        text += f"{column} が欠損なら {target} は {missing} です。"
+
+    return text
+
+
+def range_text(column: str, target: str, rule: dict[str, Any]) -> str:
+    """
+    数の列の決まりを, 画面の文にする関数
+
+    Parameters
+    ----------
+    column: str
+        列
+    target: str
+        目的変数
+    rule: dict[str, Any]
+        range_rule の結果
+
+    Returns
+    ----------
+    text: str
+        決まりの文 (一致する行の数は含まない)
+    """
+    # 範囲が 2 つなら境目の値で. 値があるかどうかで決まるなら, そう書く.
+    # 他は範囲ごとと書く
+    runs, missing = rule["runs"], rule.get("missing")
+    absent = f"、欠損なら {missing}" if missing else ""
+    if len(runs) == 2:
+        low, high = runs
+        text = (
+            f"{column} が {number_text(high['low'])} 以上なら {target} は "
+            f"{high['label']}、{number_text(low['high'])} 以下なら "
+            f"{low['label']}{absent} です。"
+        )
+    elif len(runs) == 1 and missing:
+        text = (
+            f"{column} に値があれば {target} は {runs[0]['label']}"
+            f"{absent} です。"
+        )
+    else:
+        text = f"{column} の値の範囲ごとに、{target} の値が 1 つに決まります。"
+        if missing:
+            text += f"{column} が欠損なら {target} は {missing} です。"
+
+    return text
+
+
 def rule_text(column: str, target: str, rule: dict[str, Any]) -> str:
     """
     目的変数を決める列の決まりを, 画面の文にする関数
@@ -303,42 +559,29 @@ def rule_text(column: str, target: str, rule: dict[str, Any]) -> str:
     Returns
     ----------
     text: str
-        決まりと, 一致する行の数の文
+        決まりと, 一致する行の数の文. 欠損の行を除いて調べたなら, 除いた
+        ことが分かる数え方にする
     """
-    # 文字列とカテゴリの列は値ごと. 数の列は範囲が 2 つなら境目の値で,
-    # それより多ければ範囲ごとと書く
-    runs = rule.get("runs") or []
-    groups = rule.get("groups")
-    if groups is not None:
-        pairs = [(value, group["label"]) for group in groups
-                 for value in group["values"]]
-        if len(pairs) <= DECISIVE_LISTED:
-            (value, label), *rest = pairs
-            text = f"{column} が {value} なら {target} は {label}" + "".join(
-                f"、{value} なら {label}" for value, label in rest
-            ) + " です。"
-        else:
-            text = f"{column} の値ごとに、{target} の値が 1 つに決まります。"
-    elif len(runs) == 2:
-        low, high = runs
-        text = (
-            f"{column} が {number_text(high['low'])} 以上なら {target} は "
-            f"{high['label']}、{number_text(low['high'])} 以下なら "
-            f"{low['label']} です。"
-        )
+    # 決まり
+    if rule_kind(rule) == "range":
+        text = range_text(column, target, rule)
     else:
-        text = f"{column} の値の範囲ごとに、{target} の値が 1 つに決まります。"
+        text = value_text(column, target, rule)
+
+    # 一致する行の数
     rows, misses = rule["rows"], rule["misses"]
+    counted = (f"{column} が欠損の行を除いた {rows:,} 行"
+               if rule.get("dropped") else f"{rows:,} 行")
     text += (
-        f"{rows:,} 行の全てで一致します。" if misses == 0
-        else f"{rows:,} 行のうち {rows - misses:,} 行で一致します。"
+        f"{counted}の全てで一致します。" if misses == 0
+        else f"{counted}のうち {rows - misses:,} 行で一致します。"
     )
 
     return text
 
 
 def reason_text(
-    column: str, target: str, rule: str, by_value: bool = False
+    column: str, target: str, rule: str, kind: str = "range"
 ) -> str:
     """
     目的変数を決める列を学習に使うとまずい理由の, 画面の文を作る関数
@@ -351,32 +594,42 @@ def reason_text(
         目的変数
     rule: str
         決まりの文
-    by_value: bool = False
-        文字列とカテゴリの列で, 値ごとに決まるなら True
+    kind: str = "range"
+        rule_kind の結果
 
     Returns
     ----------
     message: str
         決まり, 理由, することの文
     """
-    # 値ごとに決まる列は, 分かる場合に対応表で足りることと, 問題の設定を
-    # 見直すことを案内する (削除するしかないので, 戻る先を示す)
-    message = (
-        f"{rule}{target} は {column} から作った列かもしれません。予測する"
-        f"ときに {column} の値がまだ分からないなら、学習に使うと検証では"
-        "良く当たって見えても、実際の予測には使えません。"
-    )
-    if by_value:
-        message += (
-            f"学習に使う列から {column} を削除してください。予測するときに "
-            f"{column} の値が分かるなら、機械学習は要らず、{column} と "
-            f"{target} の対応表で答えが出ます。問題の設定で、機械学習を"
-            "使うかを見直してください。"
+    # 値ごとと同じ値の行ごとに決まる列は削除するしかないので, 分かる場合に
+    # 対応表で足りることと, 戻る先 (問題の設定) を示す
+    if kind == "group":
+        message = (
+            f"{rule}同じ {column} の行が学習用と検証用に分かれると答えが"
+            "漏れるので、検証では良く当たって見えても、表に無い "
+            f"{column} の予測には使えません。学習に使う列から {column} を"
+            f"削除してください。予測する {column} が全て表にあるなら機械"
+            f"学習は要らず、{column} と {target} の対応表で答えが出ます。"
+            "その場合は問題の設定に戻り、機械学習を使うかを見直して"
+            "ください。"
+        )
+    elif kind == "value":
+        message = (
+            f"{rule}{target} は {column} から作った列かもしれません。予測"
+            f"するときに {column} の値がまだ分からないなら、学習に使うと"
+            "検証では良く当たって見えても実際には使えないので、学習に使う"
+            f"列から {column} を削除してください。分かるなら機械学習は要らず"
+            f"、{column} と {target} の対応表で答えが出ます。その場合は問題"
+            "の設定に戻り、機械学習を使うかを見直してください。"
         )
     else:
-        message += (
-            "分かるなら、モデルを使わなくても、この条件で答えが出ます。"
-            f"どちらの場合も、学習に使う列から {column} を削除してください。"
+        message = (
+            f"{rule}{target} は {column} から作った列かもしれません。予測"
+            f"するときに {column} の値がまだ分からないなら、学習に使うと"
+            "検証では良く当たって見えても、実際の予測には使えません。分かる"
+            "なら、モデルを使わなくても、この条件で答えが出ます。どちらの"
+            f"場合も、学習に使う列から {column} を削除してください。"
         )
 
     return message
@@ -473,8 +726,9 @@ def decisive_columns(
     ----------
     found: list[dict[str, str]]
         column (列), rule (決まりの文), guess (目的変数をその列から作った
-        と推す文. 手順で作ったと分かるときは空), message (学習に使うと
-        まずい理由と, すること) の並び (表の列の順)
+        と推す文. 手順で作ったと分かるときと, 同じ値の行ごとに決まるときは
+        空), message (学習に使うとまずい理由と, すること) の並び (表の列の
+        順)
     """
     # 分類で, 先へずらさないこと. 目的変数を手順で作るなら元の列
     target = recipe.get("target")
@@ -503,12 +757,12 @@ def decisive_columns(
         if rule is None:
             continue
         text = rule_text(column, target, rule)
+        kind = rule_kind(rule)
         found.append({
             "column": column, "rule": text,
-            "guess": f"{target} は {column} から作った列かもしれません。",
-            "message": reason_text(
-                column, target, text, by_value="groups" in rule
-            ),
+            "guess": "" if kind == "group"
+            else f"{target} は {column} から作った列かもしれません。",
+            "message": reason_text(column, target, text, kind),
         })
 
     return found

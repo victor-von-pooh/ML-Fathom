@@ -967,6 +967,7 @@ export function RecipeTab({
               notes={problemNotes}
               recipe={pending.recipe}
               latest={recipe}
+              columns={profile.columns}
               paused={waiting}
               onRecipe={(next) => {
                 setSelected(null)

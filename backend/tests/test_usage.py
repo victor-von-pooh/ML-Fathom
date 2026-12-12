@@ -312,10 +312,14 @@ def test_decisive_categories() -> None:
     assert found["code"]["rule"].startswith(
         "code の値ごとに、churned の値が 1 つに決まります。"
     )
-    message = found["plan"]["message"]
-    assert "学習に使う列から plan を削除してください。" in message
-    assert "plan と churned の対応表で答えが出ます。" in message
-    assert "問題の設定で、機械学習を使うかを見直してください。" in message
+    assert found["plan"]["message"] == (
+        found["plan"]["rule"] + "churned は plan から作った列かもしれません。"
+        "予測するときに plan の値がまだ分からないなら、学習に使うと検証では"
+        "良く当たって見えても実際には使えないので、学習に使う列から plan を"
+        "削除してください。分かるなら機械学習は要らず、plan と churned の"
+        "対応表で答えが出ます。その場合は問題の設定に戻り、機械学習を使うかを"
+        "見直してください。"
+    )
 
     # カテゴリの型の列も同じ. 数の列の文は今までどおり
     typed = frame.astype({"plan": "category"})
@@ -341,6 +345,86 @@ def test_decisive_categories() -> None:
     assert "1,000 行のうち 998 行で一致します。" in found["plan"]["rule"]
     dates = pd.Series(pd.date_range("2024-01-01", periods=len(frame)))
     assert decisive_rule(dates, frame["churned"]) is None
+
+
+def test_decisive_missing() -> None:
+    """
+    欠損の有無で目的変数が決まる列を止め, 欠損の行を除いて調べたときは
+    除いたと分かる文にすることを確かめる関数
+
+    Returns
+    ----------
+    None
+    """
+    # 解約した行にだけ理由と日数が入る列 (解約したかの 2 クラス)
+    frame = churn()
+    frame["churned"] = frame["churned"].replace({"maybe": "no"})
+    churned = frame["churned"] == "yes"
+    generator = np.random.default_rng(1)
+    frame["reason"] = np.where(
+        churned, generator.choice(["price", "service"], len(frame)), None
+    )
+    frame["days"] = np.where(
+        churned, generator.integers(1, 90, len(frame)), np.nan
+    )
+    recipe = {"target": "churned", "task": "classification", "steps": []}
+    found = {item["column"]: item for item in decisive_columns(frame, recipe)}
+    reason = found["reason"]["rule"]
+    assert reason.startswith("reason が欠損なら churned は no、")
+    assert reason.endswith(" なら yes です。1,000 行の全てで一致します。")
+    assert found["days"]["rule"] == (
+        "days に値があれば churned は yes、欠損なら no です。1,000 行の全て"
+        "で一致します。"
+    )
+
+    # 欠損の多い列は, 残りの行で決まれば, 除いた行の数と分かる文にする
+    sparse = frame[["plan", "churned"]].copy()
+    sparse.loc[sparse.index[100:], "plan"] = None
+    rule = decisive_columns(sparse, recipe)[0]["rule"]
+    assert "plan が欠損の行を除いた 100 行の全てで一致します。" in rule
+
+
+def test_decisive_groups_and_dates() -> None:
+    """
+    値の種類が多い列は同じ値の行ごとに決まると言い, 日付の文字列の列は
+    調べないことを確かめる関数
+
+    Returns
+    ----------
+    None
+    """
+    # 顧客ごとに解約が決まる表 (200 人が 5 行ずつ)
+    generator = np.random.default_rng(2)
+    answer = generator.choice(["yes", "no"], 200)
+    frame = pd.DataFrame({
+        "customer_id": [f"u{index:03d}" for index in range(200)] * 5,
+        "date": pd.date_range("2024-01-01", periods=200).strftime(
+            "%Y/%m/%d"
+        ).tolist() * 5,
+        "churned": list(answer) * 5,
+    })
+    recipe = {"target": "churned", "task": "classification", "steps": []}
+    found = decisive_columns(frame, recipe)
+    assert [item["column"] for item in found] == ["customer_id"]
+    item = found[0]
+    assert item["rule"] == (
+        "customer_id が同じ行は、churned も同じです。1,000 行の全てで"
+        "一致します。"
+    )
+    assert item["guess"] == ""
+    assert "から作った列" not in item["message"]
+    assert "同じ customer_id の行が学習用と検証用に分かれると答えが漏れる" in (
+        item["message"]
+    )
+
+    # 日付の文字列は, 形を変えても調べない. 日付に見えないコードは調べる
+    for form in ("%Y-%m-%d", "%Y年%m月%d日", "%m/%d/%Y"):
+        dates = pd.Series(pd.date_range("2024-01-01", periods=200).strftime(
+            form
+        ).tolist() * 5)
+        assert decisive_rule(dates, frame["churned"]) is None, form
+    codes = frame["customer_id"].str.replace("u", "2024-", regex=False)
+    assert decisive_rule(codes, frame["churned"]) is not None
 
 
 def test_decisive_encoded() -> None:
