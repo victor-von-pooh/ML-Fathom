@@ -1,8 +1,8 @@
 """
 学習に使う列の確認
 
-目的変数を決める列 (rain が 1 以上なら umbrella が 1 のように, 1 つの列の値
-の範囲で目的変数が決まる列) と, 問題の列の使い方とレシピの食い違いを
+目的変数を決める列 (rain が 1 以上なら umbrella が 1, plan が premium なら
+churned が yes のように, 1 つの列の値で目的変数が決まる列) と, 問題の列の使い方とレシピの食い違いを
 求める. 問題の設定とレシピの食い違いのうち, ML-Quest の apply_recipe が
 返さないもの (分かる列をレシピで削除している, 前の段が予測しない列を後ろの
 段で使う) をここで足す
@@ -24,6 +24,13 @@ DECISIVE_SLACK = 0.002
 # 一致しない行の, 最も少ないクラスの行に対する割合の上限 (偏ったクラスで,
 # どの列でも少ないクラスを外すだけで一致して見えないように)
 DECISIVE_MINORITY = 0.05
+
+# 文字列とカテゴリの列で, 値の種類の行の数に対する割合の上限 (1 つの値に
+# 平均 5 行以上. 名前のような細かい列が偶然そろうのを外すため)
+DECISIVE_VALUES = 0.2
+
+# 決まりの文で, 値とクラスの組を並べて書く値の種類の上限
+DECISIVE_LISTED = 4
 
 # 調べる行の上限 (大きな表は無作為に選んだ行で調べる)
 DECISIVE_SAMPLE = 200_000
@@ -57,49 +64,163 @@ def number_text(value: float) -> str:
     return text
 
 
-def decisive_rule(
-    values: pd.Series, labels: pd.Series
-) -> Optional[dict[str, Any]]:
+def labeled_pairs(
+    values: pd.Series, labels: pd.Series, numeric: bool
+) -> Optional[pd.DataFrame]:
     """
-    1 つの数の列の値の範囲で, 分類の目的変数が決まるかを調べる関数
-
-    列の値で並べ, その値の行で一番多いクラスを, その値のクラスとする. 隣り合う同じ
-    クラスの値をまとめた範囲が, クラスの数の 2 倍までに収まり, 全ての
-    クラスが現れ, 一致しない行がわずかなら, 決まるとする
+    列と目的変数の両方に値がある行を, 調べられるときだけ返す関数
 
     Parameters
     ----------
     values: pd.Series
-        列 (数か真偽値)
+        列
+    labels: pd.Series
+        目的変数
+    numeric: bool
+        列の値を数にするなら True, 文字列にするなら False
+
+    Returns
+    ----------
+    pair: Optional[pd.DataFrame]
+        x (列の値) と y (クラスの文字列) の表. 行が少ない場合と, クラスの
+        数が範囲の外の場合は None
+    """
+    # 両方に値がある行
+    pair = pd.DataFrame({
+        "x": values.astype(float) if numeric else values,
+        "y": labels.astype(str),
+    }).dropna()
+    pair = pair[~pair["y"].isin(["nan", "None", "<NA>"])]
+    if not numeric:
+        pair["x"] = pair["x"].astype(str)
+    classes = pair["y"].nunique()
+    if len(pair) < DECISIVE_ROWS or not 2 <= classes <= DECISIVE_CLASSES:
+        return None
+
+    return pair
+
+
+def majority_misses(pair: pd.DataFrame) -> tuple[pd.Series, Optional[int]]:
+    """
+    値ごとに一番多いクラスと, それに一致しない行の数を求める関数
+
+    Parameters
+    ----------
+    pair: pd.DataFrame
+        labeled_pairs の結果
+
+    Returns
+    ----------
+    found: tuple[pd.Series, Optional[int]]
+        値ごとのクラス (値の順) と, 一致しない行の数. 一致しない行が
+        上限 (全体の 0.2% と, 最も少ないクラスの行数の 5% の小さい方) を
+        超えるなら, 行の数は None
+    """
+    # 値ごとの多いクラスと, それに一致しない行
+    counts = pair.groupby(["x", "y"]).size().unstack(fill_value=0)
+    major = counts.idxmax(axis=1).astype(str)
+    misses = int((counts.sum(axis=1) - counts.max(axis=1)).sum())
+    smallest = int(pair["y"].value_counts().min())
+    limit = min(DECISIVE_SLACK * len(pair), DECISIVE_MINORITY * smallest)
+
+    return major, (misses if misses <= limit else None)
+
+
+def value_rule(
+    values: pd.Series, labels: pd.Series
+) -> Optional[dict[str, Any]]:
+    """
+    1 つの文字列かカテゴリの列の値ごとに, 分類の目的変数が決まるかを調べる
+    関数
+
+    値ごとに一番多いクラスを, その値のクラスとする. 全てのクラスがどれかの
+    値のクラスになり, 一致しない行がわずかなら, 決まるとする. 値の種類が
+    行の数の 1/5 より多い列は調べない
+
+    Parameters
+    ----------
+    values: pd.Series
+        列 (文字列かカテゴリ)
     labels: pd.Series
         目的変数
 
     Returns
     ----------
     rule: Optional[dict[str, Any]]
-        rows (調べた行の数), misses (一致しない行の数), runs (値の範囲の
-        並び. low, high, label). 決まらない場合, 数の列でない場合と,
-        行が少ない場合は None
+        rows (調べた行の数), misses (一致しない行の数), groups (クラスごと
+        の値の並び. label, values. 行の多いクラスの順). 決まらない場合と,
+        調べない場合は None
     """
-    # 数か真偽値の列で, 両方に値がある行
-    if not (pd.api.types.is_numeric_dtype(values)
-            or pd.api.types.is_bool_dtype(values)):
-        return None
-    pair = pd.DataFrame({
-        "x": values.astype(float), "y": labels.astype(str)
-    }).dropna()
-    pair = pair[~pair["y"].isin(["nan", "None", "<NA>"])]
-    rows = len(pair)
-    classes = pair["y"].nunique()
-    if rows < DECISIVE_ROWS or not 2 <= classes <= DECISIVE_CLASSES:
+    # 行とクラスの数, 値の種類
+    pair = labeled_pairs(values, labels, numeric=False)
+    if pair is None or pair["x"].nunique() > DECISIVE_VALUES * len(pair):
         return None
 
+    # 値ごとの多いクラスが, 全てのクラスに行き渡ること
+    major, misses = majority_misses(pair)
+    if misses is None or set(major) != set(pair["y"].unique()):
+        return None
+
+    # クラスごとの値 (行の多い値の順)
+    rows = pair["x"].value_counts()
+    groups = [
+        {"label": str(label), "values": sorted(
+            (str(value) for value in major.index[major == label]),
+            key=lambda value: -int(rows[value]),
+        )}
+        for label in pair["y"].value_counts().index
+    ]
+    rule = {"rows": len(pair), "misses": misses, "groups": groups}
+
+    return rule
+
+
+def decisive_rule(
+    values: pd.Series, labels: pd.Series
+) -> Optional[dict[str, Any]]:
+    """
+    1 つの列の値で, 分類の目的変数が決まるかを調べる関数
+
+    数の列は値の範囲で調べる. 列の値で並べ, その値の行で一番多いクラスを,
+    その値のクラスとする. 隣り合う同じクラスの値をまとめた範囲が, クラスの
+    数の 2 倍までに収まり, 全てのクラスが現れ, 一致しない行がわずかなら,
+    決まるとする. 文字列とカテゴリの列は value_rule で値ごとに調べる. 日時の
+    列は調べない
+
+    Parameters
+    ----------
+    values: pd.Series
+        列
+    labels: pd.Series
+        目的変数
+
+    Returns
+    ----------
+    rule: Optional[dict[str, Any]]
+        rows (調べた行の数), misses (一致しない行の数) と, 数の列では
+        runs (値の範囲の並び. low, high, label), 文字列とカテゴリの列では
+        groups (value_rule の結果). 決まらない場合, 日時の列の場合と,
+        行が少ない場合は None
+    """
+    # 文字列とカテゴリの列は値ごとに. 日時の列は調べない
+    if pd.api.types.is_datetime64_any_dtype(values) or (
+        pd.api.types.is_timedelta64_dtype(values)
+    ):
+        return None
+    if not (pd.api.types.is_numeric_dtype(values)
+            or pd.api.types.is_bool_dtype(values)):
+        return value_rule(values, labels)
+
+    # 数か真偽値の列で, 両方に値がある行
+    pair = labeled_pairs(values, labels, numeric=True)
+    if pair is None:
+        return None
+    rows = len(pair)
+    classes = pair["y"].nunique()
+
     # 値ごとの多いクラスと, それに一致しない行
-    counts = pair.groupby(["x", "y"]).size().unstack(fill_value=0)
-    major = counts.idxmax(axis=1)
-    misses = int((counts.sum(axis=1) - counts.max(axis=1)).sum())
-    smallest = int(pair["y"].value_counts().min())
-    if misses > min(DECISIVE_SLACK * rows, DECISIVE_MINORITY * smallest):
+    major, misses = majority_misses(pair)
+    if misses is None:
         return None
 
     # 隣り合う同じクラスの値をまとめた範囲
@@ -184,9 +305,21 @@ def rule_text(column: str, target: str, rule: dict[str, Any]) -> str:
     text: str
         決まりと, 一致する行の数の文
     """
-    # 範囲が 2 つなら境目の値で. それより多ければ範囲ごとと書く
-    runs = rule["runs"]
-    if len(runs) == 2:
+    # 文字列とカテゴリの列は値ごと. 数の列は範囲が 2 つなら境目の値で,
+    # それより多ければ範囲ごとと書く
+    runs = rule.get("runs") or []
+    groups = rule.get("groups")
+    if groups is not None:
+        pairs = [(value, group["label"]) for group in groups
+                 for value in group["values"]]
+        if len(pairs) <= DECISIVE_LISTED:
+            (value, label), *rest = pairs
+            text = f"{column} が {value} なら {target} は {label}" + "".join(
+                f"、{value} なら {label}" for value, label in rest
+            ) + " です。"
+        else:
+            text = f"{column} の値ごとに、{target} の値が 1 つに決まります。"
+    elif len(runs) == 2:
         low, high = runs
         text = (
             f"{column} が {number_text(high['low'])} 以上なら {target} は "
@@ -204,7 +337,9 @@ def rule_text(column: str, target: str, rule: dict[str, Any]) -> str:
     return text
 
 
-def reason_text(column: str, target: str, rule: str) -> str:
+def reason_text(
+    column: str, target: str, rule: str, by_value: bool = False
+) -> str:
     """
     目的変数を決める列を学習に使うとまずい理由の, 画面の文を作る関数
 
@@ -216,19 +351,33 @@ def reason_text(column: str, target: str, rule: str) -> str:
         目的変数
     rule: str
         決まりの文
+    by_value: bool = False
+        文字列とカテゴリの列で, 値ごとに決まるなら True
 
     Returns
     ----------
     message: str
         決まり, 理由, することの文
     """
+    # 値ごとに決まる列は, 分かる場合に対応表で足りることと, 問題の設定を
+    # 見直すことを案内する (削除するしかないので, 戻る先を示す)
     message = (
         f"{rule}{target} は {column} から作った列かもしれません。予測する"
         f"ときに {column} の値がまだ分からないなら、学習に使うと検証では"
-        "良く当たって見えても、実際の予測には使えません。分かるなら、"
-        "モデルを使わなくても、この条件で答えが出ます。どちらの場合も、学習"
-        f"に使う列から {column} を削除してください。"
+        "良く当たって見えても、実際の予測には使えません。"
     )
+    if by_value:
+        message += (
+            f"学習に使う列から {column} を削除してください。予測するときに "
+            f"{column} の値が分かるなら、機械学習は要らず、{column} と "
+            f"{target} の対応表で答えが出ます。問題の設定で、機械学習を"
+            "使うかを見直してください。"
+        )
+    else:
+        message += (
+            "分かるなら、モデルを使わなくても、この条件で答えが出ます。"
+            f"どちらの場合も、学習に使う列から {column} を削除してください。"
+        )
 
     return message
 
@@ -357,7 +506,9 @@ def decisive_columns(
         found.append({
             "column": column, "rule": text,
             "guess": f"{target} は {column} から作った列かもしれません。",
-            "message": reason_text(column, target, text),
+            "message": reason_text(
+                column, target, text, by_value="groups" in rule
+            ),
         })
 
     return found

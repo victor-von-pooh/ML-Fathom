@@ -2,13 +2,14 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import quote
 
+import ml_eda
 import ml_quest
 import numpy as np
 import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 
-from ml_fathom.api import feature_issues
+from ml_fathom.api import decisive_used, feature_issues
 from ml_fathom.app import create_app
 from ml_fathom.store import SourceStore
 from ml_fathom.usage import (
@@ -234,6 +235,148 @@ def test_decisive_rule() -> None:
     assert decisive_columns(
         frame, {**recipe, "steps": [{"op": "lead", "horizon": 3}]}
     ) == []
+
+
+def churn(rows: int = 1000) -> pd.DataFrame:
+    """
+    解約の表を作る関数 (churned は plan から作った列)
+
+    Parameters
+    ----------
+    rows: int = 1000
+        行の数
+
+    Returns
+    ----------
+    frame: pd.DataFrame
+        plan (答えから作った列), code (20 種のコードが 3 クラスにまとまる
+        列), strong (97% が一致する列), status (一部のクラスだけが決まる
+        列), name (2 回ずつ出る名前で, 同じ名前は同じクラス), usage,
+        churned の表
+    """
+    # 3 クラスの目的変数
+    generator = np.random.default_rng(0)
+    churned = generator.choice(["yes", "no", "maybe"], rows, p=[0.3, 0.5, 0.2])
+    plan = pd.Series(churned).map(
+        {"yes": "premium", "no": "basic", "maybe": "trial"}
+    )
+
+    # 20 種のコードを 3 クラスに分け, クラスの中で無作為に選ぶ
+    pools = {"yes": [f"A{n}" for n in range(7)],
+             "no": [f"B{n}" for n in range(7)],
+             "maybe": [f"C{n}" for n in range(6)]}
+    code = [generator.choice(pools[label]) for label in churned]
+
+    # 3% の行だけ別のクラスの値にした列
+    strong = plan.copy()
+    flipped = generator.random(rows) < 0.03
+    strong[flipped] = generator.choice(["premium", "basic", "trial"],
+                                       int(flipped.sum()))
+    strong[flipped & (strong == plan)] = "other"
+
+    # 手続き中なら必ず yes. 他の値には 3 クラスが散らばる
+    status = generator.choice(["利用中", "休止"], rows).astype(object)
+    status[(churned == "yes") & (generator.random(rows) < 0.5)] = "手続き中"
+
+    # 2 回ずつ出る名前 (同じ名前は同じクラス)
+    order = np.argsort(churned, kind="stable")
+    name = np.empty(rows, dtype=object)
+    name[order] = [f"user{index // 2}" for index in range(rows)]
+    frame = pd.DataFrame({
+        "plan": plan, "code": code, "strong": strong, "status": status,
+        "name": name, "usage": np.round(generator.normal(10, 3, rows), 1),
+        "churned": churned,
+    })
+
+    return frame
+
+
+def test_decisive_categories() -> None:
+    """
+    文字列とカテゴリの列は, 値ごとに目的変数が決まる列だけを止めることを
+    確かめる関数
+
+    Returns
+    ----------
+    None
+    """
+    # 答えから作った列と, コードがクラスにまとまる列は止める
+    frame = churn()
+    recipe = {"target": "churned", "task": "classification", "steps": []}
+    found = {item["column"]: item for item in decisive_columns(frame, recipe)}
+    assert list(found) == ["plan", "code"]
+    assert found["plan"]["rule"] == (
+        "plan が basic なら churned は no、premium なら yes、trial なら "
+        "maybe です。1,000 行の全てで一致します。"
+    )
+    assert found["code"]["rule"].startswith(
+        "code の値ごとに、churned の値が 1 つに決まります。"
+    )
+    message = found["plan"]["message"]
+    assert "学習に使う列から plan を削除してください。" in message
+    assert "plan と churned の対応表で答えが出ます。" in message
+    assert "問題の設定で、機械学習を使うかを見直してください。" in message
+
+    # カテゴリの型の列も同じ. 数の列の文は今までどおり
+    typed = frame.astype({"plan": "category"})
+    assert "plan" in [item["column"]
+                      for item in decisive_columns(typed, recipe)]
+    rule = decisive_rule(frame["plan"], frame["churned"])
+    assert rule is not None and rule["misses"] == 0
+    assert [group["label"] for group in rule["groups"]] == [
+        "no", "yes", "maybe"
+    ]
+
+    # 97% 一致, 一部のクラスだけ決まる, 値の種類が多い列は止めない
+    assert decisive_rule(frame["strong"], frame["churned"]) is None
+    assert decisive_rule(frame["status"], frame["churned"]) is None
+    assert decisive_rule(frame["name"], frame["churned"]) is None
+
+    # わずかな食い違い (0.2% 以下) は止め, 日時の列は調べない
+    near = frame.copy()
+    near.loc[near["plan"] != "trial", "plan"] = near["plan"].where(
+        near.index >= 2, "trial"
+    )
+    found = {item["column"]: item for item in decisive_columns(near, recipe)}
+    assert "1,000 行のうち 998 行で一致します。" in found["plan"]["rule"]
+    dates = pd.Series(pd.date_range("2024-01-01", periods=len(frame)))
+    assert decisive_rule(dates, frame["churned"]) is None
+
+
+def test_decisive_encoded() -> None:
+    """
+    one_hot と label_encode の後でも, 学習に使う列と元の列を突き合わせて
+    目的変数を決める列を返すことを確かめる関数
+
+    Returns
+    ----------
+    None
+    """
+    # 自動の手順と同じ形 (細かい列は番号, 少ない列はワンホット)
+    data = ml_eda.Data(kind="table", frame=churn())
+    for index, (encode, hot) in enumerate([
+        (["code"], ["plan", "strong", "status"]),
+        (["plan", "code"], ["strong"]),
+    ]):
+        recipe = {"target": "churned", "task": "classification", "steps": [
+            {"op": "drop_columns", "columns": ["name"]},
+            {"op": "label_encode", "columns": encode},
+            {"op": "one_hot", "columns": hot},
+            {"op": "standardize", "columns": "auto"},
+        ]}
+        prepared = ml_eda.prepare(data, recipe, read_items=False)
+        assert "plan" not in prepared.features or index == 1
+        found = decisive_used(data, f"encoded-{index}", recipe, prepared,
+                              None)
+        assert [item["column"] for item in found] == ["plan", "code"]
+
+    # 削除すれば返さない
+    recipe = {"target": "churned", "task": "classification", "steps": [
+        {"op": "drop_columns", "columns": ["name", "plan", "code"]},
+        {"op": "one_hot", "columns": ["strong", "status"]},
+    ]}
+    prepared = ml_eda.prepare(data, recipe, read_items=False)
+    assert decisive_used(data, "encoded-2", recipe, prepared, None) == []
 
 
 def start(client: TestClient, file: Path) -> tuple[str, dict[str, Any]]:

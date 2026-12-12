@@ -127,6 +127,34 @@ describe('決めてほしいこと', () => {
     })
   })
 
+  test('削除する列は, 後の手順の列の並びからも外す (ワンホットにした列でも前処理が失敗しない)', () => {
+    const profile = profileOf({ plan: column('categorical'), y: column('categorical') }, [])
+    const decisive = [{ column: 'plan', rule: '', message: '理由' }]
+    const encoded = {
+      ...recipe,
+      steps: [
+        { op: 'drop_columns', columns: ['id'] },
+        { op: 'label_encode', columns: ['plan', 'shop'] },
+        { op: 'one_hot', columns: ['plan'] },
+        { op: 'standardize', columns: 'auto' },
+      ],
+    }
+    const [decision] = findDecisions({ ...base, profile, recipe: encoded, target: 'y', decisive })
+    expect(decision!.choices[0]!.action).toMatchObject({
+      recipe: {
+        steps: [
+          { op: 'drop_columns', columns: ['id', 'plan'] },
+          { op: 'label_encode', columns: ['shop'] },
+          { op: 'standardize', columns: 'auto' },
+        ],
+      },
+    })
+    const fresh = { ...recipe, steps: [{ op: 'one_hot', columns: ['plan'] }] }
+    const [made] = findDecisions({ ...base, profile, recipe: fresh, target: 'y', decisive })
+    const action = made!.choices[0]!.action as { recipe: Recipe }
+    expect(action.recipe.steps).toEqual([{ op: 'drop_columns', columns: ['plan'] }])
+  })
+
   test('時系列の分割, 偏ったクラスの分割, 時刻の欠損と過去の値の列', () => {
     const findings: Finding[] = [
       { severity: 'info', code: 'irregular_interval', message: '', columns: ['date'] },

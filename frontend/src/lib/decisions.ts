@@ -70,18 +70,29 @@ function freqLabel(seconds: number): string {
   return `${seconds} 秒`
 }
 
-/** 列を落とす手順に列を足す (無ければ先頭に手順を作る) */
+/**
+ * 列を落とす手順に列を足す (無ければ先頭に手順を作る)
+ *
+ * 後の手順の列の並び (`one_hot` の `columns` など) からも列を外し, 空になった手順は消す.
+ * 消した列を後の手順が指すと, 前処理が失敗するため
+ */
 function addDrop(recipe: Recipe, column: string): Recipe {
-  const index = recipe.steps.findIndex((step) => step.op === 'drop_columns')
-  if (index < 0) {
-    return { ...recipe, steps: [{ op: 'drop_columns', columns: [column] }, ...recipe.steps] }
-  }
-  const step = recipe.steps[index]!
+  const found = recipe.steps.findIndex((step) => step.op === 'drop_columns')
+  const index = found < 0 ? 0 : found
+  const steps: RecipeStep[] =
+    found < 0 ? [{ op: 'drop_columns', columns: [] }, ...recipe.steps] : [...recipe.steps]
+  const step = steps[index]!
   const columns = Array.isArray(step.columns) ? (step.columns as string[]) : []
   if (columns.includes(column)) return recipe
-  const steps = [...recipe.steps]
   steps[index] = { ...step, columns: [...columns, column] }
-  return { ...recipe, steps }
+  const tail = steps.slice(index + 1).flatMap((later) => {
+    if (!Array.isArray(later.columns) || !(later.columns as string[]).includes(column)) {
+      return [later]
+    }
+    const rest = (later.columns as string[]).filter((name) => name !== column)
+    return rest.length ? [{ ...later, columns: rest }] : []
+  })
+  return { ...recipe, steps: [...steps.slice(0, index + 1), ...tail] }
 }
 
 /** 列を落とす手順から列を外す (空になった手順は消す) */

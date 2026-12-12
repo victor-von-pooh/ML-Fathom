@@ -1783,7 +1783,8 @@ def decisive_used(
     前処理した後に学習に使う列のうち, 目的変数を決める列を返す関数
 
     決まりは元の表の値で調べる (画面の文の境目の値を, 標準化する前の値に
-    するため). 表と時系列の他は調べない
+    するため). one_hot で作った列は元の列に戻して突き合わせる (label_encode
+    は名前を変えない). 表と時系列の他は調べない
 
     Parameters
     ----------
@@ -1804,12 +1805,39 @@ def decisive_used(
         column, rule, message の並び (all_decisive の結果のうち, 学習に
         使う列)
     """
-    # 学習に使う列と同じ名前の元の列
-    features = {str(name) for name in prepared.features}
+    # 学習に使う列 (one_hot で作った列は元の列) と同じ名前の元の列
+    features = source_columns(prepared)
     found = [item for item in all_decisive(data, data_key, recipe, task)
              if item["column"] in features]
 
     return found
+
+
+def source_columns(prepared: ml_eda.Prepared) -> set[str]:
+    """
+    学習に使う列を, one_hot で作った列は元の列に戻して返す関数
+
+    Parameters
+    ----------
+    prepared: ml_eda.Prepared
+        前処理の結果 (当てはめた値を含むレシピを見る)
+
+    Returns
+    ----------
+    columns: set[str]
+        学習に使う列の名前 (plan=premium は plan にする)
+    """
+    # one_hot の当てはめた値のカテゴリから, 作った列と元の列の対応
+    origin: dict[str, str] = {}
+    for step in prepared.recipe.get("steps") or []:
+        state = step.get("state") if step.get("op") == "one_hot" else None
+        categories = (state or {}).get("categories") or {}
+        for name, values in categories.items():
+            origin.update({f"{name}={value}": str(name) for value in values})
+    columns = {origin.get(str(name), str(name))
+               for name in prepared.features}
+
+    return columns
 
 
 def feature_issues(
