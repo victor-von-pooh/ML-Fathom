@@ -901,6 +901,72 @@ def test_next_undecided(client: TestClient, tmp_path: Path) -> None:
     assert progress(client)["state"] == "done"
 
 
+def test_undecided_saved(client: TestClient, tmp_path: Path) -> None:
+    """
+    決めてほしいことの残りは画面が最後に送った件を使い, 送った後にレシピが
+    変わっても送り直すまでは前の件を出し, データを入れ直すと前のデータの件
+    を使わないことを確認する関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    project = tmp_path / "proj"
+    project.mkdir()
+    path = save(tmp_path, project, project / "data" / "dataset")
+    file = path / "problem.yaml"
+    store = SourceStore(tmp_path / "home")
+    response = client.post("/api/problems/start", json={"path": str(file)})
+    assert response.status_code == 201, response.text
+    source = response.json()["source"]["id"]
+    recipe = store.read_recipe(source)
+    assert recipe is not None
+    decisions = [{"id": "text:title", "title": "列 title は文です"},
+                 {"id": "text:abstract", "title": "列 abstract は文です"}]
+    url = f"/api/sources/{source}/undecided"
+    assert client.put(url, json={"decisions": decisions}).status_code == 200
+    detail = (
+        "「列 title は文です」など 2 件が残っています。前処理と書き出しの"
+        "タブの「決めてほしいこと」で決めてから、「学習のプロジェクトへ書き"
+        "出す」を押してください。"
+    )
+    assert progress(client)["next"]["detail"] == detail
+
+    # 送った後にレシピを変えても, 画面が送り直すまでは送った時点の件を出す
+    # (判定は画面だけにあり, backend は数え直さない)
+    steps = [*recipe["steps"], {"op": "one_hot", "columns": ["store", "item"]}]
+    saved = client.put(f"/api/sources/{source}/recipe",
+                       json={"recipe": {**recipe, "steps": steps}})
+    assert saved.status_code == 200, saved.text
+    body = progress(client)
+    assert body["next"] == {
+        "label": "決めてほしいことを決める", "detail": detail,
+        "path": f"/sources/{source}?tab=recipe",
+    }
+
+    # 画面が送り直すと, 次の読みからその件になる
+    assert client.put(url, json={"decisions": []}).json()["changed"] is True
+    assert progress(client)["next"]["label"] == "学習のプロジェクトへ書き出す"
+    assert client.put(url, json={"decisions": decisions}).status_code == 200
+
+    # 問題の設定でデータを入れ直すと, 前のデータに送った件は使わず, 始め
+    # 直す案内にする
+    other = tmp_path / "sozai_new.csv"
+    other.write_bytes((tmp_path / "sozai.csv").read_bytes())
+    problem = ml_quest.attach_data(ml_quest.load_problem(file), other)
+    ml_quest.save_problem(problem, path)
+    body = progress(client)
+    assert body["state"] == "none"
+    assert body["next"]["label"] == "この問題から始める"
+
+
 def test_recipe_changed(client: TestClient, tmp_path: Path) -> None:
     """
     書き出した後にレシピを変えて保存すると, 段階と書き出しの欄が古いと出し,
