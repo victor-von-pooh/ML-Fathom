@@ -129,7 +129,10 @@ const steps = () => readDraft('s1')?.steps ?? []
 test('異常の検知に変えた直後は, 前の分析で手順を作らず, 求め直した後も正解の無い行を落とさない', async () => {
   const { resolve } = renderPage()
   // 前の分析 (分類) では, 正解の欠けた行を落とす気付きの手順が出る
-  expect(await screen.findByRole('button', { name: /気付きから 2 手順を足す/ })).toBeTruthy()
+  // ファイルで最初のテストは画面を初めて描く時間も負うので, CI の遅い機械に合わせて 5 秒まで待つ
+  expect(
+    await screen.findByRole('button', { name: /気付きから 2 手順を足す/ }, { timeout: 5000 }),
+  ).toBeTruthy()
 
   fireEvent.change(screen.getByLabelText('タスク'), { target: { value: 'anomaly' } })
   await waitFor(() => expect(api.profile).toHaveBeenCalledWith('s1', 'anomaly'))

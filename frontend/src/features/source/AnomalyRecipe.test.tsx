@@ -106,7 +106,12 @@ function renderTab(recipe: Recipe = RECIPE) {
 
 test('異常の検知では, 行の id の列と正常と見なすを選べ, 分割は無作為だけ', async () => {
   renderTab()
-  const rowId = (await screen.findByLabelText('行の id の列')) as HTMLSelectElement
+  // ファイルで最初のテストは画面を初めて描く時間も負うので, CI の遅い機械に合わせて 5 秒まで待つ
+  const rowId = (await screen.findByLabelText(
+    '行の id の列',
+    {},
+    { timeout: 5000 },
+  )) as HTMLSelectElement
   expect(rowId.value).toBe('reading_id')
   // 候補は欠けも同じ値も無い列だけ (目的の列と, 同じ値のある temp は出さない)
   expect(Array.from(rowId.options).map((option) => option.value)).toEqual([

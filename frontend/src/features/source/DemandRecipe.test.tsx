@@ -234,7 +234,12 @@ const optionsOf = (label: string) =>
 
 test('需要の予測と発注では, 商品の id, 日付, 在庫の数, 行の id の列と期間を選べ, 分割は時刻の順だけ', async () => {
   renderTab()
-  const product = (await screen.findByLabelText('商品の id の列')) as HTMLSelectElement
+  // ファイルで最初のテストは画面を初めて描く時間も負うので, CI の遅い機械に合わせて 5 秒まで待つ
+  const product = (await screen.findByLabelText(
+    '商品の id の列',
+    {},
+    { timeout: 5000 },
+  )) as HTMLSelectElement
   expect(product.value).toBe('product_id')
   // 日付は数でない列, 在庫の数は数の列から, 目的の列を除く
   expect(optionsOf('日付の列')).toEqual(['', 'record_id', 'product_id', 'date', 'category'])
