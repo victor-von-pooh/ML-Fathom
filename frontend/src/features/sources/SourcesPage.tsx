@@ -337,7 +337,11 @@ export function SourcesPage() {
                       <span>{KIND_LABELS[source.kind] ?? source.kind}</span>
                       <span title={source.loader}>読み込み {loaderName(source.loader)}</span>
                       <span>目的変数 {source.target ?? '-'}</span>
-                      {source.problem && <Badge tone="done">問題から</Badge>}
+                      {source.problem && (
+                        <Badge tone="done" mark={false}>
+                          問題から
+                        </Badge>
+                      )}
                       {!source.exists && <Badge tone="fail">ファイル無し</Badge>}
                     </div>
                     <button
