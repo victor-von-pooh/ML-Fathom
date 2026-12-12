@@ -1,6 +1,6 @@
 import type { ModelInputs } from '../../api/types'
 
-/** 出す値の数の説明 (分類はクラスの数, 領域は背景を含むクラスの数, 点群は点の数, 他は値の数) */
+/** 出す値の数の説明 (分類はクラスの数, 回帰と時系列の予測は予測する列の数, 領域は背景を含むクラスの数, 点群は点の数, 分からないときは出す値の数) */
 function outputsText(model: ModelInputs): string {
   if (model.target_kind === 'mask') {
     if (model.outputs === null) return '-'
@@ -13,6 +13,8 @@ function outputsText(model: ModelInputs): string {
   }
   if (model.outputs === null) return '-'
   if (model.task === 'classification') return `${model.outputs} (クラスの数)`
+  if (model.task === 'regression' || model.task === 'forecasting')
+    return `${model.outputs} (予測する列の数。列ごとに値を 1 つ出す)`
   if (model.task === 'anomaly')
     return `${model.outputs} (モデルが入力を作り直す値の数。学習に使う列の数と同じ)`
   if (model.task === 'uplift')
@@ -20,7 +22,7 @@ function outputsText(model: ModelInputs): string {
   if (model.task === 'price') return `${model.outputs} (販売数の予測。値段の列は入力の最後)`
   if (model.task === 'demand')
     return `${model.outputs} (予測期間の需要の、分位点の水準 1 つあたりの値。学ぶ水準の数をかけた数)`
-  return `${model.outputs} (値)`
+  return `${model.outputs} (出す値の数)`
 }
 
 /** 出す値が「-」のときの理由 */

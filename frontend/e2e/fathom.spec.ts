@@ -453,7 +453,7 @@ test('保存した問題を一覧から開き, 学習のプロジェクトへ書
   const card = page.locator('section').filter({ hasText: 'データ 総菜の問題 から' })
   await expect(card.getByText('学習のプロジェクト', { exact: true }).first()).toBeVisible()
   await expect(card.getByText(/\[バッチ, \d+\] float32/)).toBeVisible()
-  await expect(card.getByText(/1 \(値\)/)).toBeVisible()
+  await expect(card.getByText(/1 \(予測する列の数。列ごとに値を 1 つ出す\)/)).toBeVisible()
 })
 
 test('多視点の撮影を登録し, カメラの配置と各枚の深度を見る', async ({ page }) => {

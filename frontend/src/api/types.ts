@@ -809,7 +809,7 @@ export interface ModelInputs {
   classes: unknown[] | null
   /** 正解の種類 (バージョン 2 とバージョン 3 の mask, point_cloud. バージョン 1 は null) */
   target_kind?: string | null
-  /** 1 件に出す値の数 (分類はクラスの数, 回帰と時系列の予測は 1, 領域は背景を含むクラスの数, 点群は出す点の数) */
+  /** 1 件に出す値の数 (分類はクラスの数, 回帰と時系列の予測は予測する列の数, 領域は背景を含むクラスの数, 点群は出す点の数) */
   outputs: number | null
 }
 
