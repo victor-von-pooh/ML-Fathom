@@ -27,6 +27,9 @@ class SourceStore:
         # 保存場所を保存
         self.home = home
         self.lock = threading.Lock()
+        # answer_versions.json に書けなかった目印 (書き出し先のパスから記録へ.
+        # 書けるまでアプリの中に持つ)
+        self.kept_answers: dict[str, dict[str, Optional[str]]] = {}
 
     @property
     def sources_path(self) -> Path:
@@ -447,8 +450,18 @@ class SourceStore:
         ----------
         answer: Optional[dict[str, Optional[str]]]
             problem, dataset_answer_version, data_source, recipe_version
-            (残していなければ None. 値の意味は read_answers と同じ)
+            (残していなければ None. 値の意味は read_answers と同じ. ファイルに
+            書けずにアプリの中に持つ目印があれば, ファイルより先に返す)
+
+        Raises
+        ----------
+        OSError
+            ファイルがあるのに読めず, アプリの中にも目印が無い場合
         """
+        # ファイルに書けなかった目印の方が新しい
+        kept = self.kept_answers.get(dataset)
+        if kept is not None:
+            return dict(kept)
         answer = self.read_answers(repair).get(dataset)
 
         return answer
@@ -478,15 +491,22 @@ class SourceStore:
         ----------
         written: bool
             バージョンを残したか
+
+        Raises
+        ----------
+        OSError
+            ファイルを読めないか書けない場合 (目印はアプリの中に持つので,
+            進捗はこの書き出しを済みと数える)
         """
         # 書きかけを読まないように一時ファイルから置き換え. 前の形の記録も
-        # 新しい形で書き直す
+        # 新しい形で書き直す. 前に書けなかった目印も一緒に書く
+        entry: dict[str, Optional[str]] = {
+            "problem": problem, "dataset_answer_version": version,
+            "data_source": source, "recipe_version": recipe,
+        }
         with self.lock:
-            answers = self.read_answers()
-            answers[dataset] = {
-                "problem": problem, "dataset_answer_version": version,
-                "data_source": source, "recipe_version": recipe,
-            }
+            self.kept_answers[dataset] = entry
+            answers = self.read_answers() | self.kept_answers
             self.home.mkdir(parents=True, exist_ok=True)
             temporary = self.answers_path.with_suffix(".tmp")
             temporary.write_text(
@@ -494,6 +514,7 @@ class SourceStore:
                 encoding="utf-8"
             )
             temporary.replace(self.answers_path)
+            self.kept_answers.clear()
 
         return version is not None
 
