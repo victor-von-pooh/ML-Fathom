@@ -1,6 +1,7 @@
 import json
 import os
 import shutil
+import time
 from pathlib import Path
 from typing import Any, Optional
 from urllib.parse import quote
@@ -1830,6 +1831,18 @@ def test_set_part(client: TestClient, tmp_path: Path) -> None:
     assert response.status_code == 200, response.text
     assert response.json()["problem_part"] == "判定"
     assert store.read()[0]["problem_part"] == "判定"
+    # 一覧には, 始めた問題の設定での段の順を添える (画面が「2 段目「判定」」
+    # と出すため). 問題の段が変われば読み直し, 段が無くなれば None
+    listed = client.get("/api/sources").json()
+    assert listed[0]["problem_part_index"] == 1
+    renamed = ml_quest.load_problem(file)
+    renamed["ml"]["parts"][1]["id"] = "別の段"
+    ml_quest.save_problem(renamed, path)
+    os.utime(file, ns=(time.time_ns(), time.time_ns() + 10**9))
+    assert client.get("/api/sources").json()[0]["problem_part_index"] is None
+    ml_quest.save_problem(chained, path)
+    os.utime(file, ns=(time.time_ns(), time.time_ns() + 2 * 10**9))
+    assert client.get("/api/sources").json()[0]["problem_part_index"] == 1
 
     # 記録済みの段は替えない
     response = client.post(f"/api/sources/{single}/part",
@@ -1842,6 +1855,8 @@ def test_set_part(client: TestClient, tmp_path: Path) -> None:
 
     # 問題から始めていないデータと, 無いデータ
     plain = store.add(tmp_path, "見本", "csv", "table", {})
+    views = {item["id"]: item for item in client.get("/api/sources").json()}
+    assert views[plain["id"]]["problem_part_index"] is None
     response = client.post(f"/api/sources/{plain['id']}/part",
                            json={"part": "判定"})
     assert response.status_code == 404

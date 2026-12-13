@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Source } from '../api/types'
-import { exportedSources, newestFirst, olderStarts, registeredAt } from './sourceRows'
+import { exportedSources, newestFirst, olderStarts, partTitleOf, registeredAt } from './sourceRows'
 
 function source(id: string, createdAt: string, extra: Partial<Source> = {}): Source {
   return {
@@ -87,5 +87,27 @@ describe('registeredAt', () => {
   it('今年でなければ年も出し, 読めない値はそのまま返す', () => {
     expect(registeredAt('2025-12-14T03:32:07', now)).toBe('2025/12/14 03:32')
     expect(registeredAt('不明', now)).toBe('不明')
+  })
+})
+
+describe('partTitleOf', () => {
+  it('段の順と名前を ML-Studio の段の欄と同じ形で書き, 既定の名前なら番号だけ', () => {
+    const at = '2026-12-14T03:32:00'
+    expect(partTitleOf(source('a', at, { problem_part: '傘', problem_part_index: 1 }))).toBe(
+      '2 段目「傘」',
+    )
+    // 「1 段目「1 段目」」と番号を 2 つ並べない
+    expect(partTitleOf(source('b', at, { problem_part: '1 段目', problem_part_index: 0 }))).toBe(
+      '1 段目',
+    )
+    // 既定の名前でも, 順と番号が違えば名前を添える
+    expect(partTitleOf(source('c', at, { problem_part: '1 段目', problem_part_index: 1 }))).toBe(
+      '2 段目「1 段目」',
+    )
+    // 段の順が分からなければ名前だけ. 段に分けた問題から始めていなければ null
+    expect(partTitleOf(source('d', at, { problem_part: '傘', problem_part_index: null }))).toBe(
+      '傘',
+    )
+    expect(partTitleOf(source('e', at))).toBeNull()
   })
 })

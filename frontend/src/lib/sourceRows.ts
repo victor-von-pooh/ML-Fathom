@@ -13,6 +13,20 @@ export function newestFirst(sources: Source[]): Source[] {
   })
 }
 
+/**
+ * 一覧に出す段 (「2 段目「傘」」. 名前が既定の「N 段目」なら「1 段目」のように番号だけ). ML-Studio の
+ * 段の欄, ML-Pathfinder の partTitle, ML-Provide の partTitleOf と同じ形. 段の順が分からなければ
+ * (問題が読めないか段が無くなった) 名前だけ. 段に分けた問題から始めていなければ null
+ */
+export function partTitleOf(source: Source): string | null {
+  const name = source.problem_part
+  if (!name) return null
+  const index = source.problem_part_index
+  if (index == null) return name
+  const order = `${index + 1} 段目`
+  return name === order ? order : `${order}「${name}」`
+}
+
 /** 同じ問題の同じ段から始めた登録をまとめる鍵 (問題から始めていなければ null) */
 function problemKey(source: Source): string | null {
   if (!source.problem) return null

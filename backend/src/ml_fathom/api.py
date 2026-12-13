@@ -28,7 +28,7 @@ from ml_fathom.items import (
     points_response,
 )
 from ml_fathom.jsonable import to_json
-from ml_fathom.parts import project_records
+from ml_fathom.parts import part_index, project_records
 from ml_fathom.samples import sample_target, write_samples
 from ml_fathom.store import SourceStore
 from ml_fathom.trajectories import (
@@ -476,7 +476,7 @@ def load_keyed(source: dict[str, Any]) -> tuple[ml_eda.Data, str]:
 
 def source_view(source: dict[str, Any]) -> dict[str, Any]:
     """
-    一覧に出す形にする関数 (ファイルがあるかを加える)
+    一覧に出す形にする関数 (ファイルがあるかと段の順を加える)
 
     Parameters
     ----------
@@ -486,9 +486,14 @@ def source_view(source: dict[str, Any]) -> dict[str, Any]:
     Returns
     ----------
     view: dict[str, Any]
-        登録したデータと, ファイルがあるか
+        登録したデータと, ファイルがあるかと, 始めた問題での段の順
     """
-    view = {**source, "exists": Path(source["path"]).exists()}
+    view = {
+        **source, "exists": Path(source["path"]).exists(),
+        "problem_part_index": part_index(
+            source.get("problem"), source.get("problem_part")
+        ),
+    }
 
     return view
 

@@ -14,6 +14,8 @@ export interface Source {
   problem?: string | null
   /** 段に分けた問題から始めた場合の段の名前 */
   problem_part?: string | null
+  /** 始めた問題の設定での段の順 (0 から. 分からなければ null) */
+  problem_part_index?: number | null
   /** 問題の設定から始めたときの ML-Quest の通知 (作るものの落とす列, 画像の大きさなど) */
   problem_notes?: string[]
   /** プロジェクトへ書き出した場所 */

@@ -7,12 +7,14 @@ URL エンコードした名前) で送る. このモジュールの middleware 
 (ML-Quest の part_problem) にして, 段が 1 つの問題と同じに扱う. 問題に
 書き戻すときは merge_part で元の問題の設定に戻す
 """
+import functools
 from contextvars import ContextVar
 from pathlib import Path
 from typing import Any, Optional
 from urllib.parse import unquote
 
 import ml_quest
+import yaml
 from fastapi import HTTPException
 from starlette.types import ASGIApp, Receive, Scope, Send
 
@@ -106,6 +108,69 @@ def part_names(problem: dict[str, Any]) -> list[Optional[str]]:
         and isinstance(entry.get("id"), str) else None
         for entry in problem["ml"]["parts"]
     ]
+
+    return names
+
+
+def part_index(
+    problem_path: Optional[str], part: Optional[str]
+) -> Optional[int]:
+    """
+    始めた問題の設定での, 段の順を返す関数
+
+    データの一覧に「2 段目「傘」」のように段の順を添えるため (記録に残す
+    のは段の名前だけ)
+
+    Parameters
+    ----------
+    problem_path: Optional[str]
+        始めた問題の problem.yaml の場所
+    part: Optional[str]
+        記録した段の名前
+
+    Returns
+    ----------
+    index: Optional[int]
+        段の順 (0 から). 段の記録が無いか, 問題が読めないか, 段が無く
+        なっていれば None
+    """
+    if not problem_path or not part:
+        return None
+    path = Path(problem_path)
+    try:
+        stamp = path.stat().st_mtime_ns
+    except OSError:
+        return None
+    names = cached_part_names(str(path), stamp)
+    index = names.index(part) if part in names else None
+
+    return index
+
+
+@functools.lru_cache(maxsize=64)
+def cached_part_names(path: str, stamp: int) -> tuple[Optional[str], ...]:
+    """
+    problem.yaml の段の名前を, ファイルの更新の時刻ごとに覚えて返す関数
+
+    一覧の行ごとに同じ問題を読み直さないため
+
+    Parameters
+    ----------
+    path: str
+        problem.yaml の場所
+    stamp: int
+        ファイルの更新の時刻 (ナノ秒. 変わったら読み直す)
+
+    Returns
+    ----------
+    names: tuple[Optional[str], ...]
+        段の順の名前 (読めないか段が 1 つなら空)
+    """
+    try:
+        problem = ml_quest.load_problem(Path(path))
+        names = tuple(part_names(problem))
+    except (OSError, ValueError, TypeError, KeyError, yaml.YAMLError):
+        return ()
 
     return names
 

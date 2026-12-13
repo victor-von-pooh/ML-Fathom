@@ -694,6 +694,7 @@ describe('StageApp', () => {
         ...sourceOf('new', '3 日後に折り畳み傘を持っていくか', 'aaaaaaaaaaaa'),
         created_at: '2026-12-14T03:32:00',
         problem_part: '傘',
+        problem_part_index: 1,
       },
     ]
     vi.stubGlobal(
@@ -722,7 +723,9 @@ describe('StageApp', () => {
     // 新しい登録が上で, 古い登録だけにラベルが付く. 段, 日時, 書き出し済みも行に出す
     expect(within(newer).getByText(/^登録 (2026\/)?12\/14 03:32$/)).toBeInTheDocument()
     expect(within(newer).queryByText('前に始めた登録')).not.toBeInTheDocument()
-    expect(within(newer).getByText('段 傘')).toBeInTheDocument()
+    // 段は他の画面と同じく段の順と名前 (順の分からない古い行は名前だけ)
+    expect(within(newer).getByText('段 2 段目「傘」')).toBeInTheDocument()
+    expect(within(older).getByText('段 傘')).toBeInTheDocument()
     expect(within(older).getByText(/^登録 (2026\/)?12\/14 03:26$/)).toBeInTheDocument()
     expect(within(older).getByText('前に始めた登録')).toBeInTheDocument()
     expect(within(older).getByText('書き出し済み')).toBeInTheDocument()
