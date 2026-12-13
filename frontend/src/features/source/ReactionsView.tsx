@@ -53,7 +53,7 @@ function OverviewPanel({ result }: { result: ReactionsResult }) {
       <Card name="気付き" title={`気付き (${summary.notes.length} 件)`}>
         <Notes notes={summary.notes} />
       </Card>
-      <div className="grid gap-4 xl:grid-cols-2">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 xl:grid-cols-2">
         <Card title="読んだ列 (問題の答え)">
           <Stat label="ユーザー" value={columns.user} />
           <Stat label="アイテム" value={columns.item} />
@@ -149,7 +149,7 @@ function OverviewPanel({ result }: { result: ReactionsResult }) {
 function CountsCard({ title, counts }: { title: string; counts: ReactionCounts }) {
   return (
     <Card title={title}>
-      <div className="grid gap-6 lg:grid-cols-[14rem_1fr]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[14rem_minmax(0,1fr)]">
         <div>
           <Stat label="平均" value={formatNumber(counts.mean)} />
           <Stat label="標準偏差" value={formatNumber(counts.std)} />
@@ -172,7 +172,7 @@ function BiasPanel({ summary }: { summary: ReactionsSummary }) {
   return (
     <div className="space-y-4">
       <Card title="アイテムの人気の偏り">
-        <div className="grid gap-x-6 md:grid-cols-2">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-x-6 md:grid-cols-2">
           <Stat label="上位 10 % のアイテムの数" value={formatNumber(popularity.top_items)} />
           <Stat label="そのアイテムの反応の割合" value={formatPercent(popularity.top_share)} />
           <Stat label="ジニ係数" value={formatNumber(popularity.gini)} />
@@ -210,7 +210,7 @@ function BiasPanel({ summary }: { summary: ReactionsSummary }) {
           </table>
         )}
       </Card>
-      <div className="grid gap-4 xl:grid-cols-2">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 xl:grid-cols-2">
         <CountsCard title="ユーザーごとの反応数" counts={summary.per_user} />
         <CountsCard title="アイテムごとの反応数" counts={summary.per_item} />
       </div>

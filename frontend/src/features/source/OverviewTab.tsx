@@ -71,7 +71,7 @@ function TargetClasses({
           return (
             <li
               key={item.value}
-              className="grid grid-cols-[minmax(0,8rem)_1fr_auto] items-center gap-3"
+              className="grid grid-cols-[minmax(0,8rem)_minmax(0,1fr)_auto] items-center gap-3"
             >
               <span className="truncate font-mono text-sm" title={item.value}>
                 {item.value}

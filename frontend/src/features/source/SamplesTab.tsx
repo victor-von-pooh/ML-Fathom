@@ -280,7 +280,7 @@ export function SamplesTab({ source, profile }: { source: Source; profile: Profi
         </ul>
       )}
       {data && kind === 'pointcloud' && (
-        <div className="grid gap-4 lg:grid-cols-[18rem_1fr]">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[18rem_minmax(0,1fr)]">
           <ul
             aria-label="点群"
             className="max-h-[70vh] relative overflow-auto rounded-xl border border-line bg-surface"
@@ -324,7 +324,7 @@ export function SamplesTab({ source, profile }: { source: Source; profile: Profi
         </div>
       )}
       {data && kind === 'audio' && (
-        <div className="grid gap-4 lg:grid-cols-[18rem_1fr]">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[18rem_minmax(0,1fr)]">
           <ul
             aria-label="音声"
             className="max-h-[70vh] relative overflow-auto rounded-xl border border-line bg-surface"
@@ -374,7 +374,7 @@ export function SamplesTab({ source, profile }: { source: Source; profile: Profi
         </div>
       )}
       {data && kind === 'capture' && (
-        <div className="grid gap-4 lg:grid-cols-[18rem_1fr]">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[18rem_minmax(0,1fr)]">
           <ul
             aria-label="撮影"
             className="max-h-[70vh] relative overflow-auto rounded-xl border border-line bg-surface"

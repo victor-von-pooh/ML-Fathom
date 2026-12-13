@@ -234,7 +234,7 @@ function LinksField({
 }) {
   return (
     <>
-      <span />
+      <span className="hidden sm:block" />
       <label className="flex items-center gap-1 text-xs">
         <input
           type="checkbox"
@@ -244,7 +244,7 @@ function LinksField({
         />
         外を指すリンクの先もコピーする
       </label>
-      <p id={`${prefix}-links-note`} className="col-start-2 text-xs text-ink-3">
+      <p id={`${prefix}-links-note`} className="sm:col-start-2 text-xs text-ink-3">
         {fields.followLinks
           ? 'フォルダの外を指すリンクの先 (共有の保存先など) もデータセットの中にコピーします。書き出し先は変わりません。'
           : 'フォルダの外を指すリンクの先はコピーせず、数と例を書き出しの注意に書きます。'}
@@ -279,7 +279,7 @@ function CommonCard({
   return (
     <>
       <Card title="分割とグループ">
-        <div className="grid grid-cols-[9rem_minmax(0,1fr)] items-center gap-2 text-sm">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-x-2 gap-y-1 text-sm sm:grid-cols-[9rem_minmax(0,1fr)] sm:items-center sm:gap-2">
           <Row id={`${prefix}-method`} label="分割">
             <select
               id={`${prefix}-method`}
@@ -307,7 +307,7 @@ function CommonCard({
               <option value="keep">unlabeled の分割に書く</option>
             </select>
           </Row>
-          <p id={`${prefix}-unlabeled-note`} className="col-start-2 text-xs text-ink-3">
+          <p id={`${prefix}-unlabeled-note`} className="sm:col-start-2 text-xs text-ink-3">
             正解の無い件は{unlabeledHint}です。
             {fields.unlabeled === 'keep'
               ? '除かずに unlabeled という名前の分割に書きます (正解の項目は空)。半教師ありの学習や推論の確認に使えます。正解の付いた件の分割と中身は除く場合と同じで、分割の割合とグループの確認にも入りません。'
@@ -359,7 +359,7 @@ function CommonCard({
         </p>
       </Card>
       <Card title="正解の出どころ">
-        <div className="grid grid-cols-[9rem_minmax(0,1fr)] items-center gap-2 text-sm">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-x-2 gap-y-1 text-sm sm:grid-cols-[9rem_minmax(0,1fr)] sm:items-center sm:gap-2">
           <Row id={`${prefix}-origin-type`} label="種類">
             <select
               id={`${prefix}-origin-type`}
@@ -588,20 +588,20 @@ function ExportCard({
   const splits = info?.splits ?? {}
   return (
     <Card title="書き出し">
-      <div className="grid grid-cols-[9rem_minmax(0,1fr)] items-center gap-2 text-sm">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-x-2 gap-y-1 text-sm sm:grid-cols-[9rem_minmax(0,1fr)] sm:items-center sm:gap-2">
         {linked ? (
           <>
             <span className="text-ink-3">書き出し先</span>
             <span className="break-all font-mono text-xs">{project?.dataset ?? '-'}</span>
             {project?.state === 'dataset' && (
               <>
-                <span />
+                <span className="hidden sm:block" />
                 <span className="text-xs text-ink-2">前に書き出したデータセットがあります。</span>
               </>
             )}
             {showStale && (
               <>
-                <span />
+                <span className="hidden sm:block" />
                 <span id={`${prefix}-stale`} className="text-xs text-warning-text">
                   {project?.stale_summary}
                 </span>
@@ -618,7 +618,7 @@ function ExportCard({
             />
           </Row>
         )}
-        <span />
+        <span className="hidden sm:block" />
         <label className="flex items-center gap-1 text-xs">
           <input
             type="checkbox"
@@ -851,7 +851,7 @@ function ImageMasksForm({ linked }: { linked?: Linked }) {
     <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-2">
       <div className="space-y-4">
         <Card title="画像と領域">
-          <div className="grid grid-cols-[9rem_minmax(0,1fr)] items-center gap-2 text-sm">
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-x-2 gap-y-1 text-sm sm:grid-cols-[9rem_minmax(0,1fr)] sm:items-center sm:gap-2">
             <FolderField
               label="画像のフォルダ"
               value={images}
@@ -976,7 +976,7 @@ function CaptureCloudsForm({ linked }: { linked?: Linked }) {
     <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-2">
       <div className="space-y-4">
         <Card title="撮影と点群">
-          <div className="grid grid-cols-[9rem_minmax(0,1fr)] items-center gap-2 text-sm">
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-x-2 gap-y-1 text-sm sm:grid-cols-[9rem_minmax(0,1fr)] sm:items-center sm:gap-2">
             <FolderField
               label="撮影のフォルダ"
               value={captures}

@@ -23,6 +23,12 @@ async function expectFitsNarrow(page: Page) {
   }
 }
 
+/** 幅 390 で横にはみ出さないことを確かめてから, 元の幅に戻す (同じテストで続けて操作するため) */
+async function expectFitsNarrowHere(page: Page) {
+  await expectFitsNarrow(page)
+  await page.setViewportSize({ width: 1600, height: 900 })
+}
+
 /** データの画面の補足の欄に, 種類と読み込みが出る (データの画面を開いた目印) */
 async function expectKind(page: Page, kind: string, loader: string) {
   const aside = page.getByRole('complementary', { name: 'このデータの要点' })
@@ -124,6 +130,14 @@ test('フォルダをたどって表を登録し, 気付きと列を見る', asy
   await page.getByRole('button', { name: 'age', exact: true }).first().click()
   await expect(page.getByRole('tab', { name: /列/ })).toHaveAttribute('aria-selected', 'true')
   await expect(page.getByText('中央値')).toBeVisible()
+  // 列の一覧, 選んだ列, 登録したデータの要点は, 幅 390 でも画面に収まる
+  await expectFitsNarrowHere(page)
+  // データの一覧 (種類ごとの件数) も, 幅 390 で画面に収まる
+  await page.goto('/')
+  await expect(
+    page.getByRole('complementary', { name: '登録したデータの要点' }).getByText('全体'),
+  ).toBeVisible()
+  await expectFitsNarrowHere(page)
 })
 
 test('気象庁の形の CSV を読み方を決めて登録し, 後から読み方を変えて作る列を足す', async ({
@@ -233,6 +247,31 @@ test('注意の気付きが無いデータでは気付きを概要のタブに�
     lefts.add(Math.round((await tile.boundingBox())!.x))
   }
   expect(lefts.size).toBe(2)
+})
+
+test('列の名前も値も長くても, 幅 390 で概要と列のタブが横にはみ出さない', async ({ page }) => {
+  // 区切りの無い長い列の名前と, 長いクラス名 (狭い幅で列が中身より狭くなるかを確かめる)
+  const long = path.join(path.dirname(TABLE), 'long_names.csv')
+  const name = 'measurement_of_the_customer_satisfaction_survey_score'
+  const label = 'class_with_a_very_long_name_that_does_not_break_anywhere'
+  const rows = Array.from({ length: 40 }, (_, i) => `${i * 1.5},${label}_${i % 3}`)
+  writeFileSync(long, [`${name},target`, ...rows].join('\n') + '\n')
+  const created = await page.request.post('/api/sources', {
+    data: { path: long, name: 'long_names' },
+  })
+  expect(created.ok()).toBe(true)
+  const { id } = (await created.json()) as { id: string }
+  const patched = await page.request.patch(`/api/sources/${id}`, { data: { target: 'target' } })
+  expect(patched.ok()).toBe(true)
+  await page.goto(`/sources/${id}`)
+  await page.getByRole('tab', { name: '概要と気付き' }).click()
+  await expect(page.getByRole('region', { name: '目的変数のクラスの割合' })).toBeVisible({
+    timeout: 20_000,
+  })
+  await expectFitsNarrowHere(page)
+  await page.getByRole('tab', { name: /列/ }).click()
+  await expect(page.getByText('中央値')).toBeVisible()
+  await expectFitsNarrowHere(page)
 })
 
 test('目的変数を選び, 手順を作って書き出す', async ({ page }) => {
@@ -536,6 +575,8 @@ test('分類の目的変数を選ぶと, 概要の気付きより先にクラス
   expect(await top(card)).toBeLessThan(
     await top(panel.getByText('気付きは、上の要点のすぐ下に出しています。')),
   )
+  // クラスの割合の行は, 幅 390 でも画面に収まる
+  await expectFitsNarrowHere(page)
 })
 
 test('問題から始め, 分からない列を使うと選んで反映する', async ({ page }) => {
@@ -647,6 +688,8 @@ test('多視点の撮影を登録し, カメラの配置と各枚の深度を見
   await expect(page.getByRole('img', { name: /カメラ 6 台の配置.*隙間 60 度/ })).toBeVisible()
   await page.getByRole('radio', { name: '深度' }).check()
   await expect(page.getByRole('img', { name: '0 枚目の深度' })).toBeVisible()
+  // 撮影の一覧と 1 枚ずつの表示は, 幅 390 でも画面に収まる
+  await expectFitsNarrowHere(page)
 
   // 前処理のタブでは書き出さず, 点群と組にする書き出しへ案内する
   await page.getByRole('tab', { name: '前処理と書き出し' }).click()
@@ -674,6 +717,8 @@ test('音声を登録し, 種類の名前と, 1 件ずつの再生と波形を�
   await list.getByRole('button', { name: /high\.wav/ }).click()
   await expect(page.getByRole('img', { name: /番目の音声の波形/ })).toBeVisible()
   await expect(page.getByText(/再生と波形は先頭の 30\.0 秒だけ/)).toBeVisible()
+  // 音声の一覧と波形は, 幅 390 でも画面に収まる
+  await expectFitsNarrowHere(page)
   const player = page.locator('audio')
   const source = await player.getAttribute('src')
   const played = await page.request.get(source!)
@@ -749,6 +794,8 @@ test('外を指すリンクの件は理由を出して読まず, 読み込みの
   // follow_links を true にして読み直すと, 一覧も中身も読む
   await page.getByRole('button', { name: '読み込みの設定', exact: true }).click()
   await page.getByLabel('外を指すリンクの先も読む').selectOption('true')
+  // 読み込みの設定は, 幅 390 では見出しを欄の上に置き, 画面に収まる
+  await expectFitsNarrowHere(page)
   await page.getByRole('button', { name: '読み込み直す' }).click()
   await page.getByRole('tab', { name: '中身を見る' }).click()
   await expect(outside).toContainText('8,000 Hz', { timeout: 20_000 })
@@ -925,6 +972,8 @@ test('大きさの混ざった画像を 1 件ごとの前処理でそろえて�
   await expect(form.getByText('画像の手順 1 (画像のリサイズ) の幅を入れてください')).toBeVisible()
   await form.getByLabel('画像の手順 1 の幅').fill('20')
   await form.getByLabel('画像の手順 1 の高さ').fill('16')
+  // 1 件ごとの前処理の引数の欄と書き出しの欄は, 幅 390 では見出しを欄の上に置き, 画面に収まる
+  await expectFitsNarrowHere(page)
   await button.click()
 
   // バージョン 3 で書き出し, 領域には同じ大きさの resize_mask がかかる
@@ -1006,6 +1055,21 @@ test('撮影と点群の組を 1 件ごとの前処理でそろえ, グループ
   await expect(
     card.getByText(/深度 z \(カメラの前の軸に沿った距離\) · 画素の中心 \+0\.5/),
   ).toBeVisible()
+})
+
+test('点群のフォルダを登録し, 幅 390 でも点群の一覧と 3D の表示が画面に収まる', async ({
+  page,
+}) => {
+  const created = await page.request.post('/api/sources', {
+    data: { path: path.join(SHAPES, 'clouds'), name: 'shapes-clouds' },
+  })
+  expect(created.ok()).toBe(true)
+  const { id } = (await created.json()) as { id: string }
+  await page.goto(`/sources/${id}`)
+  await page.getByRole('tab', { name: '中身を見る' }).click()
+  await page.getByRole('list', { name: '点群' }).getByRole('button').first().click()
+  await expect(page.getByText('左の一覧から選ぶと、3D で表示します。')).toHaveCount(0)
+  await expectFitsNarrowHere(page)
 })
 
 test('領域の問題から始め, 下書きのまま学習のプロジェクトへ書き出して反映する', async ({ page }) => {
@@ -1130,6 +1194,8 @@ test('記録した軌跡を登録し, 分布と行動の偏りと守りとエピ
   })
   await expect(page.getByRole('img', { name: '報酬の和のヒストグラム' })).toBeVisible()
   await expect(page.getByRole('img', { name: '終わり方ごとのエピソードの数' })).toBeVisible()
+  // ヒストグラムの統計と図は, 幅 390 でも画面に収まる
+  await expectFitsNarrowHere(page)
   await expect(page.getByText('安全上の制約付きの評価')).toBeVisible()
   // 表の分析の目的の列と前処理のタブは出さない
   await expect(page.getByLabel('目的変数', { exact: true })).toHaveCount(0)
@@ -1271,6 +1337,8 @@ test('ランキングの問題から始め, 反応の表の偏りを見て学習
   const popular = page.getByRole('table', { name: '反応の多いアイテム' })
   await expect(popular.getByRole('row')).toHaveCount(11)
   await expect(page.getByRole('img', { name: 'ユーザーごとの反応数の分布' })).toBeVisible()
+  // 反応の数の分布の統計と図は, 幅 390 でも画面に収まる
+  await expectFitsNarrowHere(page)
 
   // 骨組みの読む場所 (data/reactions.csv) へ, ファイル 1 つのまま写す
   await page.getByRole('tab', { name: '書き出し' }).click()

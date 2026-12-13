@@ -489,7 +489,7 @@ function ExportCard({
         「学習のプロジェクトへ書き出す」を使います。書き出すのはグループを作る列 (上で選んだ列) と
         行を見分ける列だけで、データセットの一覧にクラスタリングの表として並びます。
       </p>
-      <div className="mt-3 grid grid-cols-[9rem_minmax(0,1fr)] items-center gap-2 text-sm">
+      <div className="mt-3 grid grid-cols-[minmax(0,1fr)] gap-x-2 gap-y-1 text-sm sm:grid-cols-[9rem_minmax(0,1fr)] sm:items-center sm:gap-2">
         <label htmlFor="group-id" className="text-ink-3">
           行を見分ける列
         </label>
@@ -508,7 +508,7 @@ function ExportCard({
             <option key={column}>{column}</option>
           ))}
         </select>
-        <p id="group-id-help" className="col-span-2 text-xs text-ink-3">
+        <p id="group-id-help" className="sm:col-span-2 text-xs text-ink-3">
           「-」なら行の位置で見分けます。
         </p>
         <label htmlFor="group-split" className="text-ink-3">
@@ -558,7 +558,7 @@ function ExportCard({
           }}
           className="h-8 rounded border border-line bg-surface px-2 font-mono"
         />
-        <span />
+        <span className="hidden sm:block" />
         <label className="flex items-center gap-1 text-xs">
           <input
             type="checkbox"

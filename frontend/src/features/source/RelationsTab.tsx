@@ -81,7 +81,7 @@ export function RelationsTab({ profile }: { profile: Profile }) {
   return (
     <div className="space-y-4">
       {target ? (
-        <div className="grid gap-4 xl:grid-cols-2">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-4 xl:grid-cols-2">
           <Card name="目的変数" title={`目的変数 ${target.column} (${taskName(target.task)})`}>
             {target.classes ? (
               <Chart
