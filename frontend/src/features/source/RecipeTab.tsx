@@ -1022,7 +1022,7 @@ export function RecipeTab({
               id="task"
               value={recipe.task}
               onChange={(event) => update(withTask(recipe, event.target.value))}
-              className="h-8 rounded border border-line bg-surface px-2 min-w-0 max-w-full"
+              className="h-8 rounded border border-line bg-surface px-2 w-full min-w-0"
             >
               {RECIPE_TASKS.map((value) => (
                 <option
@@ -1063,7 +1063,7 @@ export function RecipeTab({
                   split.time = datetimes[0]
                 update({ ...recipe, split })
               }}
-              className="h-8 rounded border border-line bg-surface px-2 min-w-0 max-w-full"
+              className="h-8 rounded border border-line bg-surface px-2 w-full min-w-0"
             >
               <option
                 value="random"
@@ -1197,7 +1197,7 @@ export function RecipeTab({
                     if (!split.time) delete split.time
                     update({ ...recipe, split })
                   }}
-                  className="h-8 rounded border border-line bg-surface px-2 font-mono min-w-0 max-w-full"
+                  className="h-8 rounded border border-line bg-surface px-2 font-mono w-full min-w-0"
                 >
                   <option value="">選ぶ…</option>
                   {[...datetimes, ...columns.filter((name) => !datetimes.includes(name))].map(
@@ -1266,7 +1266,7 @@ export function RecipeTab({
                     if (!split.column) delete split.column
                     update({ ...recipe, split })
                   }}
-                  className="h-8 rounded border border-line bg-surface px-2 font-mono min-w-0 max-w-full"
+                  className="h-8 rounded border border-line bg-surface px-2 font-mono w-full min-w-0"
                 >
                   <option value="">{grouped ? '選ぶ…' : '-'}</option>
                   {columns.map((column) => (
@@ -1330,7 +1330,7 @@ export function RecipeTab({
                   aria-describedby="treatment-help"
                   value={recipe.treatment ?? ''}
                   onChange={(event) => update(withTreatment(recipe, event.target.value))}
-                  className="h-8 rounded border border-line bg-surface px-2 font-mono min-w-0 max-w-full"
+                  className="h-8 rounded border border-line bg-surface px-2 font-mono w-full min-w-0"
                 >
                   <option value="">選ぶ…</option>
                   {treatmentColumns.map((column) => (
@@ -1350,7 +1350,7 @@ export function RecipeTab({
                   onChange={(event) =>
                     update(withOutcome(recipe, event.target.value as UpliftOutcome | ''))
                   }
-                  className="h-8 rounded border border-line bg-surface px-2 min-w-0 max-w-full"
+                  className="h-8 rounded border border-line bg-surface px-2 w-full min-w-0"
                 >
                   <option value="">値から決める</option>
                   <option value="binary">起きたか (0 と 1。効果は確率の差)</option>
@@ -1377,7 +1377,7 @@ export function RecipeTab({
                   aria-describedby="price-help"
                   value={recipe.price ?? ''}
                   onChange={(event) => update(withPriceRole(recipe, 'price', event.target.value))}
-                  className="h-8 rounded border border-line bg-surface px-2 font-mono min-w-0 max-w-full"
+                  className="h-8 rounded border border-line bg-surface px-2 font-mono w-full min-w-0"
                 >
                   <option value="">選ぶ…</option>
                   {numberColumns.map((column) => (
@@ -1404,7 +1404,7 @@ export function RecipeTab({
                   aria-describedby="cost-help"
                   value={recipe.cost ?? ''}
                   onChange={(event) => update(withPriceRole(recipe, 'cost', event.target.value))}
-                  className="h-8 rounded border border-line bg-surface px-2 font-mono min-w-0 max-w-full"
+                  className="h-8 rounded border border-line bg-surface px-2 font-mono w-full min-w-0"
                 >
                   <option value="">-</option>
                   {numberColumns.map((column) => (
@@ -1428,7 +1428,7 @@ export function RecipeTab({
                   aria-describedby="product-help"
                   value={recipe.product ?? ''}
                   onChange={(event) => update(withPriceRole(recipe, 'product', event.target.value))}
-                  className="h-8 rounded border border-line bg-surface px-2 font-mono min-w-0 max-w-full"
+                  className="h-8 rounded border border-line bg-surface px-2 font-mono w-full min-w-0"
                 >
                   <option value="">-</option>
                   {productColumns.map((column) => (
@@ -1473,7 +1473,7 @@ export function RecipeTab({
                   aria-describedby="row-id-help"
                   value={recipe.id ?? ''}
                   onChange={(event) => update(withRowId(recipe, event.target.value))}
-                  className="h-8 rounded border border-line bg-surface px-2 font-mono min-w-0 max-w-full"
+                  className="h-8 rounded border border-line bg-surface px-2 font-mono w-full min-w-0"
                 >
                   <option value="">-</option>
                   {idColumns.map((column) => (

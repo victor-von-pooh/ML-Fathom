@@ -160,7 +160,7 @@ function OverviewPanel({ summary }: { summary: TrajectorySummary }) {
       <Card name="気付き" title={`気付き (${summary.notes.length} 件)`}>
         <Notes notes={summary.notes} />
       </Card>
-      <div className="grid gap-4 xl:grid-cols-2">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 xl:grid-cols-2">
         <Distribution
           title="エピソードの長さ"
           stats={summary.length}
@@ -182,7 +182,7 @@ function OverviewPanel({ summary }: { summary: TrajectorySummary }) {
         <Chart label="終わり方ごとのエピソードの数" height={160} option={countsOption(ends)} />
       </Card>
       <Card title="記録の説明">
-        <div className="grid gap-x-6 md:grid-cols-2">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-x-6 md:grid-cols-2">
           {described.map(([label, value]) => (
             <Stat key={label} label={label} value={describeValue(value)} />
           ))}
@@ -259,7 +259,7 @@ function ActionProbCard({ summary }: { summary: TrajectorySummary }) {
         <p className="text-sm text-ink-3">表に行動を選んだ確率の列はありません。</p>
       ) : (
         <>
-          <div className="grid gap-x-6 md:grid-cols-2">
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-x-6 md:grid-cols-2">
             <Stat label="欠損" value={formatNumber(prob.missing)} />
             <Stat
               label="範囲の外 (0 より大きく 1 以下でない値)"

@@ -181,7 +181,7 @@ export function LoaderOptions({
               key={key}
               className="grid grid-cols-[minmax(0,1fr)] items-start gap-1 text-sm sm:grid-cols-[6rem_minmax(0,1fr)] sm:gap-2"
             >
-              <label htmlFor={`${id}-${key}`} title={key} className="pt-1 text-xs">
+              <label htmlFor={`${id}-${key}`} title={key} className="text-xs sm:pt-1">
                 {optionName(key)}
               </label>
               <span>

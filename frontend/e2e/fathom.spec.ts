@@ -23,7 +23,7 @@ async function expectFitsNarrow(page: Page) {
   }
 }
 
-/** 幅 390 で横にはみ出さないことを確かめてから, 既定の幅に戻す (同じテストで続けて操作するため) */
+/** 幅 390 で横にはみ出さないことを確かめてから, 元の幅に戻す (同じテストで続けて操作するため) */
 async function expectFitsNarrowHere(page: Page) {
   await expectFitsNarrow(page)
   await page.setViewportSize({ width: 1600, height: 900 })
@@ -130,7 +130,7 @@ test('フォルダをたどって表を登録し, 気付きと列を見る', asy
   await page.getByRole('button', { name: 'age', exact: true }).first().click()
   await expect(page.getByRole('tab', { name: /列/ })).toHaveAttribute('aria-selected', 'true')
   await expect(page.getByText('中央値')).toBeVisible()
-  // 列の一覧, 選んだ列, このデータの要点は, 幅 390 でも画面に収まる
+  // 列の一覧, 選んだ列, 登録したデータの要点は, 幅 390 でも画面に収まる
   await expectFitsNarrowHere(page)
   // データの一覧 (種類ごとの件数) も, 幅 390 で画面に収まる
   await page.goto('/')
@@ -249,8 +249,8 @@ test('注意の気付きが無いデータでは気付きを概要のタブに�
   expect(lefts.size).toBe(2)
 })
 
-test('長い列の名前と値の表でも, 幅 390 で概要と列の画面が横にはみ出さない', async ({ page }) => {
-  // 区切りの無い長い列の名前と, 長い値のクラス (狭い幅でも列は中身より狭くなれるか)
+test('列の名前も値も長くても, 幅 390 で概要と列のタブが横にはみ出さない', async ({ page }) => {
+  // 区切りの無い長い列の名前と, 長いクラス名 (狭い幅で列が中身より狭くなるかを確かめる)
   const long = path.join(path.dirname(TABLE), 'long_names.csv')
   const name = 'measurement_of_the_customer_satisfaction_survey_score'
   const label = 'class_with_a_very_long_name_that_does_not_break_anywhere'
@@ -688,7 +688,7 @@ test('多視点の撮影を登録し, カメラの配置と各枚の深度を見
   await expect(page.getByRole('img', { name: /カメラ 6 台の配置.*隙間 60 度/ })).toBeVisible()
   await page.getByRole('radio', { name: '深度' }).check()
   await expect(page.getByRole('img', { name: '0 枚目の深度' })).toBeVisible()
-  // 撮影の一覧と各枚は, 幅 390 でも画面に収まる
+  // 撮影の一覧と 1 枚ずつの表示は, 幅 390 でも画面に収まる
   await expectFitsNarrowHere(page)
 
   // 前処理のタブでは書き出さず, 点群と組にする書き出しへ案内する
@@ -972,7 +972,7 @@ test('大きさの混ざった画像を 1 件ごとの前処理でそろえて�
   await expect(form.getByText('画像の手順 1 (画像のリサイズ) の幅を入れてください')).toBeVisible()
   await form.getByLabel('画像の手順 1 の幅').fill('20')
   await form.getByLabel('画像の手順 1 の高さ').fill('16')
-  // 手順の引数の欄と書き出しの欄は, 幅 390 では見出しを欄の上に置き, 画面に収まる
+  // 1 件ごとの前処理の引数の欄と書き出しの欄は, 幅 390 では見出しを欄の上に置き, 画面に収まる
   await expectFitsNarrowHere(page)
   await button.click()
 

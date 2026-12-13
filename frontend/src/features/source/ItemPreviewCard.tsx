@@ -129,7 +129,7 @@ function CloudPair({ items }: { items: ItemPreviewItem[] }) {
   return (
     <div className="space-y-2">
       <ItemSelect items={items} at={at} onChange={setAt} />
-      <div className="grid gap-3 md:grid-cols-2">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-3 md:grid-cols-2">
         <div>
           <p className="mb-1 text-xs text-ink-3">前 (点 {formatCount(before.count)})</p>
           <PointCloudView item={before} label={`#${item.index} の手順の前`} />
@@ -154,7 +154,7 @@ function AudioPair({ items }: { items: ItemPreviewItem[] }) {
     <div className="space-y-2">
       <ItemSelect items={items} at={at} onChange={setAt} />
       <p className="text-xs text-ink-3">前も後も、再生と波形は先頭の 5 秒までです。</p>
-      <div className="grid gap-3 md:grid-cols-2">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-3 md:grid-cols-2">
         {(['before', 'after'] as const).map((side) => (
           <div key={side}>
             <p className="mb-1 text-xs font-semibold text-ink-2">
