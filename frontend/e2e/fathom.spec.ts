@@ -8,6 +8,21 @@ const TABLE = path.resolve(import.meta.dirname, '.work', 'people.csv')
 
 test.describe.configure({ mode: 'serial' })
 
+/** 幅 390 でも, ページと main が横にはみ出さない (欄の右端が隠れない) */
+async function expectFitsNarrow(page: Page) {
+  await page.setViewportSize({ width: 390, height: 844 })
+  type Box = { scrollWidth: number; clientWidth: number }
+  const width = (node: Box) => ({ scroll: node.scrollWidth, client: node.clientWidth })
+  for (const area of [page.locator('html'), page.locator('main')]) {
+    await expect
+      .poll(async () => {
+        const { scroll, client } = await area.evaluate(width)
+        return scroll - client
+      })
+      .toBeLessThanOrEqual(0)
+  }
+}
+
 /** データの画面の補足の欄に, 種類と読み込みが出る (データの画面を開いた目印) */
 async function expectKind(page: Page, kind: string, loader: string) {
   const aside = page.getByRole('complementary', { name: 'このデータの要点' })
@@ -808,6 +823,8 @@ test('正解の無い件は既定で除き, unlabeled の分割に書くこと�
   await expect(page.getByText(/unlabeled \(正解なし\) 1 件/)).toBeVisible({ timeout: 20_000 })
   // 学習のスクリプトでの使い方に, 正解の無い件の分割の読み方が足される
   await expect(page.getByText(/unlabeled = dataset\.split\("unlabeled"\)/)).toBeVisible()
+  // 書き出しの画面は, 幅 390 でも欄が画面に収まる
+  await expectFitsNarrow(page)
 })
 
 test('画像と領域の組をバージョン 2 で書き出し, 注意と使い方を見て一覧で確かめる', async ({
@@ -1219,6 +1236,8 @@ test('作るものが表の問題から始め, 反映して学習のプロジェ
   await expect(page.getByText(/学習のプロジェクトへ書き出しました/)).toBeVisible({
     timeout: 20_000,
   })
+  // 保存先の長いパスは折り返し, 幅 390 でも前処理と書き出しのタブが画面に収まる
+  await expectFitsNarrow(page)
 })
 
 test('ランキングの問題から始め, 反応の表の偏りを見て学習のプロジェクトへ写す', async ({ page }) => {
@@ -1260,6 +1279,8 @@ test('ランキングの問題から始め, 反応の表の偏りを見て学習
   await expect(page.getByRole('status')).toContainText('学習のプロジェクトへ書き出しました', {
     timeout: 20_000,
   })
+  // 保存先の長いパスは折り返し, 幅 390 でも書き出しのタブが画面に収まる
+  await expectFitsNarrow(page)
 })
 
 test('正解の無い表で群を作る列と群の数を選び, 群の要約を見てクラスタリングの表を分析用に書き出す', async ({
@@ -1439,6 +1460,8 @@ test('値段を変えた売れ行きの記録で値段と原価と商品を選�
   const card = page.locator('section', { has: page.getByText('sales_price', { exact: true }) })
   await expect(card.getByText(/1 \(販売数の予測/)).toBeVisible()
   await expect(card.getByText(/値段の列:/)).toContainText('standardize')
+  // データセットの一覧は, 幅 390 でもカードが画面に収まる
+  await expectFitsNarrow(page)
 })
 
 test('日ごとの販売数の記録で商品と日付と在庫の数を選び, 要約を見て需要の予測と発注を書き出す', async ({

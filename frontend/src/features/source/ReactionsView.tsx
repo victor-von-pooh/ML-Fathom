@@ -302,8 +302,10 @@ function ExportPanel({ sourceId }: { sourceId: string }) {
           {done.copied
             ? '学習のプロジェクトへ書き出しました: '
             : '書き出し先は登録した反応の表そのものなので、コピーせずにそのまま使います: '}
-          <span title={done.path}>{short(done.path)}</span> (雛形が反応とみなす行{' '}
-          {formatNumber(done.reactions)}、除く行 {formatNumber(done.dropped)})
+          <span title={done.path} className="break-all">
+            {short(done.path)}
+          </span>{' '}
+          (雛形が反応とみなす行 {formatNumber(done.reactions)}、除く行 {formatNumber(done.dropped)})
         </p>
       )}
       {done && (

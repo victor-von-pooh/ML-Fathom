@@ -74,7 +74,7 @@ function TableCard({ item }: { item: TableDataset }) {
         </span>
       }
     >
-      <dl className="grid grid-cols-[7rem_1fr] gap-1 text-sm">
+      <dl className="grid grid-cols-[7rem_minmax(0,1fr)] gap-1 text-sm">
         <dt className="text-ink-3">種類とタスク</dt>
         <dd>
           {KIND_LABELS[item.kind] ?? item.kind} · {TASK_LABELS[item.task] ?? item.task}
@@ -147,7 +147,7 @@ function ItemsCard({ item }: { item: ItemsDataset }) {
         </span>
       }
     >
-      <dl className="grid grid-cols-[7rem_1fr] gap-1 text-sm">
+      <dl className="grid grid-cols-[7rem_minmax(0,1fr)] gap-1 text-sm">
         <dt className="text-ink-3">役割と正解</dt>
         <dd>
           {item.role ? (ROLE_LABELS[item.role] ?? item.role) : '-'} ·{' '}
@@ -261,7 +261,7 @@ function UnreadableCard({ item }: { item: UnreadableDataset }) {
         </span>
       }
     >
-      <dl className="grid grid-cols-[7rem_1fr] gap-1 text-sm">
+      <dl className="grid grid-cols-[7rem_minmax(0,1fr)] gap-1 text-sm">
         <dt className="text-ink-3">バージョン</dt>
         <dd className="font-mono">{String(item.format_version ?? '-')}</dd>
         <dt className="text-ink-3">理由</dt>
@@ -311,7 +311,7 @@ export function DatasetsPage() {
           撮影と点群の組を書き出すと、ここに並びます。
         </EmptyState>
       )}
-      <div className="grid gap-3 md:grid-cols-2">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-3 md:grid-cols-2">
         {datasets.data?.map((item) =>
           item.form === 'table' ? (
             <TableCard key={item.path} item={item} />

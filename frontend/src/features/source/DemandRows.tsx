@@ -34,7 +34,7 @@ export function DemandRows({ summary }: { summary: DemandSplits }) {
         の分割は予測期間の合計の平均を出しません)。
       </p>
       <div className="relative overflow-x-auto">
-        <table className="text-xs">
+        <table className="text-xs whitespace-nowrap">
           <caption className="sr-only">
             分割ごとの行と商品の数、発注を決める日の範囲、予測期間と直前の期間の合計の平均、
             予測期間に在庫が 0 の日を含む行の数
