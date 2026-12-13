@@ -930,3 +930,79 @@ def test_check_before_adding(client: TestClient, tmp_path: Path) -> None:
     # 無い場所は 404
     none = client.post("/api/check", json={"path": str(tmp_path / "x.csv")})
     assert none.status_code == 404
+
+
+def test_shape_raw_csv(client: TestClient, tmp_path: Path) -> None:
+    """
+    生の CSV の読み方の案を返し, 決めた読み方で登録できることと, 普通の
+    CSV と CSV でないファイルの案を確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        pytest が用意する一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # 気象庁の形の CSV (説明の行, 空行, 項目の行, 補足の行, データ)
+    raw = tmp_path / "jma.csv"
+    lines = [
+        "ダウンロードした時刻：2026/12/08 21:28:31", "",
+        "年月日,降水量の合計(mm),降水量の合計(mm),降水量の合計(mm)",
+        ",,現象なし情報,品質情報",
+    ]
+    lines += [f"2016/1/{day},{day % 3},1,8" for day in range(1, 21)]
+    raw.write_text("\n".join(lines) + "\n", "utf-8")
+    shape = client.post("/api/shape", json={"path": str(raw)}).json()
+    assert shape["shape"]["needed"] is True
+    options = shape["shape"]["options"]
+    assert options["header_row"] == 2 and options["data_start"] == 4
+
+    # 決めた読み方 (名前と作る列も) で登録する
+    options = {
+        **options, "columns": [0, 1], "names": ["date", "rain"],
+        "headers": ["年月日", "降水量の合計(mm)"],
+        "derive": [{
+            "name": "umbrella", "column": "rain", "compare": ">=",
+            "value": "1",
+        }],
+    }
+    added = client.post(
+        "/api/sources",
+        json={"path": str(raw), "loader": "csv", "options": options},
+    )
+    assert added.status_code == 201
+    assert added.json()["options"] == options
+    rows = client.get(f"/api/sources/{added.json()['id']}/rows").json()
+    names = [column["name"] for column in rows["columns"]]
+    assert names == ["date", "rain", "umbrella"]
+
+    # 普通の CSV は案が要らない. CSV でないファイルは案が無い
+    plain = client.post(
+        "/api/shape", json={"path": str(write_table(tmp_path))}
+    ).json()
+    assert plain["shape"]["needed"] is False
+    other = tmp_path / "a.json"
+    other.write_text("[]", "utf-8")
+    assert client.post(
+        "/api/shape", json={"path": str(other)}
+    ).json() == {"shape": None}
+
+    # 読めない CSV (権限が無いなど) は案が無い
+    locked = tmp_path / "locked.csv"
+    locked.write_text("a,b\n1,2\n", "utf-8")
+    locked.chmod(0)
+    try:
+        assert client.post(
+            "/api/shape", json={"path": str(locked)}
+        ).json() == {"shape": None}
+    finally:
+        locked.chmod(0o644)
+
+    # 無い場所は 404
+    none = client.post("/api/shape", json={"path": str(tmp_path / "x.csv")})
+    assert none.status_code == 404

@@ -812,6 +812,48 @@ def check(body: DetectRequest) -> dict[str, Any]:
     return result
 
 
+# 「読み方を決める」の案を出す拡張子 (ML-EDA の csv 読み込みが読む拡張子) と,
+# 案に返す先頭の行の数 (ML-EDA が案の推定に使う行と同じ)
+SHAPE_SUFFIXES = (".csv", ".tsv", ".txt", ".dat", ".data")
+SHAPE_LINES = 60
+
+
+@router.post("/shape")
+def suggest_shape(body: DetectRequest) -> dict[str, Any]:
+    """
+    CSV の読み方の案 (「読み方を決める」の初めの値) を返す関数
+
+    Parameters
+    ----------
+    body: DetectRequest
+        場所
+
+    Returns
+    ----------
+    result: dict[str, Any]
+        shape (ML-EDA の suggest_shape の戻り値. CSV でないか, 表の形の
+        行が見つからなければ None)
+
+    Raises
+    ----------
+    HTTPException
+        場所が無い場合は 404
+    """
+    # 案は ML-EDA の推定をそのまま使う (読み込みと同じ推定にするため)
+    path = Path(body.path).expanduser()
+    if not path.exists():
+        raise HTTPException(404, f"場所 {path} が見つかりません。")
+    shape: Optional[dict[str, Any]] = None
+    if path.suffix.lower() in SHAPE_SUFFIXES and path.is_file():
+        try:
+            shape = ml_eda.suggest_shape(path, lines=SHAPE_LINES)
+        except (ValueError, OSError):
+            shape = None
+    result = {"shape": shape}
+
+    return result
+
+
 def unreadable_message(path: Path) -> str:
     """
     読める読み込みが無い場所の, 理由と直し方の文を返す関数

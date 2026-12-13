@@ -12,14 +12,15 @@ import {
 } from 'lucide-react'
 import { useRef, useState } from 'react'
 
-import { useApi } from '../../api/client'
-import type { ProblemStarted, Source } from '../../api/types'
+import { ApiError, useApi } from '../../api/client'
+import type { ProblemStarted, Shape, Source } from '../../api/types'
 import { Button, Dialog, ErrorBox, Spinner } from '../../components/common'
 import { checkMessages } from '../../lib/dataCheck'
 import { formatBytes, KIND_LABELS } from '../../lib/format'
 import { useStartFromProblem } from './useStartFromProblem'
 import { useShortPath } from '../../lib/useShortPath'
 import { loaderName } from '../../lib/stepNames'
+import { ShapeDialog } from './ShapeDialog'
 
 /**
  * ML-Pathfinder の保存場所にある問題の設定の一覧. 押すとその問題の設定を選ぶ.
@@ -148,8 +149,41 @@ export function AddSourceDialog({
   const blocked = check.data?.readable === false
   // ファイルの組の役割はデータを登録せず, ダイアログを閉じて書き出しの画面へ移る
   const start = useStartFromProblem({ onAdded, onLeave: onClose })
+  // 「読み方を決める」で開いている読み方の案と, 開いた理由 (登録のエラーの文. 案で開いたときは null)
+  const [shaping, setShaping] = useState<{ shape: Shape; reason: string | null } | null>(null)
   const add = useMutation({
-    mutationFn: () => api.createSource({ path: picked!, loader: loader || undefined }),
+    mutationFn: async (): Promise<
+      { source: Source } | { shaping: NonNullable<typeof shaping> }
+    > => {
+      const path = picked!
+      const create = async () => ({
+        source: await api.createSource({ path, loader: loader || undefined }),
+      })
+      // csv で読むときだけ, 表として読めない形の CSV か (気象庁の CSV など) を先に調べる
+      if ((loader || candidates.data?.[0]?.loader) !== 'csv') return create()
+      const shape = (await api.shape(path).catch(() => null))?.shape ?? null
+      if (shape?.needed) return { shaping: { shape, reason: null } }
+      try {
+        return await create()
+      } catch (error) {
+        // 案は要らないはずの CSV でも, 読めなければ読み方を決められるようにする
+        if (shape && error instanceof ApiError && error.status === 422)
+          return { shaping: { shape, reason: error.message } }
+        throw error
+      }
+    },
+    onSuccess: (result) => {
+      if ('shaping' in result) {
+        setShaping(result.shaping)
+        return
+      }
+      return onAdded(result.source)
+    },
+  })
+  // 「読み方を決める」で選んだ読み方で登録する (エラーはそのダイアログの中に出す)
+  const addShaped = useMutation({
+    mutationFn: (options: Record<string, unknown>) =>
+      api.createSource({ path: picked!, loader: 'csv', options }),
     onSuccess: (source) => onAdded(source),
   })
 
@@ -166,6 +200,25 @@ export function AddSourceDialog({
   // 読めるのに登録の候補が無い場所 (書き出したデータセットなど. load_items で読むもの) は,
   // 登録のボタンが出ないので, どこで開くかを伝える
   const elsewhere = !fromProblem && check.data?.readable === true && candidates.data?.length === 0
+  // 読み方を決める間は, ファイルを選ぶダイアログの代わりに出す (「やめる」で戻る)
+  if (shaping && picked)
+    return (
+      <ShapeDialog
+        fileName={picked.split('/').pop() || picked}
+        shape={shaping.shape}
+        current={null}
+        fromPart={null}
+        changing={false}
+        reason={shaping.reason}
+        busy={addShaped.isPending}
+        error={addShaped.error}
+        onClose={() => {
+          setShaping(null)
+          addShaped.reset()
+        }}
+        onSubmit={(options) => addShaped.mutate(options)}
+      />
+    )
   return (
     <Dialog
       title={fromProblem ? '問題から始める' : 'データを登録'}
