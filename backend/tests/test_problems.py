@@ -175,6 +175,42 @@ def to_version1(path: Path) -> None:
     )
 
 
+def test_start_twice_keeps_both(
+    client: TestClient, tmp_path: Path
+) -> None:
+    """
+    同じ問題から 2 回始めると, 前の登録を残して新しく登録し, 一覧は新しい順で
+    どちらにも登録した日時と始めた問題が付くことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    path = write_problem(tmp_path)
+    first = client.post("/api/problems/start", json={"path": str(path)})
+    second = client.post("/api/problems/start", json={"path": str(path)})
+    assert first.status_code == second.status_code == 201
+    first_id = first.json()["source"]["id"]
+    second_id = second.json()["source"]["id"]
+    assert first_id != second_id
+
+    # 前の登録のレシピは残る (手で直したレシピを失わないため)
+    assert client.get(f"/api/sources/{first_id}/recipe").status_code == 200
+
+    # 一覧は新しい順で, 画面が見分けるための日時と問題の場所がある
+    listed = client.get("/api/sources").json()
+    assert [source["id"] for source in listed[:2]] == [second_id, first_id]
+    assert listed[0]["created_at"] >= listed[1]["created_at"]
+    assert listed[0]["problem"] == listed[1]["problem"]
+
+
 def test_start_from_problem(client: TestClient, tmp_path: Path) -> None:
     """
     問題の設定から始めると, データと決めた状態のレシピが入ることを

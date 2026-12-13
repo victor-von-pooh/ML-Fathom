@@ -670,6 +670,31 @@ test('保存した問題を一覧から開き, 学習のプロジェクトへ書
   await expect(card.getByText(/1 \(予測する列の数。列ごとに値を 1 つ出す\)/)).toBeVisible()
 })
 
+test('同じ問題からもう一度始めると, 一覧で新しい登録が上に来て古い方に印が付く', async ({
+  page,
+}) => {
+  // 前のテストで始めて書き出した「総菜の問題」から, もう一度始める
+  await page.goto('/')
+  await openProblemDialog(page)
+  const stored = page.getByRole('list', { name: '保存した問題' })
+  await stored.getByRole('button', { name: /総菜の問題/ }).click()
+  await page.getByRole('button', { name: 'この問題から始める' }).click()
+  await expect(page.getByRole('heading', { name: '総菜の問題', exact: true })).toBeVisible()
+
+  // 一覧では同じ名前の行が 2 つ並ぶ. 上が新しい登録で, 下の古い登録は書き出し済みで「前に始めた登録」
+  await page.goto('/')
+  const rows = page
+    .getByRole('region', { name: '登録したデータ' })
+    .getByRole('listitem')
+    .filter({ has: page.getByRole('link', { name: '総菜の問題', exact: true }) })
+  await expect(rows).toHaveCount(2)
+  await expect(rows.nth(0).getByText('前に始めた登録')).toHaveCount(0)
+  await expect(rows.nth(0).getByText('書き出し済み')).toHaveCount(0)
+  await expect(rows.nth(1).getByText('前に始めた登録')).toBeVisible()
+  await expect(rows.nth(1).getByText('書き出し済み')).toBeVisible()
+  await expect(rows.nth(0).getByText(/^登録 \d/)).toBeVisible()
+})
+
 test('多視点の撮影を登録し, カメラの配置と各枚の深度を見る', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('button', { name: 'データを登録' }).first().click()
