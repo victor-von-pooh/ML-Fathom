@@ -111,6 +111,45 @@ test('フォルダをたどって表を登録し, 気付きと列を見る', asy
   await expect(page.getByText('中央値')).toBeVisible()
 })
 
+test('気象庁の形の CSV を読み方を決めて登録し, 後から読み方を変えて作る列を足す', async ({
+  page,
+}) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'データを登録' }).first().click()
+  await page.getByLabel('フォルダのパス').fill(path.dirname(TABLE))
+  await page.getByRole('button', { name: '移動' }).click()
+  await page
+    .getByRole('list', { name: 'フォルダの中身' })
+    .getByRole('button', { name: /jma\.csv/ })
+    .click()
+  await page.getByRole('button', { name: '登録', exact: true }).click()
+  // そのままでは表として読めないので, 案の入った「読み方を決める」が開く
+  const first = page.getByRole('dialog', { name: '読み方を決める: jma.csv' })
+  await expect(first.getByText(/そのままでは表として読めません/)).toBeVisible({ timeout: 20_000 })
+  await first.getByRole('button', { name: 'この読み方で読む' }).click()
+  await expectKind(page, '時系列', 'CSV')
+
+  // 「読み方を変える」で今の読み方を開き, 列の名前を変えて作る列を足す
+  await page.getByRole('button', { name: '読み方を変える' }).click()
+  const dialog = page.getByRole('dialog', { name: '読み方を決める: jma.csv' })
+  await expect(dialog.getByText(/今の読み方です。/)).toBeVisible()
+  await dialog.getByRole('textbox', { name: '2 列目（降水量の合計(mm)）の名前' }).fill('rain')
+  await dialog.getByRole('button', { name: '作る列を足す' }).click()
+  const rule = dialog.getByRole('group', { name: '1 番目の作る列' })
+  await rule.getByLabel('作る列の名前').fill('umbrella')
+  await rule.getByLabel('元の列').selectOption({ label: 'rain' })
+  await rule.getByLabel('比べる値').fill('1')
+  await dialog.getByRole('button', { name: 'この読み方で読む' }).click()
+
+  // 読み直したことと, 書き出し直すことが分かる. 分析は新しい読み方でやり直す
+  await expect(dialog).toHaveCount(0)
+  await expect(page.getByText(/新しい読み方でデータを読み直し、分析をやり直しました/)).toBeVisible()
+  await page.getByRole('tab', { name: /^列/ }).click()
+  await expect(page.getByRole('button', { name: /umbrella/ }).first()).toBeVisible({
+    timeout: 20_000,
+  })
+})
+
 test('注意の気付きが無いデータでは気付きを概要のタブに出し, 幅 390 では要点の数字を 2 列に並べる', async ({
   page,
 }) => {

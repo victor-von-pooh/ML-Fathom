@@ -1,0 +1,93 @@
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { Table2 } from 'lucide-react'
+import { useState } from 'react'
+
+import { useApi } from '../../api/client'
+import type { Shape, Source } from '../../api/types'
+import { Button, ErrorBox } from '../../components/common'
+import { clearDraft } from '../../lib/drafts'
+import { reshapedOptions } from '../../lib/reshape'
+import { isShaped } from '../../lib/shape'
+import { useStage } from '../../lib/stage'
+import { ShapeDialog } from '../sources/ShapeDialog'
+
+/**
+ * 登録した CSV の読み方 (列の名前の行, 使う列, 列の名前, 作る列) を「読み方を決める」で変える.
+ * 問題から始めたデータは問題の設定の読み方が正なので, 変える場所を伝えるだけにする
+ */
+export function ReshapeSource({ source }: { source: Source }) {
+  const api = useApi()
+  const queryClient = useQueryClient()
+  // 読み方は前処理の後の列を変えるので, ML-Studio に進みを読み直してもらう
+  const { onProgressChange } = useStage()
+  // 開いている読み方の案 (閉じていれば null)
+  const [shape, setShape] = useState<Shape | null>(null)
+  // 開く: 登録した場所の案を取る (案が無いファイルは理由を出して開かない)
+  const open = useMutation({
+    mutationFn: async () => {
+      const result = await api.shape(source.path)
+      if (!result.shape)
+        throw new Error('このファイルは表の形の行が見つからないため、読み方を決められません。')
+      return result.shape
+    },
+    onMutate: () => save.reset(),
+    onSuccess: (next) => setShape(next),
+  })
+  const save = useMutation({
+    mutationFn: (options: Record<string, unknown>) =>
+      api.updateSource(source.id, { options: reshapedOptions(source.options, options) }),
+    onSuccess: async () => {
+      setShape(null)
+      // 編集中の手順は, 他の読み方の変更と同じく消す (列が変わって手順が合わなくなるため).
+      // 保存したレシピは残す
+      clearDraft(source.id)
+      // このデータの分析, 表, 前と後, 書き出し先の様子を全て新しい読み方で読み直す
+      const predicate = (query: { queryKey: readonly unknown[] }) =>
+        query.queryKey[0] === 'sources' || query.queryKey[1] === source.id
+      await queryClient.cancelQueries({ predicate })
+      void queryClient.invalidateQueries({ predicate })
+      onProgressChange()
+    },
+  })
+
+  if (source.loader !== 'csv') return null
+  if (source.problem)
+    return (
+      <p className="text-xs text-ink-3">
+        読み方は、問題の設定の段階の「読み方を変える」で変えます。
+      </p>
+    )
+  return (
+    <>
+      <Button icon={Table2} disabled={open.isPending} onClick={() => open.mutate()}>
+        読み方を変える
+      </Button>
+      {open.error && <ErrorBox error={open.error} />}
+      {save.isSuccess && (
+        <p role="status" className="text-xs text-good-text">
+          {/* 改行で文の間に空白が入らないよう, 1 つの文字列にする */}
+          {'新しい読み方でデータを読み直し、分析をやり直しました。' +
+            '保存した前処理の手順はそのまま残しています。書き出したことがあれば、書き出し直してください。'}
+        </p>
+      )}
+      {shape && (
+        <ShapeDialog
+          fileName={source.path.split(/[\\/]/).at(-1) ?? source.path}
+          shape={shape}
+          // 表に整える設定で読んでいないデータは, 案で開く
+          current={isShaped(source.options) ? source.options : null}
+          fromPart={null}
+          changing
+          reason={null}
+          busy={save.isPending}
+          error={save.error}
+          onClose={() => {
+            setShape(null)
+            save.reset()
+          }}
+          onSubmit={(options) => save.mutate(options)}
+        />
+      )}
+    </>
+  )
+}
