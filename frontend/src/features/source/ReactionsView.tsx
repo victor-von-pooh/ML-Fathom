@@ -18,7 +18,8 @@ import {
 } from '../../components/common'
 import { Chart } from '../../lib/chart'
 import { countsOption } from '../../lib/charts'
-import { formatCount, formatNumber, formatPercent, KIND_LABELS } from '../../lib/format'
+import { formatCount, formatNumber, formatPercent } from '../../lib/format'
+import { kindName } from '../../lib/names'
 import { binCounts, TIME_KIND_LABELS, timeText } from '../../lib/reactions'
 import { Stat } from './ColumnsTab'
 import { DataTab } from './DataTab'
@@ -349,8 +350,7 @@ export function ReactionsView({ source }: { source: Source }) {
         title={source.name}
         subtitle={
           <span className="font-mono" title={source.path}>
-            {KIND_LABELS[source.kind] ?? source.kind} · {loaderName(source.loader)} ·{' '}
-            {short(source.path)}
+            {kindName(source.kind)} · {loaderName(source.loader)} · {short(source.path)}
           </span>
         }
       />

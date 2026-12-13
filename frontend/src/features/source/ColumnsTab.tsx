@@ -5,7 +5,8 @@ import type { ColumnInfo, Profile } from '../../api/types'
 import { Card } from '../../components/common'
 import { Chart } from '../../lib/chart'
 import { countsOption, histogramOption } from '../../lib/charts'
-import { formatNumber, formatPercent, TYPE_LABELS } from '../../lib/format'
+import { formatNumber, formatPercent } from '../../lib/format'
+import { typeName } from '../../lib/names'
 import { Findings } from './Findings'
 
 /** 統計の 1 行 */
@@ -41,7 +42,7 @@ function ColumnDetail({
 }) {
   const findings = profile.findings.filter((item) => item.columns.includes(name))
   const stats: [string, string][] = [
-    ['型', `${TYPE_LABELS[info.type] ?? info.type} (${info.dtype})`],
+    ['型', `${typeName(info.type)} (${info.dtype})`],
     ['件数', formatNumber(info.count)],
     ['欠損', `${formatNumber(info.missing)} (${formatPercent(info.missing_ratio)})`],
     ['異なる値', formatNumber(info.unique)],
@@ -168,7 +169,7 @@ export function ColumnsTab({
                   {flagged.has(name) && (
                     <span className="size-1.5 rounded-full bg-warning" title="気付きあり" />
                   )}
-                  <span className="text-xs text-ink-3">{TYPE_LABELS[info.type] ?? info.type}</span>
+                  <span className="text-xs text-ink-3">{typeName(info.type)}</span>
                 </button>
               </li>
             )

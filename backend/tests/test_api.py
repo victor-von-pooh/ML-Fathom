@@ -1,3 +1,4 @@
+import json
 import os
 from pathlib import Path
 
@@ -95,6 +96,37 @@ def test_info_home_is_the_real_server_home(
     link.symlink_to(real)
     monkeypatch.setenv("HOME", str(link))
     assert client.get("/api/info").json()["home"] == str(real.resolve())
+
+
+def test_names_come_from_the_libraries(client: TestClient) -> None:
+    """
+    /api/names が, 名前を ML-Quest と ML-EDA の表のまま返すことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        アプリのクライアント
+
+    Returns
+    ----------
+    None
+    """
+    import ml_eda
+
+    names = client.get("/api/names").json()
+
+    assert names == {
+        "tasks": ml_quest.TASK_NAMES,
+        "steps": ml_eda.STEP_NAMES,
+        "types": ml_eda.TYPE_NAMES,
+        "kinds": ml_eda.KIND_NAMES,
+    }
+    # 前処理の手順の全てと, 画面で選べるタスクの全てに名前がある
+    assert set(ml_eda.STEPS) | set(ml_eda.ITEM_STEPS) <= set(names["steps"])
+    assert set(ml_eda.recipe.TASKS) <= set(names["tasks"])
+    # 画面のテストが先に置く写しも同じ中身
+    copy = Path(__file__).parents[2] / "frontend/src/test/names.json"
+    assert json.loads(copy.read_text(encoding="utf-8")) == names
 
 
 def test_token_required(tmp_path: Path) -> None:

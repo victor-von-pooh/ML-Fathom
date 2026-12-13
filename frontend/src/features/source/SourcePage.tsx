@@ -15,7 +15,8 @@ import {
   type TabItem,
 } from '../../components/common'
 import { readDraft, useRecipeDraft, writeDraft } from '../../lib/drafts'
-import { formatBytes, formatCount, KIND_LABELS } from '../../lib/format'
+import { formatBytes, formatCount } from '../../lib/format'
+import { kindName } from '../../lib/names'
 import { ANOMALY_KINDS, untargetedDraft } from '../../lib/recipe'
 import { belongsToProject, hasUnknownPart, useStage } from '../../lib/stage'
 import { UnknownPartBanner } from '../sources/UnknownPart'
@@ -282,7 +283,7 @@ export function SourcePage() {
             <h2 className="text-[15px] font-bold">このデータ</h2>
             <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 [&>dt]:whitespace-nowrap">
               <dt className="text-ink-2">種類</dt>
-              <dd>{KIND_LABELS[source.kind] ?? source.kind}</dd>
+              <dd>{kindName(source.kind)}</dd>
               <dt className="text-ink-2">読み込み</dt>
               <dd title={source.loader}>{loaderName(source.loader)}</dd>
               {data && (

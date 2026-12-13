@@ -14,7 +14,8 @@ import type {
 } from '../../api/types'
 import { Button, Card, ErrorBox, Spinner, StatTile } from '../../components/common'
 import { nextStepText, STAGE_NAMES, useMainVariant, useStage } from '../../lib/stage'
-import { defaultDatasetName, formatNumber, formatPercent, TYPE_LABELS } from '../../lib/format'
+import { defaultDatasetName, formatNumber, formatPercent } from '../../lib/format'
+import { typeName } from '../../lib/names'
 import {
   answerColumns,
   answerId,
@@ -755,7 +756,7 @@ function GroupsBody({
                 />
                 <span className="font-mono">{name}</span>
                 <span className="text-xs text-ink-3">
-                  ({TYPE_LABELS[profile.columns[name]!.type] ?? '他'})
+                  ({typeName(profile.columns[name]!.type)})
                 </span>
               </label>
             ))}

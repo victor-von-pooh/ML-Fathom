@@ -15,7 +15,7 @@ import {
   PageHeader,
   Spinner,
 } from '../../components/common'
-import { KIND_LABELS } from '../../lib/format'
+import { kindName } from '../../lib/names'
 import {
   belongsToProject,
   hasUnknownPart,
@@ -334,7 +334,7 @@ export function SourcesPage() {
                       </div>
                     </div>
                     <div className="flex flex-wrap items-center gap-3 text-[13px] text-ink-2">
-                      <span>{KIND_LABELS[source.kind] ?? source.kind}</span>
+                      <span>{kindName(source.kind)}</span>
                       <span title={source.loader}>読み込み {loaderName(source.loader)}</span>
                       <span>目的変数 {source.target ?? '-'}</span>
                       {source.problem && (
@@ -411,7 +411,7 @@ export function SourcesPage() {
                   <dd className="tabular-nums">{all.length} 件</dd>
                   {kinds.map(([kind, count]) => (
                     <Fragment key={kind}>
-                      <dt className="text-ink-2">{KIND_LABELS[kind] ?? kind}</dt>
+                      <dt className="text-ink-2">{kindName(kind)}</dt>
                       <dd className="tabular-nums">{count} 件</dd>
                     </Fragment>
                   ))}

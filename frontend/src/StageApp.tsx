@@ -1,9 +1,18 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react'
 import { BrowserRouter, useLocation, useNavigate } from 'react-router'
 
 import { App } from './App'
 import { ApiContext, ApiError, createApi } from './api/client'
+import { getNames, setNames, subscribeNames } from './lib/names'
 import { useProgressChange } from './lib/progress'
 import { StageContext, type StageKey, type StageValue } from './lib/stage'
 import { ThemeProvider } from './lib/theme'
@@ -101,6 +110,20 @@ export function StageApp({
 }: StageAppProps) {
   const [queryClient] = useState(makeQueryClient)
   const api = useMemo(() => createApi(apiBase, part), [apiBase, part])
+  // 名前の表は起動のときに 1 回読む. 置いたら全体を描き直す (読む前と読めないときはキーのまま出す)
+  useSyncExternalStore(subscribeNames, getNames)
+  useEffect(() => {
+    let alive = true
+    api
+      .names()
+      .then((names) => {
+        if (alive) setNames(names)
+      })
+      .catch(() => {})
+    return () => {
+      alive = false
+    }
+  }, [api])
   // 部品が ML-Studio の画面に知らせた値 (返ってきたときに一覧へ移さないため)
   const reported = useRef<string | null | undefined>(undefined)
   const report = useCallback(

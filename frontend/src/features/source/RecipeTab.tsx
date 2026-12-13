@@ -19,7 +19,8 @@ import type {
 } from '../../api/types'
 import { describedBy } from '../../components/common-utils'
 import { Button, Card, ErrorBox, FieldError, Spinner } from '../../components/common'
-import { defaultDatasetName, formatNumber, TASK_LABELS } from '../../lib/format'
+import { defaultDatasetName, formatNumber } from '../../lib/format'
+import { taskName } from '../../lib/names'
 import {
   adviseNotes,
   confirmUndecided,
@@ -45,6 +46,7 @@ import {
   looksLikeDatetime,
   PRICE_KINDS,
   priceBlockedColumns,
+  RECIPE_TASKS,
   priceOf,
   priceStepErrors,
   splitLabel,
@@ -1022,7 +1024,7 @@ export function RecipeTab({
               onChange={(event) => update(withTask(recipe, event.target.value))}
               className="h-8 rounded border border-line bg-surface px-2 min-w-0 max-w-full"
             >
-              {Object.entries(TASK_LABELS).map(([value, label]) => (
+              {RECIPE_TASKS.map((value) => (
                 <option
                   key={value}
                   value={value}
@@ -1037,8 +1039,8 @@ export function RecipeTab({
                   (value === 'uplift' && !upliftKind) ||
                   (value === 'price' && !priceKind) ||
                   (value === 'demand' && !demandKind)
-                    ? `${label} (表と時系列だけ)`
-                    : label}
+                    ? `${taskName(value)} (表と時系列だけ)`
+                    : taskName(value)}
                 </option>
               ))}
             </select>
