@@ -981,6 +981,24 @@ def test_shape_raw_csv(client: TestClient, tmp_path: Path) -> None:
     names = [column["name"] for column in rows["columns"]]
     assert names == ["date", "rain", "umbrella"]
 
+    # 読み込みの設定で選んだ区切り文字と文字コードを渡すと, それで分けた
+    # 案を返す (セミコロンで区切った Shift_JIS の CSV)
+    semi = tmp_path / "semi.csv"
+    semi.write_bytes(
+        "\n".join(line.replace(",", ";") for line in lines).encode(
+            "shift_jis"
+        ) + b"\n"
+    )
+    given = client.post("/api/shape", json={
+        "path": str(semi), "sep": ";", "encoding": "shift_jis",
+    }).json()["shape"]
+    assert given["sep"] == ";" and given["encoding"] == "shift_jis"
+    assert given["rows"][2][0] == "年月日"
+    # 使えない文字コードは案が無い
+    assert client.post("/api/shape", json={
+        "path": str(semi), "encoding": "no-such-code",
+    }).json() == {"shape": None}
+
     # 普通の CSV は案が要らない. CSV でないファイルは案が無い
     plain = client.post(
         "/api/shape", json={"path": str(write_table(tmp_path))}

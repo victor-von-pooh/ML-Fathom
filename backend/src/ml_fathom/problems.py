@@ -2543,7 +2543,7 @@ def answer_key(record: Optional[dict[str, str]]) -> str:
 def remember_answers(
     store: SourceStore, problem: dict[str, Any], path: Path,
     recipe: Optional[str] = None, stamped: bool = True,
-    load: Optional[str] = None
+    load: Optional[str] = None, source_id: Optional[str] = None
 ) -> None:
     """
     書き出し先に, 問題の場所と書き出したときの目印を残す関数
@@ -2573,6 +2573,9 @@ def remember_answers(
     load: Optional[str] = None
         始めたデータの読み方のバージョン (load_version. レシピを使わない
         書き出しは None)
+    source_id: Optional[str] = None
+        書き出した登録したデータの ID (レシピと読み方を比べる相手. レシピを
+        使わない書き出しは None)
 
     Returns
     ----------
@@ -2596,7 +2599,7 @@ def remember_answers(
     try:
         store.write_answer(
             dataset, str(path), version, data_source(problem), recipe,
-            stamp, load
+            stamp, load, source_id
         )
     except OSError:
         # 書き出しは済んでいる. 目印は store がアプリの中に持つので, 進捗は
@@ -2669,10 +2672,12 @@ def load_version(source: dict[str, Any]) -> str:
     Returns
     ----------
     version: str
-        loader と options をキーを並べた JSON にした sha256 の 16 進
+        loader と options を, キーの順をそろえた JSON にして求めた sha256
+        (16 進)
     """
-    # 「読み方を変える」「読み込みの設定」「読み方」と, 問題の設定で変えた
-    # 読み方での読み直しは, どれも loader か options を変える
+    # データの画面の「読み込みの設定」「読み方」で変えると違う値になる.
+    # 問題の設定で変えた読み方は, データセットに効く答えのバージョンが
+    # 先に変わるので, そちらで古くなる
     text = json.dumps(
         {"loader": source.get("loader"), "options": source.get("options")},
         ensure_ascii=False, sort_keys=True, separators=(",", ":"),
@@ -4040,9 +4045,11 @@ def answer_state(
     判定を 1 か所に持つ)
 
     目印は, データセットに効く答えのバージョン, 問題に入れたデータ, 保存した
-    レシピのバージョン. 損得の値のようなデータセットに効かない答えを変えても
-    古くしない. 答えかデータが変わったときを, レシピを変えたときより先に採る
-    (戻る先が問題の設定の段階になるため)
+    レシピのバージョン, 始めたデータの読み方のバージョン. 損得の値のような
+    データセットに効かない答えを変えても古くしない. 答えかデータが変わった
+    ときを, 読み方とレシピを変えたときより先に採る (戻る先が問題の設定の
+    段階になるため). 読み方を変えたときは, レシピより先に採る (読み方を
+    変えると, 同じレシピでも違うデータセットになるため)
 
     Parameters
     ----------
@@ -4093,9 +4100,14 @@ def answer_state(
         return "stale"
     else:
         state = "current"
-    if load_changed(request, problem, path, answer.get("load_version")):
+    exported = answer.get("source_id")
+    if load_changed(
+        request, problem, path, answer.get("load_version"), exported
+    ):
         return "load"
-    if recipe_changed(request, problem, path, answer["recipe_version"]):
+    if recipe_changed(
+        request, problem, path, answer["recipe_version"], exported
+    ):
         return "recipe"
 
     return state
@@ -4128,9 +4140,46 @@ def replaced_summary(thing: str) -> str:
     return summary
 
 
+def compared_source(
+    request: Request, problem: dict[str, Any], path: Path,
+    exported: Optional[str]
+) -> Optional[dict[str, Any]]:
+    """
+    書き出した後のレシピと読み方を比べる, 登録したデータを返す関数
+
+    Parameters
+    ----------
+    request: Request
+        リクエスト
+    problem: dict[str, Any]
+        問題の設定
+    path: Path
+        problem.yaml の場所
+    exported: Optional[str]
+        目印に残した書き出したデータの ID
+
+    Returns
+    ----------
+    source: Optional[dict[str, Any]]
+        ID があればそのデータ (登録を外していれば None). ID の無い前の形の
+        目印では, この問題から始めたデータのうち最も新しい物
+
+    Raises
+    ----------
+    OSError
+        保存場所の場所を解決できない
+    """
+    # 同じ問題から 2 回始めて古い方で書き出したときに, 新しい方と比べない
+    if exported is not None:
+        return get_store(request).get(exported)
+    source = started_source(request, problem, path)
+
+    return source
+
+
 def recipe_changed(
     request: Request, problem: dict[str, Any], path: Path,
-    marked: Optional[str]
+    marked: Optional[str], exported: Optional[str] = None
 ) -> bool:
     """
     書き出した後に, 始めたデータの保存したレシピが変わったかを返す関数
@@ -4146,6 +4195,9 @@ def recipe_changed(
     marked: Optional[str]
         目印に残したレシピのバージョン (レシピを使わない書き出しと前の形の
         目印は None)
+    exported: Optional[str] = None
+        目印に残した書き出したデータの ID (前の形の目印は None で, 始めた
+        データのうち最も新しい物と比べる)
 
     Returns
     ----------
@@ -4161,7 +4213,7 @@ def recipe_changed(
     # 比べる値が無ければ古いと言い切らない (ML-Studio の R13)
     if marked is None:
         return False
-    source = started_source(request, problem, path)
+    source = compared_source(request, problem, path, exported)
     if source is None:
         return False
     current = recipe_version(get_store(request).read_recipe(source["id"]))
@@ -4172,7 +4224,7 @@ def recipe_changed(
 
 def load_changed(
     request: Request, problem: dict[str, Any], path: Path,
-    marked: Optional[str]
+    marked: Optional[str], exported: Optional[str] = None
 ) -> bool:
     """
     書き出した後に, 始めたデータの読み方を変えたかを返す関数
@@ -4188,6 +4240,9 @@ def load_changed(
     marked: Optional[str]
         目印に残した読み方のバージョン (レシピを使わない書き出しと前の形の
         目印は None)
+    exported: Optional[str] = None
+        目印に残した書き出したデータの ID (前の形の目印は None で, 始めた
+        データのうち最も新しい物と比べる)
 
     Returns
     ----------
@@ -4203,7 +4258,7 @@ def load_changed(
     # 比べる値が無ければ古いと言い切らない (ML-Studio の R13)
     if marked is None:
         return False
-    source = started_source(request, problem, path)
+    source = compared_source(request, problem, path, exported)
     changed = source is not None and load_version(source) != marked
 
     return changed
@@ -4457,7 +4512,7 @@ def export_project(
     # 保存したものを読み直して求める (進みが読むものと同じ形で比べるため)
     remember_answers(
         store, problem, path, recipe_version(store.read_recipe(source_id)),
-        load=load_version(source)
+        load=load_version(source), source_id=source_id
     )
     result = {
         "path": str(target), "info": to_json(info), "hints": hints,

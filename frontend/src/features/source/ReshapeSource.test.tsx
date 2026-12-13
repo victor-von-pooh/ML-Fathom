@@ -67,6 +67,15 @@ test('読めなかったエラーはダイアログの中に出し, 閉じない
   expect(screen.getByRole('button', { name: 'この読み方で読む' })).toBeInTheDocument()
 })
 
+test('読み込みの設定で選んだ区切り文字と文字コードで案を求める', async () => {
+  const shape = vi.spyOn(api, 'shape').mockResolvedValue({ shape: JMA_SHAPE })
+  renderReshape({ ...SOURCE, options: { ...SOURCE.options, sep: ';' } })
+  fireEvent.click(screen.getByRole('button', { name: '読み方を変える' }))
+  await waitFor(() =>
+    expect(shape).toHaveBeenCalledWith('/data/jma.csv', { sep: ';', encoding: 'shift_jis' }),
+  )
+})
+
 test('案が無いファイルは理由を出して開かない', async () => {
   vi.spyOn(api, 'shape').mockResolvedValue({ shape: null })
   renderReshape({ ...SOURCE, options: {} })

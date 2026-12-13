@@ -16,10 +16,10 @@ ANSWERS_FILE = "answer_versions.json"
 
 # 書き出したときに残す目印の項目 (データセットに効く答えのバージョン, 問題に
 # 入れたデータ, 保存したレシピのバージョン, 書き出したファイルの大きさと
-# 更新時刻, 始めたデータの読み方のバージョン)
+# 更新時刻, 始めたデータの読み方のバージョン, 書き出したデータの ID)
 ANSWER_MARKS = (
     "dataset_answer_version", "data_source", "recipe_version",
-    "dataset_stamp", "load_version",
+    "dataset_stamp", "load_version", "source_id",
 )
 
 # 書き出すデータセットの名前に使える文字
@@ -401,13 +401,14 @@ class SourceStore:
             データ), recipe_version (保存したレシピのバージョン),
             dataset_stamp (書き出したファイルの大きさと更新時刻),
             load_version (始めたデータの読み込みと読み込みの設定の
-            バージョン) の記録へ.
+            バージョン), source_id (書き出した登録したデータの ID) の記録へ.
             バージョンを求められなかった記録と, 答えの全体のバージョンだけを
             持つ前の形の記録では, dataset_answer_version が None. レシピを
             使わない書き出しと前の形の記録では, recipe_version が None.
             書き出し先がファイル 1 つでない書き出しと前の形の記録では,
             dataset_stamp が None. レシピを使わない書き出しと前の形の記録では,
-            load_version が None (無い, 壊れている, 形の違う項目は含めない)
+            load_version と source_id が None (無い, 壊れている, 形の違う
+            項目は含めない)
 
         Raises
         ----------
@@ -460,7 +461,7 @@ class SourceStore:
         ----------
         answer: Optional[dict[str, Optional[str]]]
             problem, dataset_answer_version, data_source, recipe_version,
-            dataset_stamp, load_version の記録. 残していなければ全体で None. 値の意味は
+            dataset_stamp, load_version, source_id の記録. 残していなければ全体で None. 値の意味は
             read_answers と同じ. ファイルに書けずにアプリの中に持つ目印が
             あれば, ファイルより先に返す
 
@@ -480,7 +481,8 @@ class SourceStore:
     def write_answer(
         self, dataset: str, problem: str, version: Optional[str],
         source: Optional[str], recipe: Optional[str] = None,
-        stamp: Optional[str] = None, load: Optional[str] = None
+        stamp: Optional[str] = None, load: Optional[str] = None,
+        source_id: Optional[str] = None
     ) -> bool:
         """
         書き出し先の問題の場所と, 書き出したときの目印を残す関数
@@ -504,6 +506,9 @@ class SourceStore:
         load: Optional[str] = None
             始めたデータの読み込みと読み込みの設定のバージョン (レシピを
             使わない書き出しは None)
+        source_id: Optional[str] = None
+            書き出した登録したデータの ID (レシピと読み方を比べる相手.
+            レシピを使わない書き出しは None)
 
         Returns
         ----------
@@ -522,6 +527,7 @@ class SourceStore:
             "problem": problem, "dataset_answer_version": version,
             "data_source": source, "recipe_version": recipe,
             "dataset_stamp": stamp, "load_version": load,
+            "source_id": source_id,
         }
         with self.lock:
             self.kept_answers[dataset] = entry

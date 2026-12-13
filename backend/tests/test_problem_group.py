@@ -1007,6 +1007,7 @@ def test_group_answer_version(client: TestClient, tmp_path: Path) -> None:
         "recipe_version": None,
         "dataset_stamp": problems.dataset_stamp(target),
         "load_version": None,
+        "source_id": None,
     }
     assert store.get_answer(key) == marked
 

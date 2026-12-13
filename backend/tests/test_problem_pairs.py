@@ -274,6 +274,7 @@ def test_start_and_export(
         "recipe_version": None,
         "dataset_stamp": None,
         "load_version": None,
+        "source_id": None,
     }
 
     # 反映した問題の設定から ML-Quest が書き出す骨組みは, このデータ

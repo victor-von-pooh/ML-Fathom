@@ -1229,6 +1229,84 @@ def test_load_changed(client: TestClient, tmp_path: Path) -> None:
     assert progress(client)["state"] == "done"
 
 
+def test_load_version() -> None:
+    """
+    読み方のバージョンが, 設定のキーの順によらず, 読み込みと設定の違いで
+    変わることを確認する関数
+
+    Returns
+    ----------
+    None
+    """
+    first = {"loader": "csv", "options": {"sep": ";", "encoding": "utf-8"}}
+    swapped = {"options": {"encoding": "utf-8", "sep": ";"}, "loader": "csv"}
+    assert problems.load_version(first) == problems.load_version(swapped)
+    assert problems.load_version(first) != problems.load_version(
+        {**first, "loader": "excel"}
+    )
+    assert problems.load_version(first) != problems.load_version(
+        {**first, "options": {"sep": ","}}
+    )
+
+
+def test_compare_exported_source(client: TestClient, tmp_path: Path) -> None:
+    """
+    同じ問題から 2 回始めて前の方で書き出したときは, 書き出したデータの
+    読み方とレシピと比べ, 後から始めた方とは比べないことを確認する関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    project = tmp_path / "proj"
+    project.mkdir()
+    dataset = project / "data" / "dataset"
+    path = save(tmp_path, project, dataset)
+    store = SourceStore(tmp_path / "home")
+    file = path / "problem.yaml"
+    starts = [
+        client.post("/api/problems/start", json={"path": str(file)})
+        for _ in range(2)
+    ]
+    assert all(start.status_code == 201 for start in starts)
+    older, newer = (start.json()["source"] for start in starts)
+    assert older["id"] != newer["id"]
+    recipe = store.read_recipe(older["id"])
+    assert recipe is not None
+    steps = [*recipe["steps"], {"op": "one_hot", "columns": ["store", "item"]}]
+    exported = client.post(
+        f"/api/sources/{older['id']}/export_project",
+        json={"recipe": {**recipe, "steps": steps}, "undecided": []},
+    )
+    assert exported.status_code == 200, exported.text
+    assert progress(client)["state"] == "done"
+
+    # 後から始めた方の読み方を変えても, 書き出したデータセットは古くない
+    changed = {**newer["options"], "sep": ","}
+    assert client.patch(
+        f"/api/sources/{newer['id']}", json={"options": changed}
+    ).status_code == 200
+    assert client.get(
+        f"/api/sources/{older['id']}/project"
+    ).json()["stale"] is False
+
+    # 書き出した方の読み方を変えると古い
+    changed = {**older["options"], "sep": ","}
+    assert client.patch(
+        f"/api/sources/{older['id']}", json={"options": changed}
+    ).status_code == 200
+    assert client.get(
+        f"/api/sources/{older['id']}/project"
+    ).json()["stale"] is True
+
+
 def test_text_unexpected_error(
     client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

@@ -26,7 +26,15 @@ export function ReshapeSource({ source }: { source: Source }) {
   // 開く: 登録した場所の案を取る (案が無いファイルは理由を出して開かない)
   const open = useMutation({
     mutationFn: async () => {
-      const result = await api.shape(source.path)
+      // 読み込みの設定で選んだ区切り文字と文字コードで分ける (推定と違う値を選んだときに,
+      // 案の列の位置が読むときとずれないため)
+      const given = Object.fromEntries(
+        ['sep', 'encoding'].flatMap((key) => {
+          const value = source.options[key]
+          return typeof value === 'string' && value !== '' ? [[key, value]] : []
+        }),
+      )
+      const result = await api.shape(source.path, given)
       if (!result.shape)
         throw new Error('このファイルは表の形の行が見つからないため、読み方を決められません。')
       return result.shape
