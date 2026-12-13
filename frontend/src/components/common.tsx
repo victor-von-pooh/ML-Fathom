@@ -339,24 +339,19 @@ export function EmptyState({
   )
 }
 
-/** 大きな数値で 1 つの値を見せるタイル (wrap なら, 長い名前を省かずに折り返す) */
+/** 大きな数値で 1 つの値を見せるタイル */
 export function StatTile({
   label,
   value,
   hint,
-  wrap = false,
 }: {
   label: string
   value: ReactNode
   hint?: string
-  wrap?: boolean
 }) {
   return (
     <div className="min-w-0 rounded-xl border border-line bg-surface px-4 py-3">
-      <div
-        className={`${wrap ? 'break-words' : 'truncate'} text-xs font-medium text-ink-3`}
-        title={label}
-      >
+      <div className="truncate text-xs font-medium text-ink-3" title={label}>
         {label}
       </div>
       <div className="tabular-nums mt-1 truncate text-xl font-semibold text-ink">{value}</div>
