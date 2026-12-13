@@ -79,6 +79,9 @@ function linked(group: GroupProblem['group']): GroupProblem {
   return { name: '問題', path: '/work/problem/problem.yaml', group, project: null }
 }
 
+/** 最後に描いたタブの QueryClient (読み直しを起こすテスト用) */
+let lastClient: QueryClient | null = null
+
 /** 他の API は答えずに待たせ, 前処理のタブを描く */
 function renderTab(
   shell: Partial<StageValue> = {},
@@ -106,6 +109,7 @@ function renderTab(
     choices: [],
   })
   const client = new QueryClient()
+  lastClient = client
   render(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={['/sources/s1?tab=recipe']}>
@@ -166,6 +170,95 @@ test('まとめるでなければ, 今までどおり確認のカードと学習
   expect(screen.getByRole('button', { name: '問題の設定に反映する' })).toBeTruthy()
   expect(await screen.findByRole('button', { name: '学習のプロジェクトへ書き出す' })).toBeTruthy()
   expect(screen.queryByRole('link', { name: 'グループ分けのタブへ移る' })).toBeNull()
+})
+
+const REREAD_NOTE = '問題の設定を読み直しています。終わるまでボタンは押せません。'
+
+/** 問題の設定を 1 回目は読めて, 2 回目 (読み直し) は止めておく. 2 回目の答えを返す関数を返す */
+function holdReread() {
+  let release: (value: GroupProblem) => void = () => undefined
+  let fail: (error: Error) => void = () => undefined
+  vi.spyOn(api, 'groupProblem')
+    .mockResolvedValueOnce(linked(null))
+    .mockReturnValueOnce(
+      new Promise((resolve, reject) => {
+        release = resolve
+        fail = reject
+      }),
+    )
+  return {
+    release: (value: GroupProblem) => release(value),
+    fail: (error: Error) => fail(error),
+  }
+}
+
+/** 問題の設定の読み直しを起こす */
+function reread() {
+  void lastClient!.invalidateQueries({ queryKey: ['group_problem', 's1'] })
+}
+
+test('問題の設定を読み直す間は, 書き出しの欄を隠さずに出したまま押せなくし, 読み終わると押せる', async () => {
+  const held = holdReread()
+  renderTab()
+  const button = await screen.findByRole('button', { name: '学習のプロジェクトへ書き出す' })
+  await waitFor(() => expect(button).toBeEnabled())
+
+  // 読み直しの間も欄は見えたまま (押そうとした所が消えない). ボタンは押せず, 理由を結ぶ
+  reread()
+  await screen.findByText(REREAD_NOTE)
+  const during = screen.getByRole('button', { name: '学習のプロジェクトへ書き出す' })
+  expect(during).toBeVisible()
+  expect(during).toBeDisabled()
+  expect(during).toHaveAccessibleDescription(expect.stringContaining(REREAD_NOTE))
+
+  // 読み終わると押せて, 文が消える
+  held.release(linked(null))
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: '学習のプロジェクトへ書き出す' })).toBeEnabled(),
+  )
+  expect(screen.queryByText(REREAD_NOTE)).toBeNull()
+})
+
+test('問題の設定を読み直す間は, 学習できる形にする手順を作るボタンも押せない', async () => {
+  const held = holdReread()
+  renderTab({}, PLACE, '/work/problem/problem.yaml', 'table', RECIPE, previewWith(['plan']))
+  const make = await screen.findByRole('button', { name: '学習できる形にする手順を作る' })
+  await waitFor(() => expect(make).toBeEnabled())
+  reread()
+  await screen.findByText(REREAD_NOTE)
+  expect(make).toBeDisabled()
+  expect(make).toHaveAccessibleDescription(REREAD_NOTE)
+  held.release(linked(null))
+  await waitFor(() => expect(make).toBeEnabled())
+})
+
+test('問題の設定を読み直す間は, 開いていた確認を隠し, 読み終わるとまた出す', async () => {
+  const held = holdReread()
+  renderTab()
+  const button = await screen.findByRole('button', { name: '学習のプロジェクトへ書き出す' })
+  await waitFor(() => expect(button).toBeEnabled())
+  fireEvent.click(button)
+  expect(await screen.findByRole('dialog', { name: '学習のプロジェクトへ書き出す' })).toBeTruthy()
+
+  reread()
+  await screen.findByText(REREAD_NOTE)
+  expect(screen.queryByRole('dialog', { name: '学習のプロジェクトへ書き出す' })).toBeNull()
+  held.release(linked(null))
+  expect(await screen.findByRole('dialog', { name: '学習のプロジェクトへ書き出す' })).toBeTruthy()
+})
+
+test('問題の設定の読み直しに失敗しても, 書き出しのボタンは押せるようになる', async () => {
+  const held = holdReread()
+  renderTab()
+  const button = await screen.findByRole('button', { name: '学習のプロジェクトへ書き出す' })
+  await waitFor(() => expect(button).toBeEnabled())
+  reread()
+  await screen.findByText(REREAD_NOTE)
+  held.fail(new ApiError(500, '読めません'))
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: '学習のプロジェクトへ書き出す' })).toBeEnabled(),
+  )
+  expect(screen.queryByText(REREAD_NOTE)).toBeNull()
 })
 
 test('役割を読めなければ, 今までどおり確認のカードが理由を出す', async () => {

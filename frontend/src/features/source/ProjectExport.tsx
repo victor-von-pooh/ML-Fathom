@@ -36,6 +36,7 @@ export function ProjectExport({
   decisions = [],
   onMakeTrainable,
   makingTrainable = false,
+  paused = false,
 }: {
   sourceId: string
   recipe: Recipe
@@ -56,6 +57,11 @@ export function ProjectExport({
   onMakeTrainable?: () => void
   /** 学習できる形にする手順を保存している間 (二度押ししないように押せなくする) */
   makingTrainable?: boolean
+  /**
+   * 問題の設定を読み直している間. 前の内容を出したまま, 書き出しと手順を作るボタンを押せなくする
+   * (読み直す前の答えで書き出さないため. 欄を隠すと, 押そうとした所が一瞬消えるので隠さない)
+   */
+  paused?: boolean
 }) {
   const short = useShortPath()
   const api = useApi()
@@ -125,6 +131,7 @@ export function ProjectExport({
   const shownMissing =
     missingColumns.slice(0, 5).join('、') + (missingColumns.length > 5 ? ' など' : '')
   const undecidedId = `project-undecided-${sourceId}`
+  const pausedId = `project-paused-${sourceId}`
   const undecided = undecidedNote(decisions.length)
   // 決めていないことが残るか, 前に書き出したデータセットがあれば, 両方を 1 回のダイアログで
   // 確かめる. どちらも無ければすぐに書き出す
@@ -172,6 +179,7 @@ export function ProjectExport({
           className="mt-2"
           // 書き出し先の様子を読み直す間は押せない (古い様子で置き換えを決めないように)
           disabled={
+            paused ||
             exporter.isPending ||
             place.isFetching ||
             reasons !== undefined ||
@@ -188,11 +196,18 @@ export function ProjectExport({
             hasMissing && missingId,
             showStale && staleId,
             undecided && !hasDecisive && undecidedId,
+            paused && pausedId,
           )}
           onClick={run}
         >
           {exporter.isPending ? '書き出し中…' : '学習のプロジェクトへ書き出す'}
         </Button>
+      )}
+      {/* 読み直しの理由の文は, 読み上げられるよう常に置いた aria-live の枠に入れる */}
+      {data.ready && (
+        <p id={pausedId} aria-live="polite" className="mt-1 text-xs text-ink-3 empty:hidden">
+          {paused ? '問題の設定を読み直しています。終わるまでボタンは押せません。' : ''}
+        </p>
       )}
       {data.ready && hasDecisive && (
         <p id={decisiveId} className="mt-1 text-xs text-critical-text">
@@ -211,7 +226,12 @@ export function ProjectExport({
             (学習・評価の段階の学習が失敗するため)。学習できる形にしてから書き出してください。
           </p>
           {onMakeTrainable && (
-            <Button icon={Wand2} disabled={makingTrainable} onClick={onMakeTrainable}>
+            <Button
+              icon={Wand2}
+              disabled={makingTrainable || paused}
+              aria-describedby={paused ? pausedId : undefined}
+              onClick={onMakeTrainable}
+            >
               学習できる形にする手順を作る
             </Button>
           )}
@@ -225,7 +245,12 @@ export function ProjectExport({
             「気付きから手順を足す」か下のボタンで欠損を埋めてから書き出してください。
           </p>
           {onMakeTrainable && (
-            <Button icon={Wand2} disabled={makingTrainable} onClick={onMakeTrainable}>
+            <Button
+              icon={Wand2}
+              disabled={makingTrainable || paused}
+              aria-describedby={paused ? pausedId : undefined}
+              onClick={onMakeTrainable}
+            >
               学習できる形にする手順を作る
             </Button>
           )}
@@ -236,7 +261,8 @@ export function ProjectExport({
           {emptyItemsReason}
         </p>
       )}
-      {asking && (
+      {/* 読み直す間は開いていた確認を隠し, 読み終わるとまた出す (読み直した答えで確認するため) */}
+      {asking && !paused && (
         <ExportConfirm
           decisions={decisions}
           dataset={asking.dataset}
