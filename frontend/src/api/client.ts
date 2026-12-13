@@ -24,6 +24,7 @@ import type {
   Profile,
   Recipe,
   Rows,
+  ShapeResult,
   Source,
   ItemPreview,
   PointsItem,
@@ -108,10 +109,16 @@ export function createApi(base: string, part: string | null = null) {
     detect: (path: string) => call<Candidate[]>(`${base}/detect`, json('POST', { path })),
     // 登録する前の確認 (読み込みはしない)
     check: (path: string) => call<DataCheck>(`${base}/check`, json('POST', { path })),
+    // 生の CSV の読み方の案 (「読み方を決める」の初めの値)
+    shape: (path: string) => call<ShapeResult>(`${base}/shape`, json('POST', { path })),
     listSources: () => call<Source[]>(`${base}/sources`),
     addSamples: () => call<Source[]>(`${base}/samples`, json('POST', {})),
-    createSource: (body: { path: string; name?: string; loader?: string }) =>
-      call<Source>(`${base}/sources`, json('POST', body)),
+    createSource: (body: {
+      path: string
+      name?: string
+      loader?: string
+      options?: Record<string, unknown>
+    }) => call<Source>(`${base}/sources`, json('POST', body)),
     updateSource: (
       id: string,
       body: Partial<Pick<Source, 'name' | 'target' | 'loader' | 'options'>>,

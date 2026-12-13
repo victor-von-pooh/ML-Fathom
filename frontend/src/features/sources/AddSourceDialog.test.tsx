@@ -3,8 +3,9 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeAll, expect, it, vi } from 'vitest'
 
-import { ApiContext, createApi } from '../../api/client'
-import type { Listing } from '../../api/types'
+import { ApiContext, ApiError, createApi } from '../../api/client'
+import type { DataCheck, Listing, Shape, Source } from '../../api/types'
+import { JMA_SHAPE } from '../../test/shapeSample'
 import { AddSourceDialog } from './AddSourceDialog'
 
 beforeAll(() => {
@@ -63,4 +64,97 @@ it('「移動」で打った場所を調べている間は, 「このフォル�
   await waitFor(() => expect(here.disabled).toBe(false))
   fireEvent.click(here)
   expect(await screen.findByLabelText('選んだ場所')).toHaveTextContent('/data/sub')
+})
+
+/** 選んだ CSV を確かめた結果 (読めそう) */
+const readable: DataCheck = {
+  readable: true,
+  reason: null,
+  notes: [],
+  bytes: 100,
+  files: 1,
+  truncated: false,
+  seconds: [0, 0],
+  memory: [0, 0],
+  loader: 'csv',
+} as DataCheck
+
+/**
+ * /d/weather.csv だけがあるフォルダで, そのファイルを選んで「登録」を押す.
+ * shape は読み方の案, create は登録の API
+ */
+async function register(shape: Shape | null, create: (body: unknown) => Promise<Source>) {
+  const added = vi.fn(() => Promise.resolve())
+  const createSource = vi.fn(create)
+  const api = {
+    ...createApi('/api'),
+    browse: () =>
+      Promise.resolve<Listing>({
+        path: '/d',
+        parent: '/',
+        home: '/home/u',
+        entries: [{ name: 'weather.csv', path: '/d/weather.csv', is_dir: false, size: 100 }],
+      }),
+    detect: () => Promise.resolve([{ loader: 'csv', kind: 'table', score: 0.6 }]),
+    check: () => Promise.resolve(readable),
+    shape: () => Promise.resolve({ shape }),
+    createSource,
+  }
+  render(
+    <MemoryRouter>
+      <QueryClientProvider
+        client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+      >
+        <ApiContext.Provider value={api}>
+          <AddSourceDialog onClose={() => undefined} onAdded={added} />
+        </ApiContext.Provider>
+      </QueryClientProvider>
+    </MemoryRouter>,
+  )
+  fireEvent.click(await screen.findByRole('button', { name: /weather\.csv/ }))
+  const button = await screen.findByRole('button', { name: '登録' })
+  await waitFor(() => expect(button).toBeEnabled())
+  fireEvent.click(button)
+  return { added, createSource }
+}
+
+/** 登録できたデータ */
+const source = { id: 's1', name: 'weather.csv' } as Source
+
+it('表として読めない形の CSV は, 読み方を決めるダイアログを出し, 決めた読み方で登録する', async () => {
+  const { added, createSource } = await register(JMA_SHAPE, () => Promise.resolve(source))
+  expect(await screen.findByText(/そのままでは表として読めません/)).toBeInTheDocument()
+  expect(createSource).not.toHaveBeenCalled()
+
+  // 「やめる」でファイルを選ぶダイアログに戻る
+  fireEvent.click(screen.getByRole('button', { name: 'やめる' }))
+  fireEvent.click(await screen.findByRole('button', { name: '登録' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'この読み方で読む' }))
+  await waitFor(() => expect(added).toHaveBeenCalledWith(source))
+  expect(createSource).toHaveBeenCalledWith({
+    path: '/d/weather.csv',
+    loader: 'csv',
+    options: JMA_SHAPE.options,
+  })
+})
+
+it('普通の CSV は, 今までどおりダイアログを出さずに登録する', async () => {
+  const { added, createSource } = await register({ ...JMA_SHAPE, needed: false }, () =>
+    Promise.resolve(source),
+  )
+  await waitFor(() => expect(added).toHaveBeenCalledWith(source))
+  expect(createSource).toHaveBeenCalledWith({ path: '/d/weather.csv', loader: undefined })
+  expect(screen.queryByText(/読み方を決める/)).not.toBeInTheDocument()
+})
+
+it('案が要らないはずの CSV でも, 読めなければエラーの文を添えて読み方を決めるダイアログを出す', async () => {
+  let first = true
+  const { added } = await register({ ...JMA_SHAPE, needed: false }, () => {
+    if (!first) return Promise.resolve(source)
+    first = false
+    return Promise.reject(new ApiError(422, '読み込めませんでした: 列の数が合いません。'))
+  })
+  expect(await screen.findByText('読み込めませんでした: 列の数が合いません。')).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'この読み方で読む' }))
+  await waitFor(() => expect(added).toHaveBeenCalledWith(source))
 })
