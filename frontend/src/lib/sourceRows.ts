@@ -5,9 +5,12 @@ import type { Source } from '../api/types'
  * のまま
  */
 export function newestFirst(sources: Source[]): Source[] {
-  return [...sources].sort((a, b) =>
-    a.created_at === b.created_at ? 0 : a.created_at < b.created_at ? 1 : -1,
-  )
+  // 日時の無い古い登録は最も古いものとして扱う (並びを決まった形にするため)
+  return [...sources].sort((a, b) => {
+    const left = a.created_at ?? ''
+    const right = b.created_at ?? ''
+    return left === right ? 0 : left < right ? 1 : -1
+  })
 }
 
 /** 同じ問題の同じ段から始めた登録をまとめる鍵 (問題から始めていなければ null) */
@@ -33,10 +36,28 @@ export function olderStarts(sources: Source[]): Set<string> {
 }
 
 /**
- * 登録した日時を「12/14 03:32」の形にする. 今年でなければ「2025/12/14 03:32」. 読めない値は
- * そのまま返す (created_at は時差の無いその場の時刻)
+ * 学習のプロジェクトへ書き出した登録のうち, 同じ書き出し先 (project_dataset) を持つものの中で最も
+ * 新しい登録の ID を返す (一覧で「書き出し済み」と出すため). 上書きして書き出すと, 書き出し先の
+ * 中身は新しい方のレシピで書き換わるので, 古い登録には出さない
  */
-export function registeredAt(createdAt: string, now: Date = new Date()): string {
+export function exportedSources(sources: Source[]): Set<string> {
+  const seen = new Set<string>()
+  const exported = new Set<string>()
+  for (const source of newestFirst(sources)) {
+    if (!source.project_dataset || seen.has(source.project_dataset)) continue
+    seen.add(source.project_dataset)
+    exported.add(source.id)
+  }
+  return exported
+}
+
+/**
+ * 登録した日時を「12/14 03:32」の形にする. 今年でなければ「2025/12/14 03:32」. 読めない値は
+ * そのまま返し, 無ければ空を返す (created_at は時差の無いその場の時刻)
+ */
+export function registeredAt(createdAt: string | undefined, now: Date = new Date()): string {
+  // 日時の無い古い登録は空 (画面は日時を出さない)
+  if (!createdAt) return ''
   const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(createdAt)
   if (!match) return createdAt
   const [, year, month, day, hour, minute] = match

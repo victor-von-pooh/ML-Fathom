@@ -30,7 +30,7 @@ import { useOpenAdded } from './useOpenAdded'
 import { useStartFromProblem } from './useStartFromProblem'
 import { useShortPath } from '../../lib/useShortPath'
 import { loaderName } from '../../lib/stepNames'
-import { newestFirst, olderStarts, registeredAt } from '../../lib/sourceRows'
+import { exportedSources, newestFirst, olderStarts, registeredAt } from '../../lib/sourceRows'
 
 /** 始めるボタンの文 (進捗の API の next.label と同じ) */
 const START_LABEL = 'この問題から始める'
@@ -210,6 +210,8 @@ export function SourcesPage() {
     : ordered
   // 同じ問題の同じ段から前に始めた登録 (隠れている登録とも比べる)
   const older = olderStarts(sources.data ?? [])
+  // 同じ書き出し先の登録のうち, 最も新しい物だけを書き出し済みとする
+  const exported = exportedSources(sources.data ?? [])
   // 登録したら一覧を読み直してから, そのデータの画面へ (読み直す間はダイアログを開いたままにし,
   // 登録のボタンを読み込み中のままにする)
   const added = useOpenAdded(() => setAdding(null))
@@ -352,15 +354,17 @@ export function SourcesPage() {
                         <span title={source.loader}>読み込み {loaderName(source.loader)}</span>
                         <span>目的変数 {source.target ?? '-'}</span>
                         {source.problem_part && <span>段 {source.problem_part}</span>}
-                        <span className="tabular-nums" title={source.created_at}>
-                          登録 {registeredAt(source.created_at)}
-                        </span>
+                        {registeredAt(source.created_at) && (
+                          <span className="tabular-nums" title={source.created_at}>
+                            登録 {registeredAt(source.created_at)}
+                          </span>
+                        )}
                         {source.problem && (
                           <Badge tone="done" mark={false}>
                             問題から
                           </Badge>
                         )}
-                        {source.project_dataset && <Badge tone="done">書き出し済み</Badge>}
+                        {exported.has(source.id) && <Badge tone="done">書き出し済み</Badge>}
                         {!source.exists && <Badge tone="fail">ファイル無し</Badge>}
                       </div>
                     </div>
