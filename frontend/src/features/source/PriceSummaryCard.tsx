@@ -130,7 +130,7 @@ export function PriceSummaryCard({ sourceId, recipe }: { sourceId: string; recip
           )}
           <Findings findings={data.findings} />
           {data.relation.bins.length > 0 && (
-            <div className="overflow-x-auto">
+            <div className="relative overflow-x-auto">
               <table className="text-xs">
                 <caption className="mb-1 text-left text-ink-3">
                   {
@@ -166,7 +166,7 @@ export function PriceSummaryCard({ sourceId, recipe }: { sourceId: string; recip
             </div>
           )}
           {products.length > 0 && (
-            <div className="overflow-x-auto">
+            <div className="relative overflow-x-auto">
               <table className="text-xs">
                 <caption className="mb-1 text-left text-ink-3">
                   商品ごとの試した値段。試した値段の少ない順に {TABLE_ROWS} 商品まで。試した値段が 1
@@ -210,7 +210,7 @@ export function PriceSummaryCard({ sourceId, recipe }: { sourceId: string; recip
             </p>
           )}
           {confounding.length > 0 && (
-            <div className="overflow-x-auto">
+            <div className="relative overflow-x-auto">
               <table className="text-xs">
                 <caption className="mb-1 text-left text-ink-3">
                   {`値段と他の列の関わり。強さは、値段とその列の関わりの強さ (0 から 1) です。0 に近いほど、値段を無作為に近く変えた記録に見えます (目安: ${CONFOUNDED} 以上なら、その列に合わせて値段を決めた記録かもしれません)。強い順に ${TABLE_ROWS} 列まで`}

@@ -33,7 +33,7 @@ export function DemandRows({ summary }: { summary: DemandSplits }) {
         {formatNumber(summary.skipped.boundary)} 行 (unlabeled
         の分割は予測期間の合計の平均を出しません)。
       </p>
-      <div className="overflow-x-auto">
+      <div className="relative overflow-x-auto">
         <table className="text-xs">
           <caption className="sr-only">
             分割ごとの行と商品の数、発注を決める日の範囲、予測期間と直前の期間の合計の平均、

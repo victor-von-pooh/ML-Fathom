@@ -205,7 +205,7 @@ function ElementTable({ caption, elements }: { caption: string; elements: Trajec
     '中央値',
   ]
   return (
-    <div className="overflow-x-auto">
+    <div className="relative overflow-x-auto">
       <table className="w-full text-xs">
         <caption className="sr-only">{caption}</caption>
         <thead className="text-ink-3">
@@ -381,7 +381,7 @@ function EpisodesPanel({ summary }: { summary: TrajectorySummary }) {
           件だけを並べています。
         </p>
       )}
-      <div className="max-h-[70vh] overflow-auto">
+      <div className="max-h-[70vh] relative overflow-auto">
         <table className="w-full text-xs">
           <caption className="sr-only">エピソードごとの行の数、長さ、報酬の和、終わり方</caption>
           <thead className="sticky top-0 bg-surface text-ink-3">

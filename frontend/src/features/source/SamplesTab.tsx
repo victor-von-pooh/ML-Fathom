@@ -283,7 +283,7 @@ export function SamplesTab({ source, profile }: { source: Source; profile: Profi
         <div className="grid gap-4 lg:grid-cols-[18rem_1fr]">
           <ul
             aria-label="点群"
-            className="max-h-[70vh] overflow-auto rounded-xl border border-line bg-surface"
+            className="max-h-[70vh] relative overflow-auto rounded-xl border border-line bg-surface"
           >
             {data.rows.map((row, at) => {
               const index = data.index[at]!
@@ -327,7 +327,7 @@ export function SamplesTab({ source, profile }: { source: Source; profile: Profi
         <div className="grid gap-4 lg:grid-cols-[18rem_1fr]">
           <ul
             aria-label="音声"
-            className="max-h-[70vh] overflow-auto rounded-xl border border-line bg-surface"
+            className="max-h-[70vh] relative overflow-auto rounded-xl border border-line bg-surface"
           >
             {data.rows.map((row, at) => {
               const index = data.index[at]!
@@ -377,7 +377,7 @@ export function SamplesTab({ source, profile }: { source: Source; profile: Profi
         <div className="grid gap-4 lg:grid-cols-[18rem_1fr]">
           <ul
             aria-label="撮影"
-            className="max-h-[70vh] overflow-auto rounded-xl border border-line bg-surface"
+            className="max-h-[70vh] relative overflow-auto rounded-xl border border-line bg-surface"
           >
             {data.rows.map((row, at) => {
               const index = data.index[at]!

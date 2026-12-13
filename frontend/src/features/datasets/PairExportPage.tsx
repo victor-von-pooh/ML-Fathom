@@ -732,7 +732,7 @@ function ExportCard({
       {result && (
         <div className="mt-2 space-y-2 text-sm">
           <p className="text-xs text-ink-3">学習のスクリプトでの使い方:</p>
-          <pre className="overflow-auto rounded bg-surface-2 p-2 text-xs">
+          <pre className="relative overflow-auto rounded bg-surface-2 p-2 text-xs">
             {itemsSnippet(
               result.path,
               splits,

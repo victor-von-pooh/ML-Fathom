@@ -322,7 +322,7 @@ function NamedExportFold({ fold, children }: { fold: boolean; children: ReactNod
 /** 表の先頭の行 */
 function FramePreview({ view, highlight }: { view: FrameView; highlight: string[] }) {
   return (
-    <div className="overflow-auto rounded-lg border border-line">
+    <div className="relative overflow-auto rounded-lg border border-line">
       <table className="text-xs">
         <thead className="bg-surface-2">
           <tr>
@@ -389,7 +389,7 @@ function RecipeSummary({ recipe }: { recipe: Recipe }) {
       )}
       <details>
         <summary className="cursor-pointer text-xs font-semibold text-ink-2">YAML を見る</summary>
-        <pre className="mt-1 max-h-72 overflow-auto text-xs">{YAML.stringify(recipe)}</pre>
+        <pre className="mt-1 max-h-72 relative overflow-auto text-xs">{YAML.stringify(recipe)}</pre>
       </details>
     </div>
   )
@@ -2005,7 +2005,7 @@ export function RecipeTab({
                   />
                 )}
                 <p className="text-xs text-ink-3">学習のプロジェクトの学習スクリプトでの使い方:</p>
-                <pre className="overflow-auto rounded bg-surface-2 p-2 text-xs">
+                <pre className="relative overflow-auto rounded bg-surface-2 p-2 text-xs">
                   {usageSnippet(
                     exporter.data.path,
                     (exporter.data.info.splits as Record<string, unknown> | undefined) ?? {},
