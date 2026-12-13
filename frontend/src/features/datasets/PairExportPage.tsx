@@ -279,13 +279,13 @@ function CommonCard({
   return (
     <>
       <Card title="分割とグループ">
-        <div className="grid grid-cols-[9rem_1fr] items-center gap-2 text-sm">
+        <div className="grid grid-cols-[9rem_minmax(0,1fr)] items-center gap-2 text-sm">
           <Row id={`${prefix}-method`} label="分割">
             <select
               id={`${prefix}-method`}
               value={fields.method}
               onChange={(event) => set('method', event.target.value as CommonFields['method'])}
-              className="h-8 rounded border border-line bg-surface px-2"
+              className="h-8 w-full rounded border border-line bg-surface px-2"
             >
               <option value="">自動 (グループがあればグループごと、無ければ無作為)</option>
               <option value="random">無作為</option>
@@ -301,7 +301,7 @@ function CommonCard({
               onChange={(event) =>
                 set('unlabeled', event.target.value as CommonFields['unlabeled'])
               }
-              className="h-8 rounded border border-line bg-surface px-2"
+              className="h-8 w-full rounded border border-line bg-surface px-2"
             >
               <option value="drop">除く (数と例を書き出しの注意に書く)</option>
               <option value="keep">unlabeled の分割に書く</option>
@@ -359,13 +359,13 @@ function CommonCard({
         </p>
       </Card>
       <Card title="正解の出どころ">
-        <div className="grid grid-cols-[9rem_1fr] items-center gap-2 text-sm">
+        <div className="grid grid-cols-[9rem_minmax(0,1fr)] items-center gap-2 text-sm">
           <Row id={`${prefix}-origin-type`} label="種類">
             <select
               id={`${prefix}-origin-type`}
               value={fields.originType}
               onChange={(event) => set('originType', event.target.value)}
-              className="h-8 rounded border border-line bg-surface px-2"
+              className="h-8 w-full rounded border border-line bg-surface px-2"
             >
               {Object.entries(ORIGIN_LABELS).map(([value, label]) => (
                 <option key={value} value={value}>
@@ -588,7 +588,7 @@ function ExportCard({
   const splits = info?.splits ?? {}
   return (
     <Card title="書き出し">
-      <div className="grid grid-cols-[9rem_1fr] items-center gap-2 text-sm">
+      <div className="grid grid-cols-[9rem_minmax(0,1fr)] items-center gap-2 text-sm">
         {linked ? (
           <>
             <span className="text-ink-3">書き出し先</span>
@@ -664,7 +664,10 @@ function ExportCard({
         {result && (
           <>
             <p className="text-good-text">
-              書き出しました: <span title={result.path}>{short(result.path)}</span>
+              書き出しました:{' '}
+              <span title={result.path} className="break-all">
+                {short(result.path)}
+              </span>
             </p>
             {written && (
               <>
@@ -845,10 +848,10 @@ function ImageMasksForm({ linked }: { linked?: Linked }) {
   const inputs = JSON.stringify([images, masks, classes, suffix, fields, steps])
   useEffect(() => reset(), [inputs, reset])
   return (
-    <div className="grid gap-4 lg:grid-cols-2">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-2">
       <div className="space-y-4">
         <Card title="画像と領域">
-          <div className="grid grid-cols-[9rem_1fr] items-center gap-2 text-sm">
+          <div className="grid grid-cols-[9rem_minmax(0,1fr)] items-center gap-2 text-sm">
             <FolderField
               label="画像のフォルダ"
               value={images}
@@ -970,10 +973,10 @@ function CaptureCloudsForm({ linked }: { linked?: Linked }) {
   const inputs = JSON.stringify([captures, clouds, units, fields, steps])
   useEffect(() => reset(), [inputs, reset])
   return (
-    <div className="grid gap-4 lg:grid-cols-2">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-2">
       <div className="space-y-4">
         <Card title="撮影と点群">
-          <div className="grid grid-cols-[9rem_1fr] items-center gap-2 text-sm">
+          <div className="grid grid-cols-[9rem_minmax(0,1fr)] items-center gap-2 text-sm">
             <FolderField
               label="撮影のフォルダ"
               value={captures}
@@ -992,7 +995,7 @@ function CaptureCloudsForm({ linked }: { linked?: Linked }) {
                 id="cloud-units"
                 value={units}
                 onChange={(event) => setUnits(event.target.value)}
-                className="h-8 rounded border border-line bg-surface px-2"
+                className="h-8 w-full rounded border border-line bg-surface px-2"
               >
                 {Object.entries(CLOUD_UNITS).map(([value, label]) => (
                   <option key={value} value={value}>

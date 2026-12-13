@@ -405,7 +405,9 @@ function ProjectExportCard({
             {done.copied
               ? '学習のプロジェクトへ書き出しました: '
               : '書き出し先は登録した表そのものなので、コピーせずにそのまま使います: '}
-            <span title={done.path}>{short(done.path)}</span>
+            <span title={done.path} className="break-all">
+              {short(done.path)}
+            </span>
             {` (${formatNumber(done.rows)} 行。雛形がグループを作る列 ${done.columns.join('、')}${
               done.id ? `、行を見分ける列 ${done.id}` : ''
             })`}
@@ -486,7 +488,7 @@ function ExportCard({
         「学習のプロジェクトへ書き出す」を使います。書き出すのはグループを作る列 (上で選んだ列) と
         行を見分ける列だけで、データセットの一覧にクラスタリングの表として並びます。
       </p>
-      <div className="mt-3 grid grid-cols-[9rem_1fr] items-center gap-2 text-sm">
+      <div className="mt-3 grid grid-cols-[9rem_minmax(0,1fr)] items-center gap-2 text-sm">
         <label htmlFor="group-id" className="text-ink-3">
           行を見分ける列
         </label>
@@ -498,7 +500,7 @@ function ExportCard({
             onIdChange(event.target.value)
             reset()
           }}
-          className="h-8 rounded border border-line bg-surface px-2 font-mono"
+          className="h-8 w-full rounded border border-line bg-surface px-2 font-mono"
         >
           <option value="">-</option>
           {ids.map((column) => (
@@ -518,7 +520,7 @@ function ExportCard({
             setMethod(event.target.value as 'random' | 'none')
             reset()
           }}
-          className="h-8 rounded border border-line bg-surface px-2"
+          className="h-8 w-full rounded border border-line bg-surface px-2"
         >
           <option value="random">無作為 (学習用と検証用)</option>
           <option value="none">分けない (全て学習用)</option>
@@ -595,7 +597,10 @@ function ExportCard({
       <p role="status" className="mt-3 text-sm text-good-text empty:sr-only">
         {done && (
           <>
-            書き出しました: <span title={done.path}>{short(done.path)}</span>
+            書き出しました:{' '}
+            <span title={done.path} className="break-all">
+              {short(done.path)}
+            </span>
           </>
         )}
       </p>

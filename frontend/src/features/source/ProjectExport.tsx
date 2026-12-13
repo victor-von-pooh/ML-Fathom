@@ -277,7 +277,10 @@ export function ProjectExport({
       {done && (
         <div className="mt-3 space-y-2 text-sm">
           <p role="status" className="text-good-text">
-            学習のプロジェクトへ書き出しました: <span title={done.path}>{short(done.path)}</span>
+            学習のプロジェクトへ書き出しました:{' '}
+            <span title={done.path} className="break-all">
+              {short(done.path)}
+            </span>
           </p>
           {doneAnomaly && <AnomalyRows summary={doneAnomaly} />}
           {doneUplift && <UpliftRows summary={doneUplift} />}

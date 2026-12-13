@@ -41,7 +41,7 @@ export function AnomalyRows({ summary }: { summary: AnomalySummary }) {
         の列: <span className="font-mono">{summary.id}</span>
       </p>
       <div className="relative overflow-x-auto">
-        <table className="text-xs">
+        <table className="text-xs whitespace-nowrap">
           <caption className="sr-only">
             分割ごとの正常、正常 (見なし)、異常、正解なしの行の数
           </caption>

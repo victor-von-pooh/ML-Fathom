@@ -245,7 +245,7 @@ function StepEditor({
           <Trash2 size={14} />
         </Button>
       </div>
-      <div className="grid gap-2 sm:grid-cols-[9rem_1fr]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-2 sm:grid-cols-[9rem_minmax(0,1fr)]">
         {Object.entries(info?.params ?? {}).map(([name, description]) => {
           const id = `step-${index}-${name}`
           // 目的変数から作る condition は目的変数を書き換えるだけで, 別の名前の列は作れない
@@ -1922,7 +1922,7 @@ export function RecipeTab({
             />
           )}
           <NamedExportFold fold={recorded}>
-            <div className="mt-4 grid grid-cols-[7rem_1fr] items-center gap-2 text-sm">
+            <div className="mt-4 grid grid-cols-[7rem_minmax(0,1fr)] items-center gap-2 text-sm">
               <label htmlFor="dataset-name" className="text-ink-3">
                 データセットの名前
               </label>
@@ -1988,7 +1988,9 @@ export function RecipeTab({
               <div className="mt-3 space-y-2 text-sm">
                 <p className="text-good-text">
                   書き出しました:{' '}
-                  <span title={exporter.data.path}>{short(exporter.data.path)}</span>
+                  <span title={exporter.data.path} className="break-all">
+                    {short(exporter.data.path)}
+                  </span>
                 </p>
                 {exportedAnomaly && <AnomalyRows summary={exportedAnomaly} />}
                 {exportedUplift && <UpliftRows summary={exportedUplift} />}
