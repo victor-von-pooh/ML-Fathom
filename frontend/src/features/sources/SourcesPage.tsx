@@ -30,7 +30,13 @@ import { useOpenAdded } from './useOpenAdded'
 import { useStartFromProblem } from './useStartFromProblem'
 import { useShortPath } from '../../lib/useShortPath'
 import { loaderName } from '../../lib/stepNames'
-import { exportedSources, newestFirst, olderStarts, registeredAt } from '../../lib/sourceRows'
+import {
+  exportedSources,
+  newestFirst,
+  olderStarts,
+  partTitleOf,
+  registeredAt,
+} from '../../lib/sourceRows'
 
 /** 始めるボタンの文 (進捗の API の next.label と同じ) */
 const START_LABEL = 'この問題から始める'
@@ -353,7 +359,7 @@ export function SourcesPage() {
                         <span>{kindName(source.kind)}</span>
                         <span title={source.loader}>読み込み {loaderName(source.loader)}</span>
                         <span>目的変数 {source.target ?? '-'}</span>
-                        {source.problem_part && <span>段 {source.problem_part}</span>}
+                        {partTitleOf(source) && <span>段 {partTitleOf(source)}</span>}
                         {registeredAt(source.created_at) && (
                           <span className="tabular-nums" title={source.created_at}>
                             登録 {registeredAt(source.created_at)}
