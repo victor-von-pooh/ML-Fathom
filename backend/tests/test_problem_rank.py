@@ -742,7 +742,7 @@ def test_rank_shown(client: TestClient, tmp_path: Path) -> None:
     assert shown["presentations"] == 80
     assert shown["chosen_presentations"] == 80
 
-    # 骨組みの学習のスクリプトと同じ数の反応, 表示だけの記録と知らせ
+    # 骨組みの学習のスクリプトと同じ数の反応, 表示だけの記録と通知
     target = project / skeleton_config(project).data.dataset
     exported = client.post(
         f"{url}/export_reactions", json={"overwrite": True}
