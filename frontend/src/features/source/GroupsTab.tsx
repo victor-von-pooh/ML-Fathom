@@ -40,6 +40,26 @@ function remade(stability: GroupSummary['stability']): string {
   return `乱数の種を変えて全ての行から ${formatPercent(stability.fraction, 0)} の行を引き直し、引いた行で`
 }
 
+/**
+ * 名前を省かずに折り返す値のタイル (見た目は共通の部品の StatTile と同じ)
+ *
+ * 指標の名前 (調整ランド指数 (ARI) の平均など) は長く, StatTile は名前を 1 行で省くので,
+ * 幅 390 では名前が切れる. 共通の部品は ML-Studio の正のコピーで変えられないので, この画面で作る
+ */
+function WrapStat({ label, value, hint }: { label: string; value: ReactNode; hint?: string }) {
+  return (
+    <div className="min-w-0 rounded-xl border border-line bg-surface px-4 py-3">
+      <div className="break-words text-xs font-medium text-ink-3">{label}</div>
+      <div className="tabular-nums mt-1 truncate text-xl font-semibold text-ink">{value}</div>
+      {hint && (
+        <div className="mt-0.5 truncate text-xs text-ink-3" title={hint}>
+          {hint}
+        </div>
+      )}
+    </div>
+  )
+}
+
 /** 群の数, 安定性, まとまりの数と, 指標の意味 */
 function Measures({ summary }: { summary: GroupSummary }) {
   const stability = summary.stability
@@ -48,13 +68,12 @@ function Measures({ summary }: { summary: GroupSummary }) {
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <StatTile label="グループの数" value={formatNumber(summary.k)} />
         <StatTile label="行" value={formatNumber(summary.rows)} />
-        <StatTile
+        <WrapStat
           label="調整ランド指数 (ARI) の平均"
           value={formatNumber(stability?.ari ?? null)}
           hint={`最も低い値 ${formatNumber(stability?.ari_min ?? null)}`}
-          wrap
         />
-        <StatTile label="シルエット係数" value={formatNumber(summary.silhouette)} wrap />
+        <WrapStat label="シルエット係数" value={formatNumber(summary.silhouette)} />
       </div>
       <p className="text-xs text-ink-3">
         グループの安定性は調整ランド指数 (ARI) で見ます。{remade(stability)}グループを{' '}
