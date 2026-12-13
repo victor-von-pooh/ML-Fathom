@@ -23,7 +23,7 @@ test('読み込む前 (空の表) はキーをそのまま出す', () => {
   expect(taskName('uplift')).toBe('uplift')
 })
 
-test('表を置き直すと知らせ, 外した後は知らせない', () => {
+test('表を置き直すと通知し, 外した後は通知しない', () => {
   let count = 0
   const stop = subscribeNames(() => {
     count += 1

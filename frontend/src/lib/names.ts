@@ -22,7 +22,7 @@ const EMPTY: Names = { tasks: {}, steps: {}, types: {}, kinds: {} }
 let current: Names = EMPTY
 const listeners = new Set<() => void>()
 
-/** 読んだ名前の表を置き, 描き直しを知らせる (欠けた表は空のまま) */
+/** 読んだ名前の表を置き, 描き直すように通知する (欠けた表は空のまま) */
 export function setNames(next: Partial<Names>): void {
   current = { ...EMPTY, ...next }
   for (const listener of listeners) listener()

@@ -129,6 +129,34 @@ def test_names_come_from_the_libraries(client: TestClient) -> None:
     assert json.loads(copy.read_text(encoding="utf-8")) == names
 
 
+def test_recipe_tasks_match_ml_eda() -> None:
+    """
+    画面のタスクの選択肢 (frontend の RECIPE_TASKS) が, ML-EDA のレシピの
+    タスクと同じ並びかを確かめる関数
+
+    Parameters
+    ----------
+    None
+
+    Returns
+    ----------
+    None
+    """
+    import re
+
+    import ml_eda
+
+    source = Path(__file__).parents[2] / "frontend/src/lib/recipe.ts"
+    found = re.search(
+        r"export const RECIPE_TASKS = \[(.*?)\] as const",
+        source.read_text(encoding="utf-8"), re.S
+    )
+    assert found is not None
+    tasks = re.findall(r"'([a-z_]+)'", found.group(1))
+
+    assert tasks == list(ml_eda.recipe.TASKS)
+
+
 def test_token_required(tmp_path: Path) -> None:
     """
     トークンの無い API の呼び出しを断ることを確かめる関数
