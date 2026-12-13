@@ -15,6 +15,20 @@ async function expectKind(page: Page, kind: string, loader: string) {
   await expect(aside.getByText(loader, { exact: true })).toBeVisible()
 }
 
+/**
+ * 「学習のプロジェクトへ書き出す」を押し, 確認のダイアログ (決めてほしいことが残るか, 前の
+ * データセットがあるときだけ出る) が出たら書き出すと答える
+ */
+async function exportToProject(page: Page) {
+  await page.getByRole('button', { name: '学習のプロジェクトへ書き出す' }).click()
+  const confirm = page
+    .getByRole('dialog', { name: '学習のプロジェクトへ書き出す' })
+    .getByRole('button', { name: /^(上書きして書き出す|このまま書き出す)$/ })
+  const done = page.getByText(/学習のプロジェクトへ書き出しました/)
+  await expect(confirm.or(done).first()).toBeVisible({ timeout: 20_000 })
+  if (await confirm.isVisible()) await confirm.click()
+}
+
 /** 一覧の閉じた「ほかの始め方」を開いて「問題から始める」を押す */
 async function openProblemDialog(page: Page) {
   const others = page.locator('details', { hasText: 'ほかの始め方' })
@@ -465,7 +479,7 @@ test('問題から始め, 分からない列を使うと選んで反映する', 
 test('保存した問題を一覧から開き, 学習のプロジェクトへ書き出して一覧で確かめる', async ({
   page,
 }) => {
-  // 置き換えの確認は既定で受け入れる (やり直しで前の書き出しが残っていても進めるように)
+  // ブラウザの確認は既定で受け入れる (学習のプロジェクトへの書き出しの確認は画面のダイアログで答える)
   page.on('dialog', (dialog) => void dialog.accept())
   const exported = () =>
     page.waitForResponse(
@@ -495,31 +509,27 @@ test('保存した問題を一覧から開き, 学習のプロジェクトへ書
   await expect(page.getByText('保存しました')).toBeVisible({ timeout: 20_000 })
   await expect(button).toBeEnabled({ timeout: 20_000 })
   const first = exported()
-  await button.click()
+  await exportToProject(page)
   expect((await first).ok()).toBe(true)
   await expect(page.getByText(/学習のプロジェクトへ書き出しました/)).toBeVisible({
     timeout: 20_000,
   })
   await expect(page.getByText('今書き出したものがあります', { exact: false })).toBeVisible()
 
-  // 2 回目は置き換えてよいかを確かめる (断ると送らない)
-  page.removeAllListeners('dialog')
-  const messages: string[] = []
+  // 2 回目は上書きしてよいかを 1 回のダイアログで確かめる (やめると送らない)
   const requests: string[] = []
   page.on('request', (request) => {
     if (request.url().endsWith('/export_project')) requests.push(request.url())
   })
-  page.once('dialog', (dialog) => {
-    messages.push(dialog.message())
-    void dialog.dismiss()
-  })
   await button.click()
-  await expect.poll(() => messages.length).toBe(1)
-  expect(messages[0]).toContain('上書きしますか')
+  const confirm = page.getByRole('dialog', { name: '学習のプロジェクトへ書き出す' })
+  await expect(confirm.getByText('前に書き出したデータセットを上書きします')).toBeVisible()
+  await confirm.getByRole('button', { name: 'やめる' }).click()
+  await expect(confirm).toHaveCount(0)
   expect(requests).toHaveLength(0)
-  page.once('dialog', (dialog) => void dialog.accept())
   const second = exported()
   await button.click()
+  await confirm.getByRole('button', { name: '上書きして書き出す' }).click()
   expect((await second).ok()).toBe(true)
 
   // データセットの一覧にプロジェクトのものとして並び, モデルに要るものが出る
@@ -1108,7 +1118,7 @@ test('行動を選んだ確率のある軌跡で, 確率の列の欠けと範囲
 })
 
 test('作るものが表の問題から始め, 反映して学習のプロジェクトへ書き出す', async ({ page }) => {
-  // 置き換えの確認は既定で受け入れる (やり直しで前の書き出しが残っていても進めるように)
+  // ブラウザの確認は既定で受け入れる (学習のプロジェクトへの書き出しの確認は画面のダイアログで答える)
   page.on('dialog', (dialog) => void dialog.accept())
 
   // 一覧から始めると, 目的の列の無いレシピで始まり, 始めたときの通知が出る
@@ -1131,7 +1141,7 @@ test('作るものが表の問題から始め, 反映して学習のプロジェ
   // 文字の列 (city) は骨組みが種類の列として扱うので, 残したまま書き出せる
   await expect(button).toBeEnabled({ timeout: 20_000 })
   await expect(page.getByText(/数値でない列 .* が残っているので書き出せません/)).toHaveCount(0)
-  await button.click()
+  await exportToProject(page)
   await expect(page.getByText(/学習のプロジェクトへ書き出しました/)).toBeVisible({
     timeout: 20_000,
   })
@@ -1411,7 +1421,7 @@ test('日ごとの販売数の記録で商品と日付と在庫の数を選び, 
 })
 
 test('需要の予測と発注の問題から始め, 反映して学習のプロジェクトへ書き出す', async ({ page }) => {
-  // 置き換えの確認は既定で受け入れる (やり直しで前の書き出しが残っていても進めるように)
+  // ブラウザの確認は既定で受け入れる (学習のプロジェクトへの書き出しの確認は画面のダイアログで答える)
   page.on('dialog', (dialog) => void dialog.accept())
 
   // 一覧から始めると, 答えた列と先の期間の日数を入れたレシピで始まる
@@ -1444,7 +1454,7 @@ test('需要の予測と発注の問題から始め, 反映して学習のプロ
   const splits = page.getByRole('table', { name: /分割ごとの行と商品の数、発注を決める日/ })
   await expect(splits).toContainText('valid', { timeout: 20_000 })
   await expect(page.getByText(/demand_project\/outputs\/dataset$/)).toBeVisible()
-  await page.getByRole('button', { name: '学習のプロジェクトへ書き出す' }).click()
+  await exportToProject(page)
   await expect(page.getByText(/学習のプロジェクトへ書き出しました/)).toBeVisible({
     timeout: 20_000,
   })

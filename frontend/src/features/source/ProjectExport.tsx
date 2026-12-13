@@ -1,19 +1,16 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { FolderOutput, Wand2 } from 'lucide-react'
+import { useState } from 'react'
 
 import { ApiError, useApi } from '../../api/client'
 import type { Recipe } from '../../api/types'
 import { Button, ErrorBox, Spinner } from '../../components/common'
 import { anomalyOf, demandOf, priceOf, upliftOf } from '../../lib/recipe'
-import {
-  confirmUndecided,
-  undecidedNote,
-  undecidedRecords,
-  type Decision,
-} from '../../lib/decisions'
+import { undecidedNote, undecidedRecords, type Decision } from '../../lib/decisions'
 import { describedBy } from '../../components/common-utils'
 import { nextStepText, STAGE_NAMES, useMainVariant, useStage } from '../../lib/stage'
 import { AnomalyRows } from './AnomalyRows'
+import { ExportConfirm } from './ExportConfirm'
 import { DemandRows } from './DemandRows'
 import { ModelHintsView } from './ModelHintsView'
 import { PriceRows } from './PriceRows'
@@ -66,6 +63,8 @@ export function ProjectExport({
   const stage = useStage()
   const mainVariant = useMainVariant()
   const { onStageChange, nextStage, onProgressChange } = stage
+  // 確認のダイアログで聞いている, 上書きする前のデータセットの場所 (上書きしなければ null)
+  const [asking, setAsking] = useState<{ dataset: string | null } | null>(null)
   const place = useQuery({
     queryKey: projectKey(sourceId),
     queryFn: () => api.project(sourceId),
@@ -127,18 +126,15 @@ export function ProjectExport({
     missingColumns.slice(0, 5).join('、') + (missingColumns.length > 5 ? ' など' : '')
   const undecidedId = `project-undecided-${sourceId}`
   const undecided = undecidedNote(decisions.length)
-  // 決めていないことが残れば題を並べて確かめ, 前に書き出したデータセットがあれば,
-  // 置き換えてよいかを確かめる
+  // 決めていないことが残るか, 前に書き出したデータセットがあれば, 両方を 1 回のダイアログで
+  // 確かめる. どちらも無ければすぐに書き出す
   const run = () => {
-    if (!confirmUndecided(decisions)) return
     const replace = data.state === 'dataset'
-    if (
-      replace &&
-      !window.confirm(`${data.dataset} には前に書き出したデータセットがあります。上書きしますか。`)
-    ) {
+    if (decisions.length === 0 && !replace) {
+      exporter.mutate({ recipe, overwrite: false })
       return
     }
-    exporter.mutate({ recipe, overwrite: replace })
+    setAsking({ dataset: replace ? (data.dataset ?? '') : null })
   }
   return (
     <section aria-labelledby={`project-export-${sourceId}`} className="mt-4">
@@ -239,6 +235,17 @@ export function ProjectExport({
         <p id={emptyId} className="mt-1 text-xs text-warning-text">
           {emptyItemsReason}
         </p>
+      )}
+      {asking && (
+        <ExportConfirm
+          decisions={decisions}
+          dataset={asking.dataset}
+          onCancel={() => setAsking(null)}
+          onConfirm={() => {
+            setAsking(null)
+            exporter.mutate({ recipe, overwrite: asking.dataset !== null })
+          }}
+        />
       )}
       {failed && <ErrorBox error={failed} />}
       {done && (
