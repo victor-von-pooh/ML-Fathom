@@ -500,7 +500,7 @@ function ExportCard({
             onIdChange(event.target.value)
             reset()
           }}
-          className="h-8 rounded border border-line bg-surface px-2 font-mono"
+          className="h-8 w-full rounded border border-line bg-surface px-2 font-mono"
         >
           <option value="">-</option>
           {ids.map((column) => (
@@ -520,7 +520,7 @@ function ExportCard({
             setMethod(event.target.value as 'random' | 'none')
             reset()
           }}
-          className="h-8 rounded border border-line bg-surface px-2"
+          className="h-8 w-full rounded border border-line bg-surface px-2"
         >
           <option value="random">無作為 (学習用と検証用)</option>
           <option value="none">分けない (全て学習用)</option>

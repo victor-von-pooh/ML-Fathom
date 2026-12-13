@@ -285,7 +285,7 @@ function CommonCard({
               id={`${prefix}-method`}
               value={fields.method}
               onChange={(event) => set('method', event.target.value as CommonFields['method'])}
-              className="h-8 rounded border border-line bg-surface px-2"
+              className="h-8 w-full rounded border border-line bg-surface px-2"
             >
               <option value="">自動 (グループがあればグループごと、無ければ無作為)</option>
               <option value="random">無作為</option>
@@ -301,7 +301,7 @@ function CommonCard({
               onChange={(event) =>
                 set('unlabeled', event.target.value as CommonFields['unlabeled'])
               }
-              className="h-8 rounded border border-line bg-surface px-2"
+              className="h-8 w-full rounded border border-line bg-surface px-2"
             >
               <option value="drop">除く (数と例を書き出しの注意に書く)</option>
               <option value="keep">unlabeled の分割に書く</option>
@@ -365,7 +365,7 @@ function CommonCard({
               id={`${prefix}-origin-type`}
               value={fields.originType}
               onChange={(event) => set('originType', event.target.value)}
-              className="h-8 rounded border border-line bg-surface px-2"
+              className="h-8 w-full rounded border border-line bg-surface px-2"
             >
               {Object.entries(ORIGIN_LABELS).map(([value, label]) => (
                 <option key={value} value={value}>
@@ -995,7 +995,7 @@ function CaptureCloudsForm({ linked }: { linked?: Linked }) {
                 id="cloud-units"
                 value={units}
                 onChange={(event) => setUnits(event.target.value)}
-                className="h-8 rounded border border-line bg-surface px-2"
+                className="h-8 w-full rounded border border-line bg-surface px-2"
               >
                 {Object.entries(CLOUD_UNITS).map(([value, label]) => (
                   <option key={value} value={value}>

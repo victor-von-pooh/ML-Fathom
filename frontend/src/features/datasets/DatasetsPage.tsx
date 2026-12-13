@@ -172,14 +172,14 @@ function ItemsCard({ item }: { item: ItemsDataset }) {
             <tbody>
               {item.entries.map((entry) => (
                 <tr key={entry.name} className="align-top">
-                  <td className="pr-2 font-mono">
+                  <td className="pr-2 font-mono break-all">
                     {entry.name}
                     <span className="ml-1 text-ink-3">
                       ({entry.role === 'target' ? '正解' : '入力'})
                     </span>
                   </td>
                   <td className="pr-2">{ENTRY_KIND_LABELS[entry.kind] ?? 'その他の値'}</td>
-                  <td className="pr-2">{entry.units ?? '-'}</td>
+                  <td className="pr-2 break-all">{entry.units ?? '-'}</td>
                   <td className={stepped ? 'break-all pr-2' : 'break-all'}>
                     <span className="font-mono">{conventionText(entry.convention)}</span>
                     {depthConventionText(entry.kind, entry.convention) && (

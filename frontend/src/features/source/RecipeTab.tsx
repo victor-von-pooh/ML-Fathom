@@ -245,7 +245,7 @@ function StepEditor({
           <Trash2 size={14} />
         </Button>
       </div>
-      <div className="grid gap-2 sm:grid-cols-[9rem_minmax(0,1fr)]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-2 sm:grid-cols-[9rem_minmax(0,1fr)]">
         {Object.entries(info?.params ?? {}).map(([name, description]) => {
           const id = `step-${index}-${name}`
           // 目的変数から作る condition は目的変数を書き換えるだけで, 別の名前の列は作れない
