@@ -110,7 +110,9 @@ export function createApi(base: string, part: string | null = null) {
     // 登録する前の確認 (読み込みはしない)
     check: (path: string) => call<DataCheck>(`${base}/check`, json('POST', { path })),
     // 生の CSV の読み方の案 (「読み方を決める」の初めの値)
-    shape: (path: string) => call<ShapeResult>(`${base}/shape`, json('POST', { path })),
+    /** 読み方の案. 登録したデータの読み方を変えるときは, 選んだ区切り文字と文字コードを渡す */
+    shape: (path: string, given: { sep?: string; encoding?: string } = {}) =>
+      call<ShapeResult>(`${base}/shape`, json('POST', { path, ...given })),
     listSources: () => call<Source[]>(`${base}/sources`),
     addSamples: () => call<Source[]>(`${base}/samples`, json('POST', {})),
     createSource: (body: {

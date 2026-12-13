@@ -6,6 +6,7 @@ import { useApi } from '../../api/client'
 import type { LoaderInfo, Source } from '../../api/types'
 import { Button, ErrorBox } from '../../components/common'
 import { clearDraft } from '../../lib/drafts'
+import { putSource } from '../../lib/sourceCache'
 import { loaderName, optionName } from '../../lib/stepNames'
 import { useStage } from '../../lib/stage'
 
@@ -120,8 +121,10 @@ export function LoaderOptions({
       }
       return api.updateSource(source.id, { options })
     },
-    onSuccess: () => {
+    onSuccess: (updated) => {
       clearDraft(source.id)
+      // 一覧を読み直す前に開き直しても, 新しい設定で開くようにする
+      putSource(queryClient, updated)
       void queryClient.invalidateQueries({
         predicate: (query) => query.queryKey[0] === 'sources' || query.queryKey[1] === source.id,
       })

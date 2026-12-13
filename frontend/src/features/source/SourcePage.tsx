@@ -26,6 +26,7 @@ import { GroupsTab } from './GroupsTab'
 import { OverviewTab } from './OverviewTab'
 import { ProblemReading } from './ProblemReading'
 import { LoaderOptions } from './LoaderOptions'
+import { ReshapeSource } from './ReshapeSource'
 import { RecipeTab } from './RecipeTab'
 import { RelationsTab } from './RelationsTab'
 import { SamplesTab } from './SamplesTab'
@@ -304,6 +305,8 @@ export function SourcePage() {
               loader={info.data?.loaders.find((item) => item.name === source.loader)}
               sheets={profile.data?.overview.sheets}
             />
+            {/* 登録した CSV の読み方を「読み方を決める」で変える (分析の後で列を足したいとき) */}
+            <ReshapeSource key={source.id} source={source} />
           </div>
         </aside>
       </div>

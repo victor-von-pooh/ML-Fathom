@@ -108,7 +108,7 @@ SHAPE_ERRORS = (ValueError, TypeError, AttributeError, KeyError)
 
 # 書き出し直す理由 (答えかデータが変わった, 決めてほしいことを決める前に書き
 # 出した, 書き出した後にレシピを変えた, 書き出したファイルが置き換わった)
-StaleReason = Literal["answer", "undecided", "recipe", "replaced"]
+StaleReason = Literal["answer", "undecided", "recipe", "replaced", "load"]
 
 # 問題の設定のファイルの拡張子
 SUFFIXES = (".yaml", ".yml")
@@ -2542,7 +2542,8 @@ def answer_key(record: Optional[dict[str, str]]) -> str:
 
 def remember_answers(
     store: SourceStore, problem: dict[str, Any], path: Path,
-    recipe: Optional[str] = None, stamped: bool = True
+    recipe: Optional[str] = None, stamped: bool = True,
+    load: Optional[str] = None, source_id: Optional[str] = None
 ) -> None:
     """
     書き出し先に, 問題の場所と書き出したときの目印を残す関数
@@ -2569,6 +2570,12 @@ def remember_answers(
         書き出したファイルの大きさと更新時刻を残すか (書き出し先が登録した
         表そのもので写さなかったときは False. 元の表を直しただけで古いと
         出さないため)
+    load: Optional[str] = None
+        始めたデータの読み方のバージョン (load_version. レシピを使わない
+        書き出しは None)
+    source_id: Optional[str] = None
+        書き出した登録したデータの ID (レシピと読み方を比べる相手. レシピを
+        使わない書き出しは None)
 
     Returns
     ----------
@@ -2592,7 +2599,7 @@ def remember_answers(
     try:
         store.write_answer(
             dataset, str(path), version, data_source(problem), recipe,
-            stamp
+            stamp, load, source_id
         )
     except OSError:
         # 書き出しは済んでいる. 目印は store がアプリの中に持つので, 進捗は
@@ -2651,6 +2658,34 @@ def data_source(problem: dict[str, Any]) -> Optional[str]:
     source = value if isinstance(value, str) and value else None
 
     return source
+
+
+def load_version(source: dict[str, Any]) -> str:
+    """
+    登録したデータの読み方 (読み込みと読み込みの設定) のバージョンを返す関数
+
+    Parameters
+    ----------
+    source: dict[str, Any]
+        登録したデータ
+
+    Returns
+    ----------
+    version: str
+        loader と options を, キーの順をそろえた JSON にして求めた sha256
+        (16 進)
+    """
+    # データの画面の「読み込みの設定」「読み方」で変えると違う値になる.
+    # 問題の設定で変えた読み方は, データセットに効く答えのバージョンが
+    # 先に変わるので, そちらで古くなる
+    text = json.dumps(
+        {"loader": source.get("loader"), "options": source.get("options")},
+        ensure_ascii=False, sort_keys=True, separators=(",", ":"),
+        default=str
+    )
+    version = hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+    return version
 
 
 def recipe_version(recipe: Optional[dict[str, Any]]) -> Optional[str]:
@@ -3364,7 +3399,7 @@ def progress_of(
                 "出した記録がありません。書き出し直すと「済み」になります。"}
     # 決めてほしいことが残る間と, 残したまま書き出したデータセットは, 済み
     # にしない (確認せずに書き出したものを, 学習・評価の段階へ進めないため)
-    if answer in ("unknown", "current", "recipe"):
+    if answer in ("unknown", "current", "recipe", "load"):
         undecided = undecided_summary(request, problem, path)
         if undecided is not None:
             return {"state": "stale", "back": None,
@@ -3372,11 +3407,26 @@ def progress_of(
                         request, problem, path, again=True, reason="undecided"
                     ),
                     "summary": undecided}
-    # レシピはこの段階で直すので, 戻る段階は無い
+    # 読み方とレシピはこの段階で直すので, 戻る段階は無い. 次にすることは,
+    # 比べたデータ (書き出したデータ) を指す
+    compared = (
+        exported_source(request, problem, path, record)
+        if answer in ("load", "recipe") else None
+    )
+    if answer == "load":
+        return {"state": "stale", "back": None,
+                "next": text_next(request, problem, path, compared)
+                or progress_next(
+                    request, problem, path, again=True, reason="load",
+                    source=compared
+                ),
+                "summary": load_stale_summary()}
     if answer == "recipe":
         return {"state": "stale", "back": None,
-                "next": text_next(request, problem, path) or progress_next(
-                    request, problem, path, again=True, reason="recipe"
+                "next": text_next(request, problem, path, compared)
+                or progress_next(
+                    request, problem, path, again=True, reason="recipe",
+                    source=compared
                 ),
                 "summary": recipe_stale_summary()}
     if answer == "unknown":
@@ -3584,7 +3634,8 @@ def data_replaced(
 
 
 def text_next(
-    request: Request, problem: dict[str, Any], path: Path
+    request: Request, problem: dict[str, Any], path: Path,
+    source: Optional[dict[str, Any]] = None
 ) -> Optional[dict[str, Any]]:
     """
     学習に使う列に目的変数を決める列, 数値でない列か欠損が残るときの,
@@ -3604,6 +3655,9 @@ def text_next(
         問題の設定
     path: Path
         problem.yaml の場所
+    source: Optional[dict[str, Any]] = None
+        見るデータ (レシピか読み方を比べたデータ. None なら, この問題から
+        始めたデータのうち最も新しい物)
 
     Returns
     ----------
@@ -3621,7 +3675,8 @@ def text_next(
     # 並べる, まとめる, ファイルの組は前処理と書き出しのタブを使わない
     if is_items_part(problem) or is_rank(problem) or is_group(problem):
         return None
-    source = started_source(request, problem, path)
+    if source is None:
+        source = started_source(request, problem, path)
     if source is None:
         return None
     # 生成では骨組みが数でない列を種類の列として扱うので, 列は見ない
@@ -3812,7 +3867,8 @@ def text_refusal(names: list[str], missing: bool = False) -> str:
 
 def progress_next(
     request: Request, problem: dict[str, Any], path: Path, again: bool,
-    reason: StaleReason = "answer"
+    reason: StaleReason = "answer",
+    source: Optional[dict[str, Any]] = None
 ) -> dict[str, Any]:
     """
     書き出していないか古いときの, 次にすること (ML-Studio の「次にすること」)
@@ -3831,8 +3887,11 @@ def progress_next(
     reason: StaleReason = "answer"
         書き出し直す理由. answer (答えかデータが変わった), undecided (決めて
         ほしいことを決める前に書き出した), recipe (書き出した後にレシピを
-        変えた), replaced (書き出したファイルが置き換わった). 後の 3 つは
-        答えが変わっていない
+        変えた), replaced (書き出したファイルが置き換わった), load (書き
+        出した後に読み方を変えた). answer の他は答えが変わっていない
+    source: Optional[dict[str, Any]] = None
+        指すデータ (レシピか読み方を比べたデータ. None なら, この問題から
+        始めたデータのうち最も新しい物)
 
     Returns
     ----------
@@ -3872,7 +3931,8 @@ def progress_next(
             return {"label": label, "detail": detail,
                     "path": f"/datasets/export?{query}"}
     else:
-        source = started_source(request, problem, path)
+        if source is None:
+            source = started_source(request, problem, path)
         if source is not None:
             tab = (
                 "export" if is_rank(problem)
@@ -3919,7 +3979,7 @@ def export_detail(
     again: bool
         書き出し直すか (stale)
     reason: StaleReason = "answer"
-        書き出し直す理由 (progress_next と同じ. undecided と recipe は前処理
+        書き出し直す理由 (progress_next と同じ. undecided, recipe, load は前処理
         と書き出しのタブだけ)
 
     Returns
@@ -3935,6 +3995,11 @@ def export_detail(
         detail = (
             "決めてほしいことを決める前に書き出しました。「学習のプロジェク"
             "トへ書き出す」で書き出し直してください。"
+        )
+    elif again and reason == "load" and not group:
+        detail = (
+            "書き出した後にデータの読み方を変えました。「学習のプロジェクトへ"
+            "書き出す」で書き出し直してください。"
         )
     elif again and reason == "recipe" and not group:
         detail = (
@@ -3999,9 +4064,11 @@ def answer_state(
     判定を 1 か所に持つ)
 
     目印は, データセットに効く答えのバージョン, 問題に入れたデータ, 保存した
-    レシピのバージョン. 損得の値のようなデータセットに効かない答えを変えても
-    古くしない. 答えかデータが変わったときを, レシピを変えたときより先に採る
-    (戻る先が問題の設定の段階になるため)
+    レシピのバージョン, 始めたデータの読み方のバージョン. 損得の値のような
+    データセットに効かない答えを変えても古くしない. 答えかデータが変わった
+    ときを, 読み方とレシピを変えたときより先に採る (戻る先が問題の設定の
+    段階になるため). 読み方を変えたときは, レシピより先に採る (読み方を
+    変えると, 同じレシピでも違うデータセットになるため)
 
     Parameters
     ----------
@@ -4018,7 +4085,8 @@ def answer_state(
     ----------
     state: str
         current (同じ), stale (答えかデータが違う), recipe (答えとデータは
-        同じか比べられないが, 保存したレシピが違う), unknown (この問題の
+        同じか比べられないが, 保存したレシピが違う), load (答えとデータは
+        同じか比べられないが, 始めたデータの読み方が違う), unknown (この問題の
         目印はあるが, どちらかのバージョンを求められないか, 答えの全体の
         バージョンだけを持つ前の形の目印で比べる値が無い), missing (目印が
         無いか, 別の問題の目印. この段階でこの問題から書き出していない),
@@ -4051,7 +4119,14 @@ def answer_state(
         return "stale"
     else:
         state = "current"
-    if recipe_changed(request, problem, path, answer["recipe_version"]):
+    exported = answer.get("source_id")
+    if load_changed(
+        request, problem, path, answer.get("load_version"), exported
+    ):
+        return "load"
+    if recipe_changed(
+        request, problem, path, answer["recipe_version"], exported
+    ):
         return "recipe"
 
     return state
@@ -4084,9 +4159,83 @@ def replaced_summary(thing: str) -> str:
     return summary
 
 
+def exported_source(
+    request: Request, problem: dict[str, Any], path: Path,
+    record: Optional[dict[str, str]]
+) -> Optional[dict[str, Any]]:
+    """
+    書き出し先の目印から, レシピと読み方を比べたデータを返す関数
+
+    Parameters
+    ----------
+    request: Request
+        リクエスト
+    problem: dict[str, Any]
+        問題の設定
+    path: Path
+        problem.yaml の場所
+    record: Optional[dict[str, str]]
+        問題の設定のプロジェクトの記録 (書き出し先を確かめた物)
+
+    Returns
+    ----------
+    source: Optional[dict[str, Any]]
+        compared_source と同じ (次にすることが, 比べたデータを指すため)
+
+    Raises
+    ----------
+    OSError
+        目印のファイルか保存場所を読めない
+    """
+    answer = get_store(request).get_answer(answer_key(record), repair=False)
+    exported = answer.get("source_id") if answer else None
+    source = compared_source(request, problem, path, exported)
+
+    return source
+
+
+def compared_source(
+    request: Request, problem: dict[str, Any], path: Path,
+    exported: Optional[str]
+) -> Optional[dict[str, Any]]:
+    """
+    書き出した後のレシピと読み方を比べる, 登録したデータを返す関数
+
+    Parameters
+    ----------
+    request: Request
+        リクエスト
+    problem: dict[str, Any]
+        問題の設定
+    path: Path
+        problem.yaml の場所
+    exported: Optional[str]
+        目印に残した書き出したデータの ID
+
+    Returns
+    ----------
+    source: Optional[dict[str, Any]]
+        ID のデータ. ID の無い前の形の目印と, そのデータの登録を外した
+        ときは, この問題から始めたデータのうち最も新しい物 (無ければ None)
+
+    Raises
+    ----------
+    OSError
+        保存場所の場所を解決できない
+    """
+    # 同じ問題から 2 回始めて古い方で書き出したときに, 新しい方と比べない.
+    # 登録を外したときは比べずに済みにせず, 最も新しい物と比べる (前の
+    # 読み方のデータを学習へ進めないため)
+    source = get_store(request).get(exported) if exported else None
+    if source is None:
+        source = started_source(request, problem, path)
+
+    return source
+
+
 def recipe_changed(
     request: Request, problem: dict[str, Any], path: Path,
-    marked: Optional[str]
+    marked: Optional[str], exported: Optional[str] = None
 ) -> bool:
     """
     書き出した後に, 始めたデータの保存したレシピが変わったかを返す関数
@@ -4102,6 +4251,9 @@ def recipe_changed(
     marked: Optional[str]
         目印に残したレシピのバージョン (レシピを使わない書き出しと前の形の
         目印は None)
+    exported: Optional[str] = None
+        目印に残した書き出したデータの ID (前の形の目印は None で, 始めた
+        データのうち最も新しい物と比べる)
 
     Returns
     ----------
@@ -4117,13 +4269,74 @@ def recipe_changed(
     # 比べる値が無ければ古いと言い切らない (ML-Studio の R13)
     if marked is None:
         return False
-    source = started_source(request, problem, path)
+    source = compared_source(request, problem, path, exported)
     if source is None:
         return False
     current = recipe_version(get_store(request).read_recipe(source["id"]))
     changed = current is not None and current != marked
 
     return changed
+
+
+def load_changed(
+    request: Request, problem: dict[str, Any], path: Path,
+    marked: Optional[str], exported: Optional[str] = None
+) -> bool:
+    """
+    書き出した後に, 始めたデータの読み方を変えたかを返す関数
+
+    Parameters
+    ----------
+    request: Request
+        リクエスト
+    problem: dict[str, Any]
+        問題の設定
+    path: Path
+        problem.yaml の場所
+    marked: Optional[str]
+        目印に残した読み方のバージョン (レシピを使わない書き出しと前の形の
+        目印は None)
+    exported: Optional[str] = None
+        目印に残した書き出したデータの ID (前の形の目印は None で, 始めた
+        データのうち最も新しい物と比べる)
+
+    Returns
+    ----------
+    changed: bool
+        比べられて違えば True. 目印にバージョンが無いか, 始めたデータが
+        無いときは比べられないので False
+
+    Raises
+    ----------
+    OSError
+        保存場所の場所を解決できない
+    """
+    # 比べる値が無ければ古いと言い切らない (ML-Studio の R13)
+    if marked is None:
+        return False
+    source = compared_source(request, problem, path, exported)
+    changed = source is not None and load_version(source) != marked
+
+    return changed
+
+
+def load_stale_summary() -> str:
+    """
+    書き出した後にデータの読み方を変えたときの文を返す関数
+
+    進みの state (stale) と書き出しの欄の古さで同じ文を使う
+
+    Returns
+    ----------
+    summary: str
+        読み方を変えた旨と, 今の読み方で書き出し直す案内
+    """
+    summary = (
+        "データセットを書き出した後にデータの読み方を変えました。今の読み方で"
+        "書き出し直してください。"
+    )
+
+    return summary
 
 
 def recipe_stale_summary() -> str:
@@ -4190,6 +4403,9 @@ def with_stale(
         result["stale_summary"] = stale_summary(
             "ファイル" if single else "データセット"
         )
+    elif answer == "load":
+        result["stale"] = True
+        result["stale_summary"] = load_stale_summary()
     elif answer == "recipe":
         result["stale"] = True
         result["stale_summary"] = recipe_stale_summary()
@@ -4351,7 +4567,8 @@ def export_project(
     })
     # 保存したものを読み直して求める (進みが読むものと同じ形で比べるため)
     remember_answers(
-        store, problem, path, recipe_version(store.read_recipe(source_id))
+        store, problem, path, recipe_version(store.read_recipe(source_id)),
+        load=load_version(source), source_id=source_id
     )
     result = {
         "path": str(target), "info": to_json(info), "hints": hints,

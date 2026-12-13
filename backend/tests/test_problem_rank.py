@@ -337,6 +337,8 @@ def test_rank_start_and_export(client: TestClient, tmp_path: Path) -> None:
         "data_source": ml_quest.active_value(loaded, "data.source"),
         "recipe_version": None,
         "dataset_stamp": problems.dataset_stamp(target),
+        "load_version": None,
+        "source_id": None,
     }
 
     # 書き出し先が登録した表そのもの (写さなかった) なら, 大きさと更新時刻は

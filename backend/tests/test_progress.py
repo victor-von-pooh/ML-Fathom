@@ -1159,6 +1159,181 @@ def test_recipe_changed(client: TestClient, tmp_path: Path) -> None:
     assert progress(client)["state"] == "done"
 
 
+def test_load_changed(client: TestClient, tmp_path: Path) -> None:
+    """
+    書き出した後に始めたデータの読み方 (読み込みの設定) を変えると, 段階と
+    書き出しの欄が古いと出し, 戻すと済みに戻り, 前の形の目印では比べない
+    ことを確認する関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    project = tmp_path / "proj"
+    project.mkdir()
+    dataset = project / "data" / "dataset"
+    path = save(tmp_path, project, dataset)
+    store = SourceStore(tmp_path / "home")
+    file = path / "problem.yaml"
+    response = client.post("/api/problems/start", json={"path": str(file)})
+    assert response.status_code == 201, response.text
+    started = response.json()["source"]
+    source = started["id"]
+    recipe = store.read_recipe(source)
+    assert recipe is not None
+    steps = [*recipe["steps"], {"op": "one_hot", "columns": ["store", "item"]}]
+    exported = client.post(f"/api/sources/{source}/export_project", json={
+        "recipe": {**recipe, "steps": steps}, "undecided": [],
+    })
+    assert exported.status_code == 200, exported.text
+    assert progress(client)["state"] == "done"
+    place = f"/api/sources/{source}/project"
+
+    # 読み込みの設定を変えると, 書き出し直すまで古い. 直す所はこの段階
+    before = started["options"]
+    changed = {**before, "sep": ","}
+    patched = client.patch(f"/api/sources/{source}", json={"options": changed})
+    assert patched.status_code == 200, patched.text
+    summary = (
+        "データセットを書き出した後にデータの読み方を変えました。今の読み方で"
+        "書き出し直してください。"
+    )
+    assert progress(client) == {
+        "state": "stale", "back": None, "summary": summary,
+        "next": {
+            "label": "学習のプロジェクトへ書き出す",
+            "detail": "書き出した後にデータの読み方を変えました。「学習の"
+            "プロジェクトへ書き出す」で書き出し直してください。",
+            "path": f"/sources/{source}?tab=recipe",
+        },
+    }
+    body = client.get(place).json()
+    assert body["stale"] is True and body["stale_summary"] == summary
+
+    # 元の読み方に戻すと済みに戻る
+    patched = client.patch(f"/api/sources/{source}", json={"options": before})
+    assert patched.status_code == 200, patched.text
+    assert progress(client)["state"] == "done"
+
+    # 読み方のバージョンを持たない目印 (前の形) は, 読み方を比べない
+    mark(store, dataset, file)
+    patched = client.patch(f"/api/sources/{source}", json={"options": changed})
+    assert patched.status_code == 200, patched.text
+    assert progress(client)["state"] == "done"
+
+
+def test_load_version() -> None:
+    """
+    読み方のバージョンが, 設定のキーの順によらず, 読み込みと設定の違いで
+    変わることを確認する関数
+
+    Returns
+    ----------
+    None
+    """
+    first = {"loader": "csv", "options": {"sep": ";", "encoding": "utf-8"}}
+    swapped = {"options": {"encoding": "utf-8", "sep": ";"}, "loader": "csv"}
+    assert problems.load_version(first) == problems.load_version(swapped)
+    assert problems.load_version(first) != problems.load_version(
+        {**first, "loader": "excel"}
+    )
+    assert problems.load_version(first) != problems.load_version(
+        {**first, "options": {"sep": ","}}
+    )
+
+
+def test_compare_exported_source(client: TestClient, tmp_path: Path) -> None:
+    """
+    同じ問題から 2 回始めて前の方で書き出したときは, 書き出したデータの
+    読み方とレシピと比べ, 後から始めた方とは比べないことを確認する関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    project = tmp_path / "proj"
+    project.mkdir()
+    dataset = project / "data" / "dataset"
+    path = save(tmp_path, project, dataset)
+    store = SourceStore(tmp_path / "home")
+    file = path / "problem.yaml"
+    starts = [
+        client.post("/api/problems/start", json={"path": str(file)})
+        for _ in range(2)
+    ]
+    assert all(start.status_code == 201 for start in starts)
+    older, newer = (start.json()["source"] for start in starts)
+    assert older["id"] != newer["id"]
+    recipe = store.read_recipe(older["id"])
+    assert recipe is not None
+    steps = [*recipe["steps"], {"op": "one_hot", "columns": ["store", "item"]}]
+    exported = client.post(
+        f"/api/sources/{older['id']}/export_project",
+        json={"recipe": {**recipe, "steps": steps}, "undecided": []},
+    )
+    assert exported.status_code == 200, exported.text
+    assert progress(client)["state"] == "done"
+
+    # 後から始めた方の読み方を変えても, 書き出したデータセットは古くない
+    changed = {**newer["options"], "sep": ","}
+    assert client.patch(
+        f"/api/sources/{newer['id']}", json={"options": changed}
+    ).status_code == 200
+    assert client.get(
+        f"/api/sources/{older['id']}/project"
+    ).json()["stale"] is False
+
+    # 書き出した方の読み方を変えると古い. 次にすることは書き出した方を指す
+    changed = {**older["options"], "sep": ","}
+    assert client.patch(
+        f"/api/sources/{older['id']}", json={"options": changed}
+    ).status_code == 200
+    assert client.get(
+        f"/api/sources/{older['id']}/project"
+    ).json()["stale"] is True
+    body = progress(client)
+    assert body["state"] == "stale", body
+    assert body["next"]["path"] == f"/sources/{older['id']}?tab=recipe", body
+
+    # 書き出した方の登録を外すと, 済みにせず最も新しく始めた方と比べる
+    # (後から始めた方も読み方を変えてあるので古い)
+    assert client.delete(f"/api/sources/{older['id']}").status_code == 204
+    body = progress(client)
+    assert body["state"] == "stale"
+    assert body["next"]["path"] == f"/sources/{newer['id']}?tab=recipe"
+
+    # 書き出したデータの ID を持たない前の形の目印も, 最も新しく始めた方と
+    # 比べる (レシピのバージョンだけを持つ目印で, 後から始めた方のレシピ
+    # は違う)
+    problem = ml_quest.load_problem(file)
+    store.write_answer(
+        key_of(dataset), str(file), ml_quest.dataset_answer_version(problem),
+        problems.data_source(problem),
+        problems.recipe_version({**recipe, "steps": steps}),
+    )
+    newest = store.read_recipe(newer["id"])
+    assert newest is not None and problems.recipe_version(newest) != (
+        problems.recipe_version({**recipe, "steps": steps})
+    )
+    body = progress(client)
+    assert body["state"] == "stale"
+    assert body["next"]["path"] == f"/sources/{newer['id']}?tab=recipe"
+
+
 def test_text_unexpected_error(
     client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

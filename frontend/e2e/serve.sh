@@ -30,6 +30,19 @@ frame.loc[:70, "age"] = np.nan
 frame.to_csv(sys.argv[1], index=False)
 PY
 
+# 気象庁の CSV の形 (先頭に説明の行, 項目の行が 2 段, Shift_JIS. 「読み方を決める」で読む)
+uv run python - "$WORK/jma.csv" <<'PY'
+import sys
+
+lines = ["ダウンロードした時刻：2026/12/08 21:28:31", "",
+         "年月日,降水量の合計(mm),降水量の合計(mm),降水量の合計(mm)",
+         ",,現象なし情報,品質情報"]
+lines += [f"2016/1/{day},{day % 4 * 0.5},{int(day % 4 == 0)},8"
+          for day in range(1, 31)]
+with open(sys.argv[1], "w", encoding="shift_jis", newline="") as stream:
+    stream.write("\r\n".join(lines) + "\r\n")
+PY
+
 # 同じ会員が複数の行にいる表 (分割をまたぐグループの重なりを確かめる)
 uv run python - "$WORK/visits.csv" <<'PY'
 import sys
