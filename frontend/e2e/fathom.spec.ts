@@ -670,6 +670,50 @@ test('保存した問題を一覧から開き, 学習のプロジェクトへ書
   await expect(card.getByText(/1 \(予測する列の数。列ごとに値を 1 つ出す\)/)).toBeVisible()
 })
 
+test('同じ問題からもう一度始めると, 一覧で新しい登録が上に来て古い方に印が付く', async ({
+  page,
+}) => {
+  // 1 回目は API で「総菜の問題」から始め, 学習のプロジェクトへ書き出す (画面の手順は前のテスト
+  // で確かめているので省く. 店と品の文字の列は落として書き出せる形にする)
+  const problem = path.resolve(import.meta.dirname, '.work', 'pathfinder', 'problems', 'sozai')
+  const started = await page.request.post('/api/problems/start', { data: { path: problem } })
+  expect(started.status()).toBe(201)
+  const firstId = ((await started.json()) as { source: { id: string } }).source.id
+  const recipe = (await (await page.request.get(`/api/sources/${firstId}/recipe`)).json()) as {
+    steps: unknown[]
+  }
+  recipe.steps = [...recipe.steps, { op: 'drop_columns', columns: ['store', 'item'] }]
+  const exported = await page.request.post(`/api/sources/${firstId}/export_project`, {
+    data: { recipe, overwrite: true, undecided: [] },
+  })
+  expect(exported.ok(), await exported.text()).toBe(true)
+
+  // 2 回目は画面の「この問題から始める」で始める
+  await page.goto('/')
+  await openProblemDialog(page)
+  const stored = page.getByRole('list', { name: '保存した問題' })
+  await stored.getByRole('button', { name: /総菜の問題/ }).click()
+  await page.getByRole('button', { name: 'この問題から始める' }).click()
+  await expect(page.getByRole('heading', { name: '総菜の問題', exact: true })).toBeVisible()
+  const secondId = new URL(page.url()).pathname.split('/').at(-1) ?? ''
+  expect(secondId).not.toBe(firstId)
+
+  // 一覧では新しい登録が上に来て, 古い登録には書き出し済みと「前に始めた登録」が付く
+  await page.goto('/')
+  const list = page.getByRole('region', { name: '登録したデータ' })
+  const rowOf = (id: string) =>
+    list.getByRole('listitem').filter({ has: page.locator(`a[href$="/sources/${id}"]`) })
+  const sozai = list
+    .getByRole('listitem')
+    .filter({ has: page.getByRole('link', { name: '総菜の問題', exact: true }) })
+  await expect(sozai.first().locator(`a[href$="/sources/${secondId}"]`)).toBeVisible()
+  await expect(rowOf(secondId).getByText('前に始めた登録')).toHaveCount(0)
+  await expect(rowOf(secondId).getByText('書き出し済み')).toHaveCount(0)
+  await expect(rowOf(secondId).getByText(/^登録 \d/)).toBeVisible()
+  await expect(rowOf(firstId).getByText('前に始めた登録')).toBeVisible()
+  await expect(rowOf(firstId).getByText('書き出し済み')).toBeVisible()
+})
+
 test('多視点の撮影を登録し, カメラの配置と各枚の深度を見る', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('button', { name: 'データを登録' }).first().click()

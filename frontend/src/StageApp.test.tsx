@@ -682,6 +682,53 @@ describe('StageApp', () => {
     ).toBeInTheDocument()
   })
 
+  it('同じ問題から何度か始めた登録は新しい順に並べ, 古い方に「前に始めた登録」と出す', async () => {
+    const twice: Source[] = [
+      {
+        ...sourceOf('old', '3 日後に折り畳み傘を持っていくか', 'aaaaaaaaaaaa'),
+        created_at: '2026-12-14T03:26:00',
+        problem_part: '傘',
+        project_dataset: '/project/data/umbrella',
+      },
+      {
+        ...sourceOf('new', '3 日後に折り畳み傘を持っていくか', 'aaaaaaaaaaaa'),
+        created_at: '2026-12-14T03:32:00',
+        problem_part: '傘',
+      },
+    ]
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) =>
+        String(input) === '/api/sources'
+          ? Response.json(twice)
+          : new Response(null, { status: 404 }),
+      ),
+    )
+    window.history.replaceState(null, '', '/')
+    render(
+      <StageApp
+        basename=""
+        apiBase="/api"
+        project={null}
+        onProjectChange={() => {}}
+        onProjectsChange={() => {}}
+        embedded={false}
+      />,
+    )
+    const list = await screen.findByRole('region', { name: '登録したデータ' })
+    const rows = await within(list).findAllByRole('listitem')
+    expect(rows).toHaveLength(2)
+    const [newer, older] = rows as [HTMLElement, HTMLElement]
+    // 新しい登録が上で, 古い登録だけにラベルが付く. 段, 日時, 書き出し済みも行に出す
+    expect(within(newer).getByText(/^登録 (2026\/)?12\/14 03:32$/)).toBeInTheDocument()
+    expect(within(newer).queryByText('前に始めた登録')).not.toBeInTheDocument()
+    expect(within(newer).getByText('段 傘')).toBeInTheDocument()
+    expect(within(older).getByText(/^登録 (2026\/)?12\/14 03:26$/)).toBeInTheDocument()
+    expect(within(older).getByText('前に始めた登録')).toBeInTheDocument()
+    expect(within(older).getByText('書き出し済み')).toBeInTheDocument()
+    expect(within(newer).queryByText('書き出し済み')).not.toBeInTheDocument()
+  })
+
   it('単独では名前とライトモードとダークモードの切り替えを出し, 絞らない', async () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input)

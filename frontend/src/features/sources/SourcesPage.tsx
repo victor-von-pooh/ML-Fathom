@@ -30,6 +30,7 @@ import { useOpenAdded } from './useOpenAdded'
 import { useStartFromProblem } from './useStartFromProblem'
 import { useShortPath } from '../../lib/useShortPath'
 import { loaderName } from '../../lib/stepNames'
+import { exportedSources, newestFirst, olderStarts, registeredAt } from '../../lib/sourceRows'
 
 /** 始めるボタンの文 (進捗の API の next.label と同じ) */
 const START_LABEL = 'この問題から始める'
@@ -202,9 +203,15 @@ export function SourcesPage() {
   const [allFor, setAllFor] = useState<string | null>(null)
   const showAll = project !== null && allFor === project
   const filtered = project !== null && !showAll
+  // 登録した日時の新しい順 (同じ問題から何度か始めた登録で, 新しい方を上に出すため)
+  const ordered = sources.data ? newestFirst(sources.data) : undefined
   const shown = filtered
-    ? sources.data?.filter((source) => belongsToProject(source, project, part))
-    : sources.data
+    ? ordered?.filter((source) => belongsToProject(source, project, part))
+    : ordered
+  // 同じ問題の同じ段から前に始めた登録 (隠れている登録とも比べる)
+  const older = olderStarts(sources.data ?? [])
+  // 同じ書き出し先の登録のうち, 最も新しい物だけを書き出し済みとする
+  const exported = exportedSources(sources.data ?? [])
   // 登録したら一覧を読み直してから, そのデータの画面へ (読み直す間はダイアログを開いたままにし,
   // 登録のボタンを読み込み中のままにする)
   const added = useOpenAdded(() => setAdding(null))
@@ -321,28 +328,45 @@ export function SourcesPage() {
             {shown !== undefined && shown.length > 0 && (
               <ul className="divide-y divide-line">
                 {shown.map((source) => (
-                  <li key={source.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-3">
-                    <div className="min-w-0 flex-[1_1_280px]">
-                      <Link
-                        to={`/sources/${source.id}`}
-                        className="block truncate font-semibold text-accent-text hover:underline"
-                      >
-                        {source.name}
-                      </Link>
+                  <li key={source.id} className="flex items-center gap-4 py-3">
+                    <div className="min-w-0 flex-1">
+                      {/* 名前が同じ行を見分けるため, 前に始めた登録の印は名前の横に置く */}
+                      <div className="flex min-w-0 items-center gap-2">
+                        <Link
+                          to={`/sources/${source.id}`}
+                          className="truncate font-semibold text-accent-text hover:underline"
+                        >
+                          {source.name}
+                        </Link>
+                        {older.has(source.id) && (
+                          <span className="shrink-0">
+                            <Badge tone="done" mark={false}>
+                              前に始めた登録
+                            </Badge>
+                          </span>
+                        )}
+                      </div>
                       <div className="truncate font-mono text-xs text-ink-3" title={source.path}>
                         {short(source.path)}
                       </div>
-                    </div>
-                    <div className="flex flex-wrap items-center gap-3 text-[13px] text-ink-2">
-                      <span>{kindName(source.kind)}</span>
-                      <span title={source.loader}>読み込み {loaderName(source.loader)}</span>
-                      <span>目的変数 {source.target ?? '-'}</span>
-                      {source.problem && (
-                        <Badge tone="done" mark={false}>
-                          問題から
-                        </Badge>
-                      )}
-                      {!source.exists && <Badge tone="fail">ファイル無し</Badge>}
+                      <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-ink-2">
+                        <span>{kindName(source.kind)}</span>
+                        <span title={source.loader}>読み込み {loaderName(source.loader)}</span>
+                        <span>目的変数 {source.target ?? '-'}</span>
+                        {source.problem_part && <span>段 {source.problem_part}</span>}
+                        {registeredAt(source.created_at) && (
+                          <span className="tabular-nums" title={source.created_at}>
+                            登録 {registeredAt(source.created_at)}
+                          </span>
+                        )}
+                        {source.problem && (
+                          <Badge tone="done" mark={false}>
+                            問題から
+                          </Badge>
+                        )}
+                        {exported.has(source.id) && <Badge tone="done">書き出し済み</Badge>}
+                        {!source.exists && <Badge tone="fail">ファイル無し</Badge>}
+                      </div>
                     </div>
                     <button
                       type="button"
@@ -356,7 +380,7 @@ export function SourcesPage() {
                           remove.mutate(source.id)
                         }
                       }}
-                      className="ml-auto rounded p-1 text-ink-3 hover:bg-surface-2 hover:text-ink"
+                      className="shrink-0 rounded p-1 text-ink-3 hover:bg-surface-2 hover:text-ink"
                     >
                       <Trash2 size={14} aria-hidden />
                     </button>
