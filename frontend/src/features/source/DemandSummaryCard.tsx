@@ -132,7 +132,7 @@ export function DemandSummaryCard({ sourceId, recipe }: { sourceId: string; reci
           </p>
           <Findings findings={data.findings} />
           {data.weekdays.length > 0 && (
-            <div className="overflow-x-auto">
+            <div className="relative overflow-x-auto">
               <table className="text-xs">
                 <caption className="mb-1 text-left text-ink-3">
                   {
@@ -155,7 +155,7 @@ export function DemandSummaryCard({ sourceId, recipe }: { sourceId: string; reci
             </div>
           )}
           {products.length > 0 && (
-            <div className="overflow-x-auto">
+            <div className="relative overflow-x-auto">
               <table className="text-xs">
                 <caption className="mb-1 text-left text-ink-3">
                   {`商品ごとの記録。記録の日数の少ない順に ${TABLE_ROWS} 商品まで。記録の短い商品と欠損日と在庫が 0 の日のある商品の数を注意の色で出します`}

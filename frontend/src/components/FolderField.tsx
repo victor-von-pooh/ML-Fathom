@@ -51,7 +51,10 @@ function FolderDialog({
       </div>
       {listing.isPending && <Spinner />}
       {listing.error && <ErrorBox error={listing.error} />}
-      <ul aria-label="フォルダ" className="max-h-72 overflow-auto rounded-lg border border-line">
+      <ul
+        aria-label="フォルダ"
+        className="max-h-72 relative overflow-auto rounded-lg border border-line"
+      >
         {folders.map((entry) => (
           <li key={entry.path}>
             <button

@@ -70,7 +70,7 @@ function SummaryTable({ summary }: { summary: GroupSummary }) {
   const numeric = new Set(summary.columns.numeric)
   return (
     <Card title="グループの要約">
-      <div className="overflow-x-auto">
+      <div className="relative overflow-x-auto">
         <table className="w-full text-sm">
           <caption className="sr-only">グループごとの行の数、割合、安定性と列の特徴</caption>
           <thead className="text-xs text-ink-3">

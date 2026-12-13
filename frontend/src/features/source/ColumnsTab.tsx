@@ -150,7 +150,7 @@ export function ColumnsTab({
           placeholder="列を絞り込む"
           className="h-9 w-full rounded-t-xl border-b border-line bg-surface px-3 text-sm"
         />
-        <ul aria-label="列" className="max-h-[70vh] overflow-auto">
+        <ul aria-label="列" className="max-h-[70vh] relative overflow-auto">
           {shown.map((name) => {
             const info = profile.columns[name]!
             return (

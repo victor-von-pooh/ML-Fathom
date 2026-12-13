@@ -27,7 +27,7 @@ export function TokenizerTable({
       <summary className="cursor-pointer text-xs font-semibold text-ink-2">
         文の区切り方の比較 (見本の文で語彙を作り、別の文で測った値)
       </summary>
-      <div className="mt-2 overflow-x-auto">
+      <div className="mt-2 relative overflow-x-auto">
         <table className="w-full text-xs">
           <caption className="sr-only">文の区切り方ごとの語彙とトークンの数</caption>
           <thead className="text-ink-3">

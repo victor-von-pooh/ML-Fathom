@@ -54,7 +54,7 @@ function StoredProblems({
       {list && list.problems.length > 0 && (
         <ul
           aria-label="保存した問題"
-          className="max-h-48 overflow-auto rounded-lg border border-line"
+          className="max-h-48 relative overflow-auto rounded-lg border border-line"
         >
           {list.problems.map((item) => (
             <li key={item.path}>
@@ -309,7 +309,7 @@ export function AddSourceDialog({
       {listing.error && <ErrorBox error={listing.error} />}
       <ul
         aria-label="フォルダの中身"
-        className="mb-4 max-h-64 overflow-auto rounded-lg border border-line"
+        className="mb-4 max-h-64 relative overflow-auto rounded-lg border border-line"
       >
         {listing.data?.entries.map((entry) => (
           <li key={entry.path} className="flex items-center">

@@ -40,7 +40,7 @@ export function AnomalyRows({ summary }: { summary: AnomalySummary }) {
         の分割に残した「正解なし」の行は数えません)。学習用 (train) は正常の行だけです。行の id
         の列: <span className="font-mono">{summary.id}</span>
       </p>
-      <div className="overflow-x-auto">
+      <div className="relative overflow-x-auto">
         <table className="text-xs">
           <caption className="sr-only">
             分割ごとの正常、正常 (見なし)、異常、正解なしの行の数

@@ -23,7 +23,7 @@ export function UpliftRows({ summary }: { summary: UpliftSplits }) {
         対照群は 0 の行 (配らなかった行) です。差は処置群の平均 − 対照群の平均です (unlabeled
         の分割は行の数だけ)。
       </p>
-      <div className="overflow-x-auto">
+      <div className="relative overflow-x-auto">
         <table className="text-xs">
           <caption className="sr-only">
             分割ごとの処置群と対照群の行の数、処置群と対照群それぞれの結果の平均と差

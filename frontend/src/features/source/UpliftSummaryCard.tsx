@@ -78,7 +78,7 @@ export function UpliftSummaryCard({
             </div>
           )}
           {balance.length > 0 && (
-            <div className="overflow-x-auto">
+            <div className="relative overflow-x-auto">
               <table className="text-xs">
                 <caption className="mb-1 text-left text-ink-3">
                   処置群と対照群のバランス。標準化した平均の差は 処置群と対照群の平均の差を値の

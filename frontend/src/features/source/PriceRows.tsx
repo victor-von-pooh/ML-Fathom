@@ -27,7 +27,7 @@ export function PriceRows({ summary }: { summary: PriceSplits }) {
         {UNLABELED_TEXT[summary.unlabeled] ?? summary.unlabeled}。値段は手順をかける前の元の値段です
         (unlabeled の分割は販売数の平均を出しません)。
       </p>
-      <div className="overflow-x-auto">
+      <div className="relative overflow-x-auto">
         <table className="text-xs">
           <caption className="sr-only">
             分割ごとの行と商品の数、元の値段の範囲と種類の数、販売数と原価の平均

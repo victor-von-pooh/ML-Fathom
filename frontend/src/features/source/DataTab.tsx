@@ -79,7 +79,7 @@ export function DataTab({ sourceId }: { sourceId: string }) {
       {rows.isPending && <Spinner />}
       {rows.error && <ErrorBox error={rows.error} />}
       {data && (
-        <div className="overflow-auto rounded-xl border border-line bg-surface">
+        <div className="relative overflow-auto rounded-xl border border-line bg-surface">
           <table className="w-full text-sm">
             <thead className="sticky top-0 bg-surface-2">
               <tr>
