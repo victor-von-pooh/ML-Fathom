@@ -20,6 +20,10 @@ import { autoRecipe, replacesSafely } from '../../lib/suggest'
 import { RecipeTab } from './RecipeTab'
 
 beforeEach(() => {
+  // jsdom はダイアログを開けないので, 開いた目印だけを付ける
+  HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
+    this.open = true
+  }
   window.localStorage.clear()
   window.sessionStorage.clear()
   // 問題から開くと, 決めてほしいことの残りを送る
@@ -177,8 +181,6 @@ test('役割を読めなければ, 今までどおり確認のカードが理由
 
 test('学習のプロジェクトへ書き出した後に, 次の段階へのボタンを出し, 進みを知らせ, 失敗では知らせない', async () => {
   vi.spyOn(api, 'groupProblem').mockResolvedValue(linked(null))
-  // 目的変数を決めていないので, 書き出す前の確認に答える
-  vi.spyOn(window, 'confirm').mockReturnValue(true)
   const exporter = vi
     .spyOn(api, 'exportProject')
     .mockRejectedValueOnce(new ApiError(500, '書けません'))
@@ -194,12 +196,14 @@ test('学習のプロジェクトへ書き出した後に, 次の段階へのボ
   expect(screen.queryByRole('button', { name: /の段階へ/ })).toBeNull()
 
   fireEvent.click(button)
+  await confirmExport()
   await screen.findAllByRole('alert')
   expect(exporter).toHaveBeenCalledTimes(1)
   expect(onProgressChange).not.toHaveBeenCalled()
   expect(screen.queryByRole('button', { name: /の段階へ/ })).toBeNull()
 
   fireEvent.click(button)
+  await confirmExport()
   fireEvent.click(await screen.findByRole('button', { name: 'モデルの作成・選定の段階へ' }))
   expect(onProgressChange).toHaveBeenCalledTimes(1)
   expect(onStageChange).toHaveBeenCalledWith('model')
@@ -207,7 +211,6 @@ test('学習のプロジェクトへ書き出した後に, 次の段階へのボ
 
 test('書き出した後は, nextStage が null ならボタンを出さない', async () => {
   vi.spyOn(api, 'groupProblem').mockResolvedValue(linked(null))
-  vi.spyOn(window, 'confirm').mockReturnValue(true)
   vi.spyOn(api, 'exportProject').mockResolvedValue({
     path: PLACE.dataset!,
     info: { format_version: 2, splits: {}, entries: {} },
@@ -215,9 +218,17 @@ test('書き出した後は, nextStage が null ならボタンを出さない',
   } as unknown as Awaited<ReturnType<typeof api.exportProject>>)
   renderTab({ onStageChange: () => {}, nextStage: null })
   fireEvent.click(await screen.findByRole('button', { name: '学習のプロジェクトへ書き出す' }))
+  await confirmExport()
   await screen.findByText(/学習のプロジェクトへ書き出しました/)
   expect(screen.queryByRole('button', { name: /の段階へ/ })).toBeNull()
 })
+
+/** 書き出す前の確認のダイアログで, 書き出すと答える */
+async function confirmExport() {
+  fireEvent.click(
+    await screen.findByRole('button', { name: /^(上書きして書き出す|このまま書き出す)$/ }),
+  )
+}
 
 const STALE =
   '書き出した後に問題の答え (問いへの答え) が変わりました (どの問いかは記録していません). 上書きして書き出し直してください'
@@ -238,7 +249,6 @@ const EXPORTED = {
 
 test('書き出した後に答えが変わっていれば古い旨を出し, 書き出し直すと消える', async () => {
   vi.spyOn(api, 'groupProblem').mockResolvedValue(linked(null))
-  vi.spyOn(window, 'confirm').mockReturnValue(true)
   vi.spyOn(api, 'exportProject').mockResolvedValue(EXPORTED)
   const onProgressChange = vi.fn()
   renderTab({ onProgressChange }, STALE_PLACE)
@@ -251,6 +261,7 @@ test('書き出した後に答えが変わっていれば古い旨を出し, 書
   const read = vi.mocked(api.project)
   read.mockResolvedValue({ ...PLACE, state: 'dataset' })
   fireEvent.click(screen.getByRole('button', { name: '学習のプロジェクトへ書き出す' }))
+  await confirmExport()
   await waitFor(() => expect(read).toHaveBeenCalledTimes(2))
   await waitFor(() => expect(screen.queryByText(STALE)).not.toBeInTheDocument())
   expect(onProgressChange).toHaveBeenCalledTimes(1)
@@ -258,7 +269,6 @@ test('書き出した後に答えが変わっていれば古い旨を出し, 書
 
 test('時系列の予測を学習のプロジェクトへ書き出したら, 出力の幅をクラスの数でなく予測する列の数と出す', async () => {
   vi.spyOn(api, 'groupProblem').mockResolvedValue(linked(null))
-  vi.spyOn(window, 'confirm').mockReturnValue(true)
   vi.spyOn(api, 'exportProject').mockResolvedValue({
     ...EXPORTED,
     info: { format_version: 2, splits: {}, entries: {}, task: 'forecasting' },
@@ -266,13 +276,13 @@ test('時系列の予測を学習のプロジェクトへ書き出したら, 出
   })
   renderTab({}, { ...PLACE, state: 'dataset' })
   fireEvent.click(await screen.findByRole('button', { name: '学習のプロジェクトへ書き出す' }))
+  await confirmExport()
   expect(await screen.findByText(/予測する列の数。列ごとに値を 1 つ出す/)).toBeInTheDocument()
   expect(screen.queryByText(/クラスの数/)).toBeNull()
 })
 
 test('書き出した後の読み直しに失敗したら, 前に読んだ古い旨を出さない', async () => {
   vi.spyOn(api, 'groupProblem').mockResolvedValue(linked(null))
-  vi.spyOn(window, 'confirm').mockReturnValue(true)
   vi.spyOn(api, 'exportProject').mockResolvedValue(EXPORTED)
   renderTab({}, STALE_PLACE)
   expect(await screen.findByText(STALE)).toBeInTheDocument()
@@ -280,6 +290,7 @@ test('書き出した後の読み直しに失敗したら, 前に読んだ古い
   const read = vi.mocked(api.project)
   read.mockRejectedValue(new ApiError(500, '読めません'))
   fireEvent.click(screen.getByRole('button', { name: '学習のプロジェクトへ書き出す' }))
+  await confirmExport()
   await waitFor(() => expect(read).toHaveBeenCalledTimes(2))
   expect(await screen.findAllByRole('alert')).not.toHaveLength(0)
   expect(screen.queryByText(STALE)).not.toBeInTheDocument()
@@ -307,12 +318,12 @@ test('問題の記録が無いデータでは, 名前を付けた書き出しを
 test('学習のプロジェクトへ書き出した直後は, 前の物の文でなく今書き出した物の文を出す', async () => {
   vi.spyOn(api, 'groupProblem').mockResolvedValue(linked(null))
   vi.spyOn(api, 'exportProject').mockResolvedValue(EXPORTED)
-  vi.spyOn(window, 'confirm').mockReturnValue(true)
   const read = vi.spyOn(api, 'project')
   renderTab({}, { ...PLACE, state: 'dataset' })
   expect(await screen.findByText(/前に書き出したものがあります/)).toBeInTheDocument()
   read.mockResolvedValue({ ...PLACE, state: 'dataset' })
   fireEvent.click(screen.getByRole('button', { name: '学習のプロジェクトへ書き出す' }))
+  await confirmExport()
   expect(await screen.findByText(/今書き出したものがあります/)).toBeInTheDocument()
   expect(screen.queryByText(/前に書き出したものがあります/)).not.toBeInTheDocument()
 })
@@ -681,17 +692,21 @@ test('決めてほしいことが残る間は, 2 つの書き出しの前に題�
   expect(button).toBeEnabled()
   expect(button).toHaveAccessibleDescription(note)
 
+  // 学習のプロジェクトへの書き出しは, 画面のダイアログで題を並べて確認する
   fireEvent.click(button)
-  expect(confirm).toHaveBeenCalledWith(expect.stringContaining('・目的変数を選んでください'))
-  expect(confirm).toHaveBeenCalledWith(expect.stringContaining('このまま書き出しますか。'))
+  const dialog = await screen.findByRole('dialog', { name: '学習のプロジェクトへ書き出す' })
+  expect(within(dialog).getByText('目的変数を選んでください')).toBeInTheDocument()
+  fireEvent.click(within(dialog).getByRole('button', { name: 'やめる' }))
   expect(project).not.toHaveBeenCalled()
+  // 名前を付けた書き出しは, 今までどおり確認する
   fireEvent.click(screen.getByRole('button', { name: '学習用に書き出す' }))
-  expect(confirm).toHaveBeenCalledTimes(2)
+  expect(confirm).toHaveBeenCalledWith(expect.stringContaining('・目的変数を選んでください'))
+  expect(confirm).toHaveBeenCalledTimes(1)
   expect(named).not.toHaveBeenCalled()
 
   // 書き出すと答えれば, 残っている件を添えて書き出す (進捗が, 書き出し直すまで済みにしないため)
-  confirm.mockReturnValue(true)
   fireEvent.click(button)
+  await confirmExport()
   await waitFor(() => expect(project).toHaveBeenCalledTimes(1))
   expect(project).toHaveBeenCalledWith('s1', expect.anything(), false, [
     { id: 'target', title: '目的変数を選んでください' },
