@@ -60,9 +60,7 @@ export function ClearHeader({ source }: { source: Source }) {
       {/* 問題から始めたデータは問題の設定の読み方が正なので, 消す場所を伝えるだけにする
           (ここで消しても問題の設定には残り, 書き出し直しを求められるだけのため) */}
       {source.problem ? (
-        <p className="text-xs text-ink-3">
-          問題の設定の段階の「読み方を変える」で読み方を決め直すと消えます。
-        </p>
+        <p className="text-xs text-ink-3">読み方を決め直すと、この指定も消えます。</p>
       ) : (
         <>
           <Button icon={Eraser} disabled={save.isPending} onClick={() => save.mutate()}>

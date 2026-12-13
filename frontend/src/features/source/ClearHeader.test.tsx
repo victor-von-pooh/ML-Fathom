@@ -92,8 +92,6 @@ test('問題から始めたデータではボタンを出さず, 問題の設定
   expect(
     screen.getByText(/見出しの行の指定 \(header: infer\) が残っています。/),
   ).toBeInTheDocument()
-  expect(
-    screen.getByText('問題の設定の段階の「読み方を変える」で読み方を決め直すと消えます。'),
-  ).toBeInTheDocument()
+  expect(screen.getByText('読み方を決め直すと、この指定も消えます。')).toBeInTheDocument()
   expect(screen.queryByRole('button')).not.toBeInTheDocument()
 })
