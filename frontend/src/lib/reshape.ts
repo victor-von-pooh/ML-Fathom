@@ -44,3 +44,31 @@ export function reshapedOptions(
   }
   return options
 }
+
+// ML-EDA が表に整える読み方で読む設定 (shape_given と同じ. derive は入らない)
+const GIVEN_KEYS = ['header_row', 'data_start', 'columns', 'names', 'headers']
+
+/** ML-EDA の shape_given と同じく, 表に整える設定があるか (null, 空の文字, 空の並びは無いもの) */
+export function shapeGiven(options: Record<string, unknown>): boolean {
+  return GIVEN_KEYS.some((key) => {
+    const value = options[key]
+    return (
+      value !== undefined &&
+      value !== null &&
+      value !== '' &&
+      !(Array.isArray(value) && value.length === 0)
+    )
+  })
+}
+
+/**
+ * 表に整える設定と一緒に残っている header (無ければ null). blocks は ML-EDA で読めなくなるか
+ * (null と infer は指定なしと同じで読める. それ以外は一緒に使えないエラー)
+ */
+export function strayHeader(
+  options: Record<string, unknown>,
+): { value: unknown; blocks: boolean } | null {
+  if (!Object.hasOwn(options, 'header') || !shapeGiven(options)) return null
+  const value = options.header
+  return { value, blocks: value !== null && value !== 'infer' }
+}

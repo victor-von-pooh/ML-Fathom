@@ -160,3 +160,32 @@ test('npy の columns は, 表に整える設定と同じ名前でも欄に出�
   expect(screen.getByLabelText('列の名前')).toHaveValue('["a","b"]')
   expect(screen.queryByText(/「読み方を決める」で決めたまま読みます/)).not.toBeInTheDocument()
 })
+
+test('作る列だけの CSV は, ML-EDA が使う header の欄を出す', () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  render(
+    <QueryClientProvider client={client}>
+      <LoaderOptions
+        source={{
+          ...SOURCE,
+          loader: 'csv',
+          kind: 'table',
+          options: {
+            header: 0,
+            derive: [{ name: 'umbrella', column: 'rain', compare: '>=', value: '1' }],
+          },
+        }}
+        loader={{
+          name: 'csv',
+          kind: 'table',
+          extensions: ['.csv'],
+          options: { header: 'ヘッダーの行', derive: '作る列' },
+          description: '表',
+        }}
+      />
+    </QueryClientProvider>,
+  )
+  fireEvent.click(screen.getByRole('button', { name: '読み込みの設定' }))
+  expect(screen.getByTitle('header')).toBeInTheDocument()
+  expect(screen.queryByTitle('derive')).not.toBeInTheDocument()
+})

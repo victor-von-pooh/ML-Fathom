@@ -25,6 +25,7 @@ import { Findings } from './Findings'
 import { GroupsTab } from './GroupsTab'
 import { OverviewTab } from './OverviewTab'
 import { ProblemReading } from './ProblemReading'
+import { ClearHeader } from './ClearHeader'
 import { LoaderOptions } from './LoaderOptions'
 import { ReshapeSource } from './ReshapeSource'
 import { RecipeTab } from './RecipeTab'
@@ -305,6 +306,8 @@ export function SourcePage() {
               loader={info.data?.loaders.find((item) => item.name === source.loader)}
               sheets={profile.data?.overview.sheets}
             />
+            {/* 表に整える設定と一緒に残った header を知らせて消す (欄には出さないため) */}
+            <ClearHeader key={`${source.id}:header`} source={source} />
             {/* 登録した CSV の読み方を「読み方を決める」で変える (分析の後で列を足したいとき) */}
             <ReshapeSource key={source.id} source={source} />
           </div>
