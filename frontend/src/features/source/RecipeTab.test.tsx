@@ -79,6 +79,9 @@ function linked(group: GroupProblem['group']): GroupProblem {
   return { name: '問題', path: '/work/problem/problem.yaml', group, project: null }
 }
 
+/** 最後に描いたタブの QueryClient (読み直しを起こすテスト用) */
+let lastClient: QueryClient | null = null
+
 /** 他の API は答えずに待たせ, 前処理のタブを描く */
 function renderTab(
   shell: Partial<StageValue> = {},
@@ -106,6 +109,7 @@ function renderTab(
     choices: [],
   })
   const client = new QueryClient()
+  lastClient = client
   render(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={['/sources/s1?tab=recipe']}>
@@ -166,6 +170,35 @@ test('まとめるでなければ, 今までどおり確認のカードと学習
   expect(screen.getByRole('button', { name: '問題の設定に反映する' })).toBeTruthy()
   expect(await screen.findByRole('button', { name: '学習のプロジェクトへ書き出す' })).toBeTruthy()
   expect(screen.queryByRole('link', { name: 'グループ分けのタブへ移る' })).toBeNull()
+})
+
+test('役割を読み直す間は, 書き出しの欄を隠さずに出したまま押せなくし, 読み終わると押せる', async () => {
+  let release: (value: GroupProblem) => void = () => undefined
+  vi.spyOn(api, 'groupProblem')
+    .mockResolvedValueOnce(linked(null))
+    .mockReturnValueOnce(
+      new Promise((resolve) => {
+        release = resolve
+      }),
+    )
+  renderTab()
+  const button = await screen.findByRole('button', { name: '学習のプロジェクトへ書き出す' })
+  await waitFor(() => expect(button).toBeEnabled())
+
+  // 読み直しの間も欄は見えたまま (押そうとした所が消えない). ボタンは押せず, 理由を出す
+  void lastClient!.invalidateQueries({ queryKey: ['group_problem', 's1'] })
+  const note = await screen.findByText('問題の設定を読み直しています。読み終わると押せます。')
+  const during = screen.getByRole('button', { name: '学習のプロジェクトへ書き出す' })
+  expect(during).toBeVisible()
+  expect(during).toBeDisabled()
+  expect(during.getAttribute('aria-describedby')).toContain(note.id)
+
+  // 読み終わると押せて, 文が消える
+  release(linked(null))
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: '学習のプロジェクトへ書き出す' })).toBeEnabled(),
+  )
+  expect(screen.queryByText('問題の設定を読み直しています。読み終わると押せます。')).toBeNull()
 })
 
 test('役割を読めなければ, 今までどおり確認のカードが理由を出す', async () => {

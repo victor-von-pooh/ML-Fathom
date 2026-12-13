@@ -525,9 +525,10 @@ export function RecipeTab({
     gcTime: 0,
   })
   const grouping = linked.data?.group ? linked.data : null
-  // 読み直しの間は確認のカードと「プロジェクトへ書き出す」を隠して止める (ML-Pathfinder で
-  // まとめるに答え直して戻ったときに, 前の答えのまま確認の 422 を出さないように).
-  // 選んだ答えを消さないよう, 外さずに隠す
+  // 読み直しの間は確認のカードを隠して止め, 「プロジェクトへ書き出す」は前の内容を出したまま
+  // 押せなくする (ML-Pathfinder でまとめるに答え直して戻ったときに, 前の答えのまま確認の 422 を
+  // 出したり書き出したりしないように). 選んだ答えを消さないよう, どちらも外さない. 書き出しの欄は
+  // 押そうとした所が一瞬消えないよう隠さない
   const waiting = Boolean(problem) && linked.isFetching
   const checking = Boolean(problem) && !linked.isPending && !grouping
   // 学習のプロジェクトの記録の有無 (ProjectExport と同じ鍵. 取得中と失敗の間は折りたたまない)
@@ -1903,25 +1904,24 @@ export function RecipeTab({
           />
           {save.error && <ErrorBox error={save.error} />}
           {checking && (
-            <div hidden={waiting}>
-              <ProjectExport
-                sourceId={sourceId}
-                recipe={recipe}
-                reasons={reasons}
-                emptyItemsReason={emptyItemsReason}
-                textColumns={textColumns}
-                missingColumns={missingColumns}
-                decisiveColumns={decisive.map((item) => item.column)}
-                decisions={decisions}
-                onMakeTrainable={canMakeTrainable ? () => makeTrainable(true) : undefined}
-                makingTrainable={save.isPending}
-                onExported={() => {
-                  // 書き出しはレシピも保存するので, 編集中の目印を外す
-                  setDraft(null)
-                  save.reset()
-                }}
-              />
-            </div>
+            <ProjectExport
+              sourceId={sourceId}
+              recipe={recipe}
+              reasons={reasons}
+              emptyItemsReason={emptyItemsReason}
+              textColumns={textColumns}
+              missingColumns={missingColumns}
+              decisiveColumns={decisive.map((item) => item.column)}
+              decisions={decisions}
+              onMakeTrainable={canMakeTrainable ? () => makeTrainable(true) : undefined}
+              makingTrainable={save.isPending}
+              paused={waiting}
+              onExported={() => {
+                // 書き出しはレシピも保存するので, 編集中の目印を外す
+                setDraft(null)
+                save.reset()
+              }}
+            />
           )}
           <NamedExportFold fold={recorded}>
             <div className="mt-4 grid grid-cols-[7rem_1fr] items-center gap-2 text-sm">
