@@ -992,6 +992,17 @@ def test_shape_raw_csv(client: TestClient, tmp_path: Path) -> None:
         "/api/shape", json={"path": str(other)}
     ).json() == {"shape": None}
 
+    # 読めない CSV (権限が無いなど) は案が無い
+    locked = tmp_path / "locked.csv"
+    locked.write_text("a,b\n1,2\n", "utf-8")
+    locked.chmod(0)
+    try:
+        assert client.post(
+            "/api/shape", json={"path": str(locked)}
+        ).json() == {"shape": None}
+    finally:
+        locked.chmod(0o644)
+
     # 無い場所は 404
     none = client.post("/api/shape", json={"path": str(tmp_path / "x.csv")})
     assert none.status_code == 404

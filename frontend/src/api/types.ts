@@ -175,7 +175,6 @@ export interface Info {
   home: string
 }
 
-/** 登録する前の確認 (読み込みはせずに, 拡張子, ファイルの数, 先頭の数行から決める) */
 /** 「読み方を決める」の列ごとの案 (ML-EDA の suggest_shape の columns) */
 export interface ShapeColumn {
   /** 左端を 0 とする列の位置 */
@@ -209,6 +208,7 @@ export interface ShapeResult {
   shape: Shape | null
 }
 
+/** 登録する前の確認 (読み込みはせずに, 拡張子, ファイルの数, 先頭の数行から決める) */
 export interface DataCheck {
   /** 読めそうか */
   readable: boolean

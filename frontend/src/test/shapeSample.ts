@@ -1,3 +1,4 @@
+// ML-Pathfinder の frontend/src/test/shapeSample.ts の写し. 違いは無い. 元を直したら写しも直す (#303)
 import type { Shape } from '../api/types'
 
 /** 気象庁の CSV の形の案 (説明の行, 空行, 項目の行, 補足の行, データ) */

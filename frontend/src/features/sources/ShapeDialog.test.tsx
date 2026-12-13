@@ -1,3 +1,4 @@
+// ML-Pathfinder の frontend/src/features/problems/ShapeDialog.test.tsx の写し. 違いは無い. 元を直したら写しも直す (#303)
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 

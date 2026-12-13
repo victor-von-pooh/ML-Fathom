@@ -812,7 +812,7 @@ def check(body: DetectRequest) -> dict[str, Any]:
     return result
 
 
-# 「読み方を決める」の案を出す拡張子 (ML-EDA の csv の読み込みのもの) と,
+# 「読み方を決める」の案を出す拡張子 (ML-EDA の csv 読み込みが読む拡張子) と,
 # 案に返す先頭の行の数 (ML-EDA が案の推定に使う行と同じ)
 SHAPE_SUFFIXES = (".csv", ".tsv", ".txt", ".dat", ".data")
 SHAPE_LINES = 60
@@ -847,7 +847,7 @@ def suggest_shape(body: DetectRequest) -> dict[str, Any]:
     if path.suffix.lower() in SHAPE_SUFFIXES and path.is_file():
         try:
             shape = ml_eda.suggest_shape(path, lines=SHAPE_LINES)
-        except ValueError:
+        except (ValueError, OSError):
             shape = None
     result = {"shape": shape}
 

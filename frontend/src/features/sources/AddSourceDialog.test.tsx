@@ -83,9 +83,14 @@ const readable: DataCheck = {
  * /d/weather.csv だけがあるフォルダで, そのファイルを選んで「登録」を押す.
  * shape は読み方の案, create は登録の API
  */
-async function register(shape: Shape | null, create: (body: unknown) => Promise<Source>) {
+async function register(
+  shape: Shape | null,
+  create: (body: unknown) => Promise<Source>,
+  loader = 'csv',
+) {
   const added = vi.fn(() => Promise.resolve())
   const createSource = vi.fn(create)
+  const askShape = vi.fn(() => Promise.resolve({ shape }))
   const api = {
     ...createApi('/api'),
     browse: () =>
@@ -95,9 +100,9 @@ async function register(shape: Shape | null, create: (body: unknown) => Promise<
         home: '/home/u',
         entries: [{ name: 'weather.csv', path: '/d/weather.csv', is_dir: false, size: 100 }],
       }),
-    detect: () => Promise.resolve([{ loader: 'csv', kind: 'table', score: 0.6 }]),
+    detect: () => Promise.resolve([{ loader, kind: 'table', score: 0.6 }]),
     check: () => Promise.resolve(readable),
-    shape: () => Promise.resolve({ shape }),
+    shape: askShape,
     createSource,
   }
   render(
@@ -115,7 +120,7 @@ async function register(shape: Shape | null, create: (body: unknown) => Promise<
   const button = await screen.findByRole('button', { name: '登録' })
   await waitFor(() => expect(button).toBeEnabled())
   fireEvent.click(button)
-  return { added, createSource }
+  return { added, createSource, askShape }
 }
 
 /** 登録できたデータ */
@@ -157,4 +162,15 @@ it('案が要らないはずの CSV でも, 読めなければエラーの文を
   expect(await screen.findByText('読み込めませんでした: 列の数が合いません。')).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'この読み方で読む' }))
   await waitFor(() => expect(added).toHaveBeenCalledWith(source))
+})
+
+it('csv で読まないファイルは, 読み方の案を問い合わせずに登録する', async () => {
+  const { added, createSource, askShape } = await register(
+    JMA_SHAPE,
+    () => Promise.resolve(source),
+    'parquet',
+  )
+  await waitFor(() => expect(added).toHaveBeenCalledWith(source))
+  expect(askShape).not.toHaveBeenCalled()
+  expect(createSource).toHaveBeenCalledWith({ path: '/d/weather.csv', loader: undefined })
 })

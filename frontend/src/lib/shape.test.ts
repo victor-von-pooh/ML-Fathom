@@ -1,3 +1,4 @@
+// ML-Pathfinder の frontend/src/lib/shape.test.ts の写し. 違いは無い. 元を直したら写しも直す (#303)
 import { describe, expect, it } from 'vitest'
 
 import { JMA_SHAPE } from '../test/shapeSample'

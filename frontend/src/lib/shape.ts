@@ -1,3 +1,4 @@
+// ML-Pathfinder の frontend/src/lib/shape.ts の写し. 違いは無い. 元を直したら写しも直す (#303)
 import type { Shape } from '../api/types'
 
 /** 作る列の比べ方 (ML-EDA の condition の compare のうち, 値と比べるもの) と画面の名前 */
