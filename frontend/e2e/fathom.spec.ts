@@ -1376,7 +1376,19 @@ test('正解の無い表で群を作る列と群の数を選び, 群の要約を
   await expect(table.getByRole('row')).toHaveCount(5, { timeout: 20_000 })
   await expect(table.getByRole('row').last()).toContainText('全体')
   await expect(table.getByText('40', { exact: true })).toHaveCount(3)
-  await expect(page.getByText('調整ランド指数 (安定性)').locator('..')).toContainText('1')
+  await expect(
+    page.getByText('調整ランド指数 (ARI) の平均', { exact: true }).locator('..'),
+  ).toContainText('1')
+
+  // 幅 390 でも, 指標の名前は省かれずに全部読める (折り返す)
+  await page.setViewportSize({ width: 390, height: 844 })
+  for (const name of ['調整ランド指数 (ARI) の平均', 'シルエット係数']) {
+    const label = page.getByText(name, { exact: true })
+    await expect
+      .poll(() => label.evaluate((node) => node.scrollWidth - node.clientWidth))
+      .toBeLessThanOrEqual(0)
+  }
+  await expectFitsNarrowHere(page)
 
   // 会員の番号で行を見分けて書き出し, 一覧に群分けの表として並ぶ
   await page.getByLabel('行を見分ける列').selectOption('member')
@@ -1432,7 +1444,11 @@ test('クラスタリングの問題から始め, 答えの列で群を作って
   const table = page.getByRole('table', { name: 'グループごとの行の数、割合、安定性と列の特徴' })
   await expect(table.getByText('40', { exact: true })).toHaveCount(3, { timeout: 20_000 })
   await expect(page.getByText(/全ての行から 80% の行を引き直し/)).toBeVisible()
-  const ari = page.getByText('調整ランド指数 (安定性)').locator('..').locator('div').nth(1)
+  const ari = page
+    .getByText('調整ランド指数 (ARI) の平均', { exact: true })
+    .locator('..')
+    .locator('div')
+    .nth(1)
   await expect(ari).toHaveText('1')
 
   // 答えと違う列を選ぶと知らせ, 戻すと消える
