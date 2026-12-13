@@ -58,8 +58,8 @@ export function ProjectExport({
   /** 学習できる形にする手順を保存している間 (二度押ししないように押せなくする) */
   makingTrainable?: boolean
   /**
-   * 問題の設定を読み直している間. 前の内容を出したまま, 書き出しと手順を作るボタンを押せなく
-   * する (読み直す前の答えで書き出さないため. 欄を隠すと, 押そうとした所が一瞬消えるので隠さない)
+   * 問題の設定を読み直している間. 前の内容を出したまま, 書き出しと手順を作るボタンを押せなくする
+   * (読み直す前の答えで書き出さないため. 欄を隠すと, 押そうとした所が一瞬消えるので隠さない)
    */
   paused?: boolean
 }) {
@@ -203,9 +203,10 @@ export function ProjectExport({
           {exporter.isPending ? '書き出し中…' : '学習のプロジェクトへ書き出す'}
         </Button>
       )}
-      {paused && (
-        <p id={pausedId} role="status" className="mt-1 text-xs text-ink-3">
-          問題の設定を読み直しています。読み終わると押せます。
+      {/* 読み直しの理由の文は, 読み上げられるよう常に置いた aria-live の枠に入れる */}
+      {data.ready && (
+        <p id={pausedId} aria-live="polite" className="mt-1 text-xs text-ink-3 empty:hidden">
+          {paused ? '問題の設定を読み直しています。終わるまでボタンは押せません。' : ''}
         </p>
       )}
       {data.ready && hasDecisive && (
@@ -225,7 +226,12 @@ export function ProjectExport({
             (学習・評価の段階の学習が失敗するため)。学習できる形にしてから書き出してください。
           </p>
           {onMakeTrainable && (
-            <Button icon={Wand2} disabled={makingTrainable || paused} onClick={onMakeTrainable}>
+            <Button
+              icon={Wand2}
+              disabled={makingTrainable || paused}
+              aria-describedby={paused ? pausedId : undefined}
+              onClick={onMakeTrainable}
+            >
               学習できる形にする手順を作る
             </Button>
           )}
@@ -239,7 +245,12 @@ export function ProjectExport({
             「気付きから手順を足す」か下のボタンで欠損を埋めてから書き出してください。
           </p>
           {onMakeTrainable && (
-            <Button icon={Wand2} disabled={makingTrainable || paused} onClick={onMakeTrainable}>
+            <Button
+              icon={Wand2}
+              disabled={makingTrainable || paused}
+              aria-describedby={paused ? pausedId : undefined}
+              onClick={onMakeTrainable}
+            >
               学習できる形にする手順を作る
             </Button>
           )}
@@ -250,7 +261,7 @@ export function ProjectExport({
           {emptyItemsReason}
         </p>
       )}
-      {/* 読み直しの間は確認も閉じる (読み終わったら, 新しい答えで確認し直す) */}
+      {/* 読み直す間は開いていた確認を隠し, 読み終わるとまた出す (読み直した答えで確かめるため) */}
       {asking && !paused && (
         <ExportConfirm
           decisions={decisions}
