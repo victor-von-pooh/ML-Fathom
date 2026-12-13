@@ -261,7 +261,7 @@ export function ProjectExport({
           {emptyItemsReason}
         </p>
       )}
-      {/* 読み直す間は開いていた確認を隠し, 読み終わるとまた出す (読み直した答えで確かめるため) */}
+      {/* 読み直す間は開いていた確認を隠し, 読み終わるとまた出す (読み直した答えで確認するため) */}
       {asking && !paused && (
         <ExportConfirm
           decisions={decisions}
