@@ -8,6 +8,7 @@ import { Button, ErrorBox } from '../../components/common'
 import { clearDraft } from '../../lib/drafts'
 import { putSource } from '../../lib/sourceCache'
 import { loaderName, optionName } from '../../lib/stepNames'
+import { shapeGiven } from '../../lib/reshape'
 import { useStage } from '../../lib/stage'
 
 // 「読み方」で選ぶ設定 (ここでは出さない)
@@ -98,8 +99,10 @@ export function LoaderOptions({
   // 同じ名前の設定を持つ他の読み込み (npy の columns) は今までどおり出す
   const csv = loader?.name === 'csv'
   const shaped = csv && Object.keys(source.options).some((key) => SHAPED.has(key))
+  // header を隠すのは, ML-EDA が表に整える読み方で読むときだけ (作る列だけなら header は効く)
+  const given = csv && shapeGiven(source.options)
   const keys = Object.keys(loader?.options ?? {}).filter(
-    (key) => !READ_AS.has(key) && !(csv && SHAPED.has(key)) && !(shaped && key === 'header'),
+    (key) => !READ_AS.has(key) && !(csv && SHAPED.has(key)) && !(given && key === 'header'),
   )
   const initial = Object.fromEntries(keys.map((key) => [key, toText(key, source.options[key])]))
   const [open, setOpen] = useState(false)

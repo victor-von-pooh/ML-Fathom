@@ -49,7 +49,7 @@ export function reshapedOptions(
 const GIVEN_KEYS = ['header_row', 'data_start', 'columns', 'names', 'headers']
 
 /** ML-EDA の shape_given と同じく, 表に整える設定があるか (null, 空の文字, 空の並びは無いもの) */
-function shapeGiven(options: Record<string, unknown>): boolean {
+export function shapeGiven(options: Record<string, unknown>): boolean {
   return GIVEN_KEYS.some((key) => {
     const value = options[key]
     return (
