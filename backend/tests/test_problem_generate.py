@@ -300,6 +300,7 @@ def test_generate_table(client: TestClient, tmp_path: Path) -> None:
             store.read_recipe(body["source"]["id"])
         ),
         "dataset_stamp": None,
+        "load_version": problems.load_version(store.get(body["source"]["id"]) or {}),
     }
     changed = {**recipe, "steps": recipe["steps"][:1]}
     checked = client.post(f"{url}/problem/check", json={"recipe": changed})

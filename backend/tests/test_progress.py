@@ -1159,6 +1159,76 @@ def test_recipe_changed(client: TestClient, tmp_path: Path) -> None:
     assert progress(client)["state"] == "done"
 
 
+def test_load_changed(client: TestClient, tmp_path: Path) -> None:
+    """
+    書き出した後に始めたデータの読み方 (読み込みの設定) を変えると, 段階と
+    書き出しの欄が古いと出し, 戻すと済みに戻り, 前の形の目印では比べない
+    ことを確認する関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    project = tmp_path / "proj"
+    project.mkdir()
+    dataset = project / "data" / "dataset"
+    path = save(tmp_path, project, dataset)
+    store = SourceStore(tmp_path / "home")
+    file = path / "problem.yaml"
+    response = client.post("/api/problems/start", json={"path": str(file)})
+    assert response.status_code == 201, response.text
+    started = response.json()["source"]
+    source = started["id"]
+    recipe = store.read_recipe(source)
+    assert recipe is not None
+    steps = [*recipe["steps"], {"op": "one_hot", "columns": ["store", "item"]}]
+    exported = client.post(f"/api/sources/{source}/export_project", json={
+        "recipe": {**recipe, "steps": steps}, "undecided": [],
+    })
+    assert exported.status_code == 200, exported.text
+    assert progress(client)["state"] == "done"
+    place = f"/api/sources/{source}/project"
+
+    # 読み込みの設定を変えると, 書き出し直すまで古い. 直す所はこの段階
+    before = started["options"]
+    changed = {**before, "sep": ","}
+    patched = client.patch(f"/api/sources/{source}", json={"options": changed})
+    assert patched.status_code == 200, patched.text
+    summary = (
+        "データセットを書き出した後にデータの読み方を変えました。今の読み方で"
+        "書き出し直してください。"
+    )
+    assert progress(client) == {
+        "state": "stale", "back": None, "summary": summary,
+        "next": {
+            "label": "学習のプロジェクトへ書き出す",
+            "detail": "書き出した後にデータの読み方を変えました。「学習の"
+            "プロジェクトへ書き出す」で書き出し直してください。",
+            "path": f"/sources/{source}?tab=recipe",
+        },
+    }
+    body = client.get(place).json()
+    assert body["stale"] is True and body["stale_summary"] == summary
+
+    # 元の読み方に戻すと済みに戻る
+    patched = client.patch(f"/api/sources/{source}", json={"options": before})
+    assert patched.status_code == 200, patched.text
+    assert progress(client)["state"] == "done"
+
+    # 読み方のバージョンを持たない目印 (前の形) は, 読み方を比べない
+    mark(store, dataset, file)
+    patched = client.patch(f"/api/sources/{source}", json={"options": changed})
+    assert patched.status_code == 200, patched.text
+    assert progress(client)["state"] == "done"
+
+
 def test_text_unexpected_error(
     client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

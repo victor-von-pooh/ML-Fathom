@@ -7,6 +7,7 @@ import type { Shape, Source } from '../../api/types'
 import { Button, ErrorBox } from '../../components/common'
 import { clearDraft } from '../../lib/drafts'
 import { reshapedOptions } from '../../lib/reshape'
+import { putSource } from '../../lib/sourceCache'
 import { isShaped } from '../../lib/shape'
 import { useStage } from '../../lib/stage'
 import { ShapeDialog } from '../sources/ShapeDialog'
@@ -36,8 +37,10 @@ export function ReshapeSource({ source }: { source: Source }) {
   const save = useMutation({
     mutationFn: (options: Record<string, unknown>) =>
       api.updateSource(source.id, { options: reshapedOptions(source.options, options) }),
-    onSuccess: async () => {
+    onSuccess: async (updated) => {
       setShape(null)
+      // 一覧を読み直す前に開き直しても, 新しい読み方で開くようにする
+      putSource(queryClient, updated)
       // 編集中の手順は, 他の読み方の変更と同じく消す (列が変わって手順が合わなくなるため).
       // 保存したレシピは残す
       clearDraft(source.id)
