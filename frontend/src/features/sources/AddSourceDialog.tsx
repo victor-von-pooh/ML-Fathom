@@ -16,7 +16,8 @@ import { ApiError, useApi } from '../../api/client'
 import type { ProblemStarted, Shape, Source } from '../../api/types'
 import { Button, Dialog, ErrorBox, Spinner } from '../../components/common'
 import { checkMessages } from '../../lib/dataCheck'
-import { formatBytes, KIND_LABELS } from '../../lib/format'
+import { formatBytes } from '../../lib/format'
+import { kindName } from '../../lib/names'
 import { useStartFromProblem } from './useStartFromProblem'
 import { useShortPath } from '../../lib/useShortPath'
 import { loaderName } from '../../lib/stepNames'
@@ -419,7 +420,7 @@ export function AddSourceDialog({
               >
                 {candidates.data!.map((item) => (
                   <option key={item.loader} value={item.loader}>
-                    {loaderName(item.loader)} ({KIND_LABELS[item.kind] ?? item.kind}、確率{' '}
+                    {loaderName(item.loader)} ({kindName(item.kind)}、確率{' '}
                     {Math.round(item.score * 100)}%)
                   </option>
                 ))}

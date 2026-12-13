@@ -45,6 +45,22 @@ export function rowIdColumns(
     .map(([name]) => name)
 }
 
+/**
+ * レシピで選べるタスク (ML-EDA のレシピの task の並び. 画面の選択肢の順)
+ *
+ * 名前はバックエンドが返す表から引く (taskName)
+ */
+export const RECIPE_TASKS = [
+  'classification',
+  'regression',
+  'forecasting',
+  'anomaly',
+  'uplift',
+  'price',
+  'demand',
+  'none',
+] as const
+
 /** 行の id の列を使うタスク (ML-EDA のレシピの id. 他のタスクではエラー) */
 const ID_TASKS = ['anomaly', 'uplift', 'price', 'demand']
 

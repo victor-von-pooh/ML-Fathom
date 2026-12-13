@@ -6,7 +6,8 @@ import { useApi } from '../../api/client'
 import type { ItemsDataset, TableDataset, UnreadableDataset, DatasetSummary } from '../../api/types'
 import { Card, EmptyState, ErrorBox, PageHeader, Spinner } from '../../components/common'
 import { stepText } from '../../lib/entrySteps'
-import { formatNumber, KIND_LABELS, TASK_LABELS } from '../../lib/format'
+import { formatNumber } from '../../lib/format'
+import { kindName, taskName } from '../../lib/names'
 import { AnomalyRows } from '../source/AnomalyRows'
 import { DemandRows } from '../source/DemandRows'
 import { PriceRows } from '../source/PriceRows'
@@ -77,7 +78,7 @@ function TableCard({ item }: { item: TableDataset }) {
       <dl className="grid grid-cols-[7rem_minmax(0,1fr)] gap-1 text-sm">
         <dt className="text-ink-3">種類とタスク</dt>
         <dd>
-          {KIND_LABELS[item.kind] ?? item.kind} · {TASK_LABELS[item.task] ?? item.task}
+          {kindName(item.kind)} · {taskName(item.task)}
         </dd>
         <dt className="text-ink-3">目的変数</dt>
         <dd className="font-mono">{item.target ?? '-'}</dd>

@@ -49,6 +49,7 @@ import type {
   UpliftRequest,
   UpliftSummary,
 } from './types'
+import type { Names } from '../lib/names'
 
 /** API がエラーを返したときの例外 */
 export class ApiError extends Error {
@@ -105,6 +106,8 @@ export function createApi(base: string, part: string | null = null) {
         })
   return {
     info: () => call<Info>(`${base}/info`),
+    // 画面に出す名前の表 (タスク, 前処理の手順, 列の型, データの種類)
+    names: () => call<Names>(`${base}/names`),
     browse: (path: string) => call<Listing>(`${base}/browse?path=${encodeURIComponent(path)}`),
     detect: (path: string) => call<Candidate[]>(`${base}/detect`, json('POST', { path })),
     // 登録する前の確認 (読み込みはしない)

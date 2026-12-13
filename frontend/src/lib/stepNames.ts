@@ -2,48 +2,8 @@ import YAML from 'yaml'
 
 import type { RecipeStep } from '../api/types'
 
-/**
- * 画面に出す手順の日本語の名前 (キーは ML-EDA の手順の名前 op)
- *
- * 保存するレシピの op は変えない. 名前はこの表の 1 か所にだけ置く
- */
-export const STEP_NAMES: Readonly<Record<string, string>> = {
-  // 表の手順
-  drop_columns: '列の削除',
-  drop_missing: '欠損のある行の削除',
-  drop_duplicates: '重複した行の削除',
-  normalize_text: '表記ゆれの統一',
-  filter_rows: '行の絞り込み',
-  cast: '型の変換',
-  impute: '欠損の補完',
-  clip: '外れ値の切り詰め',
-  log: '対数変換',
-  standardize: '標準化',
-  minmax: '最小最大正規化',
-  one_hot: 'ワンホットエンコード',
-  label_encode: 'ラベルエンコード',
-  datetime_parts: '日時の分解',
-  lag: 'ラグと移動平均',
-  lead: '目的変数を先へずらす',
-  condition: '条件で列を作る',
-  // 1 件ごとの前処理
-  resize: '画像のリサイズ',
-  grayscale: 'グレースケール化',
-  rgb: 'RGB への変換',
-  normalize: '画素の正規化',
-  vocabulary: '語彙の作成とトークン化',
-  resize_mask: 'マスクのリサイズ',
-  sample_points: '点の数の統一',
-  normalize_cloud: '点群の正規化',
-  resample: 'リサンプリング',
-  mix_channels: 'チャンネル数の統一',
-  fix_length: '長さの統一',
-}
-
-/** 手順の日本語の名前 (表に無い手順は op のまま) */
-export function stepName(op: string): string {
-  return Object.hasOwn(STEP_NAMES, op) ? STEP_NAMES[op]! : op
-}
+// 手順の名前はバックエンドが返す表から引く (names.ts). 呼ぶ側はここから読んでよい
+export { stepName } from './names'
 
 /**
  * 画面に出す手順の引数の日本語の名前 (キーは ML-EDA の引数の名前. 表の手順と 1 件ごとの前処理)

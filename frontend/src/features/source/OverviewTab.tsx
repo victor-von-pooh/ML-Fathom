@@ -1,6 +1,7 @@
 import type { AnomalyProfile, Profile, TargetInfo } from '../../api/types'
 import { Card, StatTile } from '../../components/common'
-import { formatCount, formatNumber, formatPercent, TYPE_LABELS } from '../../lib/format'
+import { formatCount, formatNumber, formatPercent } from '../../lib/format'
+import { typeName } from '../../lib/names'
 import { Findings } from './Findings'
 
 /** 異常の検知の正解の付いた行, 異常の行の数と割合 (全ての行で数えたもの) */
@@ -155,7 +156,7 @@ export function OverviewTab({
         <div className="flex flex-wrap gap-2">
           {Object.entries(types).map(([type, count]) => (
             <span key={type} className="rounded-full bg-surface-2 px-2.5 py-1 text-sm">
-              {TYPE_LABELS[type] ?? type} <span className="tabular-nums text-ink-3">{count}</span>
+              {typeName(type)} <span className="tabular-nums text-ink-3">{count}</span>
             </span>
           ))}
         </div>

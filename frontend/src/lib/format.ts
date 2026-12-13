@@ -53,44 +53,6 @@ export function formatInterval(seconds: number | null | undefined): string {
   return `${seconds} 秒`
 }
 
-/** 列の型の日本語の名前 */
-export const TYPE_LABELS: Record<string, string> = {
-  numeric: '数値',
-  categorical: 'カテゴリ',
-  boolean: '2 値',
-  datetime: '日時',
-  text: '文',
-  id: 'ID',
-  constant: '定数',
-  empty: '空',
-  other: 'その他',
-}
-
-/** データの種類の日本語の名前 */
-export const KIND_LABELS: Record<string, string> = {
-  table: '表',
-  timeseries: '時系列',
-  image: '画像',
-  text: '文',
-  pointcloud: '点群',
-  capture: '多視点の撮影',
-  audio: '音声',
-  trajectory: '記録した軌跡',
-  reactions: '反応の表',
-}
-
-/** タスクの日本語の名前 */
-export const TASK_LABELS: Record<string, string> = {
-  classification: '分類',
-  regression: '回帰',
-  forecasting: '予測 (時系列)',
-  anomaly: '異常の検知',
-  uplift: '効果を見積もる',
-  price: '価格の最適化',
-  demand: '需要の予測と発注',
-  none: '決めない',
-}
-
 /**
  * 書き出すデータセットの名前の既定 (英数字, _, -, . の 64 文字まで)
  *

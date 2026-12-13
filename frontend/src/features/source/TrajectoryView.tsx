@@ -24,7 +24,8 @@ import {
 } from '../../components/common'
 import { Chart } from '../../lib/chart'
 import { countsOption, histogramOption } from '../../lib/charts'
-import { formatCount, formatNumber, KIND_LABELS } from '../../lib/format'
+import { formatCount, formatNumber } from '../../lib/format'
+import { kindName } from '../../lib/names'
 import {
   binValues,
   downloadAnalysis,
@@ -441,7 +442,7 @@ export function TrajectoryView({ source }: { source: Source }) {
         title={source.name}
         subtitle={
           <span className="font-mono" title={source.path}>
-            {KIND_LABELS[source.kind] ?? source.kind} · {short(source.path)}
+            {kindName(source.kind)} · {short(source.path)}
           </span>
         }
         actions={
