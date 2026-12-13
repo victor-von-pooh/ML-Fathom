@@ -11,6 +11,12 @@
 
 ## 優先度 中
 
+### 幅 390 で, 残りの画面も横にはみ出さないようにする
+- 何を: 見出しと値や, 一覧と詳しくを並べる grid のうち, 次の 11 か所は狭い幅で列の幅を決めていないか, `1fr` の列を使っている. `1fr` の列は中身の幅より狭くならないので, 長い値や select があると幅 390 で画面からはみ出す. 書き出しの画面と同じく, 狭い幅の列を `grid-cols-[minmax(0,1fr)]` にし, `1fr` を `minmax(0,1fr)` にする. 列に入る select には `w-full` を付ける
+    - `source/ColumnsTab.tsx` 77 行と 141 行, `source/SamplesTab.tsx` 283 行, 327 行, 377 行, `source/TrajectoryView.tsx` 86 行, `source/ReactionsView.tsx` 151 行, `source/LoaderOptions.tsx` 180 行, `source/SourcePage.tsx` 283 行, `sources/SourcesPage.tsx` 409 行, `datasets/EntryStepsField.tsx` 70 行
+- 一緒に決めること: 幅 390 では, 見出しの列 (9rem など) の右の select が約 150px になり, 長い選択肢 (「自動 (グループがあればグループごと、無ければ無作為)」など) は途中で切れる. 一覧を開けば全文を読めるが, 狭い幅では見出しを欄の上に置く並びにするかを決める
+- 終わりの条件: 上の画面を幅 390 で開いたとき, ページと `main` の `scrollWidth` が画面の幅以下になることを e2e で確認できる
+
 ## 優先度 低
 
 ## 条件待ち
