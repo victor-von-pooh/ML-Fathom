@@ -1297,7 +1297,7 @@ def test_compare_exported_source(client: TestClient, tmp_path: Path) -> None:
         f"/api/sources/{older['id']}/project"
     ).json()["stale"] is False
 
-    # 書き出した方の読み方を変えると古い
+    # 書き出した方の読み方を変えると古い. 次にすることは書き出した方を指す
     changed = {**older["options"], "sep": ","}
     assert client.patch(
         f"/api/sources/{older['id']}", json={"options": changed}
@@ -1305,6 +1305,33 @@ def test_compare_exported_source(client: TestClient, tmp_path: Path) -> None:
     assert client.get(
         f"/api/sources/{older['id']}/project"
     ).json()["stale"] is True
+    body = progress(client)
+    assert body["state"] == "stale", body
+    assert body["next"]["path"] == f"/sources/{older['id']}?tab=recipe", body
+
+    # 書き出した方の登録を外すと, 済みにせず最も新しく始めた方と比べる
+    # (後から始めた方も読み方を変えてあるので古い)
+    assert client.delete(f"/api/sources/{older['id']}").status_code == 204
+    body = progress(client)
+    assert body["state"] == "stale"
+    assert body["next"]["path"] == f"/sources/{newer['id']}?tab=recipe"
+
+    # 書き出したデータの ID を持たない前の形の目印も, 最も新しく始めた方と
+    # 比べる (レシピのバージョンだけを持つ目印で, 後から始めた方のレシピ
+    # は違う)
+    problem = ml_quest.load_problem(file)
+    store.write_answer(
+        key_of(dataset), str(file), ml_quest.dataset_answer_version(problem),
+        problems.data_source(problem),
+        problems.recipe_version({**recipe, "steps": steps}),
+    )
+    newest = store.read_recipe(newer["id"])
+    assert newest is not None and problems.recipe_version(newest) != (
+        problems.recipe_version({**recipe, "steps": steps})
+    )
+    body = progress(client)
+    assert body["state"] == "stale"
+    assert body["next"]["path"] == f"/sources/{newer['id']}?tab=recipe"
 
 
 def test_text_unexpected_error(

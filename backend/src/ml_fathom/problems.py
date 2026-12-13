@@ -3407,17 +3407,26 @@ def progress_of(
                         request, problem, path, again=True, reason="undecided"
                     ),
                     "summary": undecided}
-    # 読み方とレシピはこの段階で直すので, 戻る段階は無い
+    # 読み方とレシピはこの段階で直すので, 戻る段階は無い. 次にすることは,
+    # 比べたデータ (書き出したデータ) を指す
+    compared = (
+        exported_source(request, problem, path, record)
+        if answer in ("load", "recipe") else None
+    )
     if answer == "load":
         return {"state": "stale", "back": None,
-                "next": text_next(request, problem, path) or progress_next(
-                    request, problem, path, again=True, reason="load"
+                "next": text_next(request, problem, path, compared)
+                or progress_next(
+                    request, problem, path, again=True, reason="load",
+                    source=compared
                 ),
                 "summary": load_stale_summary()}
     if answer == "recipe":
         return {"state": "stale", "back": None,
-                "next": text_next(request, problem, path) or progress_next(
-                    request, problem, path, again=True, reason="recipe"
+                "next": text_next(request, problem, path, compared)
+                or progress_next(
+                    request, problem, path, again=True, reason="recipe",
+                    source=compared
                 ),
                 "summary": recipe_stale_summary()}
     if answer == "unknown":
@@ -3625,7 +3634,8 @@ def data_replaced(
 
 
 def text_next(
-    request: Request, problem: dict[str, Any], path: Path
+    request: Request, problem: dict[str, Any], path: Path,
+    source: Optional[dict[str, Any]] = None
 ) -> Optional[dict[str, Any]]:
     """
     学習に使う列に目的変数を決める列, 数値でない列か欠損が残るときの,
@@ -3645,6 +3655,9 @@ def text_next(
         問題の設定
     path: Path
         problem.yaml の場所
+    source: Optional[dict[str, Any]] = None
+        見るデータ (レシピか読み方を比べたデータ. None なら, この問題から
+        始めたデータのうち最も新しい物)
 
     Returns
     ----------
@@ -3662,7 +3675,8 @@ def text_next(
     # 並べる, まとめる, ファイルの組は前処理と書き出しのタブを使わない
     if is_items_part(problem) or is_rank(problem) or is_group(problem):
         return None
-    source = started_source(request, problem, path)
+    if source is None:
+        source = started_source(request, problem, path)
     if source is None:
         return None
     # 生成では骨組みが数でない列を種類の列として扱うので, 列は見ない
@@ -3853,7 +3867,8 @@ def text_refusal(names: list[str], missing: bool = False) -> str:
 
 def progress_next(
     request: Request, problem: dict[str, Any], path: Path, again: bool,
-    reason: StaleReason = "answer"
+    reason: StaleReason = "answer",
+    source: Optional[dict[str, Any]] = None
 ) -> dict[str, Any]:
     """
     書き出していないか古いときの, 次にすること (ML-Studio の「次にすること」)
@@ -3872,8 +3887,11 @@ def progress_next(
     reason: StaleReason = "answer"
         書き出し直す理由. answer (答えかデータが変わった), undecided (決めて
         ほしいことを決める前に書き出した), recipe (書き出した後にレシピを
-        変えた), replaced (書き出したファイルが置き換わった). 後の 3 つは
-        答えが変わっていない
+        変えた), replaced (書き出したファイルが置き換わった), load (書き
+        出した後に読み方を変えた). answer の他は答えが変わっていない
+    source: Optional[dict[str, Any]] = None
+        指すデータ (レシピか読み方を比べたデータ. None なら, この問題から
+        始めたデータのうち最も新しい物)
 
     Returns
     ----------
@@ -3913,7 +3931,8 @@ def progress_next(
             return {"label": label, "detail": detail,
                     "path": f"/datasets/export?{query}"}
     else:
-        source = started_source(request, problem, path)
+        if source is None:
+            source = started_source(request, problem, path)
         if source is not None:
             tab = (
                 "export" if is_rank(problem)
@@ -4140,6 +4159,41 @@ def replaced_summary(thing: str) -> str:
     return summary
 
 
+def exported_source(
+    request: Request, problem: dict[str, Any], path: Path,
+    record: Optional[dict[str, str]]
+) -> Optional[dict[str, Any]]:
+    """
+    書き出し先の目印から, レシピと読み方を比べたデータを返す関数
+
+    Parameters
+    ----------
+    request: Request
+        リクエスト
+    problem: dict[str, Any]
+        問題の設定
+    path: Path
+        problem.yaml の場所
+    record: Optional[dict[str, str]]
+        問題の設定のプロジェクトの記録 (書き出し先を確かめた物)
+
+    Returns
+    ----------
+    source: Optional[dict[str, Any]]
+        compared_source と同じ (次にすることが, 比べたデータを指すため)
+
+    Raises
+    ----------
+    OSError
+        目印のファイルか保存場所を読めない
+    """
+    answer = get_store(request).get_answer(answer_key(record), repair=False)
+    exported = answer.get("source_id") if answer else None
+    source = compared_source(request, problem, path, exported)
+
+    return source
+
+
 def compared_source(
     request: Request, problem: dict[str, Any], path: Path,
     exported: Optional[str]
@@ -4161,18 +4215,20 @@ def compared_source(
     Returns
     ----------
     source: Optional[dict[str, Any]]
-        ID があればそのデータ (登録を外していれば None). ID の無い前の形の
-        目印では, この問題から始めたデータのうち最も新しい物
+        ID のデータ. ID の無い前の形の目印と, そのデータの登録を外した
+        ときは, この問題から始めたデータのうち最も新しい物 (無ければ None)
 
     Raises
     ----------
     OSError
         保存場所の場所を解決できない
     """
-    # 同じ問題から 2 回始めて古い方で書き出したときに, 新しい方と比べない
-    if exported is not None:
-        return get_store(request).get(exported)
-    source = started_source(request, problem, path)
+    # 同じ問題から 2 回始めて古い方で書き出したときに, 新しい方と比べない.
+    # 登録を外したときは比べずに済みにせず, 最も新しい物と比べる (前の
+    # 読み方のデータを学習へ進めないため)
+    source = get_store(request).get(exported) if exported else None
+    if source is None:
+        source = started_source(request, problem, path)
 
     return source
 

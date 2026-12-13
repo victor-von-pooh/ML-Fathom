@@ -846,7 +846,8 @@ def suggest_shape(body: ShapeRequest) -> dict[str, Any]:
     Raises
     ----------
     HTTPException
-        場所が無い場合は 404
+        場所が無い場合は 404. 区切り文字か文字コードを渡し, その値で案を
+        求められない場合は ML-EDA の理由 (選び直す案内) を 422
     """
     # 案は ML-EDA の推定をそのまま使う (読み込みと同じ推定にするため)
     path = Path(body.path).expanduser()
@@ -859,7 +860,13 @@ def suggest_shape(body: ShapeRequest) -> dict[str, Any]:
                 path, lines=SHAPE_LINES, sep=body.sep,
                 encoding=body.encoding
             )
-        except (ValueError, OSError):
+        except ValueError as error:
+            # 選んだ値で求められなければ, 選び直せるように理由を返す
+            # (2 文字以上の区切り文字は読み込みの設定で保存できるため)
+            if body.sep is not None or body.encoding is not None:
+                raise HTTPException(422, str(error)) from error
+            shape = None
+        except OSError:
             shape = None
     result = {"shape": shape}
 

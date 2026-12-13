@@ -994,10 +994,15 @@ def test_shape_raw_csv(client: TestClient, tmp_path: Path) -> None:
     }).json()["shape"]
     assert given["sep"] == ";" and given["encoding"] == "shift_jis"
     assert given["rows"][2][0] == "年月日"
-    # 使えない文字コードは案が無い
-    assert client.post("/api/shape", json={
+    # 選んだ値で案を求められなければ, 選び直す案内を 422 で返す
+    code = client.post("/api/shape", json={
         "path": str(semi), "encoding": "no-such-code",
-    }).json() == {"shape": None}
+    })
+    assert code.status_code == 422
+    assert "文字コードを選び直してください" in code.json()["detail"]
+    wide = client.post("/api/shape", json={"path": str(semi), "sep": r"\s+"})
+    assert wide.status_code == 422
+    assert "区切り文字" in wide.json()["detail"]
 
     # 普通の CSV は案が要らない. CSV でないファイルは案が無い
     plain = client.post(

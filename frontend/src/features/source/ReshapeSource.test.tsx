@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeAll, expect, test, vi } from 'vitest'
 
-import { api } from '../../api/client'
+import { ApiError, api } from '../../api/client'
 import type { Source } from '../../api/types'
 import { JMA_SHAPE } from '../../test/shapeSample'
 import { ReshapeSource } from './ReshapeSource'
@@ -74,6 +74,16 @@ test('読み込みの設定で選んだ区切り文字と文字コードで案�
   await waitFor(() =>
     expect(shape).toHaveBeenCalledWith('/data/jma.csv', { sep: ';', encoding: 'shift_jis' }),
   )
+})
+
+test('選んだ区切り文字で案を求められないときは, 選び直す案内を出して開かない', async () => {
+  vi.spyOn(api, 'shape').mockRejectedValue(
+    new ApiError(422, '区切り文字「\\s+」は使えません。区切り文字は 1 文字で選んでください。'),
+  )
+  renderReshape({ ...SOURCE, options: { ...SOURCE.options, sep: '\\s+' } })
+  fireEvent.click(screen.getByRole('button', { name: '読み方を変える' }))
+  expect(await screen.findByText(/区切り文字は 1 文字で選んでください/)).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'この読み方で読む' })).toBeNull()
 })
 
 test('案が無いファイルは理由を出して開かない', async () => {
