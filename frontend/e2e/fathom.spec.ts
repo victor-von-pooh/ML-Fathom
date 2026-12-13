@@ -15,7 +15,6 @@ async function expectKind(page: Page, kind: string, loader: string) {
   await expect(aside.getByText(loader, { exact: true })).toBeVisible()
 }
 
-/** 一覧の閉じた「ほかの始め方」を開いて「問題から始める」を押す */
 /**
  * 「学習のプロジェクトへ書き出す」を押し, 確認のダイアログ (決めてほしいことが残るか, 前の
  * データセットがあるときだけ出る) が出たら書き出すと答える
@@ -30,6 +29,7 @@ async function exportToProject(page: Page) {
   if (await confirm.isVisible()) await confirm.click()
 }
 
+/** 一覧の閉じた「ほかの始め方」を開いて「問題から始める」を押す */
 async function openProblemDialog(page: Page) {
   const others = page.locator('details', { hasText: 'ほかの始め方' })
   if (!(await others.evaluate((node) => (node as HTMLDetailsElement).open))) {

@@ -12,8 +12,8 @@ import { useStage } from '../../lib/stage'
 // 「読み方」で選ぶ設定 (ここでは出さない)
 const READ_AS = new Set(['kind', 'time_column', 'text_column'])
 
-// 表に整える設定 (ML-EDA の csv). 問題の設定の段階 (ML-Pathfinder) の「読み方を決める」で
-// 選ぶので, ここでは出さずにそのまま残す (列の番号の並びや作る列の辞書を JSON で書かせないため)
+// 表に整える設定 (ML-EDA の csv). 「読み方を決める」(「データを登録」と, 問題の設定の段階
+// (ML-Pathfinder) にある) で選ぶので, ここでは出さずにそのまま残す (列の番号の並びや作る列の辞書を JSON で書かせないため)
 const SHAPED = new Set(['header_row', 'data_start', 'columns', 'names', 'headers', 'derive'])
 
 // 整数と null を値として読む設定 (それ以外は書いたとおりの文字)
@@ -167,7 +167,7 @@ export function LoaderOptions({
           </p>
           {shaped && (
             <p className="text-xs text-ink-3">
-              列の名前の行、使う列、列の名前、作る列は、問題の設定の段階の「読み方を決める」で決めたまま読みます。
+              列の名前の行、使う列、列の名前、作る列は、「読み方を決める」で決めたまま読みます。
             </p>
           )}
           {keys.map((key, index) => (
