@@ -219,6 +219,31 @@ test('問題の設定を読み直す間は, 書き出しの欄を隠さずに出
   expect(screen.queryByText(REREAD_NOTE)).toBeNull()
 })
 
+test('問題の設定を読み直す間は, 確認のカードを前の内容のまま出して止め, 読み終わると比べ直す', async () => {
+  const held = holdReread()
+  const check = renderTab()
+  expect(await screen.findByText('問題との食い違いはありません。')).toBeTruthy()
+  const reflect = screen.getByRole('button', { name: '問題の設定に反映する' })
+  await waitFor(() => expect(reflect).toBeEnabled())
+  const calls = check.mock.calls.length
+
+  // 読み直しの間もカードは前の内容のまま (下の欄が動かない). 反映は押せず, 確認も呼ばない
+  reread()
+  expect(await screen.findByText('読み直しています')).toBeTruthy()
+  expect(screen.getByText('問題との食い違いはありません。')).toBeVisible()
+  expect(screen.getByRole('button', { name: '問題の設定に反映する' })).toBeDisabled()
+  // 上に読み込み中を足さない (足すと下の欄が動くため)
+  expect(screen.queryByText('問題を読んでいます')).toBeNull()
+  expect(check.mock.calls.length).toBe(calls)
+
+  // 読み終わると文が消え, 反映を押せる
+  held.release(linked(null))
+  await waitFor(() => expect(screen.queryByText('読み直しています')).toBeNull())
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: '問題の設定に反映する' })).toBeEnabled(),
+  )
+})
+
 test('問題の設定を読み直す間は, 学習できる形にする手順を作るボタンも押せない', async () => {
   const held = holdReread()
   renderTab({}, PLACE, '/work/problem/problem.yaml', 'table', RECIPE, previewWith(['plan']))

@@ -116,7 +116,8 @@ export function ProblemCard({
   // 確認が最新の編集に追いついていない間は反映さない
   const settling =
     check.isPlaceholderData || check.isFetching || JSON.stringify(latest) !== JSON.stringify(recipe)
-  const blocked = !data || settling || errors.length > 0 || unanswered.length > 0 || write.isPending
+  const blocked =
+    paused || !data || settling || errors.length > 0 || unanswered.length > 0 || write.isPending
   // 反映した後に編集したら, 反映しましたの表示を消す
   // (タスクは保存した後に推定で埋まることがあるので比べない)
   const withoutTask = (value: Recipe | null | undefined) =>
@@ -126,9 +127,17 @@ export function ProblemCard({
   return (
     <Card
       title={
-        <span className="flex items-center gap-1.5">
-          <ClipboardList className="size-4 text-accent" aria-hidden />
+        <span className="flex min-w-0 items-center gap-1.5">
+          <ClipboardList className="size-4 shrink-0 text-accent" aria-hidden />
           問題{data?.name ? `: ${data.name}` : ''}
+          {/* 読み直していることは見出しの横に 1 行で出す (カードの中に行を足すか見出しが折り返すと,
+              下の欄が動くため). 読み上げられるよう, 枠は常に置いて中身だけを替える */}
+          <span
+            aria-live="polite"
+            className="ml-2 min-w-0 truncate text-xs font-normal text-ink-3 empty:hidden"
+          >
+            {paused ? '読み直しています' : ''}
+          </span>
         </span>
       }
       name="問題"
@@ -138,121 +147,125 @@ export function ProblemCard({
         問題の設定の段階で決めた状態から始めたデータです。ここで変えた選び方を、
         問題と比べて反映できます。列の使い方は自動では変えません。
       </p>
-      {notes.length > 0 && (
-        <section aria-label="始めたときの通知" className="mb-3">
-          <h3 className="text-xs font-semibold text-ink-2">始めたときの通知</h3>
-          <ul className="mt-1 list-disc pl-5 text-xs text-ink-2">
-            {notes.map((text) => (
-              <li key={text}>{text}</li>
-            ))}
-          </ul>
-        </section>
-      )}
-      {check.isPending && check.fetchStatus !== 'idle' && <Spinner label="問題と比べています" />}
-      {check.error && <ErrorBox error={check.error} />}
-      {data && (
-        <div className="space-y-3 text-sm">
-          {data.changes.length > 0 && (
-            <section aria-label="反映すると変わる点">
-              <h3 className="text-xs font-semibold text-ink-2">反映すると変わる点</h3>
-              <ul className="mt-1 list-disc pl-5 text-xs">
-                {data.changes.map((text) => (
-                  <li key={text}>{text}</li>
-                ))}
-              </ul>
-            </section>
-          )}
-          {data.conflicts.length > 0 && (
-            <section aria-label="問題との食い違い">
-              <h3 className="text-xs font-semibold text-ink-2">問題との食い違い</h3>
-              <ul className="mt-1 space-y-1 text-xs">
-                {data.conflicts.map((item) => (
-                  <li key={item.message}>
-                    <span className={clsx('mr-1 font-semibold', LEVELS[item.level].className)}>
-                      {LEVELS[item.level].label}
-                    </span>
-                    {item.message}
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-          {choices.map((choice, index) => (
-            <div key={choice.column} className="rounded-lg border border-line p-3">
-              <p id={`${idBase}-${index}`} className="text-xs text-ink-2">
-                {choice.message}
-              </p>
-              <div
-                className="mt-2 flex flex-wrap gap-2"
-                role="group"
-                aria-labelledby={`${idBase}-${index}`}
-              >
-                {choice.options.map((option) => (
-                  <Button
-                    key={option}
-                    // 選んだ答えは色でなく目印 (緑のボタンは 1 画面に 1 つ)
-                    icon={picked[choice.column] === option ? Check : undefined}
-                    aria-pressed={picked[choice.column] === option}
-                    onClick={() => {
-                      // レシピで使うは, その場で削除を外す (学習に使う列が変わるので, 確認し直した
-                      // 結果を見てから反映する)
-                      if (option === 'use') {
-                        if (latest) {
-                          onRecipe(
-                            removeDrop(
-                              latest,
-                              choice.column,
-                              profile?.columns[choice.column],
-                              profile?.findings,
-                              profile ? autoLag(profile, latest) : null,
-                            ),
-                          )
-                        }
-                        return
-                      }
-                      setPicked({ ...picked, [choice.column]: option })
-                    }}
-                  >
-                    {OPTIONS[option]}
-                  </Button>
-                ))}
-              </div>
-            </div>
-          ))}
-          {data.changes.length === 0 && data.conflicts.length === 0 && choices.length === 0 && (
-            <p className="text-xs text-good-text">問題との食い違いはありません。</p>
-          )}
-          <div className="flex flex-wrap items-center gap-2">
-            <Button disabled={blocked} onClick={() => write.mutate()}>
-              {write.isPending ? '反映しています…' : '問題の設定に反映する'}
-            </Button>
-            <span role="status" className="text-xs text-ink-3">
-              {errors.length > 0
-                ? 'エラーの食い違いを直すと反映できます。'
-                : unanswered.length > 0
-                  ? `${unanswered.map((choice) => choice.column).join('、')} の扱いを選んでください。`
-                  : ''}
-            </span>
-          </div>
-          <p className="truncate font-mono text-xs text-ink-3" title={data.path}>
-            {short(data.path)}
-          </p>
-        </div>
-      )}
-      {write.error && <ErrorBox error={write.error} />}
-      <div role="status" className="mt-3 text-xs text-good-text empty:hidden">
-        {written && (
-          <>
-            反映しました (レシピもここに保存しました)。
-            {written.changes.length > 0 && (
-              <ul className="mt-1 list-disc pl-5">
-                {written.changes.map((text) => (
-                  <li key={text}>{text}</li>
-                ))}
-              </ul>
-            )}
-          </>
+      {/* 問題の設定を読み直す間は, 前の内容を灰にして出したまま操作を止める (確認は呼ばない).
+          隠すと下の欄が上に詰まり, 読み終わると押し戻されて, 押そうとした所が動くため */}
+      <div inert={paused} className={clsx(paused && 'opacity-50')}>
+        {notes.length > 0 && (
+          <section aria-label="始めたときの通知" className="mb-3">
+            <h3 className="text-xs font-semibold text-ink-2">始めたときの通知</h3>
+            <ul className="mt-1 list-disc pl-5 text-xs text-ink-2">
+              {notes.map((text) => (
+                <li key={text}>{text}</li>
+              ))}
+            </ul>
+          </section>
         )}
+        {check.isPending && check.fetchStatus !== 'idle' && <Spinner label="問題と比べています" />}
+        {check.error && <ErrorBox error={check.error} />}
+        {data && (
+          <div className="space-y-3 text-sm">
+            {data.changes.length > 0 && (
+              <section aria-label="反映すると変わる点">
+                <h3 className="text-xs font-semibold text-ink-2">反映すると変わる点</h3>
+                <ul className="mt-1 list-disc pl-5 text-xs">
+                  {data.changes.map((text) => (
+                    <li key={text}>{text}</li>
+                  ))}
+                </ul>
+              </section>
+            )}
+            {data.conflicts.length > 0 && (
+              <section aria-label="問題との食い違い">
+                <h3 className="text-xs font-semibold text-ink-2">問題との食い違い</h3>
+                <ul className="mt-1 space-y-1 text-xs">
+                  {data.conflicts.map((item) => (
+                    <li key={item.message}>
+                      <span className={clsx('mr-1 font-semibold', LEVELS[item.level].className)}>
+                        {LEVELS[item.level].label}
+                      </span>
+                      {item.message}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+            {choices.map((choice, index) => (
+              <div key={choice.column} className="rounded-lg border border-line p-3">
+                <p id={`${idBase}-${index}`} className="text-xs text-ink-2">
+                  {choice.message}
+                </p>
+                <div
+                  className="mt-2 flex flex-wrap gap-2"
+                  role="group"
+                  aria-labelledby={`${idBase}-${index}`}
+                >
+                  {choice.options.map((option) => (
+                    <Button
+                      key={option}
+                      // 選んだ答えは色でなく目印 (緑のボタンは 1 画面に 1 つ)
+                      icon={picked[choice.column] === option ? Check : undefined}
+                      aria-pressed={picked[choice.column] === option}
+                      onClick={() => {
+                        // レシピで使うは, その場で削除を外す (学習に使う列が変わるので, 確認し直した
+                        // 結果を見てから反映する)
+                        if (option === 'use') {
+                          if (latest) {
+                            onRecipe(
+                              removeDrop(
+                                latest,
+                                choice.column,
+                                profile?.columns[choice.column],
+                                profile?.findings,
+                                profile ? autoLag(profile, latest) : null,
+                              ),
+                            )
+                          }
+                          return
+                        }
+                        setPicked({ ...picked, [choice.column]: option })
+                      }}
+                    >
+                      {OPTIONS[option]}
+                    </Button>
+                  ))}
+                </div>
+              </div>
+            ))}
+            {data.changes.length === 0 && data.conflicts.length === 0 && choices.length === 0 && (
+              <p className="text-xs text-good-text">問題との食い違いはありません。</p>
+            )}
+            <div className="flex flex-wrap items-center gap-2">
+              <Button disabled={blocked} onClick={() => write.mutate()}>
+                {write.isPending ? '反映しています…' : '問題の設定に反映する'}
+              </Button>
+              <span role="status" className="text-xs text-ink-3">
+                {errors.length > 0
+                  ? 'エラーの食い違いを直すと反映できます。'
+                  : unanswered.length > 0
+                    ? `${unanswered.map((choice) => choice.column).join('、')} の扱いを選んでください。`
+                    : ''}
+              </span>
+            </div>
+            <p className="truncate font-mono text-xs text-ink-3" title={data.path}>
+              {short(data.path)}
+            </p>
+          </div>
+        )}
+        {write.error && <ErrorBox error={write.error} />}
+        <div role="status" className="mt-3 text-xs text-good-text empty:hidden">
+          {written && (
+            <>
+              反映しました (レシピもここに保存しました)。
+              {written.changes.length > 0 && (
+                <ul className="mt-1 list-disc pl-5">
+                  {written.changes.map((text) => (
+                    <li key={text}>{text}</li>
+                  ))}
+                </ul>
+              )}
+            </>
+          )}
+        </div>
       </div>
     </Card>
   )

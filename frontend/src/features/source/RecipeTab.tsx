@@ -525,10 +525,9 @@ export function RecipeTab({
     gcTime: 0,
   })
   const grouping = linked.data?.group ? linked.data : null
-  // 読み直しの間は確認のカードを隠して止め, 「学習のプロジェクトへ書き出す」は前の内容を出したまま
-  // 押せなくする (ML-Pathfinder でまとめるに答え直して戻ったときに, 前の答えのまま確認の 422 を
-  // 出したり書き出したりしないように). 選んだ答えを消さないよう, どちらも外さない. 書き出しの欄は
-  // 押そうとした所が一瞬消えないよう隠さない
+  // 読み直しの間は, 確認のカードと「学習のプロジェクトへ書き出す」を前の内容のまま出して止める
+  // (ML-Pathfinder の「まとめる」で答えを直して戻ったときに, 前の答えのまま確認の 422 を出したり
+  // 書き出したりしないように). 選んだ答えを消さないよう外さず, 押そうとした所が動かないよう隠さない
   const waiting = Boolean(problem) && linked.isFetching
   const checking = Boolean(problem) && !linked.isPending && !grouping
   // 学習のプロジェクトの記録の有無 (ProjectExport と同じ鍵. 取得中と失敗の間は折りたたまない)
@@ -971,30 +970,29 @@ export function RecipeTab({
   return (
     <div className="grid gap-4 xl:grid-cols-[minmax(0,34rem)_minmax(0,1fr)]">
       <div className="min-w-0 space-y-4">
-        {waiting && !grouping && <Spinner label="問題を読んでいます" />}
+        {/* 初めて読む間だけ. 読み直しの間は確認のカードの中に小さく出す (上に足すと下の欄が動くため) */}
+        {waiting && !grouping && !checking && <Spinner label="問題を読んでいます" />}
         {grouping && <GroupProblemNote problem={grouping} />}
         {checking && (
-          <div hidden={waiting}>
-            <ProblemCard
-              sourceId={sourceId}
-              notes={problemNotes}
-              recipe={pending.recipe}
-              latest={recipe}
-              profile={profile}
-              paused={waiting}
-              onRecipe={(next) => {
-                setSelected(null)
-                update(next)
-              }}
-              onWritten={() => {
-                // 反映したレシピはここにも保存したので, 編集中の目印を外す
-                setSelected(null)
-                setDraft(null)
-                save.reset()
-                exporter.reset()
-              }}
-            />
-          </div>
+          <ProblemCard
+            sourceId={sourceId}
+            notes={problemNotes}
+            recipe={pending.recipe}
+            latest={recipe}
+            profile={profile}
+            paused={waiting}
+            onRecipe={(next) => {
+              setSelected(null)
+              update(next)
+            }}
+            onWritten={() => {
+              // 反映したレシピはここにも保存したので, 編集中の目印を外す
+              setSelected(null)
+              setDraft(null)
+              save.reset()
+              exporter.reset()
+            }}
+          />
         )}
         <DecisionsCard
           sourceId={sourceId}
