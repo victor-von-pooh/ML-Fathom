@@ -150,6 +150,41 @@ test('気象庁の形の CSV を読み方を決めて登録し, 後から読み�
   })
 })
 
+test('読み方を決めた CSV に残った見出しの行の指定を知らせ, 消して読み直す', async ({ page }) => {
+  // 手で書いた設定のように, 表に整える設定と header を両方持つデータを登録する
+  const created = await page.request.post('/api/sources', {
+    data: {
+      path: path.join(path.dirname(TABLE), 'jma.csv'),
+      name: 'jma-header',
+      loader: 'csv',
+      options: {
+        encoding: 'shift_jis',
+        header_row: 2,
+        data_start: 4,
+        columns: [0, 1],
+        names: ['date', 'rain'],
+        header: 'infer',
+      },
+    },
+  })
+  expect(created.ok()).toBe(true)
+  const { id } = (await created.json()) as { id: string }
+  await page.goto(`/sources/${id}`)
+  await expect(page.getByText(/見出しの行の指定 \(header: infer\) が残っています。/)).toBeVisible({
+    timeout: 20_000,
+  })
+  await page.getByRole('button', { name: '見出しの行の指定を消す' }).click()
+  await expect(page.getByText(/見出しの行の指定を消して、データを読み直しました/)).toBeVisible()
+  await expect(page.getByRole('button', { name: '見出しの行の指定を消す' })).toHaveCount(0)
+  const listed = (await (await page.request.get('/api/sources')).json()) as {
+    id: string
+    options: Record<string, unknown>
+  }[]
+  const options = listed.find((item) => item.id === id)?.options
+  expect(options).not.toHaveProperty('header')
+  expect(options).toMatchObject({ header_row: 2, encoding: 'shift_jis' })
+})
+
 test('注意の気付きが無いデータでは気付きを概要のタブに出し, 幅 390 では要点の数字を 2 列に並べる', async ({
   page,
 }) => {

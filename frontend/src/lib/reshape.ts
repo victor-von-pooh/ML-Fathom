@@ -44,3 +44,16 @@ export function reshapedOptions(
   }
   return options
 }
+
+/**
+ * 表に整える設定と一緒に残っている header (無ければ null). blocks は ML-EDA で読めなくなるか
+ * (null と infer は指定なしと同じで読める. それ以外は一緒に使えないエラー)
+ */
+export function strayHeader(
+  options: Record<string, unknown>,
+): { value: unknown; blocks: boolean } | null {
+  if (!Object.hasOwn(options, 'header')) return null
+  if (![...SHAPE_KEYS].some((key) => options[key] !== undefined)) return null
+  const value = options.header
+  return { value, blocks: value !== null && value !== 'infer' }
+}
