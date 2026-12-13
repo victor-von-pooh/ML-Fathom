@@ -49,17 +49,19 @@ function Measures({ summary }: { summary: GroupSummary }) {
         <StatTile label="グループの数" value={formatNumber(summary.k)} />
         <StatTile label="行" value={formatNumber(summary.rows)} />
         <StatTile
-          label="調整ランド指数 (安定性)"
+          label="調整ランド指数 (ARI) の平均"
           value={formatNumber(stability?.ari ?? null)}
-          hint={`最も低い回 ${formatNumber(stability?.ari_min ?? null)}`}
+          hint={`最も低い値 ${formatNumber(stability?.ari_min ?? null)}`}
+          wrap
         />
-        <StatTile label="シルエット係数 (まとまり)" value={formatNumber(summary.silhouette)} />
+        <StatTile label="シルエット係数" value={formatNumber(summary.silhouette)} wrap />
       </div>
       <p className="text-xs text-ink-3">
-        調整ランド指数は{remade(stability)}グループを {formatNumber(stability?.repeats ?? null)}{' '}
-        回作り直したときに、行の分かれ方が今のグループとどれだけ一致するかの平均です。1
-        で全く同じ分かれ方、0 で偶然と同じ程度です。シルエット係数はグループのまとまりで、-1 から 1
-        の値を取り、1 に近いほど同じグループの行どうしが近く、他のグループから離れています。
+        グループの安定性は調整ランド指数 (ARI) で見ます。{remade(stability)}グループを{' '}
+        {formatNumber(stability?.repeats ?? null)}{' '}
+        回作り直したときに、行の分かれ方が今のグループとどれだけ一致するかを数え、その平均と最も低い値を出します。1
+        で全く同じ分かれ方、0 で偶然と同じ程度です。グループのまとまりはシルエット係数で見ます。-1
+        から 1 の値を取り、1 に近いほど同じグループの行どうしが近く、他のグループから離れています。
       </p>
     </div>
   )

@@ -80,10 +80,12 @@ test('初めは数と種類の列を選び, 選んだ列とグループの数で
   )
 
   // 安定性とまとまりの数と, 指標の意味
-  expect((await screen.findByText('調整ランド指数 (安定性)')).parentElement).toHaveTextContent(
-    '0.9',
-  )
-  expect(screen.getByText('シルエット係数 (まとまり)').parentElement).toHaveTextContent('0.62')
+  // 指標の名前は ML-Quest の METRIC_NAMES と同じ言い方
+  const ari = (await screen.findByText('調整ランド指数 (ARI) の平均')).parentElement
+  expect(ari).toHaveTextContent('0.9')
+  expect(ari).toHaveTextContent('最も低い値')
+  expect(screen.getByText('シルエット係数').parentElement).toHaveTextContent('0.62')
+  expect(screen.getByText(/グループの安定性は調整ランド指数 \(ARI\) で見ます/)).toBeInTheDocument()
   expect(screen.getByText(/1 で全く同じ分かれ方、0 で偶然と同じ程度/)).toBeInTheDocument()
   expect(screen.getByText(/乱数の種を変えてグループを 5 回作り直した/)).toBeInTheDocument()
   expect(screen.queryByText(/の行を引き直し/)).not.toBeInTheDocument()
