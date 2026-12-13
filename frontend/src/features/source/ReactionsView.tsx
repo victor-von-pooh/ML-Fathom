@@ -149,7 +149,7 @@ function OverviewPanel({ result }: { result: ReactionsResult }) {
 function CountsCard({ title, counts }: { title: string; counts: ReactionCounts }) {
   return (
     <Card title={title}>
-      <div className="grid gap-6 lg:grid-cols-[14rem_1fr]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[14rem_minmax(0,1fr)]">
         <div>
           <Stat label="平均" value={formatNumber(counts.mean)} />
           <Stat label="標準偏差" value={formatNumber(counts.std)} />

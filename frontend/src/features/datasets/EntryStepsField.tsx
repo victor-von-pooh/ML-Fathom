@@ -67,7 +67,10 @@ export function EntryStepsField({
                 const field = `${id}-${index}-${name}`
                 const required = info?.required.includes(name)
                 return (
-                  <div key={name} className="mt-1 grid grid-cols-[5rem_1fr] items-center gap-2">
+                  <div
+                    key={name}
+                    className="mt-1 grid grid-cols-[minmax(0,1fr)] gap-1 sm:grid-cols-[5rem_minmax(0,1fr)] sm:items-center sm:gap-2"
+                  >
                     <label htmlFor={field} title={name} className="text-xs text-ink-2">
                       {paramName(name, draft.op)}
                     </label>
@@ -78,7 +81,7 @@ export function EntryStepsField({
                       aria-label={`${label}の手順 ${index + 1} の${paramName(name, draft.op)}`}
                       placeholder={required ? `${description} (必須)` : `${description} (任意)`}
                       onChange={(event) => setValue(index, name, event.target.value)}
-                      className="h-7 rounded border border-line bg-surface px-2 font-mono text-xs"
+                      className="h-7 w-full min-w-0 rounded border border-line bg-surface px-2 font-mono text-xs"
                     />
                   </div>
                 )

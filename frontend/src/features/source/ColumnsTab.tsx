@@ -74,8 +74,8 @@ function ColumnDetail({
   }
   return (
     <div className="space-y-4">
-      <Card name="選んだ列" title={<span className="font-mono">{name}</span>}>
-        <div className="grid gap-6 lg:grid-cols-[18rem_1fr]">
+      <Card name="選んだ列" title={<span className="font-mono break-all">{name}</span>}>
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[18rem_minmax(0,1fr)]">
           <div>
             {stats.map(([label, value]) => (
               <Stat key={label} label={label} value={value} />
@@ -139,7 +139,7 @@ export function ColumnsTab({
   const current = selected && profile.columns[selected] ? selected : names[0]
   const flagged = new Set(profile.findings.flatMap((item) => item.columns))
   return (
-    <div className="grid gap-4 lg:grid-cols-[16rem_1fr]">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[16rem_minmax(0,1fr)]">
       <div className="rounded-xl border border-line bg-surface">
         <label className="sr-only" htmlFor="column-filter">
           列を絞り込む

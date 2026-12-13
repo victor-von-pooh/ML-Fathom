@@ -84,7 +84,7 @@ function Distribution({
   const histogram = useMemo(() => binValues(values), [values])
   return (
     <Card title={title}>
-      <div className="grid gap-6 lg:grid-cols-[14rem_1fr]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[14rem_minmax(0,1fr)]">
         <div>
           <Stat label="平均" value={formatNumber(stats.mean)} />
           <Stat label="標準偏差" value={formatNumber(stats.std)} />
