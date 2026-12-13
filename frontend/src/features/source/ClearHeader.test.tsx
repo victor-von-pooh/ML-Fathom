@@ -80,7 +80,20 @@ test.each([
   ['表に整える設定が無い', { header: 0 }, 'csv'],
   ['header が無い', SHAPED, 'csv'],
   ['csv でない', { ...SHAPED, header: 0 }, 'npy'],
+  ['作る列と header だけの', { derive: [{ name: 'wet' }], header: 0 }, 'csv'],
+  ['表に整える設定が空の', { header_row: null, columns: [], names: '', header: 0 }, 'csv'],
 ])('%s ときは何も出さない', (_, options, loader) => {
   const { container } = renderClear({ ...SOURCE, loader, options })
   expect(container).toBeEmptyDOMElement()
+})
+
+test('問題から始めたデータではボタンを出さず, 問題の設定で直す案内を出す', () => {
+  renderClear({ ...SOURCE, options: { ...SHAPED, header: 'infer' }, problem: '/p/problem.yaml' })
+  expect(
+    screen.getByText(/見出しの行の指定 \(header: infer\) が残っています。/),
+  ).toBeInTheDocument()
+  expect(
+    screen.getByText('問題の設定の段階の「読み方を変える」で読み方を決め直すと消えます。'),
+  ).toBeInTheDocument()
+  expect(screen.queryByRole('button')).not.toBeInTheDocument()
 })

@@ -57,10 +57,20 @@ export function ClearHeader({ source }: { source: Source }) {
             ? '「読み方を決める」で決めた読み方とは一緒に使えないため、このままでは読めません。'
             : '「読み方を決める」で決めた読み方では使わない設定です。')}
       </p>
-      <Button icon={Eraser} disabled={save.isPending} onClick={() => save.mutate()}>
-        見出しの行の指定を消す
-      </Button>
-      {save.error && <ErrorBox error={save.error} />}
+      {/* 問題から始めたデータは問題の設定の読み方が正なので, 消す場所を伝えるだけにする
+          (ここで消しても問題の設定には残り, 書き出し直しを求められるだけのため) */}
+      {source.problem ? (
+        <p className="text-xs text-ink-3">
+          問題の設定の段階の「読み方を変える」で読み方を決め直すと消えます。
+        </p>
+      ) : (
+        <>
+          <Button icon={Eraser} disabled={save.isPending} onClick={() => save.mutate()}>
+            見出しの行の指定を消す
+          </Button>
+          {save.error && <ErrorBox error={save.error} />}
+        </>
+      )}
     </>
   )
 }
