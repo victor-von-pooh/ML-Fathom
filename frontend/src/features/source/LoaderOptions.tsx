@@ -164,7 +164,7 @@ export function LoaderOptions({
               close()
             }
           }}
-          className="absolute left-0 z-20 mt-1 w-[min(24rem,calc(100vw-2rem))] space-y-2 rounded-xl border border-line bg-surface p-3 shadow-lg sm:right-0 sm:left-auto"
+          className="absolute left-0 z-20 mt-1 w-[min(24rem,calc(100vw-5rem))] space-y-2 rounded-xl border border-line bg-surface p-3 shadow-lg"
         >
           <p className="text-xs text-ink-3">
             {loader ? `「${loaderName(loader.name)}」の` : ''}読み込みの設定。空の欄は読み込みの既定

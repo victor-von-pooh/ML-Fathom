@@ -1476,7 +1476,9 @@ test('正解の無い表で群を作る列と群の数を選び, 群の要約を
     .getByLabel('データセットの名前')
     .fill('segments_groups')
   await page.getByRole('button', { name: 'クラスタリングの表を分析用に書き出す' }).click()
-  await expect(page.getByRole('status')).toContainText('書き出しました', { timeout: 20_000 })
+  await expect(
+    page.getByRole('tabpanel', { name: 'グループ分け' }).getByRole('status'),
+  ).toContainText('書き出しました', { timeout: 20_000 })
   await page.getByRole('link', { name: 'データセット' }).click()
   const card = page.locator('section', { has: page.getByText('segments_groups', { exact: true }) })
   await expect(card.getByText('バージョン 2 · クラスタリングの表')).toBeVisible()
