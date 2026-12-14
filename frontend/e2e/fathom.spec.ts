@@ -48,7 +48,8 @@ async function openRecipe(page: Page) {
 
 /**
  * データの画面のタブ. 分析のタブは ③ 詳しく見る欄の中にあるので, 欄があれば開いてから返す
- * (軌跡と反応の表の画面には欄が無いので, そのまま返す)
+ * (軌跡と反応の表の画面には欄が無いので, そのまま返す). 欄のある画面から欄の無い画面へ
+ * 移った直後には使わない (移る前の欄を数えてしまうため)
  */
 async function tab(page: Page, name: string | RegExp) {
   const found = page.getByRole('tab', { name })
@@ -778,7 +779,15 @@ test('多視点の撮影を登録し, カメラの配置と各枚の深度を見
   await openRecipe(page)
   await expect(page.getByText(/ここでは前処理と書き出しをしません/)).toBeVisible()
   await page.getByRole('link', { name: 'ファイルの組を書き出す' }).click()
-  await expect(await tab(page, '撮影と点群')).toHaveAttribute('aria-selected', 'true')
+  // 行き先の「ファイルの組を書き出す」の画面には, たたむ欄が無い. tab() を使うと, 移る前の
+  // 画面の「詳しく見る」を開こうとして, 移った後に見失う. そのため, 見出しを待ってからタブを探す
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'ファイルの組を書き出す' }),
+  ).toBeVisible()
+  await expect(page.getByRole('tab', { name: '撮影と点群' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  )
 })
 
 test('音声を登録し, 種類の名前と, 1 件ずつの再生と波形を見る', async ({ page }) => {
