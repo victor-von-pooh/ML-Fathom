@@ -20,7 +20,7 @@ import { Chart } from '../../lib/chart'
 import { countsOption } from '../../lib/charts'
 import { formatCount, formatNumber, formatPercent } from '../../lib/format'
 import { kindName } from '../../lib/names'
-import { binCounts, TIME_KIND_LABELS, timeText } from '../../lib/reactions'
+import { binCounts, timeKindName, timeText } from '../../lib/reactions'
 import { Stat } from './ColumnsTab'
 import { DataTab } from './DataTab'
 import { Notes } from './TrajectoryView'
@@ -106,7 +106,7 @@ function OverviewPanel({ result }: { result: ReactionsResult }) {
           </p>
         </Card>
         <Card title="時刻の範囲">
-          <Stat label="種類" value={TIME_KIND_LABELS[time.kind] ?? time.kind} />
+          <Stat label="種類" value={timeKindName(time.kind)} />
           <Stat label="最も古い" value={timeText(time.min)} />
           <Stat label="最も新しい" value={timeText(time.max)} />
           <Stat label="異なる時刻" value={formatNumber(time.distinct)} />
