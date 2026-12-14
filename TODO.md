@@ -13,7 +13,7 @@
     - バーの `next` が `?tab=recipe` を指すときは, ① に出すか, その行き先を開いたときに欄を開いて出す.
 - 理由: 初めて使う人が, 決めることだけを見て次の段階へ進み, 詳しいツールは要るときだけ開けるようにするため. 今は 3 つが同じ強さで並び, どれを触れば進めるのかが分からない.
 - 終わりの条件: ML-Studio で見本の問題を, ② と ③ を開かずに ① の操作だけで済みにして次の段階へ進められる. 分割と手順が既定で済むかの判定がテストで確かめられている.
-- つながり: ML-Studio の docs/DESIGN.md の 9 の節の R32 と, ML-Studio の TODO.md の同じ名前の項目. たたむ所は ML-Studio の共通の部品 `Fold` を使う (ML-Studio が足した後にコピーする).
+- つながり: ML-Studio の docs/DESIGN.md の 9 の節の R32 と, ML-Studio の TODO.md の同じ名前の項目. たたむ所は ML-Studio の共通の部品 `Fold` を使う (`frontend/src/components/common.tsx` にコピーしてある).
 
 ### ML-Studio の parts に「読み方を決める」の部品の正を置き, ML-Pathfinder と共通にする
 - 何を: ML-Fathom の「読み方を決める」(`ShapeDialog.tsx`, `lib/shape.ts`, テストと見本) は ML-Pathfinder の写しなので, ML-Studio の `parts` に正のファイルを置き, 両方をその写しにして `check_parts.py` で比べる. 見出しの「閉じる」と Esc で, 今はファイルを選ぶダイアログに戻るが, 全体を閉じる形にするかも, 共通にするときに決める
