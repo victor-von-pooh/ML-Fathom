@@ -676,8 +676,9 @@ def get_names() -> dict[str, dict[str, str]]:
     """
     画面に出す日本語の名前の表を返す関数
 
-    名前は値を決めているライブラリが持つ (タスクは ML-Quest, 前処理の手順と
-    列の型とデータの種類は ML-EDA). 画面は名前の表を持たず, ここから読む
+    名前は値を決めているライブラリが持つ (タスクは ML-Quest, 前処理の手順,
+    列の型, データの種類, 項目の種類は ML-EDA). 画面は名前の表を持たず, ここ
+    から読む
 
     Parameters
     ----------
@@ -687,13 +688,14 @@ def get_names() -> dict[str, dict[str, str]]:
     ----------
     names: dict[str, dict[str, str]]
         tasks (タスク), steps (前処理の手順), types (列の型), kinds (データの
-        種類) ごとの, キーから名前への辞書
+        種類), entries (項目の種類) ごとの, キーから名前への辞書
     """
     names = {
         "tasks": dict(ml_quest.TASK_NAMES),
         "steps": dict(ml_eda.STEP_NAMES),
         "types": dict(ml_eda.TYPE_NAMES),
         "kinds": dict(ml_eda.KIND_NAMES),
+        "entries": dict(ml_eda.ENTRY_KIND_NAMES),
     }
 
     return names

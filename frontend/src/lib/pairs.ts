@@ -21,17 +21,6 @@ export const ROLE_LABELS: Record<string, string> = {
   effect: '効果を見積もる',
 }
 
-/** 項目の種類の日本語の名前 */
-export const ENTRY_KIND_LABELS: Record<string, string> = {
-  image: '画像',
-  mask: '領域',
-  point_cloud: '点群',
-  capture: '多視点の撮影',
-  boxes: '物の箱',
-  value: '数の値',
-  class: '種類の値',
-}
-
 /** 文を辞書にした結果 (エラーがあれば error) */
 export type Parsed<T> = { value: T; error: null } | { value: null; error: string }
 
