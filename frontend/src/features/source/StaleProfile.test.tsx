@@ -97,7 +97,7 @@ const PREVIEW: PreviewResult = {
   classes: [],
 }
 
-/** task=anomaly の分析を, 確認が返すまで待たせて前処理のタブを描く */
+/** task=anomaly の分析を, 確認が返すまで待たせてレシピの部品 (RecipeTab) を描く */
 function renderPage() {
   let resolveAnomaly: (profile: Profile) => void = () => {}
   vi.spyOn(api, 'listSources').mockResolvedValue([SOURCE])

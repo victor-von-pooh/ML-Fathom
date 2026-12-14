@@ -443,7 +443,7 @@ def test_group_refusals(client: TestClient, tmp_path: Path) -> None:
     checked = client.post(f"{url}/problem/check", json={"recipe": recipe})
     assert checked.status_code == 422
     assert "レシピがありません" in checked.json()["detail"]
-    # 前処理のタブは, 確認を呼ぶ前に群分けの答えの有無で案内に切り替える
+    # データの画面の前処理の欄は, 確認を呼ぶ前に群分けの答えの有無で案内に切り替える
     # (確認の 422 は, レシピを送る呼び手への守りとして残す)
     assert client.get(f"{url}/group_problem").json()["group"] is not None
     assert client.post(

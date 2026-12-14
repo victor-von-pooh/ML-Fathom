@@ -20,7 +20,7 @@ export function TargetChoice({
   profile: Profile
   onTarget: (target: string | null) => void
 }) {
-  // 多視点の撮影は前処理と書き出しを扱わないので, 目的の列の選択は無し
+  // 多視点の撮影はデータの画面で前処理と書き出しをしないので, 目的の列の選択は無し
   const hasTarget = source.kind !== 'capture'
   // 開いたときに目的変数を決めていなければ開いたままにする (選んだ途端に欄が消えないように).
   // 多視点の撮影は目的変数が無いので, open によらず欄を出す (下の folded を見る)

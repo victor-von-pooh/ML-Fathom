@@ -65,7 +65,7 @@ function subscribe(listener: () => void): () => void {
   return () => listeners.delete(listener)
 }
 
-/** データの編集中のレシピを読む (前処理のタブの外から変えるため) */
+/** データの編集中のレシピを読む (レシピの部品の外から変えるため) */
 export function readDraft(id: string): Recipe | null {
   return get(id)
 }

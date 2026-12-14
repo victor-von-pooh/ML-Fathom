@@ -5,6 +5,7 @@
 // `node e2e/shots.mts` で docs/images/ に 1600x900 の PNG を書く. 操作ガイドの図の一部
 // (docs/images/guide/ の add.jpg と datasets.jpg) は 1600x1000 の JPEG で書く.
 // 手元の場所は写さないように, 作業用の置き場を ~/data と ~/.ml-fathom に置き換える
+import { homedir } from 'node:os'
 import path from 'node:path'
 
 import { chromium, type Page } from '@playwright/test'
@@ -25,26 +26,58 @@ const page = await context.newPage()
 async function shot(target: Page, name: string, file = `${name}.png`) {
   await target.waitForTimeout(1500)
   await target.evaluate(
-    ([root]) => {
+    ([root, home]) => {
+      // 画面はホームの下の場所を ~ から書くので, ~ から書いた置き場も置き換える
+      const short = root.startsWith(`${home}/`) ? `~${root.slice(home.length)}` : root
       const swap = (text: string) =>
-        text.replaceAll(`${root}/home`, '~/.ml-fathom').replaceAll(root, '~/data')
+        text
+          .replaceAll(`${root}/home`, '~/.ml-fathom')
+          .replaceAll(root, '~/data')
+          .replaceAll(`${short}/home`, '~/.ml-fathom')
+          .replaceAll(short, '~/data')
       const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
       for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-        if (node.nodeValue?.includes(root)) node.nodeValue = swap(node.nodeValue)
+        if (node.nodeValue?.includes(root) || node.nodeValue?.includes(short))
+          node.nodeValue = swap(node.nodeValue)
       }
       for (const field of document.querySelectorAll('input, textarea')) {
         const input = field as HTMLInputElement
-        if (input.value.includes(root)) input.value = swap(input.value)
-        if (input.placeholder.includes(root)) input.placeholder = swap(input.placeholder)
+        input.value = swap(input.value)
+        input.placeholder = swap(input.placeholder)
       }
     },
-    [work],
+    [work, homedir()],
   )
   await target.screenshot({
     path: path.join(out, file),
     ...(file.endsWith('.jpg') ? { type: 'jpeg' as const, quality: 90 } : {}),
   })
   console.log(name)
+}
+
+/**
+ * データの画面を, 分析のタブ (③ 詳しく見る欄の中) を開いた形で開き, タブの並びを画面の上に寄せる.
+ * URL の ?tab= が分析のタブを指すと, ③ を開いてそのタブを選んで始まる
+ */
+async function openTab(id: string, tab: string, label: string) {
+  await page.goto(`${base}/sources/${id}?tab=${tab}`)
+  const selected = page.getByRole('tab', { name: label, selected: true })
+  await selected.waitFor({ timeout: 20_000 })
+  await page.getByRole('tablist', { name: '分析' }).evaluate((el) => el.scrollIntoView())
+}
+
+/** ③ 詳しく見る欄の頭 (注意の気付き) を画面の上に寄せる */
+async function showFindings() {
+  const findings = page.getByRole('region', { name: '気付き', exact: true }).first()
+  await findings.waitFor({ timeout: 20_000 })
+  await findings.evaluate((el) => el.scrollIntoView())
+}
+
+/** たたんだ欄 (② 調整する, ③ 詳しく見る) を開く. 開いていればそのままにする */
+async function openFold(title: RegExp) {
+  const toggle = page.getByRole('button', { name: title })
+  await toggle.waitFor({ timeout: 20_000 })
+  if ((await toggle.getAttribute('aria-expanded')) === 'false') await toggle.click()
 }
 
 /** 名前の登録したデータを返す (無ければ場所から登録する) */
@@ -66,36 +99,32 @@ await page.request.post(`${base}/api/samples`)
 
 // 1. 概要と気付き, 2. 関係 (顧客の解約の表)
 const customers = await source('顧客の解約 (表)')
-await page.goto(`${base}/sources/${customers}`)
-await page.getByText('id_like').waitFor()
+await openTab(customers, 'overview', '概要と気付き')
+await showFindings()
 await shot(page, 'overview')
-await page.getByRole('tab', { name: '関係' }).click()
+await openTab(customers, 'relations', '関係')
 await page.locator('canvas').first().waitFor()
 await shot(page, 'relations')
 
 // 3. 時系列 (電力の使用量)
 const power = await source('電力の使用量 (時系列)')
-await page.goto(`${base}/sources/${power}`)
-await page.getByRole('tab', { name: '時系列' }).click()
+await openTab(power, 'timeseries', '時系列')
 await page.locator('canvas').first().waitFor()
 await shot(page, 'timeseries')
 
 // 4. 画像, 5. 点群 (中身を見る)
 const shapes = await source('図形 (画像)')
-await page.goto(`${base}/sources/${shapes}`)
-await page.getByRole('tab', { name: '中身を見る' }).click()
+await openTab(shapes, 'samples', '中身を見る')
 await shot(page, 'images')
 const objects = await source('物体 (点群)')
-await page.goto(`${base}/sources/${objects}`)
-await page.getByRole('tab', { name: '中身を見る' }).click()
+await openTab(objects, 'samples', '中身を見る')
 await page.getByRole('list', { name: '点群' }).getByRole('button').first().click()
 await page.locator('canvas').first().waitFor()
 await shot(page, 'pointcloud')
 
 // 6. 音声 (1 件ずつの再生と波形)
 const sounds = await source('sounds', path.join(work, 'sounds'))
-await page.goto(`${base}/sources/${sounds}`)
-await page.getByRole('tab', { name: '中身を見る' }).click()
+await openTab(sounds, 'samples', '中身を見る')
 await page
   .getByRole('list', { name: '音声' })
   .getByRole('button', { name: /low\.wav/ })
@@ -103,14 +132,13 @@ await page
 await page.getByRole('img', { name: /番目の音声の波形/ }).waitFor()
 await shot(page, 'audio')
 
-// 7. 問題の設定から始めた前処理と書き出し (ML-Pathfinder の置き場から選ぶ)
+// 7. 問題の設定から始めたデータの画面 (ML-Pathfinder の置き場から選ぶ). 始めると ② 調整する欄が開く
 await page.goto(`${base}/`)
 await page.locator('summary', { hasText: 'ほかの始め方' }).click()
 await page.getByRole('button', { name: '問題から始める', exact: true }).click()
 const stored = page.getByRole('list', { name: '保存した問題' })
 await stored.getByRole('button', { name: /総菜の問題/ }).click()
 await page.getByRole('button', { name: 'この問題から始める' }).click()
-await page.getByRole('tab', { name: '前処理と書き出し' }).click()
 await page.getByRole('button', { name: '学習のプロジェクトへ書き出す' }).waitFor()
 await shot(page, 'recipe')
 
@@ -136,8 +164,13 @@ await page
 await page.getByLabel('読み込み', { exact: true }).waitFor()
 await shot(page, 'add', 'guide/add.jpg')
 await page.goto(`${base}/sources/${customers}`)
-await page.getByRole('combobox', { name: '目的変数' }).selectOption('churn')
-await page.getByRole('tab', { name: '前処理と書き出し' }).click()
+// 目的変数を決めたデータは選ぶ欄が 1 行にたたまれているので, 「変える」で開いてから選ぶ
+const target = page.getByRole('combobox', { name: '目的変数' })
+const change = page.getByRole('button', { name: '変える', exact: true })
+await target.or(change).first().waitFor({ timeout: 20_000 })
+if (await change.isVisible()) await change.click()
+await target.selectOption('churn')
+await openFold(/^調整する/)
 await page.getByRole('button', { name: '列の型から手順を作る (下書き)' }).click()
 await page.getByText('学習に使う列').first().waitFor({ timeout: 20_000 })
 await page.getByLabel('データセットの名前').fill('churn')

@@ -333,7 +333,7 @@ test('目的変数を選び, 手順を作って書き出す', async ({ page }) =
   await expect(page.getByText('people', { exact: true })).toBeVisible()
 })
 
-test('単独の起動では, 前処理と書き出しのタブでもページ全体がはみ出してスクロールしない', async ({
+test('単独の起動では, 調整する欄と詳しく見る欄を開いてもページ全体がはみ出してスクロールしない', async ({
   page,
 }) => {
   // 他のテストに頼らないように, 別の名前で登録して目的変数を決める
@@ -547,7 +547,7 @@ test('正解の無い行を unlabeled の分割に残し, 保存して読み直�
   await expect(unlabeled).toHaveValue('keep', { timeout: 20_000 })
   await expect(page.getByText(/保存していない変更があります/)).toHaveCount(0)
 
-  // 前処理のタブの外で目的の列を外して戻しても, 残すには戻らない
+  // 要点の目的変数の欄で目的の列を外して戻しても, 残すには戻らない
   // (外したときに編集中のレシピから消し, 保存するまで編集中の目印が出る)
   const target = page.getByRole('combobox', { name: '目的変数' })
   await (await tab(page, '概要と気付き')).click()
@@ -562,7 +562,7 @@ test('正解の無い行を unlabeled の分割に残し, 保存して読み直�
   await expect(page.getByText(/保存していない変更があります/)).toBeVisible()
   await expect(page.getByText(/unlabeled \(正解なし\)/)).toHaveCount(0, { timeout: 20_000 })
 
-  // 前処理のタブで外すと欄が消える. 戻して, 落とすのまま保存すると項目ごと消える
+  // 目的の列を外すと「正解の無い行」の欄が消える. 戻して, 落とすのまま保存すると項目ごと消える
   await target.selectOption('')
   await expect(unlabeled).toHaveCount(0)
   await target.selectOption('status')
@@ -775,7 +775,7 @@ test('多視点の撮影を登録し, カメラの配置と各枚の深度を見
   // 撮影の一覧と 1 枚ずつの表示は, 幅 390 でも画面に収まる
   await expectFitsNarrowHere(page)
 
-  // 前処理のタブでは書き出さず, 点群と組にする書き出しへ案内する
+  // データの画面では前処理と書き出しをせず, 点群と組にする書き出しへ案内する
   await openRecipe(page)
   await expect(page.getByText(/ここでは前処理と書き出しをしません/)).toBeVisible()
   await page.getByRole('link', { name: 'ファイルの組を書き出す' }).click()
@@ -1285,9 +1285,9 @@ test('記録した軌跡を登録し, 分布と行動の偏りと守りとエピ
   // ヒストグラムの統計と図は, 幅 390 でも画面に収まる
   await expectFitsNarrowHere(page)
   await expect(page.getByText('安全上の制約付きの評価')).toBeVisible()
-  // 表の分析の目的の列と前処理のタブは出さない
+  // 表の分析の目的の列と, 前処理を組む「調整する」の欄は出さない
   await expect(page.getByLabel('目的変数', { exact: true })).toHaveCount(0)
-  await expect(page.getByRole('tab', { name: '前処理と書き出し' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /^調整する/ })).toHaveCount(0)
 
   // 観測と行動: 守りで停止の行は行動の欠けに数え, Discrete の行動は値ごとの数を描く
   await (await tab(page, '観測と行動')).click()
@@ -1390,7 +1390,7 @@ test('作るものが表の問題から始め, 反映して学習のプロジェ
   await expect(page.getByText(/学習のプロジェクトへ書き出しました/)).toBeVisible({
     timeout: 20_000,
   })
-  // 保存先の長いパスは折り返し, 幅 390 でも前処理と書き出しのタブが画面に収まる
+  // 保存先の長いパスは折り返し, 幅 390 でも書き出しの欄が画面に収まる
   await expectFitsNarrow(page)
 })
 
@@ -1405,7 +1405,7 @@ test('ランキングの問題から始め, 反応の表の偏りを見て学習
   await stored.getByRole('button', { name: /推薦の問題/ }).click()
   await page.getByRole('button', { name: 'この問題から始める' }).click()
   await expect(page.getByRole('heading', { name: '推薦の問題', exact: true })).toBeVisible()
-  await expect(page.getByRole('tab', { name: '前処理と書き出し' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /^調整する/ })).toHaveCount(0)
 
   // 他の問題と同じく, 書き出しの役目のタブが最初に開く
   await expect(await tab(page, '書き出し')).toHaveAttribute('aria-selected', 'true')
@@ -1554,7 +1554,7 @@ test('クラスタリングの問題から始め, 答えの列で群を作って
     { timeout: 20_000 },
   )
 
-  // 前処理のタブは, レシピの確認のエラーでなく案内を出し, 群分けのタブへ導く
+  // 「調整する」の欄は, レシピの確認のエラーでなく案内を出し, 群分けのタブへ導く
   await openRecipe(page)
   await expect(page.getByText(/クラスタリングの問題から始めたデータには/)).toBeVisible({
     timeout: 20_000,
