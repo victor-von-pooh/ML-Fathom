@@ -7,7 +7,7 @@ import type { ItemsDataset, TableDataset, UnreadableDataset, DatasetSummary } fr
 import { Card, EmptyState, ErrorBox, PageHeader, Spinner } from '../../components/common'
 import { stepText } from '../../lib/entrySteps'
 import { formatNumber } from '../../lib/format'
-import { kindName, taskName } from '../../lib/names'
+import { entryName, kindName, taskName } from '../../lib/names'
 import { AnomalyRows } from '../source/AnomalyRows'
 import { DemandRows } from '../source/DemandRows'
 import { PriceRows } from '../source/PriceRows'
@@ -15,7 +15,6 @@ import { UpliftRows } from '../source/UpliftRows'
 import {
   conventionText,
   depthConventionText,
-  ENTRY_KIND_LABELS,
   ORIGIN_LABELS,
   originNote,
   ROLE_LABELS,
@@ -155,7 +154,7 @@ function ItemsCard({ item }: { item: ItemsDataset }) {
           {grouped
             ? '正解なし'
             : item.target.kind
-              ? `${ENTRY_KIND_LABELS[item.target.kind] ?? item.target.kind} (${item.target.kind})`
+              ? `${entryName(item.target.kind)} (${item.target.kind})`
               : '-'}
         </dd>
         <dt className="text-ink-3">項目</dt>
@@ -179,7 +178,7 @@ function ItemsCard({ item }: { item: ItemsDataset }) {
                       ({entry.role === 'target' ? '正解' : '入力'})
                     </span>
                   </td>
-                  <td className="pr-2">{ENTRY_KIND_LABELS[entry.kind] ?? 'その他の値'}</td>
+                  <td className="pr-2">{entryName(entry.kind, 'その他の値')}</td>
                   <td className="pr-2 break-all">{entry.units ?? '-'}</td>
                   <td className={stepped ? 'break-all pr-2' : 'break-all'}>
                     <span className="font-mono">{conventionText(entry.convention)}</span>

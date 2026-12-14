@@ -120,6 +120,7 @@ def test_names_come_from_the_libraries(client: TestClient) -> None:
         "steps": ml_eda.STEP_NAMES,
         "types": ml_eda.TYPE_NAMES,
         "kinds": ml_eda.KIND_NAMES,
+        "entries": ml_eda.ENTRY_KIND_NAMES,
     }
     # 前処理の手順の全てと, 画面で選べるタスクの全てに名前がある
     assert set(ml_eda.STEPS) | set(ml_eda.ITEM_STEPS) <= set(names["steps"])

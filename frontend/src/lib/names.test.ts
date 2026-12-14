@@ -1,7 +1,16 @@
 import { afterEach, expect, test } from 'vitest'
 
 import names from '../test/names.json'
-import { getNames, kindName, setNames, stepName, subscribeNames, taskName, typeName } from './names'
+import {
+  entryName,
+  getNames,
+  kindName,
+  setNames,
+  stepName,
+  subscribeNames,
+  taskName,
+  typeName,
+} from './names'
 
 afterEach(() => {
   setNames(names)
@@ -12,6 +21,10 @@ test('読んだ表から名前を引き, 表に無いキーはそのまま出す
   expect(taskName('forecasting')).toBe('時系列の予測')
   expect(typeName('numeric')).toBe('数値')
   expect(kindName('capture')).toBe('多視点の撮影')
+  expect(entryName('capture')).toBe('多視点の撮影')
+  expect(entryName('point_cloud')).toBe('点群')
+  expect(entryName('my_kind')).toBe('my_kind')
+  expect(entryName('my_kind', 'その他の値')).toBe('その他の値')
   expect(stepName('my_step')).toBe('my_step')
   // Object の持つ名前も表に無いキーとして扱う
   expect(taskName('toString')).toBe('toString')
