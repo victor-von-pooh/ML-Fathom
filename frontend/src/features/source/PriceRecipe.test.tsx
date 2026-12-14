@@ -170,7 +170,7 @@ const STEPS: StepInfo[] = ['impute', 'clip', 'drop_columns'].map((op) => ({
   fits: false,
 }))
 
-/** 価格の最適化のレシピで前処理のタブを描く */
+/** 価格の最適化のレシピでレシピの部品 (RecipeTab) を描く */
 function renderTab(recipe: Recipe = RECIPE) {
   vi.spyOn(api, 'recipe').mockResolvedValue(recipe)
   vi.spyOn(api, 'preview').mockResolvedValue(PREVIEW)

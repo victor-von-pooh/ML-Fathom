@@ -822,8 +822,9 @@ def test_decisive_used(client: TestClient, tmp_path: Path) -> None:
         "recipe": recipe
     })
     assert refused.status_code == 422
-    assert "学習に使う列 (rain) の値で目的変数が決まる" in (
-        refused.json()["detail"]
+    assert refused.json()["detail"] == (
+        "学習に使う列 (rain) の値で目的変数が決まるので、書き出せません。"
+        "「決めてほしいこと」で rain を削除してください。"
     )
     assert not (project / "data" / "dataset").exists()
 

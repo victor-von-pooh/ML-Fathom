@@ -142,7 +142,7 @@ export function SourcePage() {
   })
 
   const requested = (search.get('tab') as TabId | null) ?? 'overview'
-  // URL の ?tab= が欄の中を指すときは, その欄を開いて始める (R32). recipe (前処理と書き出し) は
+  // URL の ?tab= が欄の中を指すときは, その欄を開いて始める (R32). recipe (前処理の手順) は
   // ② を指し, 分析のタブは ③ を指す. 開いた画面のまま recipe に替わったら ② を作り直して開く
   // 別のデータに移ったときは, 開き直したのと同じく初めの形に戻す
   const initial = () => ({

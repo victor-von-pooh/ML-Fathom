@@ -38,8 +38,8 @@ export function useStartFromProblem({
       if (id !== null && known && id !== project) onProjectChange(id)
       // 始めたデータは段階の次にすることの行き先なので, ML-Studio に進みを読み直してもらう
       onProgressChange()
-      // 開くタブが無ければ前処理と書き出しのタブ (進捗の次にすることが指すタブ). ランキングの
-      // 反応の表は, 同じ役目の書き出しのタブ. そのタブの無いデータの画面は概要と気付きを開く
+      // 開くタブが無ければ recipe (② 調整する欄. 進捗の次にすることが指す行き先). ランキングの
+      // 反応の表は, 同じ役目の書き出しのタブ. 書き出しのタブの無い反応の表の画面は概要と気付きを開く
       if (result.source) {
         const own = result.source.kind === 'reactions' ? 'export' : 'recipe'
         return onAdded(result.source, result.tab ?? own)

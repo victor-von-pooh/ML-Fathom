@@ -46,11 +46,11 @@ test('始められたら onProgressChange を呼び, 失敗したら呼ばない
   act(() => result.current.mutate('/work/problem/problem.yaml'))
   await waitFor(() => expect(onProgressChange).toHaveBeenCalledTimes(1))
   expect(start).toHaveBeenCalledTimes(2)
-  // 開くタブが無ければ, 進捗の次にすることが指す前処理と書き出しのタブを開く
+  // 開くタブが無ければ, 進捗の次にすることが指す recipe (② 調整する欄) で開く
   expect(onAdded).toHaveBeenCalledWith(started.source, 'recipe')
 })
 
-test('ランキングの反応の表は, 前処理と書き出しの代わりに書き出しのタブを開く', async () => {
+test('ランキングの反応の表は, 調整する欄の代わりに書き出しのタブを開く', async () => {
   vi.spyOn(api, 'startFromProblem').mockResolvedValue({
     source: { id: 's2', kind: 'reactions' } as Source,
     problem: '/work/problem/problem.yaml',

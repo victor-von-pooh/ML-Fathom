@@ -108,7 +108,7 @@ const SUMMARY: UpliftSummary = {
   ],
 }
 
-/** 効果の見積もりのレシピで前処理のタブを描く */
+/** 効果の見積もりのレシピでレシピの部品 (RecipeTab) を描く */
 function renderTab(
   recipe: Recipe = RECIPE,
   summary: () => Promise<UpliftSummary> = () => Promise.resolve(SUMMARY),

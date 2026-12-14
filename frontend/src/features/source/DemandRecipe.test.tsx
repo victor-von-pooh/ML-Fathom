@@ -199,7 +199,7 @@ const STEPS: StepInfo[] = ['lag', 'standardize', 'drop_columns', 'impute'].map((
   fits: op === 'standardize' || op === 'impute',
 }))
 
-/** 需要の予測と発注のレシピで前処理のタブを描く */
+/** 需要の予測と発注のレシピでレシピの部品 (RecipeTab) を描く */
 function renderTab(recipe: Recipe = RECIPE) {
   vi.spyOn(api, 'recipe').mockResolvedValue(recipe)
   vi.spyOn(api, 'preview').mockResolvedValue(PREVIEW)

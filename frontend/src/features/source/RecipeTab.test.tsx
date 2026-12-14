@@ -82,7 +82,7 @@ function linked(group: GroupProblem['group']): GroupProblem {
 /** 最後に描いたタブの QueryClient (読み直しを起こすテスト用) */
 let lastClient: QueryClient | null = null
 
-/** 他の API は答えずに待たせ, 前処理のタブを描く */
+/** 他の API は答えずに待たせ, レシピの部品 (RecipeTab) を描く */
 function renderTab(
   shell: Partial<StageValue> = {},
   place: ProjectPlace = PLACE,

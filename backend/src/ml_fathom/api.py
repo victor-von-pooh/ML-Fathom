@@ -1638,8 +1638,7 @@ def put_undecided(
     request: Request, source_id: str, body: UndecidedBody
 ) -> dict[str, Any]:
     """
-    前処理と書き出しのタブの「決めてほしいこと」に残っている件を記録する
-    関数
+    データの画面の「決めてほしいこと」に残っている件を記録する関数
 
     決めてほしいことは画面が分析とレシピから挙げ, 決めた目印はブラウザに
     記録する. 進捗 (GET /progress) が, 残っている間は書き出しを勧めず, 済みに

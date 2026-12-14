@@ -347,7 +347,7 @@ def test_none_done_stale(client: TestClient, tmp_path: Path) -> None:
     assert body["next"]["label"] == "この問題から始める"
     assert body["next"]["path"] is None
 
-    # 始めたデータがあれば, その前処理と書き出しのタブ
+    # 始めたデータがあれば, そのデータの画面 (② 調整する欄を開く)
     source = started(store, file)
     body = progress(client)
     assert body["next"]["label"] == "学習のプロジェクトへ書き出す"
@@ -724,7 +724,7 @@ def test_next_after_data_replaced(
     file = path / "problem.yaml"
     store = SourceStore(tmp_path / "home")
 
-    # 今のデータから始めていれば, そのデータの前処理と書き出しのタブ (肯定)
+    # 今のデータから始めていれば, そのデータの画面 (肯定)
     first = started(store, file)
     body = progress(client)
     assert body["next"]["path"] == f"/sources/{first}?tab=recipe"
@@ -930,9 +930,9 @@ def test_next_undecided(client: TestClient, tmp_path: Path) -> None:
     assert body["state"] == "none"
     assert body["next"] == {
         "label": "決めてほしいことを決める",
-        "detail": "「列 title は文です」など 2 件が残っています。前処理と書き"
-        "出しのタブの「決めてほしいこと」で決めてから、「学習のプロジェクト"
-        "へ書き出す」を押してください。",
+        "detail": "「列 title は文です」など 2 件が残っています。「決めて"
+        "ほしいこと」で決めてから、「学習のプロジェクトへ書き出す」を押して"
+        "ください。",
         "path": f"/sources/{source}?tab=recipe",
     }
 
@@ -949,7 +949,7 @@ def test_next_undecided(client: TestClient, tmp_path: Path) -> None:
     body = progress(client)
     assert body["state"] == "stale" and body["back"] is None
     assert body["summary"] == (
-        "決めてほしいことが 2 件残っています。前処理と書き出しのタブで決めて"
+        "決めてほしいことが 2 件残っています。「決めてほしいこと」で決めて"
         "から、書き出し直してください。"
     )
     assert body["next"]["label"] == "決めてほしいことを決める"
@@ -957,9 +957,8 @@ def test_next_undecided(client: TestClient, tmp_path: Path) -> None:
     # 1 件なら「など」を付けない
     client.put(url, json={"decisions": decisions[:1]})
     assert progress(client)["next"]["detail"] == (
-        "「列 title は文です」が残っています。前処理と書き出しのタブの「決めて"
-        "ほしいこと」で決めてから、「学習のプロジェクトへ書き出す」を押して"
-        "ください。"
+        "「列 title は文です」が残っています。「決めてほしいこと」で決めて"
+        "から、「学習のプロジェクトへ書き出す」を押してください。"
     )
 
     # 全て決めても, 書き出したデータセットは決める前のままなので, 書き出し
@@ -1033,9 +1032,8 @@ def test_undecided_saved(client: TestClient, tmp_path: Path) -> None:
     url = f"/api/sources/{source}/undecided"
     assert client.put(url, json={"decisions": decisions}).status_code == 200
     detail = (
-        "「列 title は文です」など 2 件が残っています。前処理と書き出しの"
-        "タブの「決めてほしいこと」で決めてから、「学習のプロジェクトへ書き"
-        "出す」を押してください。"
+        "「列 title は文です」など 2 件が残っています。「決めてほしいこと」"
+        "で決めてから、「学習のプロジェクトへ書き出す」を押してください。"
     )
     assert progress(client)["next"]["detail"] == detail
 

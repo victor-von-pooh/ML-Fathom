@@ -765,7 +765,7 @@ def rewritten_target(
         return labels
 
     # 目的変数の列だけの表にかける. かけられないときは元の目的変数のまま
-    # 返す. 前処理のエラーは前処理と書き出しのタブに出る
+    # 返す. 前処理のエラーはデータの画面の前処理の欄に出る
     part = frame[[target]]
     condition = ml_eda.STEPS["condition"]
     try:

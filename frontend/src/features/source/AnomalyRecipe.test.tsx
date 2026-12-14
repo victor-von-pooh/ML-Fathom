@@ -79,7 +79,7 @@ const PREVIEW: PreviewResult = {
   },
 }
 
-/** 異常の検知のレシピで前処理のタブを描く */
+/** 異常の検知のレシピでレシピの部品 (RecipeTab) を描く */
 function renderTab(recipe: Recipe = RECIPE) {
   vi.spyOn(api, 'recipe').mockResolvedValue(recipe)
   vi.spyOn(api, 'preview').mockResolvedValue(PREVIEW)
