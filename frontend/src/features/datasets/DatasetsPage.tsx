@@ -307,7 +307,7 @@ export function DatasetsPage() {
       {datasets.error && <ErrorBox live={false} error={datasets.error} />}
       {datasets.data?.length === 0 && (
         <EmptyState icon={Database} title="まだ書き出していません">
-          データの「前処理と書き出し」で学習用に書き出すか、「ファイルの組を書き出す」で画像と領域、
+          データの画面の「保存と書き出し」で学習用に書き出すか、「ファイルの組を書き出す」で画像と領域、
           撮影と点群の組を書き出すと、ここに並びます。
         </EmptyState>
       )}

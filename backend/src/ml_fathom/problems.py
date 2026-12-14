@@ -3641,8 +3641,8 @@ def text_next(
     学習に使う列に目的変数を決める列, 数値でない列か欠損が残るときの,
     次にすることを返す関数
 
-    始めたデータの保存したレシピで前処理した後の列を, 前処理と書き出しの
-    タブの注意 (「… は数値ではありません」「… に欠損が残っています」) と
+    始めたデータの保存したレシピで前処理した後の列を, データの画面の前処理
+    の注意 (「… は数値ではありません」「… に欠損が残っています」) と
     同じ判定で見る. 書き出しで断る順 (目的変数を決める列, 数値でない列,
     欠損) に知らせる. 読み込んでいないデータは読まない (進みの GET を重く
     しないため)
@@ -3662,17 +3662,16 @@ def text_next(
     Returns
     ----------
     next: Optional[dict[str, Any]]
-        前処理と書き出しのタブで, 目的変数を決める列を削除する案内,
-        決めてほしいことを決める案内か, 学習できる形にする手順を作る案内.
-        前処理と書き出しのタブを使わない問題, 始めたデータが無い, どれも
-        残らないときは None
+        データの画面で, 目的変数を決める列を削除する案内, 決めてほしい
+        ことを決める案内か, 学習できる形にする手順を作る案内. レシピの前処理
+        を使わない問題, 始めたデータが無い, どれも残らないときは None
 
     Raises
     ----------
     OSError
         保存場所の場所を解決できない
     """
-    # 並べる, まとめる, ファイルの組は前処理と書き出しのタブを使わない
+    # 並べる, まとめる, ファイルの組はレシピの前処理を使わない
     if is_items_part(problem) or is_rank(problem) or is_group(problem):
         return None
     if source is None:
@@ -3746,9 +3745,8 @@ def undecided_detail(undecided: list[dict[str, Any]]) -> str:
     first = undecided[0]["title"]
     rest = f"など {len(undecided)} 件" if len(undecided) > 1 else ""
     detail = (
-        f"「{first}」{rest}が残っています。前処理と書き出しのタブの「決めて"
-        "ほしいこと」で決めてから、「学習のプロジェクトへ書き出す」を押して"
-        "ください。"
+        f"「{first}」{rest}が残っています。「決めてほしいこと」で決めて"
+        "から、「学習のプロジェクトへ書き出す」を押してください。"
     )
 
     return detail
@@ -3789,8 +3787,8 @@ def undecided_summary(request: Request, problem: dict[str, Any],
     undecided = undecided_of(source)
     if undecided:
         summary = (
-            f"決めてほしいことが {len(undecided)} 件残っています。前処理と"
-            "書き出しのタブで決めてから、書き出し直してください。"
+            f"決めてほしいことが {len(undecided)} 件残っています。「決めて"
+            "ほしいこと」で決めてから、書き出し直してください。"
         )
         return summary
     if not undecided_of(source, "exported_undecided"):
@@ -3822,8 +3820,7 @@ def decisive_refusal(names: list[str]) -> str:
     shown = "、".join(names[:5]) + (" など" if len(names) > 5 else "")
     message = (
         f"学習に使う列 ({shown}) の値で目的変数が決まるので、書き出せません。"
-        "前処理と書き出しのタブの「決めてほしいこと」で "
-        f"{shown} を削除してください。"
+        f"「決めてほしいこと」で {shown} を削除してください。"
     )
 
     return message
@@ -3967,20 +3964,19 @@ def export_detail(
     """
     次にすることが書き出しの欄のときの, 理由の文を返す関数
 
-    前処理と書き出しのタブでは, 「保存と書き出し」の欄は画面の幅で右の列にも
-    下にもなる. そのため位置を言わずに欄の見出しで指す
+    データの画面の「保存と書き出し」の欄は, 開いた欄によって画面の中の位置
+    が変わる. そのため位置を言わずに欄の見出しで指す
 
     Parameters
     ----------
     group: bool
         群分けのタブか (欄の見出しはボタンと同じ「学習のプロジェクトへ
-        書き出す」で, タブの下にある. 前処理と書き出しのタブは
-        「保存と書き出し」)
+        書き出す」で, タブの下にある. データの画面は「保存と書き出し」)
     again: bool
         書き出し直すか (stale)
     reason: StaleReason = "answer"
-        書き出し直す理由 (progress_next と同じ. undecided, recipe, load は前処理
-        と書き出しのタブだけ)
+        書き出し直す理由 (progress_next と同じ. undecided, recipe, load は
+        データの画面だけ)
 
     Returns
     ----------
@@ -3988,7 +3984,7 @@ def export_detail(
         理由と, 書き出しの欄の見出し
     """
     # 群分けの欄の見出しはボタンの文と同じなので「同じ名前の欄」と呼ぶ.
-    # 前処理のタブの「学習のプロジェクトへ書き出す」は, 編集中の手順でも
+    # データの画面の「学習のプロジェクトへ書き出す」は, 編集中の手順でも
     # そのまま保存して書き出すので, 先に「レシピを保存」を押さなくてよい
     where = "下の同じ名前の欄" if group else "「保存と書き出し」の欄"
     if again and reason == "undecided" and not group:
@@ -4508,7 +4504,7 @@ def export_project(
     data, data_key = load_keyed(source)
 
     # 学習に使う列に数値でない列が残れば, 学習が失敗するので書き出さない
-    # (前処理と書き出しのタブの注意と同じ判定. 前処理の失敗は書き出しの
+    # (データの画面の前処理の注意と同じ判定. 前処理の失敗は書き出しの
     # エラーで返す). 生成では骨組みが数でない列を種類の列として扱うので
     # 確かめない
     issues = None if is_generate(problem) else feature_issues(
