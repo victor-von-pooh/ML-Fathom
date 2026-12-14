@@ -911,7 +911,7 @@ test('ML-Studio で開き, 次にすることが学習できる形にする手�
     previewWith(['plan']),
   )
   expect(await screen.findByText(/学習できる形にする手順を作って保存しました/)).toHaveTextContent(
-    '下の「レシピ」の手順を確認してから、「学習のプロジェクトへ書き出す」を押してください。',
+    '「調整する」の「手順」を確認してから、「学習のプロジェクトへ書き出す」を押してください。',
   )
   const made = autoRecipe(PROFILE.columns, null, [], {}, null, null, null, 'none')
   expect(saved).toHaveBeenCalledTimes(1)
@@ -963,7 +963,7 @@ test('決めてほしいことが残る間は自動で作らず, 全て決める
   expect(
     await screen.findByText(/^学習に使う列を学習できる形にする手順を作って保存しました/),
   ).toHaveTextContent(
-    '下の「レシピ」の手順を確認してから、「学習のプロジェクトへ書き出す」を押してください。',
+    '「調整する」の「手順」を確認してから、「学習のプロジェクトへ書き出す」を押してください。',
   )
   // 残りの送り直しと保存で, 進捗を 1 回ずつ再取得する. 再取得しても, 2 回目は作らない
   await waitFor(() => expect(onProgressChange).toHaveBeenCalledTimes(3))

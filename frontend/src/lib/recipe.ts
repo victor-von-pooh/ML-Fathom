@@ -549,3 +549,20 @@ export function itemLimitErrors(steps: RecipeStep[], infos: ItemStepInfo[]): str
   })
   return errors
 }
+
+/**
+ * 編集中のレシピのうち, 保存したものと違う項目の数
+ *
+ * 項目は目的の列, タスク, 分割, 手順, 1 件ごとの前処理などのレシピの頭の項目で数える
+ */
+export function changedItems(draft: Recipe | null, saved: Recipe | null): number {
+  if (!draft || !saved) return 0
+  const keys = new Set([...Object.keys(draft), ...Object.keys(saved)])
+  let count = 0
+  for (const key of keys) {
+    const a = (draft as unknown as Record<string, unknown>)[key]
+    const b = (saved as unknown as Record<string, unknown>)[key]
+    if (JSON.stringify(a ?? null) !== JSON.stringify(b ?? null)) count += 1
+  }
+  return count
+}

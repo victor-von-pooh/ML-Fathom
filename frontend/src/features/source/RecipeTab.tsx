@@ -2,6 +2,7 @@ import { type QueryClient, useMutation, useQuery, useQueryClient } from '@tansta
 import clsx from 'clsx'
 import { ArrowDown, ArrowUp, Plus, Save, Sparkles, Trash2, Upload, Wand2 } from 'lucide-react'
 import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 
 import { useRecipeDraft } from '../../lib/drafts'
 import { useDebounced } from '../../lib/useDebounced'
@@ -47,6 +48,7 @@ import {
   PRICE_KINDS,
   priceBlockedColumns,
   RECIPE_TASKS,
+  changedItems,
   priceOf,
   priceStepErrors,
   splitLabel,
@@ -445,10 +447,20 @@ function AutoTrainable({
     <p role="status" className="mt-2 text-sm text-ink-2">
       学習に使う列を学習できる形にする手順を作って保存しました。
       {undecided > 0
-        ? `決めてほしいことが ${undecided} 件残っています。「決めてほしいこと」で決めてください。下の「レシピ」の手順を確認してから、「学習のプロジェクトへ書き出す」を押してください。`
-        : '下の「レシピ」の手順を確認してから、「学習のプロジェクトへ書き出す」を押してください。'}
+        ? `決めてほしいことが ${undecided} 件残っています。「決めてほしいこと」で決めてください。「調整する」の「手順」を確認してから、「学習のプロジェクトへ書き出す」を押してください。`
+        : '「調整する」の「手順」を確認してから、「学習のプロジェクトへ書き出す」を押してください。'}
     </p>
   )
+}
+
+/** レシピの画面を 3 つの欄 (R32) に分けて描く先 */
+export interface RecipeSlots {
+  /** ① 決める欄 (問題との確認, 決めてほしいこと, 保存と書き出し) */
+  decide: HTMLElement | null
+  /** ② 調整する欄 (目的と分割, 課題ごとの欄, 手順, 1 件ごとの前処理) */
+  adjust: HTMLElement | null
+  /** ③ 詳しく見る欄 (前処理の前と後, レシピの YAML) */
+  detail: HTMLElement | null
 }
 
 /** 分割から時刻の列の指定 (split.time) を外す */
@@ -473,6 +485,8 @@ export function RecipeTab({
   problemNotes = [],
   stale = false,
   onDecisive,
+  slots,
+  onChanges,
 }: {
   sourceId: string
   sourceName: string
@@ -498,6 +512,13 @@ export function RecipeTab({
   stale?: boolean
   /** 学習に使う列のうち, 目的変数を決める列が分かるたびに呼ぶ (要点の気付きに出すため) */
   onDecisive?: (columns: string[]) => void
+  /**
+   * 3 つの欄 (R32) の中身を描く先. 渡さなければ ①, ②, ③ の順にたたまずに並べる.
+   * null の欄 (たたんだまま一度も開いていない欄) の中身は描かない
+   */
+  slots?: RecipeSlots
+  /** 編集中で保存していないレシピの項目の数が変わるたびに呼ぶ (② のたたんだ行の要約に足す) */
+  onChanges?: (count: number) => void
 }) {
   const short = useShortPath()
   const api = useApi()
@@ -753,8 +774,15 @@ export function RecipeTab({
     )
   }, [undecidedKey, sourceId, onProgressChange, api])
 
-  if (saved.error) return <ErrorBox error={saved.error} />
-  if (recipe === null) return <Spinner />
+  const changes = changedItems(draft, saved.data ?? null)
+  useEffect(() => {
+    onChanges?.(changes)
+  }, [changes, onChanges])
+  // 読み込み中と読めないときは ① の場所に出す
+  const inDecide = (node: ReactNode) =>
+    slots ? slots.decide && createPortal(node, slots.decide) : node
+  if (saved.error) return inDecide(<ErrorBox error={saved.error} />)
+  if (recipe === null) return inDecide(<Spinner />)
 
   const update = (next: Recipe) => {
     setDraft(next)
@@ -969,684 +997,933 @@ export function RecipeTab({
     save.mutate(next, { onSuccess: onMade })
     return true
   }
-  return (
-    <div className="grid gap-4 xl:grid-cols-[minmax(0,34rem)_minmax(0,1fr)]">
-      <div className="min-w-0 space-y-4">
-        {/* 初めて読む間だけ. 読み直しの間は確認のカードの中に小さく出す (上に足すと下の欄が動くため) */}
-        {waiting && !grouping && !checking && <Spinner label="問題を読んでいます" />}
-        {grouping && <GroupProblemNote problem={grouping} />}
-        {checking && (
-          <ProblemCard
-            sourceId={sourceId}
-            notes={problemNotes}
-            recipe={pending.recipe}
-            latest={recipe}
-            profile={profile}
-            paused={waiting}
-            onRecipe={(next) => {
-              setSelected(null)
-              update(next)
-            }}
-            onWritten={() => {
-              // 反映したレシピはここにも保存したので, 編集中の目印を外す
-              setSelected(null)
-              setDraft(null)
-              save.reset()
-              exporter.reset()
-            }}
-          />
-        )}
-        <DecisionsCard
+  // 3 つの欄の中身 (R32). ① は書き出しに要るもの, ② は触ると段階のものが変わるもの, ③ は見るだけのもの
+  const decidePart = (
+    <>
+      {/* 初めて読む間だけ. 読み直しの間は確認のカードの中に小さく出す (上に足すと下の欄が動くため) */}
+      {waiting && !grouping && !checking && <Spinner label="問題を読んでいます" />}
+      {grouping && <GroupProblemNote problem={grouping} />}
+      {checking && (
+        <ProblemCard
           sourceId={sourceId}
-          decisions={decisions}
+          notes={problemNotes}
+          recipe={pending.recipe}
+          latest={recipe}
+          profile={profile}
+          paused={waiting}
           onRecipe={(next) => {
-            // 変わらない選択 (落とす手順の無い列を残すなど) は下書きにしない
-            if (JSON.stringify(next) === JSON.stringify(recipe)) return
             setSelected(null)
             update(next)
           }}
-          onDecide={decide}
+          onWritten={() => {
+            // 反映したレシピはここにも保存したので, 編集中の目印を外す
+            setSelected(null)
+            setDraft(null)
+            save.reset()
+            exporter.reset()
+          }}
         />
-        <Card title="目的と分割">
-          {/* 長い選択肢の文で欄がカードの外へ広がらないように, 右の列は幅を超えない */}
-          <div className="grid grid-cols-[minmax(0,1fr)] gap-x-2 gap-y-1 text-sm sm:grid-cols-[7rem_minmax(0,1fr)] sm:items-center sm:gap-2">
-            <span className="text-ink-3">目的変数</span>
-            <span>
-              <span className="font-mono">{target ?? '-'}</span>
-              {!target && <span className="text-xs text-ink-3"> (上の欄で選びます)</span>}
-            </span>
-            <label htmlFor="task" className="text-ink-3">
-              タスク
-            </label>
-            <select
-              id="task"
-              value={recipe.task}
-              onChange={(event) => update(withTask(recipe, event.target.value))}
-              className="h-8 rounded border border-line bg-surface px-2 w-full min-w-0"
-            >
-              {RECIPE_TASKS.map((value) => (
-                <option
-                  key={value}
-                  value={value}
-                  disabled={
-                    (value === 'anomaly' && !anomalyKind && !anomaly) ||
-                    (value === 'uplift' && !upliftKind && !uplift) ||
-                    (value === 'price' && !priceKind && !priced) ||
-                    (value === 'demand' && !demandKind && !demanded)
-                  }
-                >
-                  {(value === 'anomaly' && !anomalyKind) ||
-                  (value === 'uplift' && !upliftKind) ||
-                  (value === 'price' && !priceKind) ||
-                  (value === 'demand' && !demandKind)
-                    ? `${taskName(value)} (表と時系列だけ)`
-                    : taskName(value)}
-                </option>
-              ))}
-            </select>
-            <label htmlFor="split" className="text-ink-3">
-              分割
-            </label>
-            <select
-              id="split"
-              aria-invalid={splitDescribed !== undefined || undefined}
-              aria-describedby={splitDescribed}
-              value={recipe.split.method}
-              onChange={(event) => {
-                const split: Recipe['split'] = { ...recipe.split, method: event.target.value }
-                // 分けないときはグループの列の欄を出さないので, 隠れたまま残さない
-                if (split.method === 'none') delete split.column
-                // 時刻の列の欄は時刻で分けるときだけ出す. 時系列として読まないなら, 空の欄に
-                // 日時に見える最初の列を入れる
-                if (!['time', 'group_time'].includes(split.method)) delete split.time
-                else if (!split.time && !profile.overview.roles?.time && datetimes[0])
-                  split.time = datetimes[0]
-                update({ ...recipe, split })
-              }}
-              className="h-8 rounded border border-line bg-surface px-2 w-full min-w-0"
-            >
-              <option
-                value="random"
-                disabled={(uplift || priced || demanded) && recipe.split.method !== 'random'}
-              >
-                無作為
-              </option>
-              {(
-                [
-                  [
-                    'stratified',
-                    uplift
-                      ? '層化 (処置で層を作る)'
-                      : priced
-                        ? '層化 (値段の区分で層を作る)'
-                        : '層化 (クラスの割合を保つ)',
-                  ],
-                  [
-                    'time',
-                    demanded ? '時刻の順 (発注を決める日の順)' : '時刻の順 (最後を検証用に)',
-                  ],
-                  ['group', 'グループごと'],
-                  ['group_time', 'グループと時刻の組 (新しい相手を検証用に)'],
-                ] as const
-              ).map(([value, label]) => (
-                <option
-                  key={value}
-                  value={value}
-                  disabled={
-                    (anomaly ||
-                      ((uplift || priced) && value !== 'stratified') ||
-                      (demanded && value !== 'time')) &&
-                    recipe.split.method !== value
-                  }
-                >
-                  {label}
-                </option>
-              ))}
-              <option
-                value="stratified_group"
-                disabled={
-                  (!stratifiable || anomaly || uplift || priced || demanded) &&
-                  recipe.split.method !== 'stratified_group'
-                }
-              >
-                {stratifiable
-                  ? 'グループの層化 (クラスの割合を保つ)'
-                  : 'グループの層化 (回帰と時系列では使えない)'}
-              </option>
-              <option
-                value="none"
-                disabled={
-                  (anomaly || uplift || priced || demanded) && recipe.split.method !== 'none'
-                }
-              >
-                分けない
-              </option>
-            </select>
-            {/* 異常の検知は正常の行を無作為に分け, 異常の行を検証用とテスト用に配る (ML-EDA は
-                他の分け方を load_recipe で止める) */}
-            {splitErrors.anomaly && (
-              <div className="sm:col-start-2">
-                <FieldError id="split-error-anomaly">
-                  異常の検知の分割は無作為だけです (正常の行を無作為に分け、
-                  異常の行を検証用とテスト用に置くため)。分割を無作為にしてください
-                </FieldError>
-              </div>
-            )}
-            {/* 効果を見積もるは処置で層を作り, 全ての分割に処置の群と対照の群を置く (ML-EDA は
-                他の分け方を load_recipe で止める) */}
-            {splitErrors.uplift && (
-              <div className="sm:col-start-2">
-                <FieldError id="split-error-uplift">
-                  {
-                    '「効果を見積もる」の分割は層化だけです (処置で層を作り、全ての分割に処置群と対照群を置くため)。分割を層化にしてください'
-                  }
-                </FieldError>
-              </div>
-            )}
-            {/* 価格の最適化は値段の区分で層を作り, 値段の高い行と低い行を全ての分割に置く (ML-EDA
-                は他の分け方を load_recipe で止める) */}
-            {splitErrors.price && (
-              <div className="sm:col-start-2">
-                <FieldError id="split-error-price">
-                  {
-                    '価格の最適化の分割は層化だけです (値段の区分で層を作り、値段の高い行と低い行を全ての分割に置くため)。分割を層化にしてください'
-                  }
-                </FieldError>
-              </div>
-            )}
-            {/* 需要の予測と発注は発注を決める日の順に分け, 先の期間が後の分割に入らないようにする
-                (ML-EDA は他の分け方を load_recipe で止める) */}
-            {splitErrors.demand && (
-              <div className="sm:col-start-2">
-                <FieldError id="split-error-demand">
-                  {
-                    '需要の予測と発注の分割は時刻の順だけです (発注を決める日の順に分け、学習用の正解に検証用の日の販売数が入らないようにするため)。分割を時刻の順にしてください'
-                  }
-                </FieldError>
-              </div>
-            )}
-            {/* タスクを変えてグループの層化が残った場合 (ML-EDA は load_recipe で止める) */}
-            {splitErrors.group && (
-              <div className="sm:col-start-2">
-                <FieldError id="split-error-group">
-                  グループの層化は回帰と時系列の予測では使えません (目的の値で層を作れないため)。
-                  グループごとかグループと時刻の組を選ぶか、タスクを分類にしてください
-                </FieldError>
-              </div>
-            )}
-            {/* 時系列として読まない表と文は, 時刻で分ける日時の列を選ぶ (ML-EDA の split.time).
-                日時に見える列を先に並べる */}
-            {/* 時系列として読んだので外した時刻の列の指定 (黙って外さないように出す) */}
-            {staleTime && (
-              <p role="status" className="sm:col-start-2 text-xs text-ink-2">
-                {`時刻の列「${staleTime}」の指定を外しました。時系列として読むときは、読み方の日時の列の順に分けます。`}
-              </p>
-            )}
-            {timeSplit && (
-              <>
-                <label htmlFor="split-time" className="text-ink-3">
-                  時刻の列
-                </label>
-                <select
-                  id="split-time"
-                  aria-invalid={!recipe.split.time || undefined}
-                  aria-describedby={recipe.split.time ? undefined : 'split-time-error'}
-                  value={recipe.split.time ?? ''}
-                  onChange={(event) => {
-                    const split: Recipe['split'] = { ...recipe.split, time: event.target.value }
-                    if (!split.time) delete split.time
-                    update({ ...recipe, split })
-                  }}
-                  className="h-8 rounded border border-line bg-surface px-2 font-mono w-full min-w-0"
-                >
-                  <option value="">選ぶ…</option>
-                  {[...datetimes, ...columns.filter((name) => !datetimes.includes(name))].map(
-                    (column) => (
-                      <option key={column} value={column}>
-                        {datetimes.includes(column) ? column : `${column} (日時に見えません)`}
-                      </option>
-                    ),
-                  )}
-                  {/* 今のデータに無い列 (読み方を変えたなど) も, 選んだままと分かるように出す */}
-                  {recipe.split.time && !columns.includes(recipe.split.time) && (
-                    <option value={recipe.split.time}>{recipe.split.time}</option>
-                  )}
-                </select>
-                {!recipe.split.time && (
-                  <div className="sm:col-start-2">
-                    <FieldError id="split-time-error">
-                      時刻の列を選んでください。選んだ列の順で、新しい行を検証用とテスト用に分けます。
-                    </FieldError>
-                  </div>
-                )}
-              </>
-            )}
-            {(['valid', 'test'] as const).map((key) => (
-              <div key={key} className="contents">
-                <label htmlFor={`split-${key}`} className="text-ink-3">
-                  {key === 'valid' ? '検証用の割合' : 'テスト用の割合'}
-                </label>
-                <input
-                  id={`split-${key}`}
-                  type="number"
-                  step="0.05"
-                  min="0"
-                  max="0.9"
-                  value={recipe.split[key] ?? 0}
-                  onChange={(event) =>
-                    update({
-                      ...recipe,
-                      split: {
-                        ...recipe.split,
-                        [key]: event.target.value === '' ? 0 : Number(event.target.value),
-                      },
-                    })
-                  }
-                  className="h-8 w-24 rounded border border-line bg-surface px-2"
-                />
-              </div>
+      )}
+      <DecisionsCard
+        sourceId={sourceId}
+        decisions={decisions}
+        onRecipe={(next) => {
+          // 変わらない選択 (落とす手順の無い列を残すなど) は下書きにしない
+          if (JSON.stringify(next) === JSON.stringify(recipe)) return
+          setSelected(null)
+          update(next)
+        }}
+        onDecide={decide}
+      />
+      <Card title="保存と書き出し">
+        <div className="flex flex-wrap items-center gap-2">
+          <Button icon={Save} disabled={save.isPending} onClick={() => save.mutate(recipe)}>
+            レシピを保存
+          </Button>
+          {save.isSuccess &&
+            (undecided ? (
+              // 保存できても, 決めてほしいことが残るうちは書き出す前に決めてほしい
+              <span className="text-xs text-warning-text">保存しました。{undecided}</span>
+            ) : (
+              <span className="text-xs text-good-text">保存しました</span>
             ))}
-            {/* グループの列は group, group_time, stratified_group の分割に使い (要る), 他の分割では
-                分割をまたぐ重なりを確認する (任意)
-                (分けないときは重なりが無いので出さない) */}
-            {recipe.split.method !== 'none' && (
-              <>
-                <label htmlFor="split-column" className="text-ink-3">
-                  グループの列
-                  {!grouped && (
-                    <span className="block text-xs"> (任意。分割をまたぐ重なりを確認する)</span>
-                  )}
-                </label>
-                <select
-                  id="split-column"
-                  value={recipe.split.column ?? ''}
-                  onChange={(event) => {
-                    // 空を選んだら列の指定を消す (古い列で重なりを確かめ続けないように)
-                    const split: Recipe['split'] = { ...recipe.split, column: event.target.value }
-                    if (!split.column) delete split.column
-                    update({ ...recipe, split })
-                  }}
-                  className="h-8 rounded border border-line bg-surface px-2 font-mono w-full min-w-0"
-                >
-                  <option value="">{grouped ? '選ぶ…' : '-'}</option>
-                  {columns.map((column) => (
-                    <option key={column}>{column}</option>
-                  ))}
-                  {/* 今のデータに無い列 (読み方を変えたなど) も, 選んだままと分かるように出す */}
-                  {recipe.split.column && !columns.includes(recipe.split.column) && (
-                    <option value={recipe.split.column}>{recipe.split.column}</option>
-                  )}
-                </select>
-              </>
-            )}
-            {/* 正解の欠けた行は目的の列がある場合だけ選ぶ (ML-EDA の split.unlabeled) */}
-            {target && (
-              <>
-                <label htmlFor="split-unlabeled" className="text-ink-3">
-                  正解の無い行
-                </label>
-                <select
-                  id="split-unlabeled"
-                  aria-describedby="split-unlabeled-help"
-                  value={recipe.split.unlabeled ?? 'drop'}
-                  disabled={
-                    !canKeepUnlabeled(recipe, profile.columns[target], profile.overview.sampled)
-                  }
-                  onChange={(event) =>
-                    update(withUnlabeled(recipe, event.target.value as UnlabeledMode))
-                  }
-                  className="h-8 rounded border border-line bg-surface px-2 disabled:opacity-60"
-                >
-                  <option value="drop">削除する</option>
-                  <option value="keep">unlabeled の分割に残す</option>
-                  {/* 正常と見なすは異常の検知だけ (ML-EDA が他のタスクでエラーにする) */}
-                  {(anomaly || recipe.split.unlabeled === 'normal') && (
-                    <option value="normal">正常と見なす</option>
-                  )}
-                </select>
-                <p id="split-unlabeled-help" className="sm:col-span-2 text-xs text-ink-3">
-                  {profile.columns[target] &&
-                    `目的変数の無い行: ${formatNumber(profile.columns[target].missing)} 行${
-                      profile.overview.sampled ? ' (間引いて分析した行で)' : ''
-                    }. `}
-                  {demanded
-                    ? '予測期間の合計の分からない発注を決める日の行 (記録の終わりの近くの日と、予測期間に欠損日のある日) を、削除するか unlabeled の分割に残すかを選びます。残した行は学習・評価に使わず、推論と同じ前処理をかけて取っておきます (記録の最後の日の近くは推論の段階で発注の数を決める行と同じ形です)。'
-                    : uplift || priced
-                      ? `${uplift ? '結果' : '販売数'}に欠損のある行を、削除するか unlabeled の分割に残すかを選びます。残した行は学習・評価に使わず、推論と同じ前処理をかけて取っておきます。`
-                      : anomaly
-                        ? '「正常と見なす」は正解の列が空の行を正常 (正解 0) として扱い、正常の行と同じく学習用、検証用、テスト用に分けます。異常の行にだけ 1 を入れた表で選びます。空の行を学習に使わずに別に取っておく場合は「unlabeled の分割に残す」を選びます。'
-                        : '半教師あり学習や異常の検知のように、正解の無い行も学習に使う場合は残します。train、valid、test の中身は変わらず、残した行には学習用で当てはめた前処理をかけます。'}
-                </p>
-              </>
-            )}
-            {/* 処置の列と結果の種類は効果を見積もるだけ (ML-EDA のレシピの treatment と outcome) */}
-            {uplift && (
-              <>
-                <label htmlFor="treatment" className="text-ink-3">
-                  処置の列
-                </label>
-                <select
-                  id="treatment"
-                  aria-describedby="treatment-help"
-                  value={recipe.treatment ?? ''}
-                  onChange={(event) => update(withTreatment(recipe, event.target.value))}
-                  className="h-8 rounded border border-line bg-surface px-2 font-mono w-full min-w-0"
-                >
-                  <option value="">選ぶ…</option>
-                  {treatmentColumns.map((column) => (
-                    <option key={column}>{column}</option>
-                  ))}
-                  {/* 候補でない列 (今のデータに無いなど) も, 選んだままと分かるように出す */}
-                  {recipe.treatment && !treatmentColumns.includes(recipe.treatment) && (
-                    <option value={recipe.treatment}>{recipe.treatment}</option>
-                  )}
-                </select>
-                <label htmlFor="outcome-kind" className="text-ink-3">
-                  結果の種類
-                </label>
-                <select
-                  id="outcome-kind"
-                  value={recipe.outcome ?? ''}
-                  onChange={(event) =>
-                    update(withOutcome(recipe, event.target.value as UpliftOutcome | ''))
-                  }
-                  className="h-8 rounded border border-line bg-surface px-2 w-full min-w-0"
-                >
-                  <option value="">値から決める</option>
-                  <option value="binary">起きたか (0 と 1。効果は確率の差)</option>
-                  <option value="amount">量 (効果は値の差)</option>
-                </select>
-                <p id="treatment-help" className="sm:col-span-2 text-xs text-ink-3">
-                  処置の列は行動した (クーポンを配った) 行が 1 か真、しなかった行が 0 か偽の列です。
-                  1 の行を処置群、0 の行を対照群と呼びます。学習に使う列から除き、全ての分割に 0 と
-                  1 で残します。処置は無作為に配った記録を前提にします。{' '}
-                  {target
-                    ? '目的変数は結果の列 (買ったか、または買った額) です。'
-                    : '上で結果の列 (買ったか、または買った額) を目的変数に選んでください。'}
-                </p>
-              </>
-            )}
-            {/* 値段, 原価, 商品の id の列は価格の最適化だけ (ML-EDA のレシピの price, cost, product) */}
-            {priced && (
-              <>
-                <label htmlFor="price-price" className="text-ink-3">
-                  値段の列
-                </label>
-                <select
-                  id="price-price"
-                  aria-describedby="price-help"
-                  value={recipe.price ?? ''}
-                  onChange={(event) => update(withPriceRole(recipe, 'price', event.target.value))}
-                  className="h-8 rounded border border-line bg-surface px-2 font-mono w-full min-w-0"
-                >
-                  <option value="">選ぶ…</option>
-                  {numberColumns.map((column) => (
-                    <option key={column}>{column}</option>
-                  ))}
-                  {/* 候補でない列 (今のデータに無いなど) も, 選んだままと分かるように出す */}
-                  {recipe.price && !numberColumns.includes(recipe.price) && (
-                    <option value={recipe.price}>{recipe.price}</option>
-                  )}
-                </select>
-                <p id="price-help" className="sm:col-span-2 text-xs text-ink-3">
-                  {
-                    '値段の列は売ったときの値段 (0 より大きい数) の列です。学習に使う列の最後に残し、候補の値段に変えて販売数を予測します。値段は試しに変えた記録 (無作為に近い) を前提にします。'
-                  }
-                  {target
-                    ? '目的変数は販売数の列 (その値段での販売数。0 以上の数) です。'
-                    : '上で販売数の列 (その値段での販売数。0 以上の数) を目的変数に選んでください。'}
-                </p>
-                <label htmlFor="price-cost" className="text-ink-3">
-                  原価の列
-                </label>
-                <select
-                  id="price-cost"
-                  aria-describedby="cost-help"
-                  value={recipe.cost ?? ''}
-                  onChange={(event) => update(withPriceRole(recipe, 'cost', event.target.value))}
-                  className="h-8 rounded border border-line bg-surface px-2 font-mono w-full min-w-0"
-                >
-                  <option value="">-</option>
-                  {numberColumns.map((column) => (
-                    <option key={column}>{column}</option>
-                  ))}
-                  {/* 候補でない列 (今のデータに無いなど) も, 選んだままと分かるように出す */}
-                  {recipe.cost && !numberColumns.includes(recipe.cost) && (
-                    <option value={recipe.cost}>{recipe.cost}</option>
-                  )}
-                </select>
-                <p id="cost-help" className="sm:col-span-2 text-xs text-ink-3">
-                  {
-                    '原価は商品 1 つを仕入れるか作るのにかかる値段 (0 以上の数) です。利益は (値段 − 原価) × 販売数で、原価の列が「-」なら売上で数えます。学習に使う列から除き、全ての分割に元の値で残します。'
-                  }
-                </p>
-                <label htmlFor="price-product" className="text-ink-3">
-                  商品の id の列
-                </label>
-                <select
-                  id="price-product"
-                  aria-describedby="product-help"
-                  value={recipe.product ?? ''}
-                  onChange={(event) => update(withPriceRole(recipe, 'product', event.target.value))}
-                  className="h-8 rounded border border-line bg-surface px-2 font-mono w-full min-w-0"
-                >
-                  <option value="">-</option>
-                  {productColumns.map((column) => (
-                    <option key={column}>{column}</option>
-                  ))}
-                  {/* 候補でない列 (今のデータに無いなど) も, 選んだままと分かるように出す */}
-                  {recipe.product && !productColumns.includes(recipe.product) && (
-                    <option value={recipe.product}>{recipe.product}</option>
-                  )}
-                </select>
-                <p id="product-help" className="sm:col-span-2 text-xs text-ink-3">
-                  値段を選ぶ単位の商品を指す列です (同じ商品の行は何行あってもよい)。
-                  学習に使う列から除き、全ての分割にそのまま残します。商品の特徴は別の列に書きます。
-                  「-」なら行ごとに値段を選びます。
-                </p>
-              </>
-            )}
-            {/* 商品の id, 日付, 在庫の数の列と期間は需要の予測と発注だけ (ML-EDA のレシピの product,
-                date, stock, horizon, interval) */}
-            {demanded && (
-              <DemandFields
-                recipe={recipe}
-                target={target}
-                productColumns={productColumns}
-                dateColumns={dateColumns}
-                stockColumns={numberColumns}
-                onChange={(next) => {
-                  setSelected(null)
-                  update(next)
-                }}
-              />
-            )}
-            {/* 行の id の列は異常の検知, 効果を見積もる, 価格の最適化と需要の予測と発注だけ
-                (行を元の表と突き合わせる。ML-EDA のレシピの id) */}
-            {(anomaly || uplift || priced || demanded) && (
-              <>
-                <label htmlFor="row-id" className="text-ink-3">
-                  行の id の列
-                </label>
-                <select
-                  id="row-id"
-                  aria-describedby="row-id-help"
-                  value={recipe.id ?? ''}
-                  onChange={(event) => update(withRowId(recipe, event.target.value))}
-                  className="h-8 rounded border border-line bg-surface px-2 font-mono w-full min-w-0"
-                >
-                  <option value="">-</option>
-                  {idColumns.map((column) => (
-                    <option key={column}>{column}</option>
-                  ))}
-                  {/* 候補でない列 (今のデータに無い, 欠けか同じ値がある) も, 選んだままと分かるように出す */}
-                  {recipe.id && !idColumns.includes(recipe.id) && (
-                    <option value={recipe.id}>{recipe.id}</option>
-                  )}
-                </select>
-                <p id="row-id-help" className="sm:col-span-2 text-xs text-ink-3">
-                  1 行ごとの番号 (ID) の列です。学習には使わず、
-                  書き出す全ての分割にそのまま残すので、{' '}
-                  {uplift
-                    ? '行ごとの効果を元の表の行 (顧客) と突き合わせられます。'
-                    : priced
-                      ? '選んだ値段を元の表の行と突き合わせられます。'
-                      : demanded
-                        ? '発注の数を元の表の行 (商品と発注を決める日) と突き合わせられます。'
-                        : '異常らしいと出た行を元の表の行と突き合わせられます。'}
-                  候補は、欠損も重複した値も無い列だけです。「-」なら行の順番の番号 row_id
-                  を付けます。{' '}
-                  {uplift || priced || demanded
-                    ? ''
-                    : target
-                      ? '目的変数は異常の正解の列 (異常は 1 か真、正常は 0 か偽) です。'
-                      : '目的変数が無いので、全ての行を正常と見なします。'}
-                </p>
-              </>
-            )}
-          </div>
-        </Card>
-        {uplift && (
-          <UpliftSummaryCard
+          {dirty && (
+            <span className="text-xs text-warning-text">
+              保存していない変更があります (タブを移っても、読み込み直しても残ります)
+            </span>
+          )}
+          {trainableDraft && (
+            <span className="text-xs text-ink-2">書き出すと手順も保存して次へ進みます</span>
+          )}
+        </div>
+        <AutoTrainable
+          sourceId={sourceId}
+          ready={autoReady && decisions.length === 0}
+          run={autoMake}
+          undecided={decisions.length}
+        />
+        {save.error && <ErrorBox error={save.error} />}
+        {checking && (
+          <ProjectExport
             sourceId={sourceId}
             recipe={recipe}
-            onDrop={(names) => {
-              setSelected(null)
-              setSteps([{ op: 'drop_columns', columns: names }, ...recipe.steps])
+            reasons={reasons}
+            emptyItemsReason={emptyItemsReason}
+            textColumns={textColumns}
+            missingColumns={missingColumns}
+            decisiveColumns={decisive.map((item) => item.column)}
+            decisions={decisions}
+            onMakeTrainable={canMakeTrainable ? () => makeTrainable(true) : undefined}
+            makingTrainable={save.isPending}
+            paused={waiting}
+            onExported={() => {
+              // 書き出しはレシピも保存するので, 編集中の目印を外す
+              setDraft(null)
+              save.reset()
             }}
           />
         )}
-        {priced && <PriceSummaryCard sourceId={sourceId} recipe={recipe} />}
-        {demanded && <DemandSummaryCard sourceId={sourceId} recipe={recipe} />}
-        <Card
-          name="手順"
-          title={`手順 (${recipe.steps.length})`}
-          actions={
-            <div className="flex flex-wrap gap-2">
-              <Button
-                icon={Wand2}
-                className={clsx(media && 'hidden')}
-                disabled={!canMakeTrainable}
-                aria-describedby={
-                  stale
-                    ? 'recipe-stale-help'
-                    : upliftWait
-                      ? 'recipe-uplift-help'
-                      : checking
-                        ? 'recipe-draft-help'
-                        : undefined
-                }
-                onClick={() => makeTrainable(false)}
-                title="文や ID の列を削除し、カテゴリをエンコードし、欠損を埋め、標準化する手順を列の型から作ります (時系列は過去の値の列も足します)"
-              >
-                列の型から手順を作る (下書き)
-              </Button>
-              {suggestions.length > 0 && (
-                <Button
-                  icon={Sparkles}
-                  disabled={stale}
-                  aria-describedby={stale ? 'recipe-stale-help' : undefined}
-                  onClick={() => setSteps([...recipe.steps, ...suggestions])}
-                  title="気付き (ID らしい列、欠損、偏った分布など) に合う手順を足す"
-                >
-                  気付きから {suggestions.length} 手順を足す
-                </Button>
-              )}
-            </div>
-          }
-        >
-          {/* 前の分析の気付き (前のタスクの正解の欠けなど) で手順を組まないように, 理由を出して待つ */}
-          <div role="status">
-            {stale && (
-              <p id="recipe-stale-help" className="mb-2 text-xs text-ink-2">
-                タスクか目的変数を変えたので、分析を求め直しています。終わるまで手順を作れません
-              </p>
-            )}
-            {!stale && upliftWait && (
-              <p id="recipe-uplift-help" className="mb-2 text-xs text-ink-2">
-                {upliftWait}
-              </p>
-            )}
+        <NamedExportFold fold={recorded}>
+          <div className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-x-2 gap-y-1 text-sm sm:grid-cols-[7rem_minmax(0,1fr)] sm:items-center sm:gap-2">
+            <label htmlFor="dataset-name" className="text-ink-3">
+              データセットの名前
+            </label>
+            <input
+              id="dataset-name"
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              className="h-8 rounded border border-line bg-surface px-2 font-mono"
+            />
+            <span className="hidden sm:block" />
+            <label className="flex items-center gap-1 text-xs">
+              <input
+                type="checkbox"
+                checked={overwrite}
+                onChange={(event) => setOverwrite(event.target.checked)}
+              />
+              同じ名前があれば上書きする
+            </label>
           </div>
-          {checking && !media && (
-            <p id="recipe-draft-help" className="mb-2 text-xs text-ink-2">
-              {
-                '「列の型から手順を作る (下書き)」で作った手順は下書きです。「保存と書き出し」の欄で書き出すと、手順も保存して次へ進みます。'
-              }
+          {undecided && (
+            <p id="export-undecided" className="mt-3 text-xs text-warning-text">
+              {undecided}
             </p>
           )}
+          <Button
+            // 学習のプロジェクトの記録があれば, 主の書き出しは学習のプロジェクトへ. 決めてほしい
+            // ことが残る間は, 決めることが先なので緑にしない (押すと確認してから書き出す)
+            variant={recorded || undecided ? 'secondary' : mainVariant}
+            icon={Upload}
+            className="mt-3"
+            disabled={
+              exporter.isPending || !name || reasons !== undefined || emptyItemsReason !== undefined
+            }
+            aria-describedby={describedBy(
+              reasons,
+              emptyItemsReason && 'export-empty-items',
+              undecided && 'export-undecided',
+            )}
+            onClick={() => {
+              if (confirmUndecided(decisions)) exporter.mutate()
+            }}
+          >
+            {exporter.isPending ? '書き出し中…' : '学習用に書き出す'}
+          </Button>
+          {emptyItemsReason && (
+            <p id="export-empty-items" className="mt-1 text-xs text-warning-text">
+              {emptyItemsReason}
+            </p>
+          )}
+          {exporter.error && (
+            <ErrorBox error={exporter.error}>
+              {String(exporter.error).includes('既にあります') && (
+                <p className="mt-1 text-xs">
+                  上書きする場合は「同じ名前があれば上書きする」にチェックを入れてください。
+                </p>
+              )}
+            </ErrorBox>
+          )}
+          {exporter.data && (
+            <div className="mt-3 space-y-2 text-sm">
+              <p className="text-good-text">
+                書き出しました:{' '}
+                <span title={exporter.data.path} className="break-all">
+                  {short(exporter.data.path)}
+                </span>
+              </p>
+              {exportedAnomaly && <AnomalyRows summary={exportedAnomaly} />}
+              {exportedUplift && <UpliftRows summary={exportedUplift} />}
+              {exportedPrice && <PriceRows summary={exportedPrice} />}
+              {exportedDemand && <DemandRows summary={exportedDemand} />}
+              {exporter.data.hints && (
+                <ModelHintsView
+                  hints={exporter.data.hints}
+                  anomaly={exportedAnomaly !== null}
+                  uplift={exportedUplift !== null}
+                  price={exportedPrice !== null}
+                  demand={exportedDemand !== null}
+                  task={exporter.data.info.task}
+                />
+              )}
+              <p className="text-xs text-ink-3">学習のプロジェクトの学習スクリプトでの使い方:</p>
+              <pre className="relative overflow-auto rounded bg-surface-2 p-2 text-xs">
+                {usageSnippet(
+                  exporter.data.path,
+                  (exporter.data.info.splits as Record<string, unknown> | undefined) ?? {},
+                  media,
+                  exportedAnomaly !== null,
+                  exportedUplift !== null,
+                  exportedPrice !== null,
+                  exportedDemand !== null,
+                )}
+              </pre>
+            </div>
+          )}
+        </NamedExportFold>
+      </Card>
+    </>
+  )
+  const adjustPart = (
+    <>
+      <Card title="目的と分割">
+        {/* 長い選択肢の文で欄がカードの外へ広がらないように, 右の列は幅を超えない */}
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-x-2 gap-y-1 text-sm sm:grid-cols-[7rem_minmax(0,1fr)] sm:items-center sm:gap-2">
+          <span className="text-ink-3">目的変数</span>
+          <span>
+            <span className="font-mono">{target ?? '-'}</span>
+            {!target && <span className="text-xs text-ink-3"> (上の欄で選びます)</span>}
+          </span>
+          <label htmlFor="task" className="text-ink-3">
+            タスク
+          </label>
+          <select
+            id="task"
+            value={recipe.task}
+            onChange={(event) => update(withTask(recipe, event.target.value))}
+            className="h-8 rounded border border-line bg-surface px-2 w-full min-w-0"
+          >
+            {RECIPE_TASKS.map((value) => (
+              <option
+                key={value}
+                value={value}
+                disabled={
+                  (value === 'anomaly' && !anomalyKind && !anomaly) ||
+                  (value === 'uplift' && !upliftKind && !uplift) ||
+                  (value === 'price' && !priceKind && !priced) ||
+                  (value === 'demand' && !demandKind && !demanded)
+                }
+              >
+                {(value === 'anomaly' && !anomalyKind) ||
+                (value === 'uplift' && !upliftKind) ||
+                (value === 'price' && !priceKind) ||
+                (value === 'demand' && !demandKind)
+                  ? `${taskName(value)} (表と時系列だけ)`
+                  : taskName(value)}
+              </option>
+            ))}
+          </select>
+          <label htmlFor="split" className="text-ink-3">
+            分割
+          </label>
+          <select
+            id="split"
+            aria-invalid={splitDescribed !== undefined || undefined}
+            aria-describedby={splitDescribed}
+            value={recipe.split.method}
+            onChange={(event) => {
+              const split: Recipe['split'] = { ...recipe.split, method: event.target.value }
+              // 分けないときはグループの列の欄を出さないので, 隠れたまま残さない
+              if (split.method === 'none') delete split.column
+              // 時刻の列の欄は時刻で分けるときだけ出す. 時系列として読まないなら, 空の欄に
+              // 日時に見える最初の列を入れる
+              if (!['time', 'group_time'].includes(split.method)) delete split.time
+              else if (!split.time && !profile.overview.roles?.time && datetimes[0])
+                split.time = datetimes[0]
+              update({ ...recipe, split })
+            }}
+            className="h-8 rounded border border-line bg-surface px-2 w-full min-w-0"
+          >
+            <option
+              value="random"
+              disabled={(uplift || priced || demanded) && recipe.split.method !== 'random'}
+            >
+              無作為
+            </option>
+            {(
+              [
+                [
+                  'stratified',
+                  uplift
+                    ? '層化 (処置で層を作る)'
+                    : priced
+                      ? '層化 (値段の区分で層を作る)'
+                      : '層化 (クラスの割合を保つ)',
+                ],
+                ['time', demanded ? '時刻の順 (発注を決める日の順)' : '時刻の順 (最後を検証用に)'],
+                ['group', 'グループごと'],
+                ['group_time', 'グループと時刻の組 (新しい相手を検証用に)'],
+              ] as const
+            ).map(([value, label]) => (
+              <option
+                key={value}
+                value={value}
+                disabled={
+                  (anomaly ||
+                    ((uplift || priced) && value !== 'stratified') ||
+                    (demanded && value !== 'time')) &&
+                  recipe.split.method !== value
+                }
+              >
+                {label}
+              </option>
+            ))}
+            <option
+              value="stratified_group"
+              disabled={
+                (!stratifiable || anomaly || uplift || priced || demanded) &&
+                recipe.split.method !== 'stratified_group'
+              }
+            >
+              {stratifiable
+                ? 'グループの層化 (クラスの割合を保つ)'
+                : 'グループの層化 (回帰と時系列では使えない)'}
+            </option>
+            <option
+              value="none"
+              disabled={(anomaly || uplift || priced || demanded) && recipe.split.method !== 'none'}
+            >
+              分けない
+            </option>
+          </select>
+          {/* 異常の検知は正常の行を無作為に分け, 異常の行を検証用とテスト用に配る (ML-EDA は
+                他の分け方を load_recipe で止める) */}
+          {splitErrors.anomaly && (
+            <div className="sm:col-start-2">
+              <FieldError id="split-error-anomaly">
+                異常の検知の分割は無作為だけです (正常の行を無作為に分け、
+                異常の行を検証用とテスト用に置くため)。分割を無作為にしてください
+              </FieldError>
+            </div>
+          )}
+          {/* 効果を見積もるは処置で層を作り, 全ての分割に処置の群と対照の群を置く (ML-EDA は
+                他の分け方を load_recipe で止める) */}
+          {splitErrors.uplift && (
+            <div className="sm:col-start-2">
+              <FieldError id="split-error-uplift">
+                {
+                  '「効果を見積もる」の分割は層化だけです (処置で層を作り、全ての分割に処置群と対照群を置くため)。分割を層化にしてください'
+                }
+              </FieldError>
+            </div>
+          )}
+          {/* 価格の最適化は値段の区分で層を作り, 値段の高い行と低い行を全ての分割に置く (ML-EDA
+                は他の分け方を load_recipe で止める) */}
+          {splitErrors.price && (
+            <div className="sm:col-start-2">
+              <FieldError id="split-error-price">
+                {
+                  '価格の最適化の分割は層化だけです (値段の区分で層を作り、値段の高い行と低い行を全ての分割に置くため)。分割を層化にしてください'
+                }
+              </FieldError>
+            </div>
+          )}
+          {/* 需要の予測と発注は発注を決める日の順に分け, 先の期間が後の分割に入らないようにする
+                (ML-EDA は他の分け方を load_recipe で止める) */}
+          {splitErrors.demand && (
+            <div className="sm:col-start-2">
+              <FieldError id="split-error-demand">
+                {
+                  '需要の予測と発注の分割は時刻の順だけです (発注を決める日の順に分け、学習用の正解に検証用の日の販売数が入らないようにするため)。分割を時刻の順にしてください'
+                }
+              </FieldError>
+            </div>
+          )}
+          {/* タスクを変えてグループの層化が残った場合 (ML-EDA は load_recipe で止める) */}
+          {splitErrors.group && (
+            <div className="sm:col-start-2">
+              <FieldError id="split-error-group">
+                グループの層化は回帰と時系列の予測では使えません (目的の値で層を作れないため)。
+                グループごとかグループと時刻の組を選ぶか、タスクを分類にしてください
+              </FieldError>
+            </div>
+          )}
+          {/* 時系列として読まない表と文は, 時刻で分ける日時の列を選ぶ (ML-EDA の split.time).
+                日時に見える列を先に並べる */}
+          {/* 時系列として読んだので外した時刻の列の指定 (黙って外さないように出す) */}
+          {staleTime && (
+            <p role="status" className="sm:col-start-2 text-xs text-ink-2">
+              {`時刻の列「${staleTime}」の指定を外しました。時系列として読むときは、読み方の日時の列の順に分けます。`}
+            </p>
+          )}
+          {timeSplit && (
+            <>
+              <label htmlFor="split-time" className="text-ink-3">
+                時刻の列
+              </label>
+              <select
+                id="split-time"
+                aria-invalid={!recipe.split.time || undefined}
+                aria-describedby={recipe.split.time ? undefined : 'split-time-error'}
+                value={recipe.split.time ?? ''}
+                onChange={(event) => {
+                  const split: Recipe['split'] = { ...recipe.split, time: event.target.value }
+                  if (!split.time) delete split.time
+                  update({ ...recipe, split })
+                }}
+                className="h-8 rounded border border-line bg-surface px-2 font-mono w-full min-w-0"
+              >
+                <option value="">選ぶ…</option>
+                {[...datetimes, ...columns.filter((name) => !datetimes.includes(name))].map(
+                  (column) => (
+                    <option key={column} value={column}>
+                      {datetimes.includes(column) ? column : `${column} (日時に見えません)`}
+                    </option>
+                  ),
+                )}
+                {/* 今のデータに無い列 (読み方を変えたなど) も, 選んだままと分かるように出す */}
+                {recipe.split.time && !columns.includes(recipe.split.time) && (
+                  <option value={recipe.split.time}>{recipe.split.time}</option>
+                )}
+              </select>
+              {!recipe.split.time && (
+                <div className="sm:col-start-2">
+                  <FieldError id="split-time-error">
+                    時刻の列を選んでください。選んだ列の順で、新しい行を検証用とテスト用に分けます。
+                  </FieldError>
+                </div>
+              )}
+            </>
+          )}
+          {(['valid', 'test'] as const).map((key) => (
+            <div key={key} className="contents">
+              <label htmlFor={`split-${key}`} className="text-ink-3">
+                {key === 'valid' ? '検証用の割合' : 'テスト用の割合'}
+              </label>
+              <input
+                id={`split-${key}`}
+                type="number"
+                step="0.05"
+                min="0"
+                max="0.9"
+                value={recipe.split[key] ?? 0}
+                onChange={(event) =>
+                  update({
+                    ...recipe,
+                    split: {
+                      ...recipe.split,
+                      [key]: event.target.value === '' ? 0 : Number(event.target.value),
+                    },
+                  })
+                }
+                className="h-8 w-24 rounded border border-line bg-surface px-2"
+              />
+            </div>
+          ))}
+          {/* グループの列は group, group_time, stratified_group の分割に使い (要る), 他の分割では
+                分割をまたぐ重なりを確認する (任意)
+                (分けないときは重なりが無いので出さない) */}
+          {recipe.split.method !== 'none' && (
+            <>
+              <label htmlFor="split-column" className="text-ink-3">
+                グループの列
+                {!grouped && (
+                  <span className="block text-xs"> (任意。分割をまたぐ重なりを確認する)</span>
+                )}
+              </label>
+              <select
+                id="split-column"
+                value={recipe.split.column ?? ''}
+                onChange={(event) => {
+                  // 空を選んだら列の指定を消す (古い列で重なりを確かめ続けないように)
+                  const split: Recipe['split'] = { ...recipe.split, column: event.target.value }
+                  if (!split.column) delete split.column
+                  update({ ...recipe, split })
+                }}
+                className="h-8 rounded border border-line bg-surface px-2 font-mono w-full min-w-0"
+              >
+                <option value="">{grouped ? '選ぶ…' : '-'}</option>
+                {columns.map((column) => (
+                  <option key={column}>{column}</option>
+                ))}
+                {/* 今のデータに無い列 (読み方を変えたなど) も, 選んだままと分かるように出す */}
+                {recipe.split.column && !columns.includes(recipe.split.column) && (
+                  <option value={recipe.split.column}>{recipe.split.column}</option>
+                )}
+              </select>
+            </>
+          )}
+          {/* 正解の欠けた行は目的の列がある場合だけ選ぶ (ML-EDA の split.unlabeled) */}
+          {target && (
+            <>
+              <label htmlFor="split-unlabeled" className="text-ink-3">
+                正解の無い行
+              </label>
+              <select
+                id="split-unlabeled"
+                aria-describedby="split-unlabeled-help"
+                value={recipe.split.unlabeled ?? 'drop'}
+                disabled={
+                  !canKeepUnlabeled(recipe, profile.columns[target], profile.overview.sampled)
+                }
+                onChange={(event) =>
+                  update(withUnlabeled(recipe, event.target.value as UnlabeledMode))
+                }
+                className="h-8 rounded border border-line bg-surface px-2 disabled:opacity-60"
+              >
+                <option value="drop">削除する</option>
+                <option value="keep">unlabeled の分割に残す</option>
+                {/* 正常と見なすは異常の検知だけ (ML-EDA が他のタスクでエラーにする) */}
+                {(anomaly || recipe.split.unlabeled === 'normal') && (
+                  <option value="normal">正常と見なす</option>
+                )}
+              </select>
+              <p id="split-unlabeled-help" className="sm:col-span-2 text-xs text-ink-3">
+                {profile.columns[target] &&
+                  `目的変数の無い行: ${formatNumber(profile.columns[target].missing)} 行${
+                    profile.overview.sampled ? ' (間引いて分析した行で)' : ''
+                  }. `}
+                {demanded
+                  ? '予測期間の合計の分からない発注を決める日の行 (記録の終わりの近くの日と、予測期間に欠損日のある日) を、削除するか unlabeled の分割に残すかを選びます。残した行は学習・評価に使わず、推論と同じ前処理をかけて取っておきます (記録の最後の日の近くは推論の段階で発注の数を決める行と同じ形です)。'
+                  : uplift || priced
+                    ? `${uplift ? '結果' : '販売数'}に欠損のある行を、削除するか unlabeled の分割に残すかを選びます。残した行は学習・評価に使わず、推論と同じ前処理をかけて取っておきます。`
+                    : anomaly
+                      ? '「正常と見なす」は正解の列が空の行を正常 (正解 0) として扱い、正常の行と同じく学習用、検証用、テスト用に分けます。異常の行にだけ 1 を入れた表で選びます。空の行を学習に使わずに別に取っておく場合は「unlabeled の分割に残す」を選びます。'
+                      : '半教師あり学習や異常の検知のように、正解の無い行も学習に使う場合は残します。train、valid、test の中身は変わらず、残した行には学習用で当てはめた前処理をかけます。'}
+              </p>
+            </>
+          )}
+          {/* 処置の列と結果の種類は効果を見積もるだけ (ML-EDA のレシピの treatment と outcome) */}
+          {uplift && (
+            <>
+              <label htmlFor="treatment" className="text-ink-3">
+                処置の列
+              </label>
+              <select
+                id="treatment"
+                aria-describedby="treatment-help"
+                value={recipe.treatment ?? ''}
+                onChange={(event) => update(withTreatment(recipe, event.target.value))}
+                className="h-8 rounded border border-line bg-surface px-2 font-mono w-full min-w-0"
+              >
+                <option value="">選ぶ…</option>
+                {treatmentColumns.map((column) => (
+                  <option key={column}>{column}</option>
+                ))}
+                {/* 候補でない列 (今のデータに無いなど) も, 選んだままと分かるように出す */}
+                {recipe.treatment && !treatmentColumns.includes(recipe.treatment) && (
+                  <option value={recipe.treatment}>{recipe.treatment}</option>
+                )}
+              </select>
+              <label htmlFor="outcome-kind" className="text-ink-3">
+                結果の種類
+              </label>
+              <select
+                id="outcome-kind"
+                value={recipe.outcome ?? ''}
+                onChange={(event) =>
+                  update(withOutcome(recipe, event.target.value as UpliftOutcome | ''))
+                }
+                className="h-8 rounded border border-line bg-surface px-2 w-full min-w-0"
+              >
+                <option value="">値から決める</option>
+                <option value="binary">起きたか (0 と 1。効果は確率の差)</option>
+                <option value="amount">量 (効果は値の差)</option>
+              </select>
+              <p id="treatment-help" className="sm:col-span-2 text-xs text-ink-3">
+                処置の列は行動した (クーポンを配った) 行が 1 か真、しなかった行が 0 か偽の列です。 1
+                の行を処置群、0 の行を対照群と呼びます。学習に使う列から除き、全ての分割に 0 と 1
+                で残します。処置は無作為に配った記録を前提にします。{' '}
+                {target
+                  ? '目的変数は結果の列 (買ったか、または買った額) です。'
+                  : '上で結果の列 (買ったか、または買った額) を目的変数に選んでください。'}
+              </p>
+            </>
+          )}
+          {/* 値段, 原価, 商品の id の列は価格の最適化だけ (ML-EDA のレシピの price, cost, product) */}
+          {priced && (
+            <>
+              <label htmlFor="price-price" className="text-ink-3">
+                値段の列
+              </label>
+              <select
+                id="price-price"
+                aria-describedby="price-help"
+                value={recipe.price ?? ''}
+                onChange={(event) => update(withPriceRole(recipe, 'price', event.target.value))}
+                className="h-8 rounded border border-line bg-surface px-2 font-mono w-full min-w-0"
+              >
+                <option value="">選ぶ…</option>
+                {numberColumns.map((column) => (
+                  <option key={column}>{column}</option>
+                ))}
+                {/* 候補でない列 (今のデータに無いなど) も, 選んだままと分かるように出す */}
+                {recipe.price && !numberColumns.includes(recipe.price) && (
+                  <option value={recipe.price}>{recipe.price}</option>
+                )}
+              </select>
+              <p id="price-help" className="sm:col-span-2 text-xs text-ink-3">
+                {
+                  '値段の列は売ったときの値段 (0 より大きい数) の列です。学習に使う列の最後に残し、候補の値段に変えて販売数を予測します。値段は試しに変えた記録 (無作為に近い) を前提にします。'
+                }
+                {target
+                  ? '目的変数は販売数の列 (その値段での販売数。0 以上の数) です。'
+                  : '上で販売数の列 (その値段での販売数。0 以上の数) を目的変数に選んでください。'}
+              </p>
+              <label htmlFor="price-cost" className="text-ink-3">
+                原価の列
+              </label>
+              <select
+                id="price-cost"
+                aria-describedby="cost-help"
+                value={recipe.cost ?? ''}
+                onChange={(event) => update(withPriceRole(recipe, 'cost', event.target.value))}
+                className="h-8 rounded border border-line bg-surface px-2 font-mono w-full min-w-0"
+              >
+                <option value="">-</option>
+                {numberColumns.map((column) => (
+                  <option key={column}>{column}</option>
+                ))}
+                {/* 候補でない列 (今のデータに無いなど) も, 選んだままと分かるように出す */}
+                {recipe.cost && !numberColumns.includes(recipe.cost) && (
+                  <option value={recipe.cost}>{recipe.cost}</option>
+                )}
+              </select>
+              <p id="cost-help" className="sm:col-span-2 text-xs text-ink-3">
+                {
+                  '原価は商品 1 つを仕入れるか作るのにかかる値段 (0 以上の数) です。利益は (値段 − 原価) × 販売数で、原価の列が「-」なら売上で数えます。学習に使う列から除き、全ての分割に元の値で残します。'
+                }
+              </p>
+              <label htmlFor="price-product" className="text-ink-3">
+                商品の id の列
+              </label>
+              <select
+                id="price-product"
+                aria-describedby="product-help"
+                value={recipe.product ?? ''}
+                onChange={(event) => update(withPriceRole(recipe, 'product', event.target.value))}
+                className="h-8 rounded border border-line bg-surface px-2 font-mono w-full min-w-0"
+              >
+                <option value="">-</option>
+                {productColumns.map((column) => (
+                  <option key={column}>{column}</option>
+                ))}
+                {/* 候補でない列 (今のデータに無いなど) も, 選んだままと分かるように出す */}
+                {recipe.product && !productColumns.includes(recipe.product) && (
+                  <option value={recipe.product}>{recipe.product}</option>
+                )}
+              </select>
+              <p id="product-help" className="sm:col-span-2 text-xs text-ink-3">
+                値段を選ぶ単位の商品を指す列です (同じ商品の行は何行あってもよい)。
+                学習に使う列から除き、全ての分割にそのまま残します。商品の特徴は別の列に書きます。
+                「-」なら行ごとに値段を選びます。
+              </p>
+            </>
+          )}
+          {/* 商品の id, 日付, 在庫の数の列と期間は需要の予測と発注だけ (ML-EDA のレシピの product,
+                date, stock, horizon, interval) */}
+          {demanded && (
+            <DemandFields
+              recipe={recipe}
+              target={target}
+              productColumns={productColumns}
+              dateColumns={dateColumns}
+              stockColumns={numberColumns}
+              onChange={(next) => {
+                setSelected(null)
+                update(next)
+              }}
+            />
+          )}
+          {/* 行の id の列は異常の検知, 効果を見積もる, 価格の最適化と需要の予測と発注だけ
+                (行を元の表と突き合わせる。ML-EDA のレシピの id) */}
+          {(anomaly || uplift || priced || demanded) && (
+            <>
+              <label htmlFor="row-id" className="text-ink-3">
+                行の id の列
+              </label>
+              <select
+                id="row-id"
+                aria-describedby="row-id-help"
+                value={recipe.id ?? ''}
+                onChange={(event) => update(withRowId(recipe, event.target.value))}
+                className="h-8 rounded border border-line bg-surface px-2 font-mono w-full min-w-0"
+              >
+                <option value="">-</option>
+                {idColumns.map((column) => (
+                  <option key={column}>{column}</option>
+                ))}
+                {/* 候補でない列 (今のデータに無い, 欠けか同じ値がある) も, 選んだままと分かるように出す */}
+                {recipe.id && !idColumns.includes(recipe.id) && (
+                  <option value={recipe.id}>{recipe.id}</option>
+                )}
+              </select>
+              <p id="row-id-help" className="sm:col-span-2 text-xs text-ink-3">
+                1 行ごとの番号 (ID) の列です。学習には使わず、
+                書き出す全ての分割にそのまま残すので、{' '}
+                {uplift
+                  ? '行ごとの効果を元の表の行 (顧客) と突き合わせられます。'
+                  : priced
+                    ? '選んだ値段を元の表の行と突き合わせられます。'
+                    : demanded
+                      ? '発注の数を元の表の行 (商品と発注を決める日) と突き合わせられます。'
+                      : '異常らしいと出た行を元の表の行と突き合わせられます。'}
+                候補は、欠損も重複した値も無い列だけです。「-」なら行の順番の番号 row_id
+                を付けます。{' '}
+                {uplift || priced || demanded
+                  ? ''
+                  : target
+                    ? '目的変数は異常の正解の列 (異常は 1 か真、正常は 0 か偽) です。'
+                    : '目的変数が無いので、全ての行を正常と見なします。'}
+              </p>
+            </>
+          )}
+        </div>
+      </Card>
+      {uplift && (
+        <UpliftSummaryCard
+          sourceId={sourceId}
+          recipe={recipe}
+          onDrop={(names) => {
+            setSelected(null)
+            setSteps([{ op: 'drop_columns', columns: names }, ...recipe.steps])
+          }}
+        />
+      )}
+      {priced && <PriceSummaryCard sourceId={sourceId} recipe={recipe} />}
+      {demanded && <DemandSummaryCard sourceId={sourceId} recipe={recipe} />}
+      <Card
+        name="手順"
+        title={`手順 (${recipe.steps.length})`}
+        actions={
+          <div className="flex flex-wrap gap-2">
+            <Button
+              icon={Wand2}
+              className={clsx(media && 'hidden')}
+              disabled={!canMakeTrainable}
+              aria-describedby={
+                stale
+                  ? 'recipe-stale-help'
+                  : upliftWait
+                    ? 'recipe-uplift-help'
+                    : checking
+                      ? 'recipe-draft-help'
+                      : undefined
+              }
+              onClick={() => makeTrainable(false)}
+              title="文や ID の列を削除し、カテゴリをエンコードし、欠損を埋め、標準化する手順を列の型から作ります (時系列は過去の値の列も足します)"
+            >
+              列の型から手順を作る (下書き)
+            </Button>
+            {suggestions.length > 0 && (
+              <Button
+                icon={Sparkles}
+                disabled={stale}
+                aria-describedby={stale ? 'recipe-stale-help' : undefined}
+                onClick={() => setSteps([...recipe.steps, ...suggestions])}
+                title="気付き (ID らしい列、欠損、偏った分布など) に合う手順を足す"
+              >
+                気付きから {suggestions.length} 手順を足す
+              </Button>
+            )}
+          </div>
+        }
+      >
+        {/* 前の分析の気付き (前のタスクの正解の欠けなど) で手順を組まないように, 理由を出して待つ */}
+        <div role="status">
+          {stale && (
+            <p id="recipe-stale-help" className="mb-2 text-xs text-ink-2">
+              タスクか目的変数を変えたので、分析を求め直しています。終わるまで手順を作れません
+            </p>
+          )}
+          {!stale && upliftWait && (
+            <p id="recipe-uplift-help" className="mb-2 text-xs text-ink-2">
+              {upliftWait}
+            </p>
+          )}
+        </div>
+        {checking && !media && (
+          <p id="recipe-draft-help" className="mb-2 text-xs text-ink-2">
+            {
+              '「列の型から手順を作る (下書き)」で作った手順は下書きです。「保存と書き出し」の欄で書き出すと、手順も保存して次へ進みます。'
+            }
+          </p>
+        )}
+        <ol className="space-y-2">
+          {recipe.steps.map((step, index) => (
+            <StepEditor
+              key={`${index}-${step.op}`}
+              step={step}
+              index={index}
+              count={recipe.steps.length}
+              info={infoOf(step.op)}
+              target={target}
+              columns={columns.filter(
+                (name) =>
+                  !priceBlockedColumns(recipe, step.op).includes(name) &&
+                  !demandBlockedColumns(recipe, step.op).includes(name),
+              )}
+              active={selected === index}
+              onSelect={() => setSelected(selected === index ? null : index)}
+              onChange={(next) =>
+                setSteps(recipe.steps.map((item, at) => (at === index ? next : item)))
+              }
+              onMove={(delta) => move(index, delta)}
+              onRemove={() => {
+                setSelected(null)
+                setSteps(recipe.steps.filter((_, at) => at !== index))
+              }}
+            />
+          ))}
+        </ol>
+        {/* 値段の列は値段の手順だけで, 原価と商品の id の列は落とす手順だけで書ける (ML-EDA は
+              他の手順をエラーにする) */}
+        {priceErrors.length > 0 && (
+          <ul className="mt-2 space-y-1 text-xs text-critical-text">
+            {priceErrors.map((message) => (
+              <li key={message}>{message}</li>
+            ))}
+          </ul>
+        )}
+        {priced && (
+          <p className="mt-2 text-xs text-ink-3">
+            {`値段の列 (${recipe.price ?? '未選択'}) の値を変えられる手順は「外れ値の切り詰め」「対数変換」「標準化」「最小最大正規化」だけです (候補の値段にも同じ手順をかけ直すため)。行を絞る「行の絞り込み」「欠損のある行の削除」「重複した行の削除」は値段の列を見てかまいません。他の手順の列の候補には値段の列を出しません。`}
+          </p>
+        )}
+        {/* 需要の予測と発注の lag の書き方と位置, 商品の id と在庫の数の列 (ML-EDA は
+              他の書き方をエラーにする) */}
+        {demandErrors.length > 0 && (
+          <ul className="mt-2 space-y-1 text-xs text-critical-text">
+            {demandErrors.map((message) => (
+              <li key={message}>{message}</li>
+            ))}
+          </ul>
+        )}
+        {demanded && (
+          <p className="mt-2 text-xs text-ink-3">
+            {`過去の販売数は「ラグと移動平均」で列にします (by に商品の id の列 (${recipe.product ?? '未選択'})、time に日付の列 (${recipe.date ?? '未選択'})、freq に 1D を書き、値を学ぶ手順より前に置きます)。手順は日ごとの行にかけ、その後で発注を決める日の行に絞ります。商品の id と在庫の数の列は、「列の削除」と行を絞る手順の他の候補に出しません。`}
+          </p>
+        )}
+        {recipe.steps.length === 0 && (
+          <p className="text-sm text-ink-3">
+            まだ手順がありません。下で足すか、「気付きから手順を足す」で候補を入れます。
+          </p>
+        )}
+        <div className="mt-3 flex gap-2">
+          <label className="sr-only" htmlFor="add-step">
+            足す手順
+          </label>
+          <select
+            id="add-step"
+            value={adding}
+            onChange={(event) => setAdding(event.target.value)}
+            className="h-8 w-0 min-w-0 flex-1 rounded border border-line bg-surface px-2 text-sm"
+          >
+            <option value="">足す手順を選ぶ…</option>
+            {steps.map((item) => (
+              <option key={item.op} value={item.op}>
+                {stepName(item.op)} — {item.description}
+              </option>
+            ))}
+          </select>
+          <Button
+            icon={Plus}
+            disabled={!adding}
+            onClick={() => {
+              setSteps([...recipe.steps, { op: adding }])
+              setAdding('')
+            }}
+          >
+            足す
+          </Button>
+        </div>
+      </Card>
+      {media && (
+        <Card
+          name="1 件ごとの前処理"
+          title={`1 件ごとの前処理 (${items.length})`}
+          actions={
+            <Button
+              icon={Wand2}
+              onClick={() => {
+                if (
+                  items.length === 0 ||
+                  window.confirm('今の 1 件ごとの前処理を、分析から作った手順に置き換えますか')
+                ) {
+                  // 読めない件があれば, 書き出しで止まらないように表の手順で除く
+                  update(withAutoItems(recipe, kind, profile))
+                }
+              }}
+              title="分析 (最も多い大きさ、語の数、点の数、音声の周波数とチャンネルと長さ、読めない件) から、学習用の配列にする手順を作る"
+            >
+              学習用の配列にする手順を作る
+            </Button>
+          }
+        >
+          <p className="mb-2 text-xs text-ink-3">
+            1 件ずつの中身 (画像、文、点群、音声) を学習用の配列にする手順。
+            上の表の手順で件を絞った後に、書き出すときにかける
+            (値を学ぶ手順は学習用の件で当てはめます)。
+          </p>
           <ol className="space-y-2">
-            {recipe.steps.map((step, index) => (
+            {items.map((step, index) => (
               <StepEditor
-                key={`${index}-${step.op}`}
+                key={`item-${index}-${step.op}`}
                 step={step}
                 index={index}
-                count={recipe.steps.length}
-                info={infoOf(step.op)}
-                target={target}
-                columns={columns.filter(
-                  (name) =>
-                    !priceBlockedColumns(recipe, step.op).includes(name) &&
-                    !demandBlockedColumns(recipe, step.op).includes(name),
-                )}
-                active={selected === index}
-                onSelect={() => setSelected(selected === index ? null : index)}
-                onChange={(next) =>
-                  setSteps(recipe.steps.map((item, at) => (at === index ? next : item)))
-                }
-                onMove={(delta) => move(index, delta)}
-                onRemove={() => {
-                  setSelected(null)
-                  setSteps(recipe.steps.filter((_, at) => at !== index))
+                count={items.length}
+                info={kindSteps.find((item) => item.op === step.op)}
+                columns={[]}
+                active={false}
+                onSelect={() => undefined}
+                onChange={(next) => setItems(items.map((item, at) => (at === index ? next : item)))}
+                onMove={(delta) => {
+                  const next = [...items]
+                  const [moved] = next.splice(index, 1)
+                  next.splice(index + delta, 0, moved!)
+                  setItems(next)
                 }}
+                onRemove={() => setItems(items.filter((_, at) => at !== index))}
               />
             ))}
           </ol>
-          {/* 値段の列は値段の手順だけで, 原価と商品の id の列は落とす手順だけで書ける (ML-EDA は
-              他の手順をエラーにする) */}
-          {priceErrors.length > 0 && (
-            <ul className="mt-2 space-y-1 text-xs text-critical-text">
-              {priceErrors.map((message) => (
-                <li key={message}>{message}</li>
+          {limitErrors.length > 0 && (
+            <ul id="item-step-reasons" className="mt-2 list-disc pl-5 text-xs text-critical-text">
+              {limitErrors.map((error) => (
+                <li key={error}>{error}</li>
               ))}
             </ul>
           )}
-          {priced && (
-            <p className="mt-2 text-xs text-ink-3">
-              {`値段の列 (${recipe.price ?? '未選択'}) の値を変えられる手順は「外れ値の切り詰め」「対数変換」「標準化」「最小最大正規化」だけです (候補の値段にも同じ手順をかけ直すため)。行を絞る「行の絞り込み」「欠損のある行の削除」「重複した行の削除」は値段の列を見てかまいません。他の手順の列の候補には値段の列を出しません。`}
-            </p>
-          )}
-          {/* 需要の予測と発注の lag の書き方と位置, 商品の id と在庫の数の列 (ML-EDA は
-              他の書き方をエラーにする) */}
-          {demandErrors.length > 0 && (
-            <ul className="mt-2 space-y-1 text-xs text-critical-text">
-              {demandErrors.map((message) => (
-                <li key={message}>{message}</li>
-              ))}
-            </ul>
-          )}
-          {demanded && (
-            <p className="mt-2 text-xs text-ink-3">
-              {`過去の販売数は「ラグと移動平均」で列にします (by に商品の id の列 (${recipe.product ?? '未選択'})、time に日付の列 (${recipe.date ?? '未選択'})、freq に 1D を書き、値を学ぶ手順より前に置きます)。手順は日ごとの行にかけ、その後で発注を決める日の行に絞ります。商品の id と在庫の数の列は、「列の削除」と行を絞る手順の他の候補に出しません。`}
-            </p>
-          )}
-          {recipe.steps.length === 0 && (
-            <p className="text-sm text-ink-3">
-              まだ手順がありません。下で足すか、「気付きから手順を足す」で候補を入れます。
-            </p>
+          {kind === 'text' && profile.items?.tokenizers && (
+            <TokenizerTable
+              comparison={profile.items.tokenizers}
+              current={items.find((step) => step.op === 'vocabulary')}
+              onUse={(step) => {
+                const index = items.findIndex((item) => item.op === 'vocabulary')
+                const next = {
+                  ...(index >= 0 ? items[index] : {}),
+                  ...step,
+                  op: 'vocabulary',
+                }
+                setItems(
+                  index >= 0
+                    ? items.map((item, at) => (at === index ? next : item))
+                    : [...items, next],
+                )
+              }}
+            />
           )}
           <div className="mt-3 flex gap-2">
-            <label className="sr-only" htmlFor="add-step">
-              足す手順
+            <label className="sr-only" htmlFor="add-item-step">
+              追加する 1 件ごとの前処理
             </label>
             <select
-              id="add-step"
-              value={adding}
-              onChange={(event) => setAdding(event.target.value)}
+              id="add-item-step"
+              value={addingItem}
+              onChange={(event) => setAddingItem(event.target.value)}
               className="h-8 w-0 min-w-0 flex-1 rounded border border-line bg-surface px-2 text-sm"
             >
-              <option value="">足す手順を選ぶ…</option>
-              {steps.map((item) => (
+              <option value="">追加する 1 件ごとの前処理を選ぶ…</option>
+              {kindSteps.map((item) => (
                 <option key={item.op} value={item.op}>
                   {stepName(item.op)} — {item.description}
                 </option>
@@ -1654,380 +1931,143 @@ export function RecipeTab({
             </select>
             <Button
               icon={Plus}
-              disabled={!adding}
+              disabled={!addingItem}
               onClick={() => {
-                setSteps([...recipe.steps, { op: adding }])
-                setAdding('')
+                setItems([...items, { op: addingItem }])
+                setAddingItem('')
               }}
             >
               足す
             </Button>
           </div>
         </Card>
-        {media && (
-          <Card
-            name="1 件ごとの前処理"
-            title={`1 件ごとの前処理 (${items.length})`}
-            actions={
-              <Button
-                icon={Wand2}
-                onClick={() => {
-                  if (
-                    items.length === 0 ||
-                    window.confirm('今の 1 件ごとの前処理を、分析から作った手順に置き換えますか')
-                  ) {
-                    // 読めない件があれば, 書き出しで止まらないように表の手順で除く
-                    update(withAutoItems(recipe, kind, profile))
-                  }
-                }}
-                title="分析 (最も多い大きさ、語の数、点の数、音声の周波数とチャンネルと長さ、読めない件) から、学習用の配列にする手順を作る"
-              >
-                学習用の配列にする手順を作る
-              </Button>
-            }
-          >
-            <p className="mb-2 text-xs text-ink-3">
-              1 件ずつの中身 (画像、文、点群、音声) を学習用の配列にする手順。
-              上の表の手順で件を絞った後に、書き出すときにかける
-              (値を学ぶ手順は学習用の件で当てはめます)。
-            </p>
-            <ol className="space-y-2">
-              {items.map((step, index) => (
-                <StepEditor
-                  key={`item-${index}-${step.op}`}
-                  step={step}
-                  index={index}
-                  count={items.length}
-                  info={kindSteps.find((item) => item.op === step.op)}
-                  columns={[]}
-                  active={false}
-                  onSelect={() => undefined}
-                  onChange={(next) =>
-                    setItems(items.map((item, at) => (at === index ? next : item)))
-                  }
-                  onMove={(delta) => {
-                    const next = [...items]
-                    const [moved] = next.splice(index, 1)
-                    next.splice(index + delta, 0, moved!)
-                    setItems(next)
-                  }}
-                  onRemove={() => setItems(items.filter((_, at) => at !== index))}
-                />
-              ))}
-            </ol>
-            {limitErrors.length > 0 && (
-              <ul id="item-step-reasons" className="mt-2 list-disc pl-5 text-xs text-critical-text">
-                {limitErrors.map((error) => (
-                  <li key={error}>{error}</li>
-                ))}
-              </ul>
-            )}
-            {kind === 'text' && profile.items?.tokenizers && (
-              <TokenizerTable
-                comparison={profile.items.tokenizers}
-                current={items.find((step) => step.op === 'vocabulary')}
-                onUse={(step) => {
-                  const index = items.findIndex((item) => item.op === 'vocabulary')
-                  const next = {
-                    ...(index >= 0 ? items[index] : {}),
-                    ...step,
-                    op: 'vocabulary',
-                  }
-                  setItems(
-                    index >= 0
-                      ? items.map((item, at) => (at === index ? next : item))
-                      : [...items, next],
-                  )
-                }}
-              />
-            )}
-            <div className="mt-3 flex gap-2">
-              <label className="sr-only" htmlFor="add-item-step">
-                追加する 1 件ごとの前処理
-              </label>
-              <select
-                id="add-item-step"
-                value={addingItem}
-                onChange={(event) => setAddingItem(event.target.value)}
-                className="h-8 w-0 min-w-0 flex-1 rounded border border-line bg-surface px-2 text-sm"
-              >
-                <option value="">追加する 1 件ごとの前処理を選ぶ…</option>
-                {kindSteps.map((item) => (
-                  <option key={item.op} value={item.op}>
-                    {stepName(item.op)} — {item.description}
-                  </option>
-                ))}
-              </select>
-              <Button
-                icon={Plus}
-                disabled={!addingItem}
-                onClick={() => {
-                  setItems([...items, { op: addingItem }])
-                  setAddingItem('')
-                }}
-              >
-                足す
-              </Button>
-            </div>
-          </Card>
-        )}
-      </div>
-      <div className="min-w-0 space-y-4">
-        <Card
-          name="前処理の前と後"
-          title={
-            selected === null
-              ? `全ての手順の後 (${recipe.steps.length} 手順)`
-              : `手順 ${selected + 1} (${stepName(recipe.steps[selected]?.op ?? '')}) の前と後`
-          }
-        >
-          {preview.isFetching && <Spinner label="前処理を試しています" />}
-          {preview.error && <ErrorBox error={preview.error} />}
-          {result && (
-            <div className="space-y-4">
-              <div className="flex flex-wrap gap-4 text-sm">
-                <span>
-                  行 {formatNumber(result.before.rows)} → {formatNumber(result.after.rows)}
-                </span>
-                <span>
-                  列 {result.before.columns.length} → {result.after.columns.length}
-                </span>
-                {result.added.length > 0 && (
-                  <span className="text-good-text">足した列 {result.added.length}</span>
-                )}
-                {result.removed.length > 0 && (
-                  <span className="text-critical-text">消えた列: {result.removed.join('、')}</span>
-                )}
-              </div>
-              {!isFinal || recipe.steps.length > 0 ? (
-                <>
-                  <div>
-                    <h3 className="mb-1 text-xs font-semibold text-ink-3">
-                      {selected === null ? '最後の手順の前' : '前'}
-                    </h3>
-                    <FramePreview view={result.before} highlight={result.removed} />
-                  </div>
-                  <div>
-                    <h3 className="mb-1 text-xs font-semibold text-ink-3">後</h3>
-                    <FramePreview view={result.after} highlight={result.added} />
-                  </div>
-                </>
-              ) : (
-                <FramePreview view={result.after} highlight={[]} />
-              )}
-              {isFinal && result.splits && (
-                <div className="rounded-lg bg-surface-2 p-3 text-sm">
-                  <div className="mb-1 font-semibold">学習用のデータ</div>
-                  <div>
-                    分割:{' '}
-                    {Object.entries(result.splits)
-                      .map(([split, count]) => `${splitLabel(split)} ${formatNumber(count)} 行`)
-                      .join('、')}
-                  </div>
-                  <div>学習に使う列: {result.features?.length ?? 0}</div>
-                  {result.classes && result.classes.length > 0 && (
-                    <div>クラス: {result.classes.join('、')}</div>
-                  )}
-                  {result.anomaly && (
-                    <div className="mt-2">
-                      <AnomalyRows summary={result.anomaly} />
-                    </div>
-                  )}
-                  {result.uplift && (
-                    <div className="mt-2">
-                      <UpliftRows summary={result.uplift} />
-                    </div>
-                  )}
-                  {result.price && (
-                    <div className="mt-2">
-                      <PriceRows summary={result.price} />
-                    </div>
-                  )}
-                  {result.demand && (
-                    <div className="mt-2">
-                      <DemandRows summary={result.demand} />
-                    </div>
-                  )}
-                  {/* 選んだ列などで変わる注意と気付きを, 読み上げにも知らせる */}
-                  <div role="status" aria-live="polite">
-                    {notes.length > 0 && (
-                      <ul className="mt-2 list-disc pl-5 text-warning-text">
-                        {notes.map((note) => (
-                          <li key={note}>{note}</li>
-                        ))}
-                      </ul>
-                    )}
-                    {findings.length > 0 && (
-                      <div className="mt-2">
-                        <Findings findings={findings} />
-                      </div>
-                    )}
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
-          <p className="mt-3 text-xs text-ink-3">
-            左の手順の番号を押すと、その手順の前と後を見られます (もう一度押すと全ての手順の後)。
-            値を学ぶ手順 (標準化、補完など) は学習用のデータだけで当てはめます。
-          </p>
-        </Card>
-        {media && (
-          <ItemPreviewCard sourceId={sourceId} kind={kind} recipe={recipe} reasons={reasons} />
-        )}
-        <Card title="保存と書き出し">
-          <div className="flex flex-wrap items-center gap-2">
-            <Button icon={Save} disabled={save.isPending} onClick={() => save.mutate(recipe)}>
-              レシピを保存
-            </Button>
-            {save.isSuccess &&
-              (undecided ? (
-                // 保存できても, 決めてほしいことが残るうちは書き出す前に決めてほしい
-                <span className="text-xs text-warning-text">保存しました。{undecided}</span>
-              ) : (
-                <span className="text-xs text-good-text">保存しました</span>
-              ))}
-            {dirty && (
-              <span className="text-xs text-warning-text">
-                保存していない変更があります (タブを移っても、読み込み直しても残ります)
+      )}
+    </>
+  )
+  const detailPart = (
+    <>
+      <Card
+        name="前処理の前と後"
+        title={
+          selected === null
+            ? `全ての手順の後 (${recipe.steps.length} 手順)`
+            : `手順 ${selected + 1} (${stepName(recipe.steps[selected]?.op ?? '')}) の前と後`
+        }
+      >
+        {preview.isFetching && <Spinner label="前処理を試しています" />}
+        {preview.error && <ErrorBox error={preview.error} />}
+        {result && (
+          <div className="space-y-4">
+            <div className="flex flex-wrap gap-4 text-sm">
+              <span>
+                行 {formatNumber(result.before.rows)} → {formatNumber(result.after.rows)}
               </span>
+              <span>
+                列 {result.before.columns.length} → {result.after.columns.length}
+              </span>
+              {result.added.length > 0 && (
+                <span className="text-good-text">足した列 {result.added.length}</span>
+              )}
+              {result.removed.length > 0 && (
+                <span className="text-critical-text">消えた列: {result.removed.join('、')}</span>
+              )}
+            </div>
+            {!isFinal || recipe.steps.length > 0 ? (
+              <>
+                <div>
+                  <h3 className="mb-1 text-xs font-semibold text-ink-3">
+                    {selected === null ? '最後の手順の前' : '前'}
+                  </h3>
+                  <FramePreview view={result.before} highlight={result.removed} />
+                </div>
+                <div>
+                  <h3 className="mb-1 text-xs font-semibold text-ink-3">後</h3>
+                  <FramePreview view={result.after} highlight={result.added} />
+                </div>
+              </>
+            ) : (
+              <FramePreview view={result.after} highlight={[]} />
             )}
-            {trainableDraft && (
-              <span className="text-xs text-ink-2">書き出すと手順も保存して次へ進みます</span>
+            {isFinal && result.splits && (
+              <div className="rounded-lg bg-surface-2 p-3 text-sm [overflow-wrap:anywhere]">
+                <div className="mb-1 font-semibold">学習用のデータ</div>
+                <div>
+                  分割:{' '}
+                  {Object.entries(result.splits)
+                    .map(([split, count]) => `${splitLabel(split)} ${formatNumber(count)} 行`)
+                    .join('、')}
+                </div>
+                <div>学習に使う列: {result.features?.length ?? 0}</div>
+                {result.classes && result.classes.length > 0 && (
+                  <div>クラス: {result.classes.join('、')}</div>
+                )}
+                {result.anomaly && (
+                  <div className="mt-2">
+                    <AnomalyRows summary={result.anomaly} />
+                  </div>
+                )}
+                {result.uplift && (
+                  <div className="mt-2">
+                    <UpliftRows summary={result.uplift} />
+                  </div>
+                )}
+                {result.price && (
+                  <div className="mt-2">
+                    <PriceRows summary={result.price} />
+                  </div>
+                )}
+                {result.demand && (
+                  <div className="mt-2">
+                    <DemandRows summary={result.demand} />
+                  </div>
+                )}
+                {/* 選んだ列などで変わる注意と気付きを, 読み上げにも知らせる */}
+                <div role="status" aria-live="polite">
+                  {notes.length > 0 && (
+                    <ul className="mt-2 list-disc pl-5 text-warning-text">
+                      {notes.map((note) => (
+                        <li key={note}>{note}</li>
+                      ))}
+                    </ul>
+                  )}
+                  {findings.length > 0 && (
+                    <div className="mt-2">
+                      <Findings findings={findings} />
+                    </div>
+                  )}
+                </div>
+              </div>
             )}
           </div>
-          <AutoTrainable
-            sourceId={sourceId}
-            ready={autoReady && decisions.length === 0}
-            run={autoMake}
-            undecided={decisions.length}
-          />
-          {save.error && <ErrorBox error={save.error} />}
-          {checking && (
-            <ProjectExport
-              sourceId={sourceId}
-              recipe={recipe}
-              reasons={reasons}
-              emptyItemsReason={emptyItemsReason}
-              textColumns={textColumns}
-              missingColumns={missingColumns}
-              decisiveColumns={decisive.map((item) => item.column)}
-              decisions={decisions}
-              onMakeTrainable={canMakeTrainable ? () => makeTrainable(true) : undefined}
-              makingTrainable={save.isPending}
-              paused={waiting}
-              onExported={() => {
-                // 書き出しはレシピも保存するので, 編集中の目印を外す
-                setDraft(null)
-                save.reset()
-              }}
-            />
-          )}
-          <NamedExportFold fold={recorded}>
-            <div className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-x-2 gap-y-1 text-sm sm:grid-cols-[7rem_minmax(0,1fr)] sm:items-center sm:gap-2">
-              <label htmlFor="dataset-name" className="text-ink-3">
-                データセットの名前
-              </label>
-              <input
-                id="dataset-name"
-                value={name}
-                onChange={(event) => setName(event.target.value)}
-                className="h-8 rounded border border-line bg-surface px-2 font-mono"
-              />
-              <span className="hidden sm:block" />
-              <label className="flex items-center gap-1 text-xs">
-                <input
-                  type="checkbox"
-                  checked={overwrite}
-                  onChange={(event) => setOverwrite(event.target.checked)}
-                />
-                同じ名前があれば上書きする
-              </label>
-            </div>
-            {undecided && (
-              <p id="export-undecided" className="mt-3 text-xs text-warning-text">
-                {undecided}
-              </p>
-            )}
-            <Button
-              // 学習のプロジェクトの記録があれば, 主の書き出しは学習のプロジェクトへ. 決めてほしい
-              // ことが残る間は, 決めることが先なので緑にしない (押すと確認してから書き出す)
-              variant={recorded || undecided ? 'secondary' : mainVariant}
-              icon={Upload}
-              className="mt-3"
-              disabled={
-                exporter.isPending ||
-                !name ||
-                reasons !== undefined ||
-                emptyItemsReason !== undefined
-              }
-              aria-describedby={describedBy(
-                reasons,
-                emptyItemsReason && 'export-empty-items',
-                undecided && 'export-undecided',
-              )}
-              onClick={() => {
-                if (confirmUndecided(decisions)) exporter.mutate()
-              }}
-            >
-              {exporter.isPending ? '書き出し中…' : '学習用に書き出す'}
-            </Button>
-            {emptyItemsReason && (
-              <p id="export-empty-items" className="mt-1 text-xs text-warning-text">
-                {emptyItemsReason}
-              </p>
-            )}
-            {exporter.error && (
-              <ErrorBox error={exporter.error}>
-                {String(exporter.error).includes('既にあります') && (
-                  <p className="mt-1 text-xs">
-                    上書きする場合は「同じ名前があれば上書きする」にチェックを入れてください。
-                  </p>
-                )}
-              </ErrorBox>
-            )}
-            {exporter.data && (
-              <div className="mt-3 space-y-2 text-sm">
-                <p className="text-good-text">
-                  書き出しました:{' '}
-                  <span title={exporter.data.path} className="break-all">
-                    {short(exporter.data.path)}
-                  </span>
-                </p>
-                {exportedAnomaly && <AnomalyRows summary={exportedAnomaly} />}
-                {exportedUplift && <UpliftRows summary={exportedUplift} />}
-                {exportedPrice && <PriceRows summary={exportedPrice} />}
-                {exportedDemand && <DemandRows summary={exportedDemand} />}
-                {exporter.data.hints && (
-                  <ModelHintsView
-                    hints={exporter.data.hints}
-                    anomaly={exportedAnomaly !== null}
-                    uplift={exportedUplift !== null}
-                    price={exportedPrice !== null}
-                    demand={exportedDemand !== null}
-                    task={exporter.data.info.task}
-                  />
-                )}
-                <p className="text-xs text-ink-3">学習のプロジェクトの学習スクリプトでの使い方:</p>
-                <pre className="relative overflow-auto rounded bg-surface-2 p-2 text-xs">
-                  {usageSnippet(
-                    exporter.data.path,
-                    (exporter.data.info.splits as Record<string, unknown> | undefined) ?? {},
-                    media,
-                    exportedAnomaly !== null,
-                    exportedUplift !== null,
-                    exportedPrice !== null,
-                    exportedDemand !== null,
-                  )}
-                </pre>
-              </div>
-            )}
-          </NamedExportFold>
-        </Card>
-        <Card title="レシピ" padded>
-          <RecipeSummary recipe={recipe} />
-        </Card>
-      </div>
+        )}
+        <p className="mt-3 text-xs text-ink-3">
+          「調整する」の手順の番号を押すと、その手順の前と後を見られます
+          (もう一度押すと全ての手順の後)。 値を学ぶ手順 (標準化、補完など)
+          は学習用のデータだけで当てはめます。
+        </p>
+      </Card>
+      {media && (
+        <ItemPreviewCard sourceId={sourceId} kind={kind} recipe={recipe} reasons={reasons} />
+      )}
+      <Card title="レシピ" padded>
+        <RecipeSummary recipe={recipe} />
+      </Card>
+    </>
+  )
+  if (slots) {
+    return (
+      <>
+        {slots.decide && createPortal(decidePart, slots.decide)}
+        {slots.adjust && createPortal(adjustPart, slots.adjust)}
+        {slots.detail && createPortal(detailPart, slots.detail)}
+      </>
+    )
+  }
+  return (
+    <div className="space-y-4">
+      {decidePart}
+      {adjustPart}
+      {detailPart}
     </div>
   )
 }

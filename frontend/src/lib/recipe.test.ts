@@ -2,6 +2,7 @@ import { expect, test } from 'vitest'
 
 import type { AnomalySummary, ColumnInfo, ItemStepInfo, Recipe } from '../api/types'
 import {
+  changedItems,
   anomalyOf,
   anomalyTotals,
   canKeepUnlabeled,
@@ -476,4 +477,25 @@ test('需要の予測と発注の説明と使い方の例', () => {
   expect(snippet).toContain('dataset.stock("valid")')
   expect(snippet).toContain('dataset.info["demand"]["splits"]')
   expect(snippet).not.toContain('クラスの数')
+})
+
+test('changedItems は保存したレシピと違う頭の項目を数える', () => {
+  const saved: Recipe = {
+    format_version: 1,
+    target: 'y',
+    task: 'classification',
+    steps: [],
+    split: { method: 'random', valid: 0.2 },
+  }
+  expect(changedItems(null, saved)).toBe(0)
+  expect(changedItems(saved, null)).toBe(0)
+  expect(changedItems({ ...saved }, saved)).toBe(0)
+  expect(
+    changedItems(
+      { ...saved, steps: [{ op: 'standardize' }], split: { method: 'time', valid: 0.2 } },
+      saved,
+    ),
+  ).toBe(2)
+  // 片方にだけある項目も数える
+  expect(changedItems({ ...saved, id: 'row' }, saved)).toBe(1)
 })

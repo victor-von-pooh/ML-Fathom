@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
@@ -97,10 +97,19 @@ function renderPage() {
   )
 }
 
+/** たたんだ「詳しく見る」を開く (分析のタブはその中にある) */
+async function openDetail() {
+  fireEvent.click(await screen.findByRole('button', { name: /^詳しく見る/ }))
+}
+
 /** 一覧, 読み込みの一覧と分析を真似る (分析は task に anomaly を渡すと数を添える) */
 function mockApi(saved: Recipe) {
   vi.spyOn(api, 'listSources').mockResolvedValue([SOURCE])
-  vi.spyOn(api, 'info').mockResolvedValue({ loaders: [] } as unknown as Info)
+  vi.spyOn(api, 'info').mockResolvedValue({
+    loaders: [],
+    steps: [],
+    item_steps: [],
+  } as unknown as Info)
   vi.spyOn(api, 'recipe').mockResolvedValue(saved)
   return vi
     .spyOn(api, 'profile')
@@ -110,6 +119,7 @@ function mockApi(saved: Recipe) {
 test('保存したレシピのタスクが異常の検知なら, 概要に異常の正解の数と割合を出す', async () => {
   const profile = mockApi(RECIPE)
   renderPage()
+  await openDetail()
 
   const card = (await screen.findByText('異常の正解の数')).closest('section') ?? document.body
   expect(profile).toHaveBeenCalledWith('s1', 'anomaly')
@@ -132,20 +142,26 @@ test('編集中のレシピのタスクが異常の検知でなければ, 異常
   writeDraft('s1', { ...RECIPE, task: 'classification' })
   const profile = mockApi(RECIPE)
   renderPage()
+  await openDetail()
 
-  expect(await screen.findByText(/気付き/)).toBeInTheDocument()
+  expect(await screen.findByRole('tab', { name: /^概要と気付き/ })).toBeInTheDocument()
   expect(profile).toHaveBeenCalledWith('s1', undefined)
   expect(screen.queryByText('異常の正解の数')).not.toBeInTheDocument()
 })
 
 test('目的変数の無い異常の検知は, 全ての行を正常と見なすと出す', async () => {
   vi.spyOn(api, 'listSources').mockResolvedValue([{ ...SOURCE, target: null }])
-  vi.spyOn(api, 'info').mockResolvedValue({ loaders: [] } as unknown as Info)
+  vi.spyOn(api, 'info').mockResolvedValue({
+    loaders: [],
+    steps: [],
+    item_steps: [],
+  } as unknown as Info)
   vi.spyOn(api, 'recipe').mockResolvedValue({ ...RECIPE, target: null })
   vi.spyOn(api, 'profile').mockResolvedValue(
     profileOf({ ...ANOMALY, column: null, labeled: false, labeled_rows: 0, missing: 0 }),
   )
   renderPage()
+  await openDetail()
 
   expect(await screen.findByText(/全ての\s*100\s*行を正常と見なします/)).toBeInTheDocument()
 })
