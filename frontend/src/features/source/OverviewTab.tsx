@@ -110,7 +110,7 @@ export function OverviewTab({
 }: {
   profile: Profile
   onColumn: (column: string) => void
-  /** 気付きを要点のすぐ下に出しているか (出していれば, ここには出さない) */
+  /** 気付きをタブの上 (「詳しく見る」の頭) に出しているか (出していれば, ここには出さない) */
   findingsAbove?: boolean
 }) {
   const overview = profile.overview
@@ -143,7 +143,7 @@ export function OverviewTab({
         </Card>
       )}
       {findingsAbove ? (
-        <p className="text-sm text-ink-2">気付きは、上の要点のすぐ下に出しています。</p>
+        <p className="text-sm text-ink-2">気付きは、タブの上の「気付き」に出しています。</p>
       ) : (
         <Card
           name="気付き"

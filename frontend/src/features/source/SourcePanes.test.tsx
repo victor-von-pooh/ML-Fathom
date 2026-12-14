@@ -1,0 +1,130 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { fireEvent, render, screen, within } from '@testing-library/react'
+import { MemoryRouter, Route, Routes } from 'react-router'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+
+import { api } from '../../api/client'
+import type { Info, Profile, Recipe, Source } from '../../api/types'
+import { clearDraft, writeDraft } from '../../lib/drafts'
+import { SourcePage } from './SourcePage'
+
+beforeEach(() => {
+  window.localStorage.clear()
+  clearDraft('s1')
+  // jsdom に無い, 選んだタブを横に送る動き
+  Element.prototype.scrollIntoView = vi.fn()
+})
+
+afterEach(() => {
+  vi.restoreAllMocks()
+})
+
+/** 目的の列を決めた表 */
+const SOURCE: Source = {
+  id: 's1',
+  name: 'people',
+  path: 'people.csv',
+  loader: 'csv',
+  kind: 'table',
+  options: {},
+  target: 'bought',
+  created_at: '',
+  exists: true,
+}
+
+/** 分類のレシピ */
+const RECIPE: Recipe = {
+  format_version: 1,
+  target: 'bought',
+  task: 'classification',
+  steps: [],
+  split: { method: 'random', valid: 0.2, test: 0, seed: 0 },
+}
+
+/** 列の無い分析 */
+const PROFILE = {
+  summary: { kind: 'table', rows: 10, roles: {}, has_items: false },
+  overview: {
+    kind: 'table',
+    rows: 10,
+    columns: 2,
+    missing_cells: 0,
+    duplicate_rows: 0,
+    memory_bytes: 160,
+    roles: {},
+    sampled: false,
+  },
+  columns: {},
+  correlations: { columns: [], pearson: [], spearman: [] },
+  associations: { columns: [], cramers_v: [] },
+  target: null,
+  timeseries: null,
+  anomaly: null,
+  findings: [],
+} as unknown as Profile
+
+/** データのページを URL で開く */
+function renderPage(url: string, source: Source = SOURCE) {
+  vi.spyOn(api, 'listSources').mockResolvedValue([source])
+  vi.spyOn(api, 'info').mockResolvedValue({
+    loaders: [],
+    steps: [],
+    item_steps: [],
+  } as unknown as Info)
+  vi.spyOn(api, 'recipe').mockResolvedValue(RECIPE)
+  vi.spyOn(api, 'profile').mockResolvedValue(PROFILE)
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={[url]}>
+        <Routes>
+          <Route path="/sources/:id" element={<SourcePage />} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+}
+
+/** たたんだ欄の見出しのボタン */
+const fold = (title: RegExp) => screen.findByRole('button', { name: title })
+
+test('開いたときは ② と ③ をたたみ, 保存と書き出しを ① に出す', async () => {
+  renderPage('/sources/s1')
+
+  expect(await screen.findByRole('region', { name: '保存と書き出し' })).toBeInTheDocument()
+  const adjust = await fold(/^調整する/)
+  expect(adjust).toHaveAttribute('aria-expanded', 'false')
+  expect(adjust).toHaveTextContent('既定のまま')
+  expect(await fold(/^詳しく見る/)).toHaveAttribute('aria-expanded', 'false')
+  // たたんだ欄の中身は描かない
+  expect(screen.queryByRole('region', { name: '手順' })).toBeNull()
+  expect(screen.queryByRole('tab', { name: /^概要と気付き/ })).toBeNull()
+
+  fireEvent.click(adjust)
+  expect(await screen.findByRole('region', { name: '手順' })).toBeInTheDocument()
+  expect(screen.getByRole('region', { name: '目的と分割' })).toBeInTheDocument()
+})
+
+test('?tab=recipe で開くと ② を開いて始める', async () => {
+  renderPage('/sources/s1?tab=recipe')
+
+  expect(await screen.findByRole('region', { name: '手順' })).toBeInTheDocument()
+  expect(await fold(/^調整する/)).toHaveAttribute('aria-expanded', 'true')
+  expect(await fold(/^詳しく見る/)).toHaveAttribute('aria-expanded', 'false')
+})
+
+test('分析のタブを指して開くと ③ を開いてそのタブを選ぶ', async () => {
+  renderPage('/sources/s1?tab=relations')
+
+  expect(await fold(/^詳しく見る/)).toHaveAttribute('aria-expanded', 'true')
+  expect(await screen.findByRole('tab', { name: '関係' })).toHaveAttribute('aria-selected', 'true')
+  expect(await fold(/^調整する/)).toHaveAttribute('aria-expanded', 'false')
+})
+
+test('読み込みの設定と保存していないレシピの項目を, ② の要約に数える', async () => {
+  writeDraft('s1', { ...RECIPE, split: { ...RECIPE.split, valid: 0.3 } })
+  renderPage('/sources/s1', { ...SOURCE, options: { sep: ';' } })
+
+  const adjust = await fold(/^調整する/)
+  await within(adjust).findByText('2 項目を変えた')
+})

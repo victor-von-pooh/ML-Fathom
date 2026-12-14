@@ -1,5 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 
 import { useApi } from '../../api/client'
@@ -8,6 +8,7 @@ import {
   Button,
   Card,
   ErrorBox,
+  Fold,
   PageHeader,
   Spinner,
   Tabs,
@@ -50,12 +51,22 @@ export function SourcePage() {
   const short = useShortPath()
   const api = useApi()
   const { id = '' } = useParams()
-  // 前処理のタブで分かった, 学習に使う列のうち目的変数を決める列 (データごと. 前処理のタブを
-  // 離れても, 最後に分かった数を出し続ける. 編集中のレシピは残るため)
+  // 前処理の部品で分かった, 学習に使う列のうち目的変数を決める列 (データごと. 要点の気付きに出す)
   const [decisive, setDecisive] = useState<{ id: string; columns: string[] }>({
     id,
     columns: [],
   })
+  // 3 つの欄 (R32) の中でレシピの部品を描く先 (たたんだまま一度も開いていない欄は null)
+  const [decideEl, setDecideEl] = useState<HTMLElement | null>(null)
+  const [adjustEl, setAdjustEl] = useState<HTMLElement | null>(null)
+  const [detailEl, setDetailEl] = useState<HTMLElement | null>(null)
+  // 編集中で保存していないレシピの項目の数 (データごと. ② のたたんだ行の要約に足す)
+  const [recipeChanges, setRecipeChanges] = useState({ id, count: 0 })
+  const onRecipeChanges = useCallback(
+    (count: number) =>
+      setRecipeChanges((prev) => (prev.id === id && prev.count === count ? prev : { id, count })),
+    [id],
+  )
   const [search, setSearch] = useSearchParams()
   const queryClient = useQueryClient()
   const sources = useQuery({ queryKey: ['sources'], queryFn: api.listSources })
@@ -117,7 +128,7 @@ export function SourcePage() {
     mutationFn: (target: string | null) => api.updateSource(id, { target }),
     onSuccess: async (_source, target) => {
       // 目的の列を外したら, 正解の欠けた行を残す指定を編集中のレシピから消す
-      // (目的の列の無い keep はエラー. 前処理のタブを開いていなくても消す)
+      // (目的の列の無い keep はエラー. ② を開いていなくても消す)
       if (target === null) {
         const saved = await queryClient.fetchQuery({
           queryKey: ['recipe', id],
@@ -131,6 +142,25 @@ export function SourcePage() {
   })
 
   const requested = (search.get('tab') as TabId | null) ?? 'overview'
+  // URL の ?tab= が欄の中を指すときは, その欄を開いて始める (R32). recipe (前処理と書き出し) は
+  // ② を指し, 分析のタブは ③ を指す. 開いた画面のまま recipe に替わったら ② を作り直して開く
+  // 別のデータに移ったときは, 開き直したのと同じく初めの形に戻す
+  const initial = () => ({
+    id,
+    tab: requested,
+    adjust: requested === 'recipe' ? 1 : 0,
+    detail: search.get('tab') !== null && requested !== 'recipe',
+  })
+  const [opened, setOpened] = useState(initial)
+  if (opened.id !== id) {
+    setOpened(initial())
+  } else if (opened.tab !== requested) {
+    setOpened({
+      ...opened,
+      tab: requested,
+      adjust: opened.adjust + (requested === 'recipe' ? 1 : 0),
+    })
+  }
   const column = search.get('column')
   const go = (next: TabId, extra: Record<string, string> = {}) =>
     setSearch({ tab: next, ...extra }, { replace: true })
@@ -174,8 +204,8 @@ export function SourcePage() {
   }
   const data = profile.data
   const warnings = data?.findings.filter((item) => item.severity === 'warning').length ?? 0
-  const items: TabItem<TabId>[] = [
-    // 注意の気付きを要点の下に出している間は, タブに件数を出さない (タブの中に一覧が無いため)
+  const items: TabItem<Exclude<TabId, 'recipe'>>[] = [
+    // 注意の気付きをタブの上に出している間は, タブに件数を出さない (タブの中に一覧が無いため)
     {
       id: 'overview',
       label: '概要と気付き',
@@ -189,11 +219,47 @@ export function SourcePage() {
       ? [{ id: 'groups' as const, label: 'グループ分け' }]
       : []),
     { id: 'data', label: '表の中身' },
-    { id: 'recipe', label: '前処理と書き出し' },
   ]
-  // 読み方を変えて無くなったタブは概要に戻す
-  const tab = data && !items.some((item) => item.id === requested) ? 'overview' : requested
+  // 読み方を変えて無くなったタブは概要に戻す (recipe は分析のタブではなく ② を指す)
+  const tab =
+    data && requested !== 'recipe' && !items.some((item) => item.id === requested)
+      ? 'overview'
+      : requested
   const decisiveCount = decisive.id === id ? decisive.columns.length : 0
+  const analysisTab: Exclude<TabId, 'recipe'> = tab === 'recipe' ? 'overview' : tab
+  // 読み込みの設定は, 分析に失敗した (設定が合わない) ときは ① に出す (直さないと進めないため)
+  const loaderBlock = (
+    <div className="flex flex-col items-start gap-1.5">
+      <h3 className="text-[15px] font-bold">読み込み</h3>
+      <p className="text-sm text-ink-2">分析が合わないときは、読み込みの設定を変えます。</p>
+      <LoaderOptions
+        key={`${source.id}:${JSON.stringify(source.options)}`}
+        source={source}
+        loader={info.data?.loaders.find((item) => item.name === source.loader)}
+        sheets={profile.data?.overview.sheets}
+      />
+      {/* 表に整える設定と一緒に残った header を知らせて消す (欄には出さないため) */}
+      <ClearHeader key={`${source.id}:header`} source={source} />
+      {/* 登録した CSV の読み方を「読み方を決める」で変える (分析の後で列を足したいとき) */}
+      <ReshapeSource key={source.id} source={source} />
+    </div>
+  )
+  const loaderFirst = profile.isError && !data
+  const optionCount = Object.keys(source.options).length
+  const recipeMessage =
+    data && source.kind === 'capture' ? (
+      <p className="rounded-xl border border-line bg-surface p-4 text-sm text-ink-2">
+        多視点の撮影はここでは前処理と書き出しをしません。
+        撮影ごとの正解の点群と組にして書き出す場合は、{' '}
+        <Link to="/datasets/export?form=capture_clouds" className="text-accent-text underline">
+          ファイルの組を書き出す
+        </Link>{' '}
+        を使います。
+      </p>
+    ) : null
+
+  const recipeShown = Boolean(data && info.data && source.kind !== 'capture')
+  const changes = optionCount + (recipeShown && recipeChanges.id === id ? recipeChanges.count : 0)
   return (
     <>
       {banner}
@@ -201,187 +267,188 @@ export function SourcePage() {
       <PageHeader
         breadcrumb={<Link to="/">データの分析</Link>}
         title={source.name}
-        subtitle="分析の結果を見て、学習の前に直す点を前処理で決める。"
+        subtitle="目的変数と決めてほしいことを確認し、学習用のデータセットを書き出す。"
       />
-      <div className="mb-6 flex flex-wrap items-start gap-6">
-        <div className="flex min-w-0 flex-[999_1_560px] flex-col gap-4">
-          <Card title="要点">
-            {data && (
-              <TargetChoice
-                key={source.id}
-                source={source}
-                profile={data}
-                onTarget={(target) => setTarget.mutate(target)}
-              />
-            )}
-            {profile.isPending && !data && <p className="text-sm text-ink-3">分析しています。</p>}
-            {data && (
-              <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] sm:gap-x-6">
-                <div>
-                  <dt className="text-[13px] text-ink-2">行</dt>
-                  <dd className="text-xl font-semibold tabular-nums">
-                    {formatCount(data.overview.rows)}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-[13px] text-ink-2">列</dt>
-                  <dd className="text-xl font-semibold tabular-nums">
-                    {formatCount(data.overview.columns)}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-[13px] text-ink-2">欠損したセル</dt>
-                  <dd className="text-xl font-semibold tabular-nums">
-                    {formatCount(data.overview.missing_cells)}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-[13px] text-ink-2">重複した行</dt>
-                  <dd className="text-xl font-semibold tabular-nums">
-                    {formatCount(data.overview.duplicate_rows)}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-[13px] text-ink-2">気付き</dt>
-                  <dd className="flex flex-col items-start gap-1 pt-1">
-                    {/* 良し悪しは短いバッジにし, 件数はバッジの外に普通の文字で出す */}
-                    <VerdictBadge
-                      subject="このデータ"
-                      level={decisiveCount > 0 ? 'bad' : warnings > 0 ? 'caution' : 'good'}
-                    />
-                    {decisiveCount > 0 && (
-                      <span className="text-[13px] text-ink-2">
-                        学習に使う列に注意 {decisiveCount} 件
-                      </span>
-                    )}
-                    {warnings > 0 && (
-                      <span className="text-[13px] text-ink-2">注意 {warnings} 件</span>
-                    )}
-                  </dd>
-                </div>
-              </dl>
-            )}
-          </Card>
-          {/* 注意のある気付きは, 概要のタブを下までスクロールしなくても読めるよう要点のすぐ下に出す */}
-          {data && warnings > 0 && (
-            <Card
-              name="気付き"
-              title={`気付き (注意 ${warnings} 件、参考 ${data.findings.length - warnings} 件)`}
-            >
-              <Findings
-                findings={data.findings}
-                onColumn={(name) => go('columns', { column: name })}
-              />
-            </Card>
-          )}
-        </div>
-        <aside
-          aria-label="このデータの要点"
-          className="flex min-w-0 flex-[1_1_260px] flex-col gap-5 text-[15px]"
-        >
-          <div className="flex flex-col gap-1.5 border-b border-line pb-5">
-            <h2 className="text-[15px] font-bold">このデータ</h2>
-            <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 [&>dd]:break-words [&>dt]:whitespace-nowrap">
-              <dt className="text-ink-2">種類</dt>
-              <dd>{kindName(source.kind)}</dd>
-              <dt className="text-ink-2">読み込み</dt>
-              <dd title={source.loader}>{loaderName(source.loader)}</dd>
-              {data && (
-                <>
-                  <dt className="text-ink-2">メモリ</dt>
-                  <dd className="tabular-nums">{formatBytes(data.overview.memory_bytes)}</dd>
-                </>
-              )}
-            </dl>
-            <p className="font-mono text-[13px] break-all text-ink-3" title={source.path}>
-              {short(source.path)}
-            </p>
-          </div>
-          <div className="flex flex-col items-start gap-1.5">
-            <h2 className="text-[15px] font-bold">読み込み</h2>
-            <p className="text-ink-2">分析が合わないときは、読み込みの設定を変えます。</p>
-            {/* 読み込みの設定は, 分析に失敗した (設定が合わない) ときも直せるように常に表示 */}
-            <LoaderOptions
-              key={`${source.id}:${JSON.stringify(source.options)}`}
+      <div className="flex flex-col gap-4">
+        {/* ① 決める欄: 目的変数, 問題との確認, 決めてほしいこと, 保存と書き出し */}
+        <Card title="要点">
+          {data && (
+            <TargetChoice
+              key={source.id}
               source={source}
-              loader={info.data?.loaders.find((item) => item.name === source.loader)}
-              sheets={profile.data?.overview.sheets}
+              profile={data}
+              onTarget={(target) => setTarget.mutate(target)}
             />
-            {/* 表に整える設定と一緒に残った header を知らせて消す (欄には出さないため) */}
-            <ClearHeader key={`${source.id}:header`} source={source} />
-            {/* 登録した CSV の読み方を「読み方を決める」で変える (分析の後で列を足したいとき) */}
-            <ReshapeSource key={source.id} source={source} />
+          )}
+          {profile.isPending && !data && <p className="text-sm text-ink-3">分析しています。</p>}
+          {profile.error && <ErrorBox live={false} error={profile.error} />}
+          {data && (
+            <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] sm:gap-x-6">
+              <div>
+                <dt className="text-[13px] text-ink-2">行</dt>
+                <dd className="text-xl font-semibold tabular-nums">
+                  {formatCount(data.overview.rows)}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-[13px] text-ink-2">列</dt>
+                <dd className="text-xl font-semibold tabular-nums">
+                  {formatCount(data.overview.columns)}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-[13px] text-ink-2">欠損したセル</dt>
+                <dd className="text-xl font-semibold tabular-nums">
+                  {formatCount(data.overview.missing_cells)}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-[13px] text-ink-2">重複した行</dt>
+                <dd className="text-xl font-semibold tabular-nums">
+                  {formatCount(data.overview.duplicate_rows)}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-[13px] text-ink-2">気付き</dt>
+                <dd className="flex flex-col items-start gap-1 pt-1">
+                  {/* 良し悪しは短いバッジにし, 件数はバッジの外に普通の文字で出す */}
+                  <VerdictBadge
+                    subject="このデータ"
+                    level={decisiveCount > 0 ? 'bad' : warnings > 0 ? 'caution' : 'good'}
+                  />
+                  {decisiveCount > 0 && (
+                    <span className="text-[13px] text-ink-2">
+                      学習に使う列に注意 {decisiveCount} 件
+                    </span>
+                  )}
+                  {warnings > 0 && (
+                    <span className="text-[13px] text-ink-2">注意 {warnings} 件</span>
+                  )}
+                </dd>
+              </div>
+            </dl>
+          )}
+          {loaderFirst && <div className="mt-4">{loaderBlock}</div>}
+        </Card>
+        {setTarget.error && <ErrorBox error={setTarget.error} />}
+        {recipeMessage}
+        <div ref={setDecideEl} className="flex flex-col gap-4 empty:hidden" />
+        {/* ② 調整する欄: 読み込みの設定, 目的と分割, 手順など既定のままでも進めるもの */}
+        <Fold
+          key={`adjust:${id}:${opened.adjust}`}
+          title="調整する"
+          summary={changes > 0 ? `${changes} 項目を変えた` : '既定のまま'}
+          defaultOpen={opened.adjust > 0}
+        >
+          <div className="flex flex-col gap-4">
+            {!loaderFirst && loaderBlock}
+            <div ref={setAdjustEl} className="flex flex-col gap-4 empty:hidden" />
           </div>
-        </aside>
+        </Fold>
+        {/* ③ 詳しく見る欄: 気付き, 分析のタブ, 前と後, レシピの YAML (見るだけのもの) */}
+        <Fold key={`detail:${id}`} title="詳しく見る" defaultOpen={opened.detail}>
+          <div className="flex flex-col gap-4">
+            {data && warnings > 0 && (
+              <Card
+                name="気付き"
+                title={`気付き (注意 ${warnings} 件、参考 ${data.findings.length - warnings} 件)`}
+              >
+                <Findings
+                  findings={data.findings}
+                  onColumn={(name) => go('columns', { column: name })}
+                />
+              </Card>
+            )}
+            <section aria-label="このデータ" className="flex flex-col gap-1.5 text-[15px]">
+              <h3 className="text-[15px] font-bold">このデータ</h3>
+              <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 [&>dd]:break-words [&>dt]:whitespace-nowrap">
+                <dt className="text-ink-2">種類</dt>
+                <dd>{kindName(source.kind)}</dd>
+                <dt className="text-ink-2">読み込み</dt>
+                <dd title={source.loader}>{loaderName(source.loader)}</dd>
+                {data && (
+                  <>
+                    <dt className="text-ink-2">メモリ</dt>
+                    <dd className="tabular-nums">{formatBytes(data.overview.memory_bytes)}</dd>
+                  </>
+                )}
+              </dl>
+              <p className="font-mono text-[13px] break-all text-ink-3" title={source.path}>
+                {short(source.path)}
+              </p>
+            </section>
+            <div>
+              <Tabs
+                items={items}
+                value={analysisTab}
+                onChange={(next) => go(next)}
+                idBase="source"
+                label="分析"
+              />
+              <div {...tabPanelProps('source', analysisTab)} tabIndex={0} className="pt-4">
+                {profile.isPending && <Spinner label="分析しています" />}
+                {data && analysisTab === 'overview' && (
+                  <OverviewTab
+                    profile={data}
+                    onColumn={(name) => go('columns', { column: name })}
+                    findingsAbove={warnings > 0}
+                  />
+                )}
+                {data && analysisTab === 'columns' && (
+                  <ColumnsTab
+                    profile={data}
+                    selected={column}
+                    onSelect={(name) => go('columns', { column: name })}
+                  />
+                )}
+                {data && analysisTab === 'relations' && <RelationsTab profile={data} />}
+                {data && analysisTab === 'timeseries' && data.timeseries && (
+                  <TimeSeriesTab series={data.timeseries} />
+                )}
+                {data && analysisTab === 'samples' && (
+                  <SamplesTab key={source.id} source={source} profile={data} />
+                )}
+                {data && analysisTab === 'groups' && (
+                  <GroupsTab
+                    key={`${source.id}:${JSON.stringify(source.options)}`}
+                    source={source}
+                    profile={data}
+                  />
+                )}
+                {analysisTab === 'data' && <DataTab sourceId={id} />}
+              </div>
+            </div>
+            <div ref={setDetailEl} className="flex flex-col gap-4 empty:hidden" />
+          </div>
+        </Fold>
       </div>
-      {setTarget.error && <ErrorBox error={setTarget.error} />}
-      <Tabs items={items} value={tab} onChange={(next) => go(next)} idBase="source" label="分析" />
-      <div {...tabPanelProps('source', tab)} tabIndex={0} className="pt-4">
-        {profile.isPending && <Spinner label="分析しています" />}
-        {profile.error && <ErrorBox live={false} error={profile.error} />}
-        {data && tab === 'overview' && (
-          <OverviewTab
-            profile={data}
-            onColumn={(name) => go('columns', { column: name })}
-            findingsAbove={warnings > 0}
-          />
-        )}
-        {data && tab === 'columns' && (
-          <ColumnsTab
-            profile={data}
-            selected={column}
-            onSelect={(name) => go('columns', { column: name })}
-          />
-        )}
-        {data && tab === 'relations' && <RelationsTab profile={data} />}
-        {data && tab === 'timeseries' && data.timeseries && (
-          <TimeSeriesTab series={data.timeseries} />
-        )}
-        {data && tab === 'samples' && <SamplesTab key={source.id} source={source} profile={data} />}
-        {data && tab === 'groups' && (
-          <GroupsTab
-            key={`${source.id}:${JSON.stringify(source.options)}`}
-            source={source}
-            profile={data}
-          />
-        )}
-        {tab === 'data' && <DataTab sourceId={id} />}
-        {data && tab === 'recipe' && source.kind === 'capture' && (
-          <p className="rounded-xl border border-line bg-surface p-4 text-sm text-ink-2">
-            多視点の撮影はここでは前処理と書き出しをしません。
-            撮影ごとの正解の点群と組にして書き出す場合は、{' '}
-            <Link to="/datasets/export?form=capture_clouds" className="text-accent-text underline">
-              ファイルの組を書き出す
-            </Link>{' '}
-            を使います。
-          </p>
-        )}
-        {data && tab === 'recipe' && info.data && source.kind !== 'capture' && (
-          <RecipeTab
-            key={`${source.id}:${source.kind}:${JSON.stringify(source.options)}`}
-            sourceId={id}
-            sourceName={source.name}
-            sourcePath={source.path}
-            profile={data}
-            target={source.target}
-            steps={info.data.steps}
-            kind={source.kind}
-            itemSteps={info.data.item_steps}
-            loader={source.loader}
-            options={source.options}
-            problem={source.problem}
-            problemNotes={source.problem_notes ?? []}
-            stale={profile.isPlaceholderData}
-            onDecisive={(columns) =>
-              setDecisive((prev) =>
-                prev.id === id && prev.columns.join('\n') === columns.join('\n')
-                  ? prev
-                  : { id, columns },
-              )
-            }
-          />
-        )}
-      </div>
+      {data && info.data && source.kind !== 'capture' && (
+        <RecipeTab
+          key={`${source.id}:${source.kind}:${JSON.stringify(source.options)}`}
+          sourceId={id}
+          sourceName={source.name}
+          sourcePath={source.path}
+          profile={data}
+          target={source.target}
+          steps={info.data.steps}
+          kind={source.kind}
+          itemSteps={info.data.item_steps}
+          loader={source.loader}
+          options={source.options}
+          problem={source.problem}
+          problemNotes={source.problem_notes ?? []}
+          stale={profile.isPlaceholderData}
+          onDecisive={(columns) =>
+            setDecisive((prev) =>
+              prev.id === id && prev.columns.join('\n') === columns.join('\n')
+                ? prev
+                : { id, columns },
+            )
+          }
+          slots={{ decide: decideEl, adjust: adjustEl, detail: detailEl }}
+          onChanges={onRecipeChanges}
+        />
+      )}
     </>
   )
 }
