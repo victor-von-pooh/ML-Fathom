@@ -718,17 +718,22 @@ def require_recipe(problem: dict[str, Any]) -> None:
                "分析の段階を通りません")
     else:
         why = "この役割と正解の種類はまだ扱えません"
+    # 役割の名前は ML-Quest の表から引く (段階をまたいで同じ名前にするため).
+    # 表に無い役割はキーのまま出す (エラーの文を作る途中で止まらないように)
+    def roles(key: str) -> str:
+        return str(ml_quest.ROLE_NAMES.get(key, key))
+
     raise HTTPException(
         422,
         f"この問題の役割 {choice_text(ml_quest.ROLES, role)} "
         f"(正解の種類 {choice_text(ml_quest.TARGET_KINDS, kind)}) は"
         f"「問題から始める」と問題の設定への反映には使えません ({why})。"
         "使えるのは次の 4 つの場合です。"
-        "「予測する」で、正解の種類が表の列、画像の領域、点群、異常、"
-        "予測期間の需要のどれかの場合。"
-        "「作る」で、正解の種類が画像か表の場合。"
-        "「ランキング」か「クラスタリング」の場合。"
-        "「効果を見積もる」の場合 (価格の最適化を含む)。"
+        f"「{roles('predict')}」で、正解の種類が表の列、画像の領域、点群、"
+        "異常、予測期間の需要のどれかの場合。"
+        f"「{roles('generate')}」で、正解の種類が画像か表の場合。"
+        f"「{roles('rank')}」か「{roles('group')}」の場合。"
+        f"「{roles('effect')}」の場合 (価格の最適化を含む)。"
         "データは「データを登録」から入れて分析できます。"
     )
 

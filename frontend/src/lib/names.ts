@@ -1,9 +1,9 @@
 /**
  * 画面に出す日本語の名前 (バックエンドの `/api/names` が返す表)
  *
- * 名前は値を決めているライブラリが持つ (タスクは ML-Quest, 前処理の手順, 列の型, データの種類,
- * 項目の種類は ML-EDA). 画面は名前の表を持たず, 起動のときに 1 回読んだ表から引く. 読み込む前と, 表に無い
- * キーは, キーをそのまま出す
+ * 名前は値を決めているライブラリが持つ (タスクと役割は ML-Quest, 前処理の手順, 列の型, データの種類,
+ * 項目の種類, 読み込み, 正解の出どころ, エピソードの終わり方, 安全上の制約の結果は ML-EDA). 画面は
+ * 名前の表を持たず, 起動のときに 1 回読んだ表から引く. 読み込む前と, 表に無いキーは, キーをそのまま出す
  */
 export interface Names {
   /** タスクの名前 (キーは問題の設定とレシピの task) */
@@ -16,18 +16,52 @@ export interface Names {
   kinds: Record<string, string>
   /** 項目の種類の名前 (キーはデータセットの説明の entries の kind) */
   entries: Record<string, string>
+  /** 役割の名前 (キーは問題の設定とデータセットの説明の role) */
+  roles: Record<string, string>
+  /** 正解の出どころの名前 (キーはデータセットの説明の target.origin.type) */
+  origins: Record<string, string>
+  /** エピソードの終わり方の名前 (キーは記録した軌跡の要約の ends) */
+  ends: Record<string, string>
+  /** 安全上の制約の結果の名前 (キーは記録した軌跡の guard の値) */
+  guards: Record<string, string>
+  /** 読み込みの名前 (キーは ML-EDA の読み込みの名前) */
+  loaders: Record<string, string>
 }
 
 /** 読み込む前の空の表 */
-const EMPTY: Names = { tasks: {}, steps: {}, types: {}, kinds: {}, entries: {} }
+const EMPTY: Names = {
+  tasks: {},
+  steps: {},
+  types: {},
+  kinds: {},
+  entries: {},
+  roles: {},
+  origins: {},
+  ends: {},
+  guards: {},
+  loaders: {},
+}
 
 let current: Names = EMPTY
+let failed = false
 const listeners = new Set<() => void>()
 
 /** 読んだ名前の表を置き, 描き直すように通知する (欠けた表は空のまま) */
 export function setNames(next: Partial<Names>): void {
   current = { ...EMPTY, ...next }
+  failed = false
   for (const listener of listeners) listener()
+}
+
+/** 名前の表を読み込めなかったことを置き, 描き直すように通知する (表は前のまま) */
+export function setNamesFailed(): void {
+  failed = true
+  for (const listener of listeners) listener()
+}
+
+/** 名前の表を読み込めなかったか */
+export function namesFailed(): boolean {
+  return failed
 }
 
 /** 今の名前の表 (useSyncExternalStore で描き直すため, 置き直すまで同じもの) */
@@ -71,4 +105,24 @@ export function kindName(kind: string): string {
 /** 項目の種類の日本語の名前 (表に無い種類は other. 省くと種類の値のまま) */
 export function entryName(kind: string, other: string = kind): string {
   return lookup(current.entries, kind, other)
+}
+
+/** 役割の日本語の名前 (表に無い値はそのまま) */
+export function roleName(role: string): string {
+  return lookup(current.roles, role)
+}
+
+/** 正解の出どころの日本語の名前 (表に無い値はそのまま) */
+export function originName(value: string): string {
+  return lookup(current.origins, value)
+}
+
+/** エピソードの終わり方の日本語の名前 (表に無い値はそのまま) */
+export function endName(value: string): string {
+  return lookup(current.ends, value)
+}
+
+/** 読み込みの日本語の名前 (表に無い値はそのまま) */
+export function loaderName(value: string): string {
+  return lookup(current.loaders, value)
 }

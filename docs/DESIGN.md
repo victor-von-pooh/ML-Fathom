@@ -236,7 +236,7 @@ ML-Fathom は, 機械学習に使うデータを画面の上で扱うローカ�
 - 画面の文には, ライブラリの関数の名前 (`load_dataset`, `load_items`, `datetime_parts` など) と層の型の名前 (`nn.Linear`, `nn.Embedding`) を書かない. 手順は日本語の名前 (「日時の分解」など) で書き, 関数の名前は title や閉じた「詳しく」の中だけに置く. 書き出しの結果の「モデルを組むときの数」には, モデルの部品の引数の名前 (`out_features`, `num_embeddings`) を残す (モデルの作成・選定の段階の部品の欄と見比べるため). コピーして使うコードの例はそのまま動くように関数の名前を残す. コードの例は, 画面の操作で代わりが無いもの (ファイルの組の「学習のスクリプトでの使い方」) だけにする
 - 使わない語 (「利用者」, 名詞の「確かめ」「知らせ」など) を, 画面の文, README, GUIDE に書かない. 画面の文, README, GUIDE には関数の名前も書かない. 語の表の正は ML-Studio の `parts/screen-words.json` で, backend の `tests/screen_words.json` と frontend の `src/screenWords.json` はその写し. 写しを直さず, 語を足すときは ML-Studio の正を直してから写す. backend の `tests/test_screen_words.py` (backend の文字列, README, GUIDE) と frontend の `src/screenWords.test.ts` (frontend の文字列) が写しを読んで確認する. 見るのは日本語を含む文字列で, docstring とコメントは除く. 動詞の「確かめる」「知らせる」と, 「文字の誤り率」「窓口」「お知らせ」は普通の言い方なので通す. 書き出すコードの雛形は複数行の文字列で, README と GUIDE のコードの例は ``` で囲んだ所なので, そこでは関数の名前を見ない. 画面にどうしても出す関数の名前は, ファイルと名前の組を理由と一緒に両方のテストの `ALLOWED` に書く. 今は frontend の `lib/pairs.ts` の `transform_entry(` だけ. 「学習のスクリプトでの使い方」は学習のスクリプトに写すコードの例で, 推論で同じ前処理をかける方法を画面で代わりに示せない
 - 手順の引数, 読み込み, 読み込みの設定も, 英字のキー (`lags`, `pointcloud`, `follow_links` など) で出さず, 日本語の名前 (「ラグ幅」「点群のファイル」「外を指すリンクの先も読む」など) で出す. キーは名前の title で見られる. 前処理の欄に lags や windows が並ぶと何を入れる欄か読めず, テストで手が止まったため
-    - 手順の名前, タスク, 列の型, データの種類, 項目の種類の名前は, 画面に表を持たない. 値を決めているライブラリ (タスクは ML-Quest の `TASK_NAMES`, 他は ML-EDA の `STEP_NAMES`, `TYPE_NAMES`, `KIND_NAMES`, `ENTRY_KIND_NAMES`) の表を backend が `GET /api/names` で返し, 画面は起動のときに 1 回読んで `frontend/src/lib/names.ts` から引く. 段階をまたいで同じものを同じ名前で読めるようにするため. 読み込む前と表に無いキーは, キーのまま出す. 画面のテストは `frontend/src/test/names.json` (backend のテストが `GET /api/names` と同じかを確かめる写し) を先に置く
+    - 手順の名前, タスク, 列の型, データの種類, 項目の種類, 読み込み, 役割, 正解の出どころ, エピソードの終わり方, 安全上の制約の結果の名前は, 画面に表を持たない. 値を決めているライブラリ (タスクと役割は ML-Quest の `TASK_NAMES`, `ROLE_NAMES`, 他は ML-EDA の `STEP_NAMES`, `TYPE_NAMES`, `KIND_NAMES`, `ENTRY_KIND_NAMES`, `LOADER_NAMES`, `ORIGIN_NAMES`, `END_NAMES`, `GUARD_NAMES`) の表を backend が `GET /api/names` で返し, 画面は起動のときに 1 回読んで `frontend/src/lib/names.ts` から引く. 段階をまたいで同じものを同じ名前で読めるようにするため. 読み込む前と表に無いキーは, キーのまま出す. 画面のテストは `frontend/src/test/names.json` (backend のテストが `GET /api/names` と同じかを確かめる写し) を先に置く
     - 手順の引数, 読み込み, 読み込みの設定に出す名前の表は, `frontend/src/lib/stepNames.ts` に置く. 手順の引数 (表の手順と 1 件ごとの前処理), 読み込み, 読み込みの設定の 3 つの表に分ける. 同じキーでも意味が違うため (手順の `columns` はかける列, npy の読み込みの `columns` は列の名前)
     - 同じ引数でも手順によって意味が違うものは, 手順ごとの名前 (`STEP_PARAM_NAMES`) を先に引く. 今は `value` だけが対象. 行の絞り込みと条件で列を作るでは「比べる値」, 欠損の補完では「定数の値」と出す
     - 表に無いキーは, キーのまま出す. 保存するレシピと読み込みの設定のキーと値は変えない (ML-EDA と他のアプリが読むため)
@@ -345,7 +345,7 @@ API と, 認証の確認と画面の配信を, 2 つの FastAPI のアプリに�
 
 | メソッドとパス | 内容 |
 | --- | --- |
-| `GET /api/names` | 画面に出す名前の表. `tasks` (ML-Quest の `TASK_NAMES`), `steps`, `types`, `kinds`, `entries` (ML-EDA の `STEP_NAMES`, `TYPE_NAMES`, `KIND_NAMES`, `ENTRY_KIND_NAMES`) ごとの, キーから名前への辞書 |
+| `GET /api/names` | 画面に出す名前の表. `tasks`, `roles` (ML-Quest の `TASK_NAMES`, `ROLE_NAMES`), `steps`, `types`, `kinds`, `entries`, `loaders`, `origins`, `ends`, `guards` (ML-EDA の `STEP_NAMES`, `TYPE_NAMES`, `KIND_NAMES`, `ENTRY_KIND_NAMES`, `LOADER_NAMES`, `ORIGIN_NAMES`, `END_NAMES`, `GUARD_NAMES`) ごとの, キーから名前への辞書 |
 | `GET /api/info` | 読み込み, 前処理の手順, 1 件ごとの前処理 (`item_steps`. 引数の上限 `limits` 付き) の一覧と, ファイルの組の書き出しで項目ごとに選べる 1 件ごとの前処理 (`pair_steps`) |
 | `GET /api/browse?path=` | ディレクトリの中身 (隠しファイルを除く) |
 | `POST /api/detect` | 場所を読める読み込みの候補 (記録した軌跡として読めれば `trajectory` を先頭に) |

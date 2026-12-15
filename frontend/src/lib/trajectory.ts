@@ -1,31 +1,13 @@
 import type { Histogram, TrajectoryEnd, TrajectorySummary } from '../api/types'
+import { getNames } from './names'
 
 /** 区間に分けた値. 整数を 1 つの値ごとに分けた場合は, 区間の見出しを値にする */
 export interface Binned extends Histogram {
   labels?: string[]
 }
 
-/** エピソードの終わり方の日本語の名前 (ML-EDA の describe_trajectory の ends) */
-export const END_LABELS: Record<TrajectoryEnd, string> = {
-  terminated: '終了',
-  truncated: '打ち切り',
-  stop: '安全上の制約で停止',
-  handover: '安全上の制約で引き継ぎ',
-  open: '終わりの記録なし',
-}
-
-/** 終わり方の並び (ML-EDA の ends の順) */
+/** 終わり方の並び (ML-EDA の ends の順. 名前は /api/names の ends から引く) */
 export const END_ORDER: TrajectoryEnd[] = ['terminated', 'truncated', 'stop', 'handover', 'open']
-
-/** 守りの結果の日本語の名前 (ML-Found の guard の値) */
-export const GUARD_LABELS: Record<string, string> = {
-  ok: '通過',
-  clipped: '範囲補正',
-  fallback: '代替行動',
-  stop: '停止',
-  handover: '引き継ぎ',
-  missing: '空',
-}
 
 /** 軌跡の出どころの日本語の名前 (ML-Found の説明の source) */
 export const SOURCE_LABELS: Record<string, string> = {
@@ -33,9 +15,13 @@ export const SOURCE_LABELS: Record<string, string> = {
   evaluate_policy: '安全上の制約付きの評価',
 }
 
-/** 守りの結果を日本語にする (知らない結果は「その他」を添える) */
+/**
+ * 守りの結果を日本語にする. 名前は /api/names の guards (ML-EDA の GUARD_NAMES) から引き, 知らない
+ * 結果は「その他」を添える
+ */
 export function guardLabel(result: string): string {
-  return GUARD_LABELS[result] ?? `その他 (${result})`
+  const guards = getNames().guards
+  return Object.hasOwn(guards, result) ? guards[result]! : `その他 (${result})`
 }
 
 /** ヒストグラムの区間の数の上限 */
