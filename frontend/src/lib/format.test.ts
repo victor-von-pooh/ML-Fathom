@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { shortPath } from './format'
+import { projectRelative, shortPath } from './format'
 
 describe('shortPath', () => {
   it('ホームの下を ~ にする', () => {
@@ -26,5 +26,22 @@ describe('shortPath', () => {
   it('ホームの外と相対パスはそのまま返す', () => {
     expect(shortPath('/private/tmp/x', '/Users/alice')).toBe('/private/tmp/x')
     expect(shortPath('outputs/dataset', '/Users/alice')).toBe('outputs/dataset')
+  })
+})
+
+describe('projectRelative', () => {
+  it('学習のプロジェクトの下は, プロジェクトから見た形にする', () => {
+    expect(projectRelative('/work/umbrella/outputs/dataset', '/work/umbrella')).toBe(
+      'outputs/dataset',
+    )
+    expect(projectRelative('/work/umbrella/outputs/dataset', '/work/umbrella/')).toBe(
+      'outputs/dataset',
+    )
+  })
+
+  it('プロジェクトの外か, プロジェクトが分からないときは, 名前だけにする', () => {
+    expect(projectRelative('/data/customers.csv', '/work/umbrella')).toBe('customers.csv')
+    expect(projectRelative('/work/umbrella2/outputs/dataset', '/work/umbrella')).toBe('dataset')
+    expect(projectRelative('/work/umbrella/outputs/dataset/', null)).toBe('dataset')
   })
 })

@@ -366,7 +366,12 @@ test('書き出した後は, nextStage が null ならボタンを出さない',
   renderTab({ onStageChange: () => {}, nextStage: null })
   fireEvent.click(await screen.findByRole('button', { name: '学習のプロジェクトへ書き出す' }))
   await confirmExport()
-  await screen.findByText(/学習のプロジェクトへ書き出しました/)
+  // 書き出した場所は学習のプロジェクトから見た形で出し, 全体のパスはたたんだ「場所」の中に出す
+  expect(await screen.findByText(/学習のプロジェクトへ書き出しました/)).toHaveTextContent(
+    '学習のプロジェクトへ書き出しました: data/dataset',
+  )
+  expect(screen.getByText('書き出し先: data/dataset')).toBeVisible()
+  for (const place of screen.getAllByText(PLACE.dataset!)) expect(place).not.toBeVisible()
   expect(screen.queryByRole('button', { name: /の段階へ/ })).toBeNull()
 })
 

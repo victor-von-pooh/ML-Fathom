@@ -256,13 +256,15 @@ test('前に置いたファイルは確かめてから置き換えて書き出�
   })
   const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
   renderView(summaryOf(), 'export')
-  expect(await screen.findByText(PLACE.dataset!)).toBeInTheDocument()
+  // 書き出し先は学習のプロジェクトから見た形で出し, 全体のパスはたたんだ「場所」の中に出す
+  expect(await screen.findByText('書き出し先: data/reactions.csv')).toBeVisible()
+  expect(screen.getByText(PLACE.dataset!)).not.toBeVisible()
   expect(screen.getByText(/前に置いたファイルがあります/)).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: '学習のプロジェクトへ書き出す' }))
   expect(confirm).toHaveBeenCalledTimes(1)
   await waitFor(() => expect(exporter).toHaveBeenCalledWith('s1', true))
   expect(await screen.findByRole('status')).toHaveTextContent(
-    `学習のプロジェクトへ書き出しました: ${PLACE.dataset} (雛形が反応とみなす行 6、除く行 4)`,
+    '学習のプロジェクトへ書き出しました: data/reactions.csv (雛形が反応とみなす行 6、除く行 4)',
   )
 })
 
