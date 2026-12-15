@@ -258,3 +258,19 @@ test('「気付きを開く」で ③ を開いた後, 別のデータへ移っ�
   expect(await screen.findByRole('heading', { name: 'people', level: 1 })).toBeInTheDocument()
   expect(await fold(/^詳しく見る/)).toHaveAttribute('aria-expanded', 'false')
 })
+
+test('問題から始めたデータは, 問題の既定と比べた項目を ② の要約に数える', async () => {
+  // 問題の既定はタスクが回帰. 保存したレシピ (分類) に手順を足した下書きは, 保存したレシピと比べると
+  // 1 項目, 問題の既定と比べると 2 項目 (タスクと手順) 違う
+  const problemDefault: Recipe = { ...RECIPE, task: 'regression' }
+  writeDraft('s1', { ...RECIPE, steps: [{ op: 'standardize' }] })
+  vi.spyOn(api, 'problemRecipe').mockResolvedValue({ recipe: problemDefault })
+  vi.spyOn(api, 'groupProblem').mockResolvedValue({ group: null } as never)
+  vi.spyOn(api, 'problemReading').mockResolvedValue({ changed: false } as never)
+  vi.spyOn(api, 'checkProblem').mockResolvedValue({ conflicts: [], changes: [] } as never)
+  vi.spyOn(api, 'project').mockResolvedValue({ dataset: null } as never)
+  renderPage('/sources/s1', { ...SOURCE, problem: '/p/problem.yaml' })
+
+  const adjust = await fold(/^調整する/)
+  await within(adjust).findByText('2 項目を変えた')
+})

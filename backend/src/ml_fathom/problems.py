@@ -1599,6 +1599,51 @@ def get_problem_reading(request: Request, source_id: str) -> dict[str, Any]:
     return reading
 
 
+@router.get("/sources/{source_id}/problem/recipe")
+def get_problem_recipe(
+    request: Request, source_id: str
+) -> dict[str, Any]:
+    """
+    始めた問題の設定から作る既定のレシピを返す関数
+
+    問題から始めたときに保存するレシピと同じものを, 今の問題の設定から
+    作り直す. データの画面の「調整する」の欄の要約で, 既定から変えた
+    項目を数えるために使う
+
+    Parameters
+    ----------
+    request: Request
+        リクエスト
+    source_id: str
+        データの ID
+
+    Returns
+    ----------
+    default: dict[str, Any]
+        recipe (既定のレシピ. 問題から始めていないデータと, 問題の設定を
+        読めないか役割がレシピを持たない場合は None)
+
+    Raises
+    ----------
+    HTTPException
+        データが無ければ 404
+    """
+    # 問題から始めていないデータは比べる既定が無い
+    source = find_source(request, source_id)
+    recipe: Optional[dict[str, Any]] = None
+    if source.get("problem"):
+        try:
+            _, _, problem = linked_problem(request, source_id)
+            require_recipe(problem)
+            start = ml_quest.recipe_from(problem)
+            recipe = ml_eda.load_recipe(start["recipe"])
+        except (HTTPException, *SHAPE_ERRORS):
+            recipe = None
+    default = {"recipe": recipe}
+
+    return default
+
+
 @router.post("/sources/{source_id}/problem/reread")
 def reread_problem(request: Request, source_id: str) -> dict[str, Any]:
     """

@@ -99,6 +99,8 @@ export function ProblemCard({
       void queryClient.invalidateQueries({ queryKey: ['problem-check', sourceId] })
       // 反映で問題の相手をまとめる列が替わるので, 前後の様子 (problem_group) も読み直す
       void queryClient.invalidateQueries({ queryKey: ['preview', sourceId] })
+      // 反映で問題の既定が替わるので, 「調整する」の欄の変えた項目の数の比べる先も読み直す
+      void queryClient.invalidateQueries({ queryKey: ['problem_recipe', sourceId] })
       onWritten(result.recipe)
       // 答えで後ろの段階が要らないかも替わるので, ML-Studio に進みを読み直してもらう
       onProgressChange()

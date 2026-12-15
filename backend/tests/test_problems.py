@@ -258,6 +258,54 @@ def test_start_from_problem(client: TestClient, tmp_path: Path) -> None:
     assert "データが入っていません" in response.json()["detail"]
 
 
+def test_problem_recipe(client: TestClient, tmp_path: Path) -> None:
+    """
+    問題の設定から作る既定のレシピが, 始めたときに保存したレシピと同じで,
+    比べる既定が無いデータでは None になることを確認する関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # 始めたときに保存したレシピと同じ
+    path = write_problem(tmp_path)
+    source = client.post(
+        "/api/problems/start", json={"path": str(path)}
+    ).json()["source"]
+    url = f"/api/sources/{source['id']}"
+    saved = client.get(f"{url}/recipe").json()
+    response = client.get(f"{url}/problem/recipe")
+    assert response.status_code == 200
+    assert response.json() == {"recipe": saved}
+
+    # 保存したレシピを変えても, 既定は問題の設定から作り直す
+    changed = {**saved, "split": {**saved["split"], "valid": 0.3}}
+    assert client.put(
+        f"{url}/recipe", json={"recipe": changed}
+    ).status_code == 200
+    assert client.get(f"{url}/problem/recipe").json() == {"recipe": saved}
+
+    # 問題から始めていないデータと, 消えた問題の設定は None
+    plain = client.post("/api/sources", json={
+        "path": str(tmp_path / "sozai.csv")
+    }).json()
+    assert client.get(
+        f"/api/sources/{plain['id']}/problem/recipe"
+    ).json() == {"recipe": None}
+    (path / "problem.yaml").unlink()
+    assert client.get(f"{url}/problem/recipe").json() == {"recipe": None}
+    assert client.get(
+        "/api/sources/nosuch/problem/recipe"
+    ).status_code == 404
+
+
 def test_check_and_write(client: TestClient, tmp_path: Path) -> None:
     """
     食い違いを試しに反映して出し, 選んだ答えとともに反映することを
