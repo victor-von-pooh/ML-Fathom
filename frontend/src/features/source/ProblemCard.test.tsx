@@ -192,3 +192,35 @@ test('反映できたら onProgressChange を呼び, 失敗したら呼ばない
   fireEvent.click(button)
   await waitFor(() => expect(onProgressChange).toHaveBeenCalledTimes(1))
 })
+
+test('反映できたら, 変えた項目の数の比べる先 (問題の既定) を読み直す', async () => {
+  vi.spyOn(api, 'checkProblem').mockResolvedValue(CHECKED)
+  vi.spyOn(api, 'writeProblem').mockResolvedValue({
+    name: '顧客の表',
+    path: '/work/problem/problem.yaml',
+    version: 'def',
+    changes: [],
+    conflicts: [],
+    recipe: RECIPE,
+  } as unknown as Awaited<ReturnType<typeof api.writeProblem>>)
+  const client = new QueryClient()
+  // 反映の前の問題の既定 (古い既定)
+  client.setQueryData(['problem_recipe', 's1'], { recipe: { ...RECIPE, steps: [] } })
+  render(
+    <QueryClientProvider client={client}>
+      <ProblemCard
+        sourceId="s1"
+        recipe={RECIPE}
+        latest={RECIPE}
+        onRecipe={() => undefined}
+        onWritten={() => undefined}
+      />
+    </QueryClientProvider>,
+  )
+  await screen.findByText('問題との食い違いはありません。')
+  expect(client.getQueryState(['problem_recipe', 's1'])?.isInvalidated).toBe(false)
+  fireEvent.click(screen.getByRole('button', { name: '問題の設定に反映する' }))
+  await waitFor(() =>
+    expect(client.getQueryState(['problem_recipe', 's1'])?.isInvalidated).toBe(true),
+  )
+})
