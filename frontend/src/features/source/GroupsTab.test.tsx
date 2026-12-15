@@ -83,7 +83,7 @@ test('初めは数と種類の列を選び, 選んだ列とグループの数で
   // 指標の名前は ML-Quest の METRIC_NAMES と同じ言い方
   const ari = (await screen.findByText('調整ランド指数 (ARI) の平均')).parentElement
   expect(ari).toHaveTextContent('0.9')
-  expect(ari).toHaveTextContent('最も低い値')
+  expect(ari).toHaveTextContent('調整ランド指数 (ARI) の最も低い値 0.75')
   expect(screen.getByText('シルエット係数').parentElement).toHaveTextContent('0.62')
   // 長い指標の名前は省かずに折り返す (共通の StatTile は名前を 1 行で省く)
   expect(screen.getByText('調整ランド指数 (ARI) の平均')).toHaveClass('break-words')

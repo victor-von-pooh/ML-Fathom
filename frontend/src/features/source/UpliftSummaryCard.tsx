@@ -3,7 +3,8 @@ import { Plus } from 'lucide-react'
 import type { Recipe } from '../../api/types'
 import { Button, Card, ErrorBox, Spinner } from '../../components/common'
 import { formatNumber, formatPercent } from '../../lib/format'
-import { OUTCOME_TEXT, postTreatmentColumns } from '../../lib/recipe'
+import { outcomeName } from '../../lib/names'
+import { postTreatmentColumns } from '../../lib/recipe'
 import { Findings } from './Findings'
 import { useUpliftSummary } from './useUpliftSummary'
 
@@ -58,7 +59,7 @@ export function UpliftSummaryCard({
           </div>
           <p className="text-xs text-ink-3">
             処置群は処置の列が 1 の行 (配った顧客)、対照群は 0 の行 (配らなかった顧客) です。
-            結果の種類: {OUTCOME_TEXT[data.outcome_kind] ?? data.outcome_kind}。行は処置と結果の
+            結果の種類: {outcomeName(data.outcome_kind)}。行は処置と結果の
             両方が分かる行で、前処理の手順をかける前の表で数えます。欠損のある行: 処置{' '}
             {formatNumber(data.missing.treatment)} 行、結果 {formatNumber(data.missing.outcome)}{' '}
             行。差は処置群の平均 − 対照群の平均で、無作為に配った記録なら全体の効果です。

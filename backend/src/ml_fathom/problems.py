@@ -118,9 +118,6 @@ SUFFIXES = (".yaml", ".yml")
 # なるが, 中身は表なので表を作る課題に使える)
 GENERATE_KINDS = {"image": ("image",), "table": ("table", "timeseries")}
 
-# 作るものの正解の種類の, 理由の文の名前
-KIND_NAMES = {"image": "画像", "table": "表"}
-
 # クラスタリングの問題の設定から始められる表の種類 (群分けのタブが読むもの.
 # 日時の列を見つけた表も中身は表なので timeseries も)
 GROUP_KINDS = ("table", "timeseries")
@@ -713,9 +710,9 @@ def require_recipe(problem: dict[str, Any]) -> None:
     elif role in ("predict", "rank", "group") and ml_quest.active_value(
         problem, f"{part}.method"
     ) == "pretrained":
-        name = {"predict": "予測", "rank": "ランキング", "group": "クラスタリング"}[role]
-        why = (f"既製のモデルをそのまま使う{name}は学習しないので、データの"
-               "分析の段階を通りません")
+        name = ml_quest.ROLE_NAMES.get(role, role)
+        why = (f"既製のモデルをそのまま使う役割「{name}」は学習しないので、"
+               "データの分析の段階を通りません")
     else:
         why = "この役割と正解の種類はまだ扱えません"
     # 役割の名前は ML-Quest の表から引く (段階をまたいで同じ名前にするため).
@@ -1215,7 +1212,8 @@ def recipe_reading(
         notes.append(TEXT_NOTE.format(name=text))
     if is_generate(problem):
         kind = ml_quest.active_value(problem, f"{ml_quest.PART}.target.kind")
-        name = KIND_NAMES[kind]
+        # 名前はデータの種類の名前 (ML-EDA の KIND_NAMES) から引く
+        name = ml_eda.KIND_NAMES[kind]
         if data.kind not in GENERATE_KINDS[kind]:
             raise HTTPException(
                 422, f"{data_path.name} は{name}のデータではありません。"

@@ -352,11 +352,8 @@ export function fitTreatment(recipe: Recipe, target: string | null): Recipe {
   return withTreatment(recipe, '')
 }
 
-/** 効果の見積もりの結果の種類の言葉 (ML-Quest の UPLIFT_OUTCOMES と同じ分け方) */
-export const OUTCOME_TEXT: Record<UpliftOutcome, string> = {
-  binary: '起きたか (0 と 1。効果は確率の差)',
-  amount: '量 (効果は値の差)',
-}
+/** 効果の見積もりの結果の種類 (選択肢の順. 言葉は ML-Quest の UPLIFT_OUTCOMES を /api/names で受け取る) */
+export const UPLIFT_OUTCOMES: UpliftOutcome[] = ['binary', 'amount']
 
 /** 効果を見積もる (task: uplift) を選べるデータの種類 (ML-EDA が他の種類をエラーにする) */
 export const UPLIFT_KINDS = ['table', 'timeseries']

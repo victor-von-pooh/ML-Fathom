@@ -21,7 +21,7 @@ import type {
 import { describedBy } from '../../components/common-utils'
 import { Button, Card, ErrorBox, FieldError, Spinner } from '../../components/common'
 import { defaultDatasetName, formatNumber } from '../../lib/format'
-import { taskName } from '../../lib/names'
+import { outcomeName, taskName } from '../../lib/names'
 import {
   adviseNotes,
   confirmUndecided,
@@ -54,6 +54,7 @@ import {
   splitLabel,
   untargetedDraft,
   UPLIFT_KINDS,
+  UPLIFT_OUTCOMES,
   upliftOf,
   usageSnippet,
   withOutcome,
@@ -1392,8 +1393,11 @@ export function RecipeTab({
                 className="h-8 rounded border border-line bg-surface px-2 w-full min-w-0"
               >
                 <option value="">値から決める</option>
-                <option value="binary">起きたか (0 と 1。効果は確率の差)</option>
-                <option value="amount">量 (効果は値の差)</option>
+                {UPLIFT_OUTCOMES.map((outcome) => (
+                  <option key={outcome} value={outcome}>
+                    {outcomeName(outcome)}
+                  </option>
+                ))}
               </select>
               <p id="treatment-help" className="sm:col-span-2 text-xs text-ink-3">
                 処置の列は行動した (クーポンを配った) 行が 1 か真、しなかった行が 0 か偽の列です。 1

@@ -690,12 +690,28 @@ def test_check_step_limits() -> None:
         "画像の手順 1 (画像のリサイズ) の高さは 4096 以下にしてください "
         "(入れた値は 4097)。"
     )
+    # 項目の名前も ML-EDA の項目の種類の名前 (点群の項目 cloud は point_cloud)
+    with pytest.raises(HTTPException) as caught:
+        check_step_limits({"cloud": [{"op": "sample_points",
+                                      "points": 1_000_001}]})
+    assert caught.value.detail == (
+        "点群の手順 1 (点の数の統一) の点の数は 1000000 以下にしてください "
+        "(入れた値は 1000001)。"
+    )
+    with pytest.raises(HTTPException) as caught:
+        check_step_limits({"capture": [{"op": "resize", "width": 4097,
+                                        "height": 8}]})
+    assert str(caught.value.detail).startswith("多視点の撮影の手順 1 ")
 
     # 上限のある引数は, 全てエラーメッセージで日本語の名前にする
-    from ml_fathom.api import ITEM_STEP_NAMES, LIMIT_NAMES
+    from ml_fathom.api import ENTRY_KINDS, LIMIT_NAMES, PAIR_STEPS
     assert set(LIMIT_NAMES) == set(STEP_LIMITS)
-    # 1 件ごとの前処理の手順は全て名前を持つ (ML-EDA で足したら名前も足す)
-    assert set(ITEM_STEP_NAMES) == set(ITEM_STEPS)
+    # 1 件ごとの前処理の手順の名前は ML-EDA の STEP_NAMES から引く (全て名前を持つ)
+    assert set(ITEM_STEPS) <= set(ml_eda.STEP_NAMES)
+    # 書き出しの項目は全て項目の種類を持ち, 名前は ML-EDA の ENTRY_KIND_NAMES から引く
+    entries = {entry for form in PAIR_STEPS.values() for entry in form}
+    assert set(ENTRY_KINDS) == entries
+    assert set(ENTRY_KINDS.values()) <= set(ml_eda.ENTRY_KIND_NAMES)
 
     # 同じ名前の引数はどの手順でも同じ上限
     for name in ("channels", "max_tokens", "length", "seconds", "points"):

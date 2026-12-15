@@ -1100,14 +1100,14 @@ test('撮影と点群の組を 1 件ごとの前処理でそろえ, グループ
   await form.getByLabel('検証用の割合').fill('0.5')
   await page.getByRole('combobox', { name: '種類' }).selectOption('synthetic')
   // 撮影の大きさと点群の点の数を中身の手順でそろえる (上限を超えると書き出せない)
-  await form.getByLabel('撮影に追加する 1 件ごとの前処理').selectOption('resize')
-  await form.getByRole('button', { name: '撮影に手順を足す' }).click()
-  await form.getByLabel('撮影の手順 1 の幅').fill('4097')
-  await form.getByLabel('撮影の手順 1 の高さ').fill('24')
+  await form.getByLabel('多視点の撮影に追加する 1 件ごとの前処理').selectOption('resize')
+  await form.getByRole('button', { name: '多視点の撮影に手順を足す' }).click()
+  await form.getByLabel('多視点の撮影の手順 1 の幅').fill('4097')
+  await form.getByLabel('多視点の撮影の手順 1 の高さ').fill('24')
   await expect(
-    form.getByText('撮影の手順 1 (画像のリサイズ) の幅は 4096 以下にしてください'),
+    form.getByText('多視点の撮影の手順 1 (画像のリサイズ) の幅は 4096 以下にしてください'),
   ).toBeVisible()
-  await form.getByLabel('撮影の手順 1 の幅').fill('32')
+  await form.getByLabel('多視点の撮影の手順 1 の幅').fill('32')
   await form.getByLabel('点群に追加する 1 件ごとの前処理').selectOption('sample_points')
   await form.getByRole('button', { name: '点群に手順を足す' }).click()
   await form.getByLabel('点群の手順 1 の点の数').fill('50')

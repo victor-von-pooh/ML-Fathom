@@ -16,7 +16,7 @@ import { Button, Card, ErrorBox, Spinner, StatTile } from '../../components/comm
 import { PlaceDetails } from '../../components/PlaceDetails'
 import { nextStepText, STAGE_NAMES, useMainVariant, useStage } from '../../lib/stage'
 import { defaultDatasetName, formatNumber, formatPercent, projectRelative } from '../../lib/format'
-import { typeName } from '../../lib/names'
+import { metricName, typeName } from '../../lib/names'
 import {
   answerColumns,
   answerId,
@@ -52,16 +52,15 @@ function WrapStat({ label, value, hint }: { label: string; value: ReactNode; hin
     <div className="min-w-0 rounded-xl border border-line bg-surface px-4 py-3">
       <div className="break-words text-xs font-medium text-ink-3">{label}</div>
       <div className="tabular-nums mt-1 truncate text-xl font-semibold text-ink">{value}</div>
-      {hint && (
-        <div className="mt-0.5 truncate text-xs text-ink-3" title={hint}>
-          {hint}
-        </div>
-      )}
+      {hint && <div className="mt-0.5 break-words text-xs text-ink-3">{hint}</div>}
     </div>
   )
 }
 
-/** 群の数, 安定性, まとまりの数と, 指標の意味 */
+/**
+ * 群の数, 安定性, まとまりの数と, 指標の意味 (指標の名前は ML-Quest の METRIC_NAMES を
+ * /api/names で受け取る)
+ */
 function Measures({ summary }: { summary: GroupSummary }) {
   const stability = summary.stability
   return (
@@ -70,11 +69,11 @@ function Measures({ summary }: { summary: GroupSummary }) {
         <StatTile label="グループの数" value={formatNumber(summary.k)} />
         <StatTile label="行" value={formatNumber(summary.rows)} />
         <WrapStat
-          label="調整ランド指数 (ARI) の平均"
+          label={metricName('ari')}
           value={formatNumber(stability?.ari ?? null)}
-          hint={`最も低い値 ${formatNumber(stability?.ari_min ?? null)}`}
+          hint={`${metricName('ari_min')} ${formatNumber(stability?.ari_min ?? null)}`}
         />
-        <WrapStat label="シルエット係数" value={formatNumber(summary.silhouette)} />
+        <WrapStat label={metricName('silhouette')} value={formatNumber(summary.silhouette)} />
       </div>
       <p className="text-xs text-ink-3">
         グループの安定性は調整ランド指数 (ARI) で見ます。{remade(stability)}グループを{' '}
