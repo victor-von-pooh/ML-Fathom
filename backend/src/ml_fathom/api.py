@@ -1,7 +1,6 @@
 import json
 import logging
 import os
-import re
 import threading
 import time
 from collections import OrderedDict
@@ -475,32 +474,6 @@ def load_keyed(source: dict[str, Any]) -> tuple[ml_eda.Data, str]:
     return data, key
 
 
-# ML-Quest の通知の頭に付く問いの id (「(action.decision)」など). 画面では
-# 問いの文が後ろに続くので, id は外す
-QUESTION_ID = re.compile(
-    r"^(問題に直すところが残っています) \([A-Za-z0-9_.\[\]-]+\)(: )"
-)
-
-
-def shown_note(note: Any) -> str:
-    """
-    通知を画面に出す文にする関数 (問いの id を外す)
-
-    Parameters
-    ----------
-    note: Any
-        ML-Quest などから来た通知
-
-    Returns
-    ----------
-    shown: str
-        問いの id を外した文
-    """
-    shown = QUESTION_ID.sub(r"\1\2", str(note))
-
-    return shown
-
-
 def source_view(source: dict[str, Any]) -> dict[str, Any]:
     """
     一覧に出す形にする関数 (ファイルがあるかと段の順を加える)
@@ -517,9 +490,6 @@ def source_view(source: dict[str, Any]) -> dict[str, Any]:
     """
     view = {
         **source, "exists": Path(source["path"]).exists(),
-        "problem_notes": [
-            shown_note(note) for note in source.get("problem_notes") or []
-        ],
         "problem_part_index": part_index(
             source.get("problem"), source.get("problem_part")
         ),

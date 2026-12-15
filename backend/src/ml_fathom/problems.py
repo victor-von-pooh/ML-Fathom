@@ -35,7 +35,6 @@ from ml_fathom.api import (
     load_source,
     model_hints,
     pair_result,
-    shown_note,
     source_view,
     undecided_of,
     unreadable_message,
@@ -1300,7 +1299,7 @@ def start_from_problem(
         raise HTTPException(422, NO_DATA)
 
     # 読めることと, 目的の列などがあることを確認して登録し, レシピを保存
-    notes = [shown_note(note) for note in start["notes"]]
+    notes = [str(note) for note in start["notes"]]
     data_path, loader, options, data = recipe_reading(
         problem, recipe, load, notes
     )
@@ -1644,7 +1643,7 @@ def reread_problem(request: Request, source_id: str) -> dict[str, Any]:
         raise HTTPException(422, NO_DATA)
 
     # 始めるときと同じ確認をして, 問題の設定の読み方で読む
-    base = [shown_note(note) for note in start["notes"]]
+    base = [str(note) for note in start["notes"]]
     notes = list(base)
     data_path, loader, options, data = recipe_reading(
         problem, recipe, load, notes
@@ -2179,7 +2178,6 @@ def pairs_draft(problem: dict[str, Any]) -> dict[str, Any]:
         raise HTTPException(
             422, f"問題を渡せません: {error}"
         ) from error
-    start["notes"] = [shown_note(note) for note in start["notes"]]
 
     return start
 
