@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
@@ -64,7 +64,7 @@ const PROFILE = {
 } as unknown as Profile
 
 /** データのページを URL で開く */
-function renderPage(url: string, source: Source = SOURCE) {
+function renderPage(url: string, source: Source = SOURCE, profile: Profile = PROFILE) {
   vi.spyOn(api, 'listSources').mockResolvedValue([source])
   vi.spyOn(api, 'info').mockResolvedValue({
     loaders: [],
@@ -72,7 +72,7 @@ function renderPage(url: string, source: Source = SOURCE) {
     item_steps: [],
   } as unknown as Info)
   vi.spyOn(api, 'recipe').mockResolvedValue(RECIPE)
-  vi.spyOn(api, 'profile').mockResolvedValue(PROFILE)
+  vi.spyOn(api, 'profile').mockResolvedValue(profile)
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
     <QueryClientProvider client={client}>
@@ -127,4 +127,44 @@ test('読み込みの設定と保存していないレシピの項目を, ② �
 
   const adjust = await fold(/^調整する/)
   await within(adjust).findByText('2 項目を変えた')
+})
+
+/** 注意の気付きが 1 件ある分析 */
+const WARNED = {
+  ...PROFILE,
+  findings: [
+    { severity: 'warning', code: 'high_missing', message: '欠損が多い列があります。', columns: [] },
+  ],
+} as unknown as Profile
+
+test('要点の「気付きを開く」で ③ を開き, 気付きの欄に focus を移す', async () => {
+  renderPage('/sources/s1', SOURCE, WARNED)
+
+  expect(await screen.findByText('注意 1 件')).toBeInTheDocument()
+  expect(await fold(/^詳しく見る/)).toHaveAttribute('aria-expanded', 'false')
+  fireEvent.click(screen.getByRole('button', { name: '気付きを開く' }))
+
+  await waitFor(() => expect(document.getElementById('findings-pane')).toHaveFocus())
+  expect(await fold(/^詳しく見る/)).toHaveAttribute('aria-expanded', 'true')
+  expect(screen.getByRole('region', { name: '気付き' })).toHaveTextContent(
+    '欠損が多い列があります。',
+  )
+})
+
+test('③ を開いているときに「気付きを開く」を押しても, 気付きの欄に focus を移す', async () => {
+  renderPage('/sources/s1?tab=relations', SOURCE, WARNED)
+
+  expect(await fold(/^詳しく見る/)).toHaveAttribute('aria-expanded', 'true')
+  // 開いているときは作り直さない (選んだタブが残る)
+  fireEvent.click(await screen.findByRole('button', { name: '気付きを開く' }))
+
+  await waitFor(() => expect(document.getElementById('findings-pane')).toHaveFocus())
+  expect(screen.getByRole('tab', { name: '関係' })).toHaveAttribute('aria-selected', 'true')
+})
+
+test('注意の気付きが 0 件なら「気付きを開く」を出さない', async () => {
+  renderPage('/sources/s1')
+
+  expect(await screen.findByText('このデータ: 良い')).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: '気付きを開く' })).toBeNull()
 })
