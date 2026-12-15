@@ -2438,9 +2438,39 @@ def reflected_base(problem: dict[str, Any]) -> dict[str, Any]:
     return base
 
 
+def without_none(value: Any) -> Any:
+    """
+    辞書の値が None の鍵を, 入れ子の中まで外す関数
+
+    Parameters
+    ----------
+    value: Any
+        外す前の値
+
+    Returns
+    ----------
+    cleaned: Any
+        None の鍵を外した値 (辞書と並びは作り直し, 他はそのまま)
+    """
+    # 辞書と並びだけをたどる
+    cleaned: Any = value
+    if isinstance(value, dict):
+        cleaned = {
+            key: without_none(item) for key, item in value.items()
+            if item is not None
+        }
+    elif isinstance(value, list):
+        cleaned = [without_none(item) for item in value]
+
+    return cleaned
+
+
 def same_json(value: Any) -> str:
     """
     比べるために, 値を鍵の順をそろえた JSON の文字にする関数
+
+    辞書の値が None の鍵は外す. 画面は書いていない項目を null で送る
+    (レシピの target など) ので, 無い鍵と同じに扱うため
 
     Parameters
     ----------
@@ -2452,7 +2482,9 @@ def same_json(value: Any) -> str:
     text: str
         鍵の順をそろえた JSON の文字 (JSON に書けない値は文字にする)
     """
-    text = json.dumps(value, sort_keys=True, default=str, ensure_ascii=False)
+    text = json.dumps(
+        without_none(value), sort_keys=True, default=str, ensure_ascii=False
+    )
 
     return text
 
