@@ -6,7 +6,8 @@ import { Link } from 'react-router'
 
 import { ApiError, useApi } from '../../api/client'
 import type { GroupProblem, ProblemChoice, ProblemFinding, Profile, Recipe } from '../../api/types'
-import { Button, Card, ErrorBox, PlaceDetails, Spinner } from '../../components/common'
+import { Button, Card, ErrorBox, Spinner } from '../../components/common'
+import { PlaceDetails } from '../../components/PlaceDetails'
 import { autoLag, removeDrop } from '../../lib/decisions'
 import { useStage } from '../../lib/stage'
 

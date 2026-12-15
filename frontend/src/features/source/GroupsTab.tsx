@@ -12,7 +12,8 @@ import type {
   Profile,
   Source,
 } from '../../api/types'
-import { Button, Card, ErrorBox, PlaceDetails, Spinner, StatTile } from '../../components/common'
+import { Button, Card, ErrorBox, Spinner, StatTile } from '../../components/common'
+import { PlaceDetails } from '../../components/PlaceDetails'
 import { nextStepText, STAGE_NAMES, useMainVariant, useStage } from '../../lib/stage'
 import { defaultDatasetName, formatNumber, formatPercent } from '../../lib/format'
 import { typeName } from '../../lib/names'
