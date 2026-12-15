@@ -2385,7 +2385,8 @@ def check_problem(
     ----------
     result: dict[str, Any]
         name (問題の設定の名前), path, version (反映するときに送り返す
-        中身のハッシュ値), changes, conflicts, choices
+        中身のハッシュ値), changes, conflicts, choices, differs (反映すると
+        問題の設定が変わるか. 画面が反映のボタンを出すかに使う)
     """
     # 保存はしない
     source, path, problem = linked_problem(request, source_id)
@@ -2395,9 +2396,65 @@ def check_problem(
         "version": version_of(path),
         "changes": trial["changes"], "conflicts": trial["conflicts"],
         "choices": trial["choices"],
+        "differs": same_json(trial["problem"]) != same_json(
+            reflected_base(problem)
+        ),
     }
 
     return result
+
+
+def reflected_base(problem: dict[str, Any]) -> dict[str, Any]:
+    """
+    反映する差を比べる元の問題の設定を返す関数
+
+    まだ反映していない問題の設定はレシピ (data.recipe) を持たない. その
+    ときは, 始めたときのレシピ (ML-Quest の recipe_from) を反映した形を
+    元にする. 始めたままのレシピを, 反映する差と見ないため
+
+    Parameters
+    ----------
+    problem: dict[str, Any]
+        問題の設定
+
+    Returns
+    ----------
+    base: dict[str, Any]
+        比べる元の問題の設定 (始めたときのレシピを作れなければ, 問題の
+        設定のまま)
+    """
+    # 反映したレシピを持てば, そのまま比べる
+    if (problem.get("data") or {}).get("recipe") is not None:
+        return problem
+    try:
+        start = ml_quest.recipe_from(problem)
+        trial = ml_quest.apply_recipe(
+            problem, ml_eda.load_recipe(start["recipe"])
+        )
+    except SHAPE_ERRORS:
+        return problem
+    base: dict[str, Any] = trial["problem"]
+
+    return base
+
+
+def same_json(value: Any) -> str:
+    """
+    比べるために, 値を鍵の順をそろえた JSON の文字にする関数
+
+    Parameters
+    ----------
+    value: Any
+        比べる値
+
+    Returns
+    ----------
+    text: str
+        鍵の順をそろえた JSON の文字 (JSON に書けない値は文字にする)
+    """
+    text = json.dumps(value, sort_keys=True, default=str, ensure_ascii=False)
+
+    return text
 
 
 @router.post("/sources/{source_id}/problem/write")

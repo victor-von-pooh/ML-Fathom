@@ -20,6 +20,8 @@ export interface Source {
   problem_notes?: string[]
   /** プロジェクトへ書き出した場所 */
   project_dataset?: string | null
+  /** 問題の設定から始めたときの, 問題の設定の読み方 (options は問題の設定の読み込みの設定) */
+  problem_load?: { options?: Record<string, unknown> } | null
 }
 
 /** 問題の設定でデータの読み方が変わったか */
@@ -128,6 +130,8 @@ export interface ProblemCheck {
   changes: string[]
   conflicts: ProblemFinding[]
   choices: ProblemChoice[]
+  /** 反映すると問題の設定が変わるか (始めたままのレシピと, 反映した後の同じレシピは偽) */
+  differs?: boolean
 }
 
 /** 問題の設定に反映した結果 */

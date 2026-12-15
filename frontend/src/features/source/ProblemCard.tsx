@@ -113,6 +113,13 @@ export function ProblemCard({
   })
   const errors = data?.conflicts.filter((item) => item.level === 'error') ?? []
   const unanswered = choices.filter((choice) => !picked[choice.column])
+  // 反映する差があるか (問題の設定が変わるか, 選ぶ問いがある). エラーの食い違いがあれば, 直すと反映できると伝える.
+  // differs を返さない古い backend では, 今までどおり出す
+  const reflectable =
+    (data?.differs ?? true) ||
+    (data?.changes.length ?? 0) > 0 ||
+    choices.length > 0 ||
+    errors.length > 0
   // 確認が最新の編集に追いついていない間は反映さない
   const settling =
     check.isPlaceholderData || check.isFetching || JSON.stringify(latest) !== JSON.stringify(recipe)
@@ -234,18 +241,22 @@ export function ProblemCard({
             {data.changes.length === 0 && data.conflicts.length === 0 && choices.length === 0 && (
               <p className="text-xs text-good-text">問題との食い違いはありません。</p>
             )}
-            <div className="flex flex-wrap items-center gap-2">
-              <Button disabled={blocked} onClick={() => write.mutate()}>
-                {write.isPending ? '反映しています…' : '問題の設定に反映する'}
-              </Button>
-              <span role="status" className="text-xs text-ink-3">
-                {errors.length > 0
-                  ? 'エラーの食い違いを直すと反映できます。'
-                  : unanswered.length > 0
-                    ? `${unanswered.map((choice) => choice.column).join('、')} の扱いを選んでください。`
-                    : ''}
-              </span>
-            </div>
+            {/* 反映する差が無ければボタンを出さない (食い違いが無いのに押すものがあるように見えるため).
+                反映している間は差が消えても出したまま */}
+            {(reflectable || write.isPending) && (
+              <div className="flex flex-wrap items-center gap-2">
+                <Button disabled={blocked} onClick={() => write.mutate()}>
+                  {write.isPending ? '反映しています…' : '問題の設定に反映する'}
+                </Button>
+                <span role="status" className="text-xs text-ink-3">
+                  {errors.length > 0
+                    ? 'エラーの食い違いを直すと反映できます。'
+                    : unanswered.length > 0
+                      ? `${unanswered.map((choice) => choice.column).join('、')} の扱いを選んでください。`
+                      : ''}
+                </span>
+              </div>
+            )}
             <p className="truncate font-mono text-xs text-ink-3" title={data.path}>
               {short(data.path)}
             </p>

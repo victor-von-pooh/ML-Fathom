@@ -58,6 +58,25 @@ test('始めたときの通知を並べ, 食い違いが無ければ反映でき
   expect((button as HTMLButtonElement).disabled).toBe(false)
 })
 
+test('反映する差が無ければ, 食い違いが無いことだけを出し, 反映のボタンを出さない', async () => {
+  vi.spyOn(api, 'checkProblem').mockResolvedValue({ ...CHECKED, differs: false })
+  renderCard()
+  expect(await screen.findByText('問題との食い違いはありません。')).toBeTruthy()
+  expect(screen.queryByRole('button', { name: '問題の設定に反映する' })).toBeNull()
+})
+
+test('差が無くても, エラーの食い違いがあれば反映のボタンを押せないまま出す', async () => {
+  vi.spyOn(api, 'checkProblem').mockResolvedValue({
+    ...CHECKED,
+    differs: false,
+    conflicts: [{ level: 'error', id: 'x', message: '使ってはいけない列を使っています' }],
+  })
+  renderCard()
+  const button = await screen.findByRole('button', { name: '問題の設定に反映する' })
+  expect((button as HTMLButtonElement).disabled).toBe(true)
+  expect(screen.getByText('エラーの食い違いを直すと反映できます。')).toBeTruthy()
+})
+
 test('通知が無ければ通知の欄を出さない', async () => {
   vi.spyOn(api, 'checkProblem').mockResolvedValue(CHECKED)
   renderCard()
