@@ -15,7 +15,7 @@ import type {
 import { Button, Card, ErrorBox, Spinner, StatTile } from '../../components/common'
 import { PlaceDetails } from '../../components/PlaceDetails'
 import { nextStepText, STAGE_NAMES, useMainVariant, useStage } from '../../lib/stage'
-import { defaultDatasetName, formatNumber, formatPercent } from '../../lib/format'
+import { defaultDatasetName, formatNumber, formatPercent, projectRelative } from '../../lib/format'
 import { typeName } from '../../lib/names'
 import {
   answerColumns,
@@ -350,7 +350,6 @@ function ProjectExportCard({
   problem: GroupProblem
   fetching: boolean
 }) {
-  const short = useShortPath()
   const api = useApi()
   const queryClient = useQueryClient()
   const stage = useStage()
@@ -391,9 +390,12 @@ function ProjectExportCard({
         分析用の書き出しで、雛形は読みません)。
       </p>
       {place.dataset && (
-        <p className="mt-2 truncate font-mono text-xs" title={place.dataset}>
-          {place.dataset}
-        </p>
+        <>
+          <p className="mt-2 text-xs">
+            書き出し先: {projectRelative(place.dataset, place.project)}
+          </p>
+          <PlaceDetails path={place.dataset} />
+        </>
       )}
       {place.state === 'file' && (
         <p className="text-xs text-ink-3">
@@ -426,9 +428,7 @@ function ProjectExportCard({
             {done.copied
               ? '学習のプロジェクトへ書き出しました: '
               : '書き出し先は登録した表そのものなので、コピーせずにそのまま使います: '}
-            <span title={done.path} className="break-all">
-              {short(done.path)}
-            </span>
+            {projectRelative(done.path, place.project)}
             {` (${formatNumber(done.rows)} 行。雛形がグループを作る列 ${done.columns.join('、')}${
               done.id ? `、行を見分ける列 ${done.id}` : ''
             })`}
@@ -437,6 +437,7 @@ function ProjectExportCard({
       </p>
       {done && (
         <>
+          <PlaceDetails path={done.path} />
           <p className="mt-2 text-xs text-ink-3">{nextStepText(stage)}</p>
           {onStageChange && nextStage && (
             <div className="mt-2">

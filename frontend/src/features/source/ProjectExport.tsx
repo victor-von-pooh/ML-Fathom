@@ -16,7 +16,8 @@ import { DemandRows } from './DemandRows'
 import { ModelHintsView } from './ModelHintsView'
 import { PriceRows } from './PriceRows'
 import { UpliftRows } from './UpliftRows'
-import { useShortPath } from '../../lib/useShortPath'
+import { projectRelative } from '../../lib/format'
+import { PlaceDetails } from '../../components/PlaceDetails'
 import { projectKey } from '../../lib/progress'
 
 /**
@@ -64,7 +65,6 @@ export function ProjectExport({
    */
   paused?: boolean
 }) {
-  const short = useShortPath()
   const api = useApi()
   const queryClient = useQueryClient()
   const stage = useStage()
@@ -155,9 +155,8 @@ export function ProjectExport({
           <p className="mt-1 text-xs text-ink-3">
             問題に記録した学習のプロジェクトの、データセットを読む場所に書き出します。
           </p>
-          <p className="mt-1 truncate font-mono text-xs" title={data.dataset}>
-            {data.dataset}
-          </p>
+          <p className="mt-1 text-xs">書き出し先: {projectRelative(data.dataset, data.project)}</p>
+          <PlaceDetails path={data.dataset} />
           {data.state === 'dataset' && (
             <p className="text-xs text-ink-3">
               {done
@@ -279,11 +278,9 @@ export function ProjectExport({
       {done && (
         <div className="mt-3 space-y-2 text-sm">
           <p role="status" className="text-good-text">
-            学習のプロジェクトへ書き出しました:{' '}
-            <span title={done.path} className="break-all">
-              {short(done.path)}
-            </span>
+            学習のプロジェクトへ書き出しました: {projectRelative(done.path, data.project)}
           </p>
+          <PlaceDetails path={done.path} />
           {doneAnomaly && <AnomalyRows summary={doneAnomaly} />}
           {doneUplift && <UpliftRows summary={doneUplift} />}
           {donePrice && <PriceRows summary={donePrice} />}

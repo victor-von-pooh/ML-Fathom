@@ -674,7 +674,7 @@ test('保存した問題を一覧から開き, 学習のプロジェクトへ書
   await openRecipe(page)
   const button = page.getByRole('button', { name: '学習のプロジェクトへ書き出す' })
   await expect(button).toBeVisible({ timeout: 20_000 })
-  await expect(page.getByText(/project\/data\/dataset$/)).toBeVisible()
+  await expect(page.getByText('書き出し先: data/dataset', { exact: true })).toBeVisible()
   // 店と品の文字の列が学習に使う列に残る間は書き出せず, その場の道で学習できる形にして保存する
   await expect(button).toBeDisabled({ timeout: 20_000 })
   await expect(
@@ -1184,7 +1184,7 @@ test('領域の問題から始め, 下書きのまま学習のプロジェクト
   )
   await expect(page.getByLabel('検証用の割合')).toHaveValue('0.15')
   await expect(page.getByLabel('作った処理の名前')).toHaveValue('塗り分け')
-  await expect(page.getByText(/mask_project\/outputs\/dataset$/)).toBeVisible()
+  await expect(page.getByText('outputs/dataset', { exact: true })).toBeVisible()
 
   // 中身の手順も選べ, 書き出しにかけて問題の設定に反映する (手順が無ければ空)
   await expect(page.getByText('手順なし (ファイルをそのままコピーする)')).toBeVisible()
@@ -1194,7 +1194,7 @@ test('領域の問題から始め, 下書きのまま学習のプロジェクト
   // 書き出すとプロジェクトに入り, 問題の設定に反映される
   await page.getByLabel('前に書き出したデータセットを上書きする').check()
   await page.getByRole('button', { name: '学習のプロジェクトへ書き出す' }).click()
-  await expect(page.getByText(/書き出しました: .*mask_project/)).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByText(/書き出しました: outputs\/dataset$/)).toBeVisible({ timeout: 20_000 })
   await expect(page.getByText('問題の設定に反映しました。')).toBeVisible()
   await expect(page.getByText(/orphan/)).toBeVisible()
   await expect(page.getByText('image: グレースケール化')).toBeVisible()
@@ -1386,7 +1386,7 @@ test('作るものが表の問題から始め, 反映して学習のプロジェ
   // 始めたままのレシピは反映する差が無いので, 反映のボタンを出さずに骨組みの読む場所 (outputs/dataset) へ書き出す
   await expect(page.getByRole('button', { name: '問題の設定に反映する' })).toHaveCount(0)
   const button = page.getByRole('button', { name: '学習のプロジェクトへ書き出す' })
-  await expect(page.getByText(/table_project\/outputs\/dataset$/)).toBeVisible()
+  await expect(page.getByText('書き出し先: outputs/dataset', { exact: true })).toBeVisible()
   // 文字の列 (city) は骨組みが種類の列として扱うので, 残したまま書き出せる
   await expect(button).toBeEnabled({ timeout: 20_000 })
   await expect(page.getByText(/数値でない列 .* が残っているので書き出せません/)).toHaveCount(0)
@@ -1434,7 +1434,7 @@ test('ランキングの問題から始め, 反応の表の偏りを見て学習
 
   // 骨組みの読む場所 (data/reactions.csv) へ, ファイル 1 つのまま写す
   await (await tab(page, '書き出し')).click()
-  await expect(page.getByText(/rank_project\/data\/reactions\.csv$/)).toBeVisible()
+  await expect(page.getByText('書き出し先: data/reactions.csv', { exact: true })).toBeVisible()
   await page.getByRole('button', { name: '学習のプロジェクトへ書き出す' }).click()
   await expect(page.getByRole('status')).toContainText('学習のプロジェクトへ書き出しました', {
     timeout: 20_000,
@@ -1551,7 +1551,7 @@ test('クラスタリングの問題から始め, 答えの列で群を作って
   await expect(page.getByText(/問題の答えと違います/)).toHaveCount(0)
 
   // 骨組みの読む場所 (data/segments.csv) へ, ファイル 1 つのまま写す
-  await expect(page.getByText(/group_project\/data\/segments\.csv$/)).toBeVisible()
+  await expect(page.getByText('書き出し先: data/segments.csv', { exact: true })).toBeVisible()
   await page.getByRole('button', { name: '学習のプロジェクトへ書き出す' }).click()
   await expect(page.getByText(/学習のプロジェクトへ書き出しました/)).toContainText(
     '120 行。雛形がグループを作る列 spend、visits、行を見分ける列 member',
@@ -1724,7 +1724,7 @@ test('需要の予測と発注の問題から始め, 反映して学習のプロ
   await expect(page.getByText(/反映しました/)).toBeVisible()
   const splits = page.getByRole('table', { name: /分割ごとの行と商品の数、発注を決める日/ })
   await expect(splits).toContainText('valid', { timeout: 20_000 })
-  await expect(page.getByText(/demand_project\/outputs\/dataset$/)).toBeVisible()
+  await expect(page.getByText('書き出し先: outputs/dataset', { exact: true })).toBeVisible()
   await exportToProject(page)
   await expect(page.getByText(/学習のプロジェクトへ書き出しました/)).toBeVisible({
     timeout: 20_000,

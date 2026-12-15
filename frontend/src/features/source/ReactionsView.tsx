@@ -19,7 +19,8 @@ import {
 } from '../../components/common'
 import { Chart } from '../../lib/chart'
 import { countsOption } from '../../lib/charts'
-import { formatCount, formatNumber, formatPercent } from '../../lib/format'
+import { formatCount, formatNumber, formatPercent, projectRelative } from '../../lib/format'
+import { PlaceDetails } from '../../components/PlaceDetails'
 import { kindName } from '../../lib/names'
 import { binCounts, timeKindName, timeText } from '../../lib/reactions'
 import { Stat } from './ColumnsTab'
@@ -224,7 +225,6 @@ function BiasPanel({ summary }: { summary: ReactionsSummary }) {
  * 前に置いたファイルは確かめてから置き換え, ファイルでないものは置き換えない
  */
 function ExportPanel({ sourceId }: { sourceId: string }) {
-  const short = useShortPath()
   const api = useApi()
   const stage = useStage()
   // 進捗の次にすることがこの書き出しなら緑 (ML-Studio のバーがボタンを出さないため)
@@ -271,9 +271,10 @@ function ExportPanel({ sourceId }: { sourceId: string }) {
         分割は雛形が時刻で行います。
       </p>
       {data.dataset && (
-        <p className="mt-2 truncate font-mono text-xs" title={data.dataset}>
-          {data.dataset}
-        </p>
+        <>
+          <p className="mt-2 text-xs">書き出し先: {projectRelative(data.dataset, data.project)}</p>
+          <PlaceDetails path={data.dataset} />
+        </>
       )}
       {data.state === 'file' && (
         <p className="text-xs text-ink-3">
@@ -305,14 +306,13 @@ function ExportPanel({ sourceId }: { sourceId: string }) {
           {done.copied
             ? '学習のプロジェクトへ書き出しました: '
             : '書き出し先は登録した反応の表そのものなので、コピーせずにそのまま使います: '}
-          <span title={done.path} className="break-all">
-            {short(done.path)}
-          </span>{' '}
-          (雛形が反応とみなす行 {formatNumber(done.reactions)}、除く行 {formatNumber(done.dropped)})
+          {projectRelative(done.path, data.project)} (雛形が反応とみなす行{' '}
+          {formatNumber(done.reactions)}、除く行 {formatNumber(done.dropped)})
         </p>
       )}
       {done && (
         <>
+          <PlaceDetails path={done.path} />
           <p className="mt-2 text-xs text-ink-3">{nextStepText(stage)}</p>
           {onStageChange && nextStage && (
             <div className="mt-2">

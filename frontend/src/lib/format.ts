@@ -71,6 +71,17 @@ export function defaultDatasetName(name: string, path: string): string {
 }
 
 /**
+ * 学習のプロジェクトの下の場所を, プロジェクトから見た形 (outputs/dataset など) にする.
+ * プロジェクトの外か, プロジェクトが分からないときは, ファイルかフォルダの名前だけにする.
+ * 画面の文に長いパスを出さないため (全体のパスは呼ぶ側がたたんだ「場所」の中に出す)
+ */
+export function projectRelative(path: string, project?: string | null): string {
+  const root = project?.replace(/\/+$/, '')
+  if (root && path.startsWith(`${root}/`)) return path.slice(root.length + 1)
+  return path.replace(/\/+$/, '').split('/').pop() || path
+}
+
+/**
  * ホームの下を ~ にした短いパス (全体のパスは呼ぶ側が title などで見せる)
  *
  * ホームはサーバー (backend) が動いているユーザーのホームで, `/api/info` の `home` から受け取る.

@@ -26,7 +26,8 @@ import {
   type TabItem,
 } from '../../components/common'
 import { itemStepsBody, itemStepsDrafts, stepText, type EntryDrafts } from '../../lib/entrySteps'
-import { formatNumber } from '../../lib/format'
+import { formatNumber, projectRelative } from '../../lib/format'
+import { PlaceDetails } from '../../components/PlaceDetails'
 import { originName } from '../../lib/names'
 import {
   classesText,
@@ -593,7 +594,16 @@ function ExportCard({
         {linked ? (
           <>
             <span className="text-ink-3">書き出し先</span>
-            <span className="break-all font-mono text-xs">{project?.dataset ?? '-'}</span>
+            <div className="min-w-0 text-xs">
+              {project?.dataset ? (
+                <>
+                  <p>{projectRelative(project.dataset, project.project)}</p>
+                  <PlaceDetails path={project.dataset} />
+                </>
+              ) : (
+                '-'
+              )}
+            </div>
             {project?.state === 'dataset' && (
               <>
                 <span className="hidden sm:block" />
@@ -666,10 +676,15 @@ function ExportCard({
           <>
             <p className="text-good-text">
               書き出しました:{' '}
-              <span title={result.path} className="break-all">
-                {short(result.path)}
-              </span>
+              {linked ? (
+                projectRelative(result.path, project?.project)
+              ) : (
+                <span title={result.path} className="break-all">
+                  {short(result.path)}
+                </span>
+              )}
             </p>
+            {linked && <PlaceDetails path={result.path} />}
             {written && (
               <>
                 <p className="text-good-text">問題の設定に反映しました。</p>
