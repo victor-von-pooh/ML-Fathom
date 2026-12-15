@@ -12,7 +12,7 @@ import { BrowserRouter, useLocation, useNavigate } from 'react-router'
 
 import { App } from './App'
 import { ApiContext, ApiError, createApi } from './api/client'
-import { getNames, setNames, subscribeNames } from './lib/names'
+import { getNames, namesFailed, setNames, setNamesFailed, subscribeNames } from './lib/names'
 import { useProgressChange } from './lib/progress'
 import { StageContext, type StageKey, type StageValue } from './lib/stage'
 import { ThemeProvider } from './lib/theme'
@@ -110,8 +110,10 @@ export function StageApp({
 }: StageAppProps) {
   const [queryClient] = useState(makeQueryClient)
   const api = useMemo(() => createApi(apiBase, part), [apiBase, part])
-  // 名前の表は起動のときに 1 回読む. 置いたら全体を描き直す (読む前と読めないときはキーのまま出す)
+  // 名前の表は起動のときに 1 回読む. 置いたら全体を描き直す (読む前と読めないときはキーのまま出す.
+  // 読めないときは上に 1 か所だけ通知を出す)
   useSyncExternalStore(subscribeNames, getNames)
+  const failed = useSyncExternalStore(subscribeNames, namesFailed)
   useEffect(() => {
     let alive = true
     api
@@ -119,7 +121,9 @@ export function StageApp({
       .then((names) => {
         if (alive) setNames(names)
       })
-      .catch(() => {})
+      .catch(() => {
+        if (alive) setNamesFailed()
+      })
     return () => {
       alive = false
     }
@@ -158,6 +162,11 @@ export function StageApp({
           <StageContext.Provider value={stage}>
             <BrowserRouter basename={basename}>
               <FollowProject project={project} reportedBack={reportedBack} />
+              {failed && (
+                <p role="status" className="px-4 py-2 text-xs text-ink-2">
+                  名前の表を読めませんでした。英字の名前で出しています。
+                </p>
+              )}
               <App />
             </BrowserRouter>
           </StageContext.Provider>

@@ -12,7 +12,9 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { Listing, ProblemList, Source, StageProgress, StoredProblem } from './api/types'
+import { setNames } from './lib/names'
 import { ThemeProvider } from './lib/theme'
+import names from './test/names.json'
 import { useTheme } from './lib/themeContext'
 import { useProgressChange } from './lib/progress'
 import { StageApp, type StageAppProps } from './StageApp'
@@ -90,6 +92,7 @@ function stubApi(startedAt?: string, progress?: StageProgress) {
     const method = init?.method ?? 'GET'
     if (!url.startsWith('/api/data/')) return new Response(null, { status: 404 })
     const path = url.slice('/api/data'.length)
+    if (path === '/names') return Response.json(names)
     // 始めた後の一覧は, 始めたデータを頭に持つ (新しい順). 読み直しは少し遅らせて返す
     // (読み直しを待たずに移ると, 移った先が古い一覧を見るように)
     if (path === '/sources' && method === 'GET') {
@@ -153,9 +156,34 @@ beforeEach(() => {
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
+  setNames(names)
 })
 
 describe('StageApp', () => {
+  it('名前の表を読めたら、通知を出さない', async () => {
+    stubApi()
+    renderStage()
+    await screen.findByRole('link', { name: '総菜の売上' })
+    expect(screen.queryByText(/名前の表を読めませんでした/)).not.toBeInTheDocument()
+  })
+
+  it('名前の表を読めなかったら、英字の名前で出していることを 1 か所だけ通知する', async () => {
+    const fetchMock = stubApi()
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) =>
+        String(input).startsWith('/api/data/names')
+          ? new Response(null, { status: 500 })
+          : fetchMock(input, init),
+      ),
+    )
+    renderStage()
+    expect(
+      await screen.findByText('名前の表を読めませんでした。英字の名前で出しています。'),
+    ).toBeInTheDocument()
+    expect(screen.getAllByText(/名前の表を読めませんでした/)).toHaveLength(1)
+  })
+
   it('API を全て apiBase の下に呼び, パスを basename の下に置く', async () => {
     const fetchMock = stubApi()
     renderStage()

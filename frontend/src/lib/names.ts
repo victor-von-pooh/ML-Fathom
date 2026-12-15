@@ -43,12 +43,25 @@ const EMPTY: Names = {
 }
 
 let current: Names = EMPTY
+let failed = false
 const listeners = new Set<() => void>()
 
 /** 読んだ名前の表を置き, 描き直すように通知する (欠けた表は空のまま) */
 export function setNames(next: Partial<Names>): void {
   current = { ...EMPTY, ...next }
+  failed = false
   for (const listener of listeners) listener()
+}
+
+/** 名前の表を読み込めなかったことを置き, 描き直すように通知する (表は前のまま) */
+export function setNamesFailed(): void {
+  failed = true
+  for (const listener of listeners) listener()
+}
+
+/** 名前の表を読み込めなかったか */
+export function namesFailed(): boolean {
+  return failed
 }
 
 /** 今の名前の表 (useSyncExternalStore で描き直すため, 置き直すまで同じもの) */
