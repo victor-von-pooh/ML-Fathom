@@ -1383,9 +1383,8 @@ test('作るものが表の問題から始め, 反映して学習のプロジェ
   await expect(notes.getByText(/「列の削除」の手順で消し/)).toBeVisible({ timeout: 20_000 })
   await expect(page.getByText('問題との食い違いはありません。')).toBeVisible()
 
-  // 反映してから, 骨組みの読む場所 (outputs/dataset) へ書き出す
-  await page.getByRole('button', { name: '問題の設定に反映する' }).click()
-  await expect(page.getByText(/反映しました/)).toBeVisible()
+  // 始めたままのレシピは反映する差が無いので, 反映のボタンを出さずに骨組みの読む場所 (outputs/dataset) へ書き出す
+  await expect(page.getByRole('button', { name: '問題の設定に反映する' })).toHaveCount(0)
   const button = page.getByRole('button', { name: '学習のプロジェクトへ書き出す' })
   await expect(page.getByText(/table_project\/outputs\/dataset$/)).toBeVisible()
   // 文字の列 (city) は骨組みが種類の列として扱うので, 残したまま書き出せる

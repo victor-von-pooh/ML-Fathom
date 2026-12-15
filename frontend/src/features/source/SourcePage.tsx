@@ -39,6 +39,7 @@ import { ReactionsView } from './ReactionsView'
 import { TrajectoryView } from './TrajectoryView'
 import { useShortPath } from '../../lib/useShortPath'
 import { loaderName } from '../../lib/stepNames'
+import { changedOptions } from '../../lib/options'
 
 type TabId =
   'overview' | 'columns' | 'relations' | 'timeseries' | 'samples' | 'groups' | 'data' | 'recipe'
@@ -274,7 +275,7 @@ export function SourcePage() {
     </div>
   )
   const loaderFirst = profile.isError && !data
-  const optionCount = Object.keys(source.options).length
+  const optionCount = changedOptions(source)
   const recipeMessage =
     data && source.kind === 'capture' ? (
       <p className="rounded-xl border border-line bg-surface p-4 text-sm text-ink-2">

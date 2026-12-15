@@ -5,7 +5,8 @@ import { Link, useSearchParams } from 'react-router'
 import { ApiError, useApi } from '../../api/client'
 import type { ReactionCounts, ReactionsResult, ReactionsSummary, Source } from '../../api/types'
 import { tabPanelProps } from '../../components/common-utils'
-import { nextStepText, STAGE_NAMES, useMainVariant, useStage } from '../../lib/stage'
+import { nextStepText, STAGE_NAMES, useStage } from '../../lib/stage'
+import { useExportVariant } from '../../lib/exportVariant'
 import {
   Button,
   Card,
@@ -226,7 +227,8 @@ function ExportPanel({ sourceId }: { sourceId: string }) {
   const short = useShortPath()
   const api = useApi()
   const stage = useStage()
-  const mainVariant = useMainVariant()
+  // 進捗の次にすることがこの書き出しなら緑 (ML-Studio のバーがボタンを出さないため)
+  const mainVariant = useExportVariant(sourceId)
   const { onStageChange, nextStage, onProgressChange } = stage
   const queryClient = useQueryClient()
   const place = useQuery({

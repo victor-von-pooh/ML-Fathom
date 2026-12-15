@@ -228,6 +228,11 @@ def test_generate_table(client: TestClient, tmp_path: Path) -> None:
     recipe = client.get(f"{url}/recipe").json()
     assert recipe["task"] == "none" and recipe.get("target") is None
 
+    # 始めたままのレシピは, 画面が目的の列を null で送っても反映する差にしない
+    assert client.post(f"{url}/problem/check", json={
+        "recipe": {**recipe, "target": None}
+    }).json()["differs"] is False
+
     # ID の列を落とし欠損を埋めたレシピは, 選ぶ問いもエラーも無い
     recipe["steps"] = [
         {"op": "drop_columns", "columns": ["id"]},

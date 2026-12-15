@@ -1313,7 +1313,7 @@ def start_from_problem(
         "problem_part": chosen_part(path),
         "problem_created": str(problem["created_at"]),
         "problem_notes": notes,
-        "problem_load": reading_mark(load, loader),
+        "problem_load": reading_mark(load, loader, options),
     }) or source
     store.write_recipe(source["id"], recipe)
     started = {"source": source_view(source), "problem": str(path),
@@ -1322,7 +1322,9 @@ def start_from_problem(
     return started
 
 
-def reading_mark(load: dict[str, Any], loader: str) -> dict[str, Any]:
+def reading_mark(
+    load: dict[str, Any], loader: str, options: Optional[dict[str, Any]] = None
+) -> dict[str, Any]:
     """
     問題の設定の読み方の記録を作る関数
 
@@ -1337,20 +1339,27 @@ def reading_mark(load: dict[str, Any], loader: str) -> dict[str, Any]:
     loader: str
         問題の設定の読み方で使った読み込みの名前 (問題の設定に無ければ推定
         したもの. 画面で変えて残した読み込みではない)
+    options: Optional[dict[str, Any]] = None
+        登録した読み込みの設定. 問題の答えから決めた設定 (DERIVED_OPTIONS.
+        文の列) をここから写す. 画面が, 触っていない文の列を変えた項目と
+        数えないため (読み方の比べでは, この設定を除く)
 
     Returns
     ----------
     mark: dict[str, Any]
         loader (問題の設定の読み込み. 無ければ None), used_loader (問題の
-        設定の読み方で使った読み込み), options (問題の設定の読み込みの設定)
+        設定の読み方で使った読み込み), options (問題の設定の読み込みの設定
+        と, 問題の答えから決めた設定)
     """
     # JSON に書けない値は文字にそろえる
+    given = dict(load.get("options") or {})
+    for key in DERIVED_OPTIONS:
+        if options is not None and key in options:
+            given[key] = options[key]
     mark = {
         "loader": load.get("loader") or None,
         "used_loader": loader,
-        "options": json.loads(
-            json.dumps(load.get("options") or {}, default=str)
-        ),
+        "options": json.loads(json.dumps(given, default=str)),
     }
 
     return mark
@@ -1674,7 +1683,7 @@ def reread_problem(request: Request, source_id: str) -> dict[str, Any]:
     changes = {
         "loader": loader, "options": options,
         "kind": data.kind, "problem_notes": notes,
-        "problem_load": reading_mark(load, problem_loader),
+        "problem_load": reading_mark(load, problem_loader, options),
         "target": target if target in columns else recipe.get("target"),
     }
     updated = get_store(request).update(source_id, changes)
@@ -2385,7 +2394,8 @@ def check_problem(
     ----------
     result: dict[str, Any]
         name (問題の設定の名前), path, version (反映するときに送り返す
-        中身のハッシュ値), changes, conflicts, choices
+        中身のハッシュ値), changes, conflicts, choices, differs (反映すると
+        問題の設定が変わるか. 画面が反映のボタンを出すかに使う)
     """
     # 保存はしない
     source, path, problem = linked_problem(request, source_id)
@@ -2395,9 +2405,97 @@ def check_problem(
         "version": version_of(path),
         "changes": trial["changes"], "conflicts": trial["conflicts"],
         "choices": trial["choices"],
+        "differs": same_json(trial["problem"]) != same_json(
+            reflected_base(problem)
+        ),
     }
 
     return result
+
+
+def reflected_base(problem: dict[str, Any]) -> dict[str, Any]:
+    """
+    反映する差を比べる元の問題の設定を返す関数
+
+    まだ反映していない問題の設定はレシピ (data.recipe) を持たない. その
+    ときは, 始めたときのレシピ (ML-Quest の recipe_from) を反映した形を
+    元にする. 始めたままのレシピを, 反映する差と見ないため
+
+    Parameters
+    ----------
+    problem: dict[str, Any]
+        問題の設定
+
+    Returns
+    ----------
+    base: dict[str, Any]
+        比べる元の問題の設定 (始めたときのレシピを作れなければ, 問題の
+        設定のまま)
+    """
+    # 反映したレシピを持てば, そのまま比べる
+    if (problem.get("data") or {}).get("recipe") is not None:
+        return problem
+    try:
+        start = ml_quest.recipe_from(problem)
+        trial = ml_quest.apply_recipe(
+            problem, ml_eda.load_recipe(start["recipe"])
+        )
+    except SHAPE_ERRORS:
+        return problem
+    base: dict[str, Any] = trial["problem"]
+
+    return base
+
+
+def without_none(value: Any) -> Any:
+    """
+    辞書の値が None の鍵を, 入れ子の中まで外す関数
+
+    Parameters
+    ----------
+    value: Any
+        外す前の値
+
+    Returns
+    ----------
+    cleaned: Any
+        None の鍵を外した値 (辞書と並びは作り直し, 他はそのまま)
+    """
+    # 辞書と並びだけをたどる
+    cleaned: Any = value
+    if isinstance(value, dict):
+        cleaned = {
+            key: without_none(item) for key, item in value.items()
+            if item is not None
+        }
+    elif isinstance(value, list):
+        cleaned = [without_none(item) for item in value]
+
+    return cleaned
+
+
+def same_json(value: Any) -> str:
+    """
+    比べるために, 値を鍵の順をそろえた JSON の文字にする関数
+
+    辞書の値が None の鍵は外す. 画面は書いていない項目を null で送る
+    (レシピの target など) ので, 無い鍵と同じに扱うため
+
+    Parameters
+    ----------
+    value: Any
+        比べる値
+
+    Returns
+    ----------
+    text: str
+        鍵の順をそろえた JSON の文字 (JSON に書けない値は文字にする)
+    """
+    text = json.dumps(
+        without_none(value), sort_keys=True, default=str, ensure_ascii=False
+    )
+
+    return text
 
 
 @router.post("/sources/{source_id}/problem/write")

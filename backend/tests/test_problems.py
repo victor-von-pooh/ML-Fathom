@@ -1586,6 +1586,8 @@ def test_reading_text_and_loader(client: TestClient, tmp_path: Path) -> None:
     assert started.status_code == 201, started.json()
     source = started.json()["source"]
     assert source["options"]["text_column"] == "text"
+    # 答えから決めた文の列は読み方の記録にも写す (画面が変えた項目と数えない)
+    assert source["problem_load"]["options"]["text_column"] == "text"
     url = f"/api/sources/{source['id']}"
     assert client.get(f"{url}/problem/reading").json() == {"changed": False}
 
@@ -1726,3 +1728,46 @@ def test_kept_reading(tmp_path: Path) -> None:
     assert problems.kept_reading(
         {"loader": "json", "options": {"sep": ";"}}, load
     ) == ("csv", {"derive": new, "time_column": "date"})
+
+
+def test_check_differs(client: TestClient, tmp_path: Path) -> None:
+    """
+    反映すると問題の設定が変わるか (differs) を確かめる関数
+
+    始めたままのレシピと, 反映した後の同じレシピは差にしない. 手順を
+    足したレシピは差にする
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # 始めたままのレシピは差にしない
+    path = write_problem(tmp_path)
+    source = client.post(
+        "/api/problems/start", json={"path": str(path)}
+    ).json()["source"]
+    url = f"/api/sources/{source['id']}/problem"
+    recipe = client.get(f"/api/sources/{source['id']}/recipe").json()
+    checked = client.post(f"{url}/check", json={"recipe": recipe}).json()
+    assert checked["differs"] is False
+    assert checked["changes"] == [] and checked["choices"] == []
+
+    # 手順を足すと差にし, 反映した後の同じレシピは差にしない
+    more = {**recipe, "steps": [*recipe["steps"], {"op": "drop_duplicates"}]}
+    checked = client.post(f"{url}/check", json={"recipe": more}).json()
+    assert checked["differs"] is True
+    written = client.post(f"{url}/write", json={
+        "recipe": more, "version": checked["version"]
+    })
+    assert written.status_code == 200
+    checked = client.post(f"{url}/check", json={
+        "recipe": written.json()["recipe"]
+    }).json()
+    assert checked["differs"] is False

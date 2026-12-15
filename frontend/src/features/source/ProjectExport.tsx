@@ -8,7 +8,8 @@ import { Button, ErrorBox, Spinner } from '../../components/common'
 import { anomalyOf, demandOf, priceOf, upliftOf } from '../../lib/recipe'
 import { undecidedNote, undecidedRecords, type Decision } from '../../lib/decisions'
 import { describedBy } from '../../components/common-utils'
-import { nextStepText, STAGE_NAMES, useMainVariant, useStage } from '../../lib/stage'
+import { nextStepText, STAGE_NAMES, useStage } from '../../lib/stage'
+import { useExportVariant } from '../../lib/exportVariant'
 import { AnomalyRows } from './AnomalyRows'
 import { ExportConfirm } from './ExportConfirm'
 import { DemandRows } from './DemandRows'
@@ -67,7 +68,8 @@ export function ProjectExport({
   const api = useApi()
   const queryClient = useQueryClient()
   const stage = useStage()
-  const mainVariant = useMainVariant()
+  // 進捗の次にすることがこの書き出しなら緑 (ML-Studio のバーがボタンを出さないため)
+  const mainVariant = useExportVariant(sourceId)
   const { onStageChange, nextStage, onProgressChange } = stage
   // 確認のダイアログで聞いている, 上書きする前のデータセットの場所 (上書きしなければ null)
   const [asking, setAsking] = useState<{ dataset: string | null } | null>(null)
