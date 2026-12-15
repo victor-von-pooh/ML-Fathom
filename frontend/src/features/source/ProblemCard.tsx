@@ -242,8 +242,9 @@ export function ProblemCard({
               <p className="text-xs text-good-text">問題との食い違いはありません。</p>
             )}
             {/* 反映する差が無ければボタンを出さない (食い違いが無いのに押すものがあるように見えるため).
-                反映している間は差が消えても出したまま */}
-            {(reflectable || write.isPending) && (
+                編集の後に確かめ直す間と反映している間は, 前の結果で消さずに押せないまま出す
+                (ボタンが消えてまた出ると, 押そうとした所が動くため) */}
+            {(reflectable || settling || write.isPending) && (
               <div className="flex flex-wrap items-center gap-2">
                 <Button disabled={blocked} onClick={() => write.mutate()}>
                   {write.isPending ? '反映しています…' : '問題の設定に反映する'}

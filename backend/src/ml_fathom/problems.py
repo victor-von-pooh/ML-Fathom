@@ -1313,7 +1313,7 @@ def start_from_problem(
         "problem_part": chosen_part(path),
         "problem_created": str(problem["created_at"]),
         "problem_notes": notes,
-        "problem_load": reading_mark(load, loader),
+        "problem_load": reading_mark(load, loader, options),
     }) or source
     store.write_recipe(source["id"], recipe)
     started = {"source": source_view(source), "problem": str(path),
@@ -1322,7 +1322,9 @@ def start_from_problem(
     return started
 
 
-def reading_mark(load: dict[str, Any], loader: str) -> dict[str, Any]:
+def reading_mark(
+    load: dict[str, Any], loader: str, options: Optional[dict[str, Any]] = None
+) -> dict[str, Any]:
     """
     問題の設定の読み方の記録を作る関数
 
@@ -1337,20 +1339,27 @@ def reading_mark(load: dict[str, Any], loader: str) -> dict[str, Any]:
     loader: str
         問題の設定の読み方で使った読み込みの名前 (問題の設定に無ければ推定
         したもの. 画面で変えて残した読み込みではない)
+    options: Optional[dict[str, Any]] = None
+        登録した読み込みの設定. 問題の答えから決めた設定 (DERIVED_OPTIONS.
+        文の列) をここから写す. 画面が, 触っていない文の列を変えた項目と
+        数えないため (読み方の比べでは, この設定を除く)
 
     Returns
     ----------
     mark: dict[str, Any]
         loader (問題の設定の読み込み. 無ければ None), used_loader (問題の
-        設定の読み方で使った読み込み), options (問題の設定の読み込みの設定)
+        設定の読み方で使った読み込み), options (問題の設定の読み込みの設定
+        と, 問題の答えから決めた設定)
     """
     # JSON に書けない値は文字にそろえる
+    given = dict(load.get("options") or {})
+    for key in DERIVED_OPTIONS:
+        if options is not None and key in options:
+            given[key] = options[key]
     mark = {
         "loader": load.get("loader") or None,
         "used_loader": loader,
-        "options": json.loads(
-            json.dumps(load.get("options") or {}, default=str)
-        ),
+        "options": json.loads(json.dumps(given, default=str)),
     }
 
     return mark
@@ -1674,7 +1683,7 @@ def reread_problem(request: Request, source_id: str) -> dict[str, Any]:
     changes = {
         "loader": loader, "options": options,
         "kind": data.kind, "problem_notes": notes,
-        "problem_load": reading_mark(load, problem_loader),
+        "problem_load": reading_mark(load, problem_loader, options),
         "target": target if target in columns else recipe.get("target"),
     }
     updated = get_store(request).update(source_id, changes)

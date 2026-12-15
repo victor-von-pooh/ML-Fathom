@@ -1586,6 +1586,8 @@ def test_reading_text_and_loader(client: TestClient, tmp_path: Path) -> None:
     assert started.status_code == 201, started.json()
     source = started.json()["source"]
     assert source["options"]["text_column"] == "text"
+    # 答えから決めた文の列は読み方の記録にも写す (画面が変えた項目と数えない)
+    assert source["problem_load"]["options"]["text_column"] == "text"
     url = f"/api/sources/{source['id']}"
     assert client.get(f"{url}/problem/reading").json() == {"changed": False}
 

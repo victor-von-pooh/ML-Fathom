@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { MemoryRouter } from 'react-router'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { api } from '../../api/client'
@@ -47,14 +48,16 @@ async function press(state: ProjectPlace['state'], decisions: Decision[]) {
   } as unknown as Awaited<ReturnType<typeof api.exportProject>>)
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <Shell>
-        <ProjectExport
-          sourceId="s1"
-          recipe={{ steps: [] } as never}
-          onExported={() => undefined}
-          decisions={decisions}
-        />
-      </Shell>
+      <MemoryRouter>
+        <Shell>
+          <ProjectExport
+            sourceId="s1"
+            recipe={{ steps: [] } as never}
+            onExported={() => undefined}
+            decisions={decisions}
+          />
+        </Shell>
+      </MemoryRouter>
     </QueryClientProvider>,
   )
   fireEvent.click(await screen.findByRole('button', { name: '学習のプロジェクトへ書き出す' }))
