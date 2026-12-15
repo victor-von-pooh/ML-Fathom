@@ -501,7 +501,9 @@ def test_other_roles(client: TestClient, tmp_path: Path) -> None:
     )
     assert response.status_code == 422
     detail = response.json()["detail"]
-    assert "「ランキング」(rank)" in detail and "学習しない" in detail
+    assert "「ランキング」(rank)" in detail
+    # 理由の文の役割の名前も ML-Quest の ROLE_NAMES をそのまま使う
+    assert "そのまま使う役割「ランキング」は学習しない" in detail
 
     # 生成でも正解の種類が文なら断る
     text = ml_quest.answer(generate_problem("table"), f"{PART}.output", "text")

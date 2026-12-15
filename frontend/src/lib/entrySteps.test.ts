@@ -73,11 +73,11 @@ test('上限を超えた大きさと点の数をエラーにし, 上限ちょう
       { op: 'sample_points', values: { points: '1000001' } },
     ],
     [RESIZE, SAMPLE],
-    '撮影',
+    '多視点の撮影',
   )
   expect(errors).toEqual([
-    '撮影の手順 1 (画像のリサイズ) の幅は 4096 以下にしてください。',
-    '撮影の手順 2 (点の数の統一) の点の数は 1000000 以下にしてください。',
+    '多視点の撮影の手順 1 (画像のリサイズ) の幅は 4096 以下にしてください。',
+    '多視点の撮影の手順 2 (点の数の統一) の点の数は 1000000 以下にしてください。',
   ])
   expect(
     stepsBody([{ op: 'sample_points', values: { points: '1000000' } }], [SAMPLE], '点群').errors,
@@ -95,7 +95,7 @@ test('反映した手順を欄の値に戻し, 組み立て直すと同じ手順
     cloud: [{ op: 'sample_points', values: { points: '50', seed: '1' } }],
   })
   const infos = { capture: [RESIZE, GRAY], cloud: [SAMPLE] }
-  const labels = { capture: '撮影', cloud: '点群' }
+  const labels = { capture: '多視点の撮影', cloud: '点群' }
   expect(itemStepsBody(drafts, infos, labels)).toEqual({ value: steps, errors: [] })
   // 手順が無ければ項目ごとに空
   expect(itemStepsDrafts(undefined, ['image'])).toEqual({ image: [] })
@@ -103,7 +103,7 @@ test('反映した手順を欄の値に戻し, 組み立て直すと同じ手順
 
 test('手順の無い項目は渡さず, 全て無ければ undefined (バージョン 2 のまま)', () => {
   const infos = { capture: [RESIZE, GRAY], cloud: [SAMPLE] }
-  const labels = { capture: '撮影', cloud: '点群' }
+  const labels = { capture: '多視点の撮影', cloud: '点群' }
   expect(itemStepsBody({ capture: [], cloud: [] }, infos, labels)).toEqual({
     value: undefined,
     errors: [],

@@ -96,19 +96,10 @@ LIMIT_NAMES: dict[str, str] = {
     "length": "並びの長さ",
 }
 
-# 1 件ごとの前処理の手順と項目の画面の名前 (frontend/src/lib/stepNames.ts の
-# STEP_NAMES と, PairExportPage.tsx の ENTRY_LABELS と同じ. エラーメッセージを
-# 画面の検査の文と同じ形にするため)
-ITEM_STEP_NAMES: dict[str, str] = {
-    "resize": "画像のリサイズ", "grayscale": "グレースケール化",
-    "rgb": "RGB への変換", "normalize": "画素の正規化",
-    "vocabulary": "語彙の作成とトークン化", "resize_mask": "マスクのリサイズ",
-    "sample_points": "点の数の統一", "normalize_cloud": "点群の正規化",
-    "resample": "リサンプリング", "mix_channels": "チャンネル数の統一",
-    "fix_length": "長さの統一", "normalize_text": "表記ゆれの統一",
-}
-ENTRY_NAMES: dict[str, str] = {
-    "image": "画像", "capture": "撮影", "cloud": "点群",
+# 書き出しの項目 (item_steps のキー) の, データセットの説明の項目の種類
+# (エラーメッセージの名前を ML-EDA の ENTRY_KIND_NAMES から引くため)
+ENTRY_KINDS: dict[str, str] = {
+    "image": "image", "capture": "capture", "cloud": "point_cloud",
 }
 
 
@@ -560,6 +551,28 @@ def pair_steps() -> dict[str, dict[str, list[dict[str, Any]]]]:
     return steps
 
 
+def entry_name(entry: str) -> str:
+    """
+    書き出しの項目の画面の名前を返す関数
+
+    名前は項目の種類の名前 (ML-EDA の ENTRY_KIND_NAMES) から引く
+
+    Parameters
+    ----------
+    entry: str
+        項目の名前 (item_steps のキー)
+
+    Returns
+    ----------
+    name: str
+        項目の種類の日本語の名前 (知らない項目は名前のまま)
+    """
+    kind = ENTRY_KINDS.get(entry)
+    if kind is None:
+        return entry
+    return str(ml_eda.ENTRY_KIND_NAMES.get(kind, entry))
+
+
 def check_step_limits(item_steps: Any) -> None:
     """
     中身の手順の引数が上限 (STEP_LIMITS) を超えていないことを確かめる関数
@@ -592,7 +605,7 @@ def check_step_limits(item_steps: Any) -> None:
             continue
         label = (
             entry if entry == "1 件ごとの前処理の"
-            else f"{ENTRY_NAMES.get(entry, entry)}の"
+            else f"{entry_name(entry)}の"
         )
         for number, spec in enumerate(steps, 1):
             if not isinstance(spec, dict):
@@ -607,7 +620,7 @@ def check_step_limits(item_steps: Any) -> None:
                     op = str(spec.get("op"))
                     raise HTTPException(
                         422, f"{label}手順 {number} "
-                        f"({ITEM_STEP_NAMES.get(op, op)}) の"
+                        f"({ml_eda.STEP_NAMES.get(op, op)}) の"
                         f"{LIMIT_NAMES.get(name, name)}は {highest} 以下に"
                         f"してください (入れた値は {value})。"
                     )
@@ -676,10 +689,10 @@ def get_names() -> dict[str, dict[str, str]]:
     """
     画面に出す日本語の名前の表を返す関数
 
-    名前は値を決めているライブラリが持つ (タスクと役割は ML-Quest, 前処理の
-    手順, 列の型, データの種類, 項目の種類, 読み込み, 正解の出どころ,
-    エピソードの終わり方, 安全上の制約の結果は ML-EDA). 画面は名前の表を
-    持たず, ここから読む
+    名前は値を決めているライブラリが持つ (タスク, 役割, 指標, 効果の見積もり
+    の結果の種類は ML-Quest, 前処理の手順, 列の型, データの種類, 項目の種類,
+    読み込み, 正解の出どころ, エピソードの終わり方, 安全上の制約の結果は
+    ML-EDA). 画面は名前の表を持たず, ここから読む
 
     Parameters
     ----------
@@ -691,7 +704,8 @@ def get_names() -> dict[str, dict[str, str]]:
         tasks (タスク), steps (前処理の手順), types (列の型), kinds (データの
         種類), entries (項目の種類), loaders (読み込み), guards (安全上の制約
         の結果), ends (エピソードの終わり方), origins (正解の出どころ), roles
-        (役割) ごとの, キーから名前への辞書
+        (役割), metrics (指標), outcomes (効果の見積もりの結果の種類) ごとの,
+        キーから名前への辞書
     """
     names = {
         "tasks": dict(ml_quest.TASK_NAMES),
@@ -704,6 +718,11 @@ def get_names() -> dict[str, dict[str, str]]:
         "ends": dict(ml_eda.END_NAMES),
         "origins": dict(ml_eda.ORIGIN_NAMES),
         "roles": dict(ml_quest.ROLE_NAMES),
+        "metrics": dict(ml_quest.METRIC_NAMES),
+        "outcomes": {
+            str(choice["value"]): str(choice["label"])
+            for choice in ml_quest.UPLIFT_OUTCOMES
+        },
     }
 
     return names

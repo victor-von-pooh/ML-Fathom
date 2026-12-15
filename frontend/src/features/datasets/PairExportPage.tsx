@@ -28,7 +28,7 @@ import {
 import { itemStepsBody, itemStepsDrafts, stepText, type EntryDrafts } from '../../lib/entrySteps'
 import { formatNumber, projectRelative } from '../../lib/format'
 import { PlaceDetails } from '../../components/PlaceDetails'
-import { originName } from '../../lib/names'
+import { entryName, originName } from '../../lib/names'
 import {
   classesText,
   groupsText,
@@ -400,10 +400,20 @@ function CommonCard({
   )
 }
 
-/** 書き出しの種類ごとの, 項目の呼び名 (中身の手順の欄に出す順) */
-const ENTRY_LABELS: Record<keyof PairSteps, Record<string, string>> = {
-  image_masks: { image: '画像' },
-  capture_clouds: { capture: '撮影', cloud: '点群' },
+/**
+ * 書き出しの種類ごとの, 項目 (item_steps のキー) とデータセットの説明の項目の種類 (中身の手順の欄に
+ * 出す順). 項目の呼び名は ML-EDA の ENTRY_KIND_NAMES を /api/names で受け取る
+ */
+const ENTRY_KINDS: Record<keyof PairSteps, Record<string, string>> = {
+  image_masks: { image: 'image' },
+  capture_clouds: { capture: 'capture', cloud: 'point_cloud' },
+}
+
+/** 書き出しの種類ごとの, 項目の呼び名 */
+function entryLabels(form: keyof PairSteps): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(ENTRY_KINDS[form]).map(([entry, kind]) => [entry, entryName(kind)]),
+  )
 }
 
 /**
@@ -415,7 +425,7 @@ function initialDrafts(
   draft: PairSettings | undefined,
   saved?: Partial<PairDraft> | null,
 ): EntryDrafts {
-  const drafts = itemStepsDrafts(draft?.options.item_steps, Object.keys(ENTRY_LABELS[form]))
+  const drafts = itemStepsDrafts(draft?.options.item_steps, Object.keys(ENTRY_KINDS[form]))
   // 残した手順は, 今の項目の分だけ戻す
   for (const entry of Object.keys(drafts)) {
     const steps = saved?.steps?.[entry]
@@ -518,7 +528,7 @@ function StepsCard({
       </p>
       {pairSteps ? (
         <div className="space-y-3">
-          {Object.entries(ENTRY_LABELS[form]).map(([entry, label]) => (
+          {Object.entries(entryLabels(form)).map(([entry, label]) => (
             <div key={entry}>
               <p className="mb-1 text-sm">
                 {label} <span className="font-mono text-xs text-ink-3">({entry})</span>
@@ -811,7 +821,7 @@ function ImageMasksForm({ linked }: { linked?: Linked }) {
     !linked,
     pairDraft(images, masks, fields, steps, { suffix, classes }),
   )
-  const built = itemStepsBody(steps, pairSteps?.image_masks ?? {}, ENTRY_LABELS.image_masks)
+  const built = itemStepsBody(steps, pairSteps?.image_masks ?? {}, entryLabels('image_masks'))
   const common = commonBody(fields, !linked)
   const named = parseClasses(classes)
   const errors = linkedErrors(
@@ -947,7 +957,7 @@ function CaptureCloudsForm({ linked }: { linked?: Linked }) {
     initialDrafts('capture_clouds', draft, saved),
   )
   const sent = usePairDraft('capture_clouds', !linked, pairDraft(captures, clouds, fields, steps))
-  const built = itemStepsBody(steps, pairSteps?.capture_clouds ?? {}, ENTRY_LABELS.capture_clouds)
+  const built = itemStepsBody(steps, pairSteps?.capture_clouds ?? {}, entryLabels('capture_clouds'))
   const common = commonBody(fields, !linked)
   const errors = linkedErrors([...common.errors, ...built.errors], linked)
   if (!captures.trim() || !clouds.trim()) errors.push('撮影と点群のフォルダを選んでください')

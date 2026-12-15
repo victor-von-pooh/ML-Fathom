@@ -126,6 +126,11 @@ def test_names_come_from_the_libraries(client: TestClient) -> None:
         "ends": ml_eda.END_NAMES,
         "origins": ml_eda.ORIGIN_NAMES,
         "roles": ml_quest.ROLE_NAMES,
+        "metrics": ml_quest.METRIC_NAMES,
+        "outcomes": {
+            choice["value"]: choice["label"]
+            for choice in ml_quest.UPLIFT_OUTCOMES
+        },
     }
     # 前処理の手順の全てと, 画面で選べるタスクの全てに名前がある
     assert set(ml_eda.STEPS) | set(ml_eda.ITEM_STEPS) <= set(names["steps"])

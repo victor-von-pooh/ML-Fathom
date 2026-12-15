@@ -1,9 +1,10 @@
 /**
  * 画面に出す日本語の名前 (バックエンドの `/api/names` が返す表)
  *
- * 名前は値を決めているライブラリが持つ (タスクと役割は ML-Quest, 前処理の手順, 列の型, データの種類,
- * 項目の種類, 読み込み, 正解の出どころ, エピソードの終わり方, 安全上の制約の結果は ML-EDA). 画面は
- * 名前の表を持たず, 起動のときに 1 回読んだ表から引く. 読み込む前と, 表に無いキーは, キーをそのまま出す
+ * 名前は値を決めているライブラリが持つ (タスク, 役割, 指標, 効果の見積もりの結果の種類は ML-Quest,
+ * 前処理の手順, 列の型, データの種類, 項目の種類, 読み込み, 正解の出どころ, エピソードの終わり方,
+ * 安全上の制約の結果は ML-EDA). 画面は名前の表を持たず, 起動のときに 1 回読んだ表から引く. 読み込む
+ * 前と, 表に無いキーは, キーをそのまま出す
  */
 export interface Names {
   /** タスクの名前 (キーは問題の設定とレシピの task) */
@@ -26,6 +27,10 @@ export interface Names {
   guards: Record<string, string>
   /** 読み込みの名前 (キーは ML-EDA の読み込みの名前) */
   loaders: Record<string, string>
+  /** 指標の名前 (キーは問題の設定の evaluation.metric と, 群分けの要約の指標) */
+  metrics: Record<string, string>
+  /** 効果の見積もりの結果の種類の言葉 (キーはレシピの outcome) */
+  outcomes: Record<string, string>
 }
 
 /** 読み込む前の空の表 */
@@ -40,6 +45,8 @@ const EMPTY: Names = {
   ends: {},
   guards: {},
   loaders: {},
+  metrics: {},
+  outcomes: {},
 }
 
 let current: Names = EMPTY
@@ -125,4 +132,14 @@ export function endName(value: string): string {
 /** 読み込みの日本語の名前 (表に無い値はそのまま) */
 export function loaderName(value: string): string {
   return lookup(current.loaders, value)
+}
+
+/** 指標の日本語の名前 (表に無い値はそのまま) */
+export function metricName(value: string): string {
+  return lookup(current.metrics, value)
+}
+
+/** 効果の見積もりの結果の種類の言葉 (表に無い値はそのまま) */
+export function outcomeName(value: string): string {
+  return lookup(current.outcomes, value)
 }
