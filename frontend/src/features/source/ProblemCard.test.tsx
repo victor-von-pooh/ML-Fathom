@@ -58,6 +58,16 @@ test('始めたときの通知を並べ, 食い違いが無ければ反映でき
   expect((button as HTMLButtonElement).disabled).toBe(false)
 })
 
+test('問題の設定の場所は, たたんだ「問題の設定の場所」の中に出す', async () => {
+  vi.spyOn(api, 'checkProblem').mockResolvedValue(CHECKED)
+  renderCard()
+  const summary = await screen.findByText('問題の設定の場所')
+  const details = summary.closest('details')
+  expect(details).toBeTruthy()
+  expect(details?.open).toBe(false)
+  expect(within(details as HTMLElement).getByText(CHECKED.path)).toBeTruthy()
+})
+
 test('反映する差が無ければ, 食い違いが無いことだけを出し, 反映のボタンを出さない', async () => {
   vi.spyOn(api, 'checkProblem').mockResolvedValue({ ...CHECKED, differs: false })
   renderCard()

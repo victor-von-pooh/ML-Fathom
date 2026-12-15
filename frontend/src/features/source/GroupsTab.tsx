@@ -12,7 +12,7 @@ import type {
   Profile,
   Source,
 } from '../../api/types'
-import { Button, Card, ErrorBox, Spinner, StatTile } from '../../components/common'
+import { Button, Card, ErrorBox, PlaceDetails, Spinner, StatTile } from '../../components/common'
 import { nextStepText, STAGE_NAMES, useMainVariant, useStage } from '../../lib/stage'
 import { defaultDatasetName, formatNumber, formatPercent } from '../../lib/format'
 import { typeName } from '../../lib/names'
@@ -183,13 +183,11 @@ function ProblemAnswersCard({
   differs: boolean
   children?: ReactNode
 }) {
-  const short = useShortPath()
   const answers = problem.group
   return (
     <Card title="問題">
-      <p className="truncate text-xs text-ink-3" title={problem.path}>
-        {problem.name ?? '名前なし'} · <span className="font-mono">{short(problem.path)}</span>
-      </p>
+      <p className="truncate text-xs text-ink-3">{problem.name ?? '名前なし'}</p>
+      <PlaceDetails path={problem.path} label="問題の設定の場所" />
       {answers ? (
         <>
           <Stat
