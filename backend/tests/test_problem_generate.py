@@ -509,3 +509,35 @@ def test_other_roles(client: TestClient, tmp_path: Path) -> None:
     detail = response.json()["detail"]
     assert "「生成する」(generate)" in detail and "「文」(text)" in detail
     assert "まだ扱えません" in detail
+
+
+def test_start_refusal_without_role_name(
+    client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    役割の名前の表にキーが無くても, 断る文をキーのまま作って 422 を返すかの
+    テスト
+
+    Parameters
+    ----------
+    client: TestClient
+        API の client
+    tmp_path: Path
+        一時ディレクトリ
+    monkeypatch: pytest.MonkeyPatch
+        ML-Quest の役割の名前の表を差し替える道具
+
+    Returns
+    ----------
+    None
+    """
+    names = {k: v for k, v in ml_quest.ROLE_NAMES.items() if k != "effect"}
+    monkeypatch.setattr(ml_quest, "ROLE_NAMES", names)
+    text = ml_quest.answer(generate_problem("table"), f"{PART}.output", "text")
+    text = ml_quest.answer(text, f"{PART}.target.kind", "text")
+    ml_quest.save_problem(text, tmp_path / "text")
+    response = client.post(
+        "/api/problems/start", json={"path": str(tmp_path / "text")}
+    )
+    assert response.status_code == 422
+    assert "「effect」の場合" in response.json()["detail"]
