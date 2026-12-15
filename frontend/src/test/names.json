@@ -76,6 +76,18 @@
     "class": "種類の値",
     "id": "ID"
   },
+  "loaders": {
+    "csv": "CSV",
+    "json": "JSON",
+    "parquet": "Parquet",
+    "excel": "Excel",
+    "npy": "NumPy の配列",
+    "image_folder": "画像のフォルダ",
+    "text_lines": "文のファイル",
+    "pointcloud": "点群のファイル",
+    "capture": "多視点の撮影のフォルダ",
+    "audio_folder": "音声のフォルダ"
+  },
   "guards": {
     "ok": "通過",
     "clipped": "範囲内に補正",

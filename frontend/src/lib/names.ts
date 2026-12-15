@@ -24,6 +24,8 @@ export interface Names {
   ends: Record<string, string>
   /** 安全上の制約の結果の名前 (キーは記録した軌跡の guard の値) */
   guards: Record<string, string>
+  /** 読み込みの名前 (キーは ML-EDA の読み込みの名前) */
+  loaders: Record<string, string>
 }
 
 /** 読み込む前の空の表 */
@@ -37,6 +39,7 @@ const EMPTY: Names = {
   origins: {},
   ends: {},
   guards: {},
+  loaders: {},
 }
 
 let current: Names = EMPTY
@@ -104,4 +107,9 @@ export function originName(value: string): string {
 /** エピソードの終わり方の日本語の名前 (表に無い値はそのまま) */
 export function endName(value: string): string {
   return lookup(current.ends, value)
+}
+
+/** 読み込みの日本語の名前 (表に無い値はそのまま) */
+export function loaderName(value: string): string {
+  return lookup(current.loaders, value)
 }

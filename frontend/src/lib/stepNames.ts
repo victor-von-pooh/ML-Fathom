@@ -2,8 +2,8 @@ import YAML from 'yaml'
 
 import type { RecipeStep } from '../api/types'
 
-// 手順の名前はバックエンドが返す表から引く (names.ts). 呼ぶ側はここから読んでよい
-export { stepName } from './names'
+// 手順と読み込みの名前はバックエンドが返す表から引く (names.ts). 呼ぶ側はここから読んでよい
+export { loaderName, stepName } from './names'
 
 /**
  * 画面に出す手順の引数の日本語の名前 (キーは ML-EDA の引数の名前. 表の手順と 1 件ごとの前処理)
@@ -66,29 +66,6 @@ export function paramName(name: string, op?: string): string {
   const own = op !== undefined && Object.hasOwn(STEP_PARAM_NAMES, op) ? STEP_PARAM_NAMES[op]! : {}
   if (Object.hasOwn(own, name)) return own[name]!
   return Object.hasOwn(PARAM_NAMES, name) ? PARAM_NAMES[name]! : name
-}
-
-/**
- * 画面に出す読み込みの日本語の名前 (キーは ML-EDA の読み込みの名前)
- *
- * 保存する読み込みの名前は変えない. 表に無い読み込みは名前のまま出す
- */
-export const LOADER_NAMES: Readonly<Record<string, string>> = {
-  csv: 'CSV',
-  json: 'JSON',
-  parquet: 'Parquet',
-  excel: 'Excel',
-  npy: 'NumPy の配列',
-  image_folder: '画像のフォルダ',
-  text_lines: '文のファイル',
-  pointcloud: '点群のファイル',
-  capture: '多視点の撮影のフォルダ',
-  audio_folder: '音声のフォルダ',
-}
-
-/** 読み込みの日本語の名前 (表に無い読み込みは名前のまま) */
-export function loaderName(name: string): string {
-  return Object.hasOwn(LOADER_NAMES, name) ? LOADER_NAMES[name]! : name
 }
 
 /**
