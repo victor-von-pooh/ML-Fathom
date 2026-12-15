@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, within } from '@testing-library/react'
-import { MemoryRouter, Route, Routes } from 'react-router'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { Link, MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 import { api } from '../../api/client'
@@ -64,21 +64,39 @@ const PROFILE = {
 } as unknown as Profile
 
 /** データのページを URL で開く */
-function renderPage(url: string, source: Source = SOURCE) {
-  vi.spyOn(api, 'listSources').mockResolvedValue([source])
+function renderPage(
+  url: string,
+  source: Source = SOURCE,
+  profile: Profile = PROFILE,
+  others: Source[] = [],
+) {
+  vi.spyOn(api, 'listSources').mockResolvedValue([source, ...others])
   vi.spyOn(api, 'info').mockResolvedValue({
     loaders: [],
     steps: [],
     item_steps: [],
   } as unknown as Info)
   vi.spyOn(api, 'recipe').mockResolvedValue(RECIPE)
-  vi.spyOn(api, 'profile').mockResolvedValue(PROFILE)
+  vi.spyOn(api, 'profile').mockResolvedValue(profile)
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[url]}>
         <Routes>
-          <Route path="/sources/:id" element={<SourcePage />} />
+          <Route
+            path="/sources/:id"
+            element={
+              <>
+                {/* 同じ Route のまま別のデータへ移るためのリンク */}
+                {[source, ...others].map((item) => (
+                  <Link key={item.id} to={`/sources/${item.id}`}>
+                    {`${item.id} へ`}
+                  </Link>
+                ))}
+                <SourcePage />
+              </>
+            }
+          />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -127,4 +145,72 @@ test('読み込みの設定と保存していないレシピの項目を, ② �
 
   const adjust = await fold(/^調整する/)
   await within(adjust).findByText('2 項目を変えた')
+})
+
+/** 注意の気付きが 1 件ある分析 */
+const WARNED = {
+  ...PROFILE,
+  findings: [
+    { severity: 'warning', code: 'high_missing', message: '欠損が多い列があります。', columns: [] },
+  ],
+} as unknown as Profile
+
+test('要点の「気付きを開く」で ③ を開き, 気付きの欄に focus を移す', async () => {
+  renderPage('/sources/s1', SOURCE, WARNED)
+
+  expect(await screen.findByText('注意 1 件')).toBeInTheDocument()
+  expect(await fold(/^詳しく見る/)).toHaveAttribute('aria-expanded', 'false')
+  fireEvent.click(screen.getByRole('button', { name: '気付きを開く' }))
+
+  await waitFor(() => expect(document.getElementById('findings-pane')).toHaveFocus())
+  expect(await fold(/^詳しく見る/)).toHaveAttribute('aria-expanded', 'true')
+  expect(screen.getByRole('region', { name: '気付き' })).toHaveTextContent(
+    '欠損が多い列があります。',
+  )
+})
+
+test('③ を開いているときに「気付きを開く」を押しても, 気付きの欄に focus を移す', async () => {
+  renderPage('/sources/s1?tab=relations', SOURCE, WARNED)
+
+  expect(await fold(/^詳しく見る/)).toHaveAttribute('aria-expanded', 'true')
+  // 開いているときは作り直さない (選んだタブが残る)
+  fireEvent.click(await screen.findByRole('button', { name: '気付きを開く' }))
+
+  await waitFor(() => expect(document.getElementById('findings-pane')).toHaveFocus())
+  expect(screen.getByRole('tab', { name: '関係' })).toHaveAttribute('aria-selected', 'true')
+})
+
+test('注意の気付きが 0 件なら「気付きを開く」を出さない', async () => {
+  renderPage('/sources/s1')
+
+  expect(await screen.findByText('このデータ: 良い')).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: '気付きを開く' })).toBeNull()
+})
+
+test('手でたたんだ後に「気付きを開く」を押すと, ③ を開き直して気付きの欄に focus を移す', async () => {
+  renderPage('/sources/s1', SOURCE, WARNED)
+
+  fireEvent.click(await screen.findByRole('button', { name: '気付きを開く' }))
+  await waitFor(() => expect(document.getElementById('findings-pane')).toHaveFocus())
+  fireEvent.click(await fold(/^詳しく見る/))
+  expect(await fold(/^詳しく見る/)).toHaveAttribute('aria-expanded', 'false')
+
+  fireEvent.click(screen.getByRole('button', { name: '気付きを開く' }))
+  await waitFor(() => expect(document.getElementById('findings-pane')).toHaveFocus())
+  expect(await fold(/^詳しく見る/)).toHaveAttribute('aria-expanded', 'true')
+})
+
+test('「気付きを開く」で ③ を開いた後, 別のデータへ移って戻ると ③ はたたんだ形で始まる', async () => {
+  renderPage('/sources/s1', SOURCE, WARNED, [{ ...SOURCE, id: 's2', name: 'other' }])
+
+  fireEvent.click(await screen.findByRole('button', { name: '気付きを開く' }))
+  await waitFor(() => expect(document.getElementById('findings-pane')).toHaveFocus())
+
+  fireEvent.click(screen.getByRole('link', { name: 's2 へ' }))
+  expect(await screen.findByRole('heading', { name: 'other', level: 1 })).toBeInTheDocument()
+  expect(await fold(/^詳しく見る/)).toHaveAttribute('aria-expanded', 'false')
+
+  fireEvent.click(screen.getByRole('link', { name: 's1 へ' }))
+  expect(await screen.findByRole('heading', { name: 'people', level: 1 })).toBeInTheDocument()
+  expect(await fold(/^詳しく見る/)).toHaveAttribute('aria-expanded', 'false')
 })

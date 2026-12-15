@@ -1,5 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 
 import { useApi } from '../../api/client'
@@ -160,6 +160,35 @@ export function SourcePage() {
       tab: requested,
       adjust: opened.adjust + (requested === 'recipe' ? 1 : 0),
     })
+  }
+  // ① の「気付きを開く」で ③ を開いた数 (データごと). ③ が閉じていれば key を替えて開いた形で
+  // 作り直す (Fold は開いたかを中だけで持つため). 別のデータに移ったら捨てる
+  const [detailOpens, setDetailOpens] = useState({ id, count: 0 })
+  if (detailOpens.id !== id) setDetailOpens({ id, count: 0 })
+  const detailCount = detailOpens.id === id ? detailOpens.count : 0
+  const detailRef = useRef<HTMLDivElement>(null)
+  // ③ を開いた後に動かす (気付きの欄へ移る)
+  const afterOpen = useRef<(() => void) | null>(null)
+  useEffect(() => {
+    afterOpen.current?.()
+    afterOpen.current = null
+  }, [detailOpens])
+  // ③ の「気付き」へスクロールして focus を移す. ③ が閉じていれば開いてから移る
+  const goFindings = () => {
+    const go = () => {
+      const pane = document.getElementById('findings-pane')
+      pane?.scrollIntoView({ block: 'start' })
+      pane?.focus({ preventScroll: true })
+    }
+    // detailRef の中で最初の aria-expanded のボタンが Fold の見出しのボタン (DOM の順序に頼る)
+    const shown =
+      detailRef.current?.querySelector('button[aria-expanded]')?.getAttribute('aria-expanded') ===
+      'true'
+    if (shown) go()
+    else {
+      afterOpen.current = go
+      setDetailOpens((now) => ({ id, count: (now.id === id ? now.count : 0) + 1 }))
+    }
   }
   const column = search.get('column')
   const go = (next: TabId, extra: Record<string, string> = {}) =>
@@ -322,7 +351,15 @@ export function SourcePage() {
                     </span>
                   )}
                   {warnings > 0 && (
-                    <span className="text-[13px] text-ink-2">注意 {warnings} 件</span>
+                    <>
+                      <span id="warning-count" className="text-[13px] text-ink-2">
+                        注意 {warnings} 件
+                      </span>
+                      {/* 注意の中身はたたんだ ③ にあるので, そこへ移るボタンを出す (R32) */}
+                      <Button aria-describedby="warning-count" onClick={goFindings}>
+                        気付きを開く
+                      </Button>
+                    </>
                   )}
                 </dd>
               </div>
@@ -346,81 +383,90 @@ export function SourcePage() {
           </div>
         </Fold>
         {/* ③ 詳しく見る欄: 気付き, 分析のタブ, 前と後, レシピの YAML (見るだけのもの) */}
-        <Fold key={`detail:${id}`} title="詳しく見る" defaultOpen={opened.detail}>
-          <div className="flex flex-col gap-4">
-            {data && warnings > 0 && (
-              <Card
-                name="気付き"
-                title={`気付き (注意 ${warnings} 件、参考 ${data.findings.length - warnings} 件)`}
-              >
-                <Findings
-                  findings={data.findings}
-                  onColumn={(name) => go('columns', { column: name })}
+        <div ref={detailRef} className="flex flex-col">
+          <Fold
+            key={`detail:${id}:${detailCount}`}
+            title="詳しく見る"
+            defaultOpen={opened.detail || detailCount > 0}
+          >
+            <div className="flex flex-col gap-4">
+              {data && warnings > 0 && (
+                // ① の「気付きを開く」で focus を移す先
+                <div id="findings-pane" tabIndex={-1} className="rounded-xl focus:outline-none">
+                  <Card
+                    name="気付き"
+                    title={`気付き (注意 ${warnings} 件、参考 ${data.findings.length - warnings} 件)`}
+                  >
+                    <Findings
+                      findings={data.findings}
+                      onColumn={(name) => go('columns', { column: name })}
+                    />
+                  </Card>
+                </div>
+              )}
+              <section aria-label="このデータ" className="flex flex-col gap-1.5 text-[15px]">
+                <h3 className="text-[15px] font-bold">このデータ</h3>
+                <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 [&>dd]:break-words [&>dt]:whitespace-nowrap">
+                  <dt className="text-ink-2">種類</dt>
+                  <dd>{kindName(source.kind)}</dd>
+                  <dt className="text-ink-2">読み込み</dt>
+                  <dd title={source.loader}>{loaderName(source.loader)}</dd>
+                  {data && (
+                    <>
+                      <dt className="text-ink-2">メモリ</dt>
+                      <dd className="tabular-nums">{formatBytes(data.overview.memory_bytes)}</dd>
+                    </>
+                  )}
+                </dl>
+                <p className="font-mono text-[13px] break-all text-ink-3" title={source.path}>
+                  {short(source.path)}
+                </p>
+              </section>
+              <div>
+                <Tabs
+                  items={items}
+                  value={analysisTab}
+                  onChange={(next) => go(next)}
+                  idBase="source"
+                  label="分析"
                 />
-              </Card>
-            )}
-            <section aria-label="このデータ" className="flex flex-col gap-1.5 text-[15px]">
-              <h3 className="text-[15px] font-bold">このデータ</h3>
-              <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 [&>dd]:break-words [&>dt]:whitespace-nowrap">
-                <dt className="text-ink-2">種類</dt>
-                <dd>{kindName(source.kind)}</dd>
-                <dt className="text-ink-2">読み込み</dt>
-                <dd title={source.loader}>{loaderName(source.loader)}</dd>
-                {data && (
-                  <>
-                    <dt className="text-ink-2">メモリ</dt>
-                    <dd className="tabular-nums">{formatBytes(data.overview.memory_bytes)}</dd>
-                  </>
-                )}
-              </dl>
-              <p className="font-mono text-[13px] break-all text-ink-3" title={source.path}>
-                {short(source.path)}
-              </p>
-            </section>
-            <div>
-              <Tabs
-                items={items}
-                value={analysisTab}
-                onChange={(next) => go(next)}
-                idBase="source"
-                label="分析"
-              />
-              <div {...tabPanelProps('source', analysisTab)} tabIndex={0} className="pt-4">
-                {profile.isPending && <Spinner label="分析しています" />}
-                {data && analysisTab === 'overview' && (
-                  <OverviewTab
-                    profile={data}
-                    onColumn={(name) => go('columns', { column: name })}
-                    findingsAbove={warnings > 0}
-                  />
-                )}
-                {data && analysisTab === 'columns' && (
-                  <ColumnsTab
-                    profile={data}
-                    selected={column}
-                    onSelect={(name) => go('columns', { column: name })}
-                  />
-                )}
-                {data && analysisTab === 'relations' && <RelationsTab profile={data} />}
-                {data && analysisTab === 'timeseries' && data.timeseries && (
-                  <TimeSeriesTab series={data.timeseries} />
-                )}
-                {data && analysisTab === 'samples' && (
-                  <SamplesTab key={source.id} source={source} profile={data} />
-                )}
-                {data && analysisTab === 'groups' && (
-                  <GroupsTab
-                    key={`${source.id}:${JSON.stringify(source.options)}`}
-                    source={source}
-                    profile={data}
-                  />
-                )}
-                {analysisTab === 'data' && <DataTab sourceId={id} />}
+                <div {...tabPanelProps('source', analysisTab)} tabIndex={0} className="pt-4">
+                  {profile.isPending && <Spinner label="分析しています" />}
+                  {data && analysisTab === 'overview' && (
+                    <OverviewTab
+                      profile={data}
+                      onColumn={(name) => go('columns', { column: name })}
+                      findingsAbove={warnings > 0}
+                    />
+                  )}
+                  {data && analysisTab === 'columns' && (
+                    <ColumnsTab
+                      profile={data}
+                      selected={column}
+                      onSelect={(name) => go('columns', { column: name })}
+                    />
+                  )}
+                  {data && analysisTab === 'relations' && <RelationsTab profile={data} />}
+                  {data && analysisTab === 'timeseries' && data.timeseries && (
+                    <TimeSeriesTab series={data.timeseries} />
+                  )}
+                  {data && analysisTab === 'samples' && (
+                    <SamplesTab key={source.id} source={source} profile={data} />
+                  )}
+                  {data && analysisTab === 'groups' && (
+                    <GroupsTab
+                      key={`${source.id}:${JSON.stringify(source.options)}`}
+                      source={source}
+                      profile={data}
+                    />
+                  )}
+                  {analysisTab === 'data' && <DataTab sourceId={id} />}
+                </div>
               </div>
+              <div ref={setDetailEl} className="flex flex-col gap-4 empty:hidden" />
             </div>
-            <div ref={setDetailEl} className="flex flex-col gap-4 empty:hidden" />
-          </div>
-        </Fold>
+          </Fold>
+        </div>
       </div>
       {data && info.data && source.kind !== 'capture' && (
         <RecipeTab

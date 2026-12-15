@@ -137,8 +137,13 @@ test('フォルダをたどって表を登録し, 気付きと列を見る', asy
 
   // 概要に気付き (ID らしい列, 欠損の多い列) が出る
   await expect(page.getByRole('heading', { name: 'people.csv', exact: true })).toBeVisible()
-  // 気付きと分析のタブは ③ 詳しく見る欄の中にある
-  await openFold(page, /^詳しく見る/)
+  // 気付きと分析のタブは ③ 詳しく見る欄の中にある. 要点の「気付きを開く」で ③ を開き, 気付きの欄へ移る
+  await page.getByRole('button', { name: '気付きを開く' }).click({ timeout: 20_000 })
+  await expect(page.locator('#findings-pane')).toBeFocused()
+  await expect(page.getByRole('button', { name: /^詳しく見る/ })).toHaveAttribute(
+    'aria-expanded',
+    'true',
+  )
   // 種類のコード (id_like, high_missing) は出さず, 文で出す
   await expect(page.getByText(/id は全ての値が異なり、ID らしい列です/).first()).toBeVisible({
     timeout: 20_000,
