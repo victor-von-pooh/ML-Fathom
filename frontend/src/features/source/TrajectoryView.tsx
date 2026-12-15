@@ -25,11 +25,10 @@ import {
 import { Chart } from '../../lib/chart'
 import { countsOption, histogramOption } from '../../lib/charts'
 import { formatCount, formatNumber } from '../../lib/format'
-import { kindName } from '../../lib/names'
+import { endName, kindName } from '../../lib/names'
 import {
   binValues,
   downloadAnalysis,
-  END_LABELS,
   END_ORDER,
   guardLabel,
   SOURCE_LABELS,
@@ -123,7 +122,7 @@ function OverviewPanel({ summary }: { summary: TrajectorySummary }) {
     [episodes],
   )
   const ends = END_ORDER.map((end) => ({
-    value: END_LABELS[end],
+    value: endName(end),
     count: summary.ends[end],
   }))
   const described: [string, unknown][] = [
@@ -406,7 +405,7 @@ function EpisodesPanel({ summary }: { summary: TrajectorySummary }) {
                 <td>{formatNumber(row.rows)}</td>
                 <td>{formatNumber(row.length)}</td>
                 <td>{formatNumber(row.return)}</td>
-                <td className="font-sans">{END_LABELS[row.end] ?? row.end}</td>
+                <td className="font-sans">{endName(row.end)}</td>
                 <td>{formatNumber(row.seed)}</td>
               </tr>
             ))}

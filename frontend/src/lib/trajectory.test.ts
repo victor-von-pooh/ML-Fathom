@@ -27,8 +27,8 @@ test('値の範囲が 20 を超える整数は, 同じ幅の区間にして見�
 })
 
 test('安全上の制約の結果は日本語の名前にし, 知らない結果は「その他」を添える', () => {
-  expect(guardLabel('clipped')).toBe('範囲補正')
-  expect(guardLabel('missing')).toBe('空')
+  expect(guardLabel('clipped')).toBe('範囲内に補正')
+  expect(guardLabel('missing')).toBe('記録なし')
   expect(guardLabel('pause')).toBe('その他 (pause)')
 })
 

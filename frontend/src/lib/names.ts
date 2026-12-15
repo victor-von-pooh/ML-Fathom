@@ -20,6 +20,10 @@ export interface Names {
   roles: Record<string, string>
   /** 正解の出どころの名前 (キーはデータセットの説明の target.origin.type) */
   origins: Record<string, string>
+  /** エピソードの終わり方の名前 (キーは記録した軌跡の要約の ends) */
+  ends: Record<string, string>
+  /** 安全上の制約の結果の名前 (キーは記録した軌跡の guard の値) */
+  guards: Record<string, string>
 }
 
 /** 読み込む前の空の表 */
@@ -31,6 +35,8 @@ const EMPTY: Names = {
   entries: {},
   roles: {},
   origins: {},
+  ends: {},
+  guards: {},
 }
 
 let current: Names = EMPTY
@@ -93,4 +99,9 @@ export function roleName(role: string): string {
 /** 正解の出どころの日本語の名前 (表に無い値はそのまま) */
 export function originName(value: string): string {
   return lookup(current.origins, value)
+}
+
+/** エピソードの終わり方の日本語の名前 (表に無い値はそのまま) */
+export function endName(value: string): string {
+  return lookup(current.ends, value)
 }

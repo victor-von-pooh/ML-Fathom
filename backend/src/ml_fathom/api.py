@@ -696,6 +696,8 @@ def get_names() -> dict[str, dict[str, str]]:
         "types": dict(ml_eda.TYPE_NAMES),
         "kinds": dict(ml_eda.KIND_NAMES),
         "entries": dict(ml_eda.ENTRY_KIND_NAMES),
+        "guards": dict(ml_eda.GUARD_NAMES),
+        "ends": dict(ml_eda.END_NAMES),
         "origins": dict(ml_eda.ORIGIN_NAMES),
         "roles": dict(ml_quest.ROLE_NAMES),
     }
