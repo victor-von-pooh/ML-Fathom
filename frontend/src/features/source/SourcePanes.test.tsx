@@ -167,13 +167,18 @@ test('グループで分ける問題でグループの列が無ければ, 目的
   } as unknown as Profile
   renderPage('/sources/s1', SOURCE, profile, [], grouped)
 
-  // ② を開かずに目的と分割の欄が見え, 手順の欄は ② にたたんだまま
-  expect(await screen.findByRole('region', { name: '目的と分割' })).toBeInTheDocument()
+  // ② を開かずに目的と分割の欄が見え, 欄の頭に何を決めるかの理由が出る. 手順の欄は ② にたたんだまま
+  const splitPane = await screen.findByRole('region', { name: '目的と分割' })
+  const reason =
+    'グループごとに分けるので、同じグループの行が学習用と検証用に分かれないよう、グループの列を選んでください。'
+  expect(within(splitPane).getByText(reason)).toBeInTheDocument()
   expect(await fold(/^調整する/)).toHaveAttribute('aria-expanded', 'false')
   expect(screen.queryByRole('region', { name: '手順' })).toBeNull()
 
   // 列を選んで保存しても, 開き直すまでは ① に置いたまま
   fireEvent.change(screen.getByLabelText('グループの列'), { target: { value: 'user' } })
+  // 選んだら理由は消える
+  expect(within(splitPane).queryByText(reason)).toBeNull()
   fireEvent.click(screen.getByRole('button', { name: 'レシピを保存' }))
   await waitFor(() =>
     expect(saved).toHaveBeenCalledWith(

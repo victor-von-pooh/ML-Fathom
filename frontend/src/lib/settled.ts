@@ -3,53 +3,62 @@ import { demandStepErrors, priceStepErrors } from './recipe'
 
 /**
  * 前処理の欄のうち, 既定のままでは書き出しか段階の済みに進めないもの (R32 の「既定で済むかが
- * 問題によるもの」). true の欄は ① 決める欄に出し, false の欄は ② 調整する欄に置く
+ * 問題によるもの」). 済まない欄は, 何を決めるのかの理由の文 (画面の文) を持つ. 文のある欄は
+ * ① 決める欄に出し, null の欄は ② 調整する欄に置く
  */
 export type Unsettled = {
   /** 目的と分割の欄 (分割の方法と列, タスクごとの列) */
-  split: boolean
+  split: string | null
   /** 手順の欄 */
-  steps: boolean
+  steps: string | null
   /** 1 件ごとの前処理の欄 (画像, 文, 点群, 音声) */
-  items: boolean
+  items: string | null
 }
 
 /** グループの列で分ける分割 (列が要る) */
 const GROUP_SPLITS = ['group', 'group_time', 'stratified_group']
 
 /**
- * 目的と分割の欄で, 既定のままでは ML-EDA が止める所 (欄の下のエラーと同じ判定).
+ * 目的と分割の欄で, 既定のままでは ML-EDA が止める所 (欄の下のエラーと同じ判定) の理由の文.
  * グループで分けるのにグループの列が無い, 時刻で分けるのに時刻の列が無い (読み方が表のとき),
- * タスクと合わない分割, タスクに要る列 (処置の列, 値段の列, 商品の id と日付の列) が無い
+ * タスクと合わない分割, タスクに要る列 (処置の列, 値段の列, 商品の id と日付の列) が無い.
+ * 済むときは null
  */
-export function splitUnsettled(recipe: Recipe, timeRole: string | null | undefined): boolean {
+export function splitUnsettled(recipe: Recipe, timeRole: string | null | undefined): string | null {
   const { method } = recipe.split
   const task = recipe.task
-  if (GROUP_SPLITS.includes(method) && !recipe.split.column) return true
+  if (GROUP_SPLITS.includes(method) && !recipe.split.column)
+    return 'グループごとに分けるので、同じグループの行が学習用と検証用に分かれないよう、グループの列を選んでください。'
   if (
     task !== 'demand' &&
     ['time', 'group_time'].includes(method) &&
     !timeRole &&
     !recipe.split.time
   )
-    return true
-  if (task === 'anomaly' && method !== 'random') return true
-  if ((task === 'uplift' || task === 'price') && method !== 'stratified') return true
-  if (task === 'demand' && method !== 'time') return true
-  if (method === 'stratified_group' && ['regression', 'forecasting'].includes(task)) return true
-  if (task === 'uplift' && !recipe.treatment) return true
-  if (task === 'price' && !recipe.price) return true
-  if (task === 'demand' && (!recipe.product || !recipe.date)) return true
-  return false
+    return '時刻の順に分けるので、日付か日時の列を選んでください。'
+  if (
+    (task === 'anomaly' && method !== 'random') ||
+    ((task === 'uplift' || task === 'price') && method !== 'stratified') ||
+    (task === 'demand' && method !== 'time') ||
+    (method === 'stratified_group' && ['regression', 'forecasting'].includes(task))
+  )
+    return 'このタスクでは、この分け方は使えません。分割の下の説明を見て、分け方を選び直してください。'
+  if (task === 'uplift' && !recipe.treatment)
+    return '処置を受けた行と受けていない行を比べるので、処置の列を選んでください。'
+  if (task === 'price' && !recipe.price)
+    return '値段ごとの売れ行きを学ぶので、値段の列を選んでください。'
+  if (task === 'demand' && (!recipe.product || !recipe.date))
+    return '商品ごとに日付の順で予測するので、商品の id の列と日付の列を選んでください。'
+  return null
 }
 
 /**
- * 分割と手順が既定で済むかを判定する関数
+ * 分割と手順が既定で済むかを判定し, 済まない欄の理由の文を返す関数
  *
- * - recipe: 判定するレシピ (保存したもの. 編集中の下書きで判定すると, 触っている間に欄が動くため)
+ * - recipe: 判定するレシピ
  * - timeRole: 読み方の日時の列 (時系列として読んだときだけ)
  * - fits: 値を学ぶ手順か (需要の予測と発注の手順の確認に使う)
- * - autoStuck: 列の型から作った手順のままでも, 数値でない列か欠損が残るか (手で直すしかない)
+ * - autoStuck: 列の型から作った手順のままでも, 数値でない列または欠損が残るか (手で直すしかない)
  * - media: 1 件ごとの中身を持つデータか
  * - autoItems: 分析から作れる 1 件ごとの前処理の数
  */
@@ -68,10 +77,19 @@ export function unsettledParts({
   media: boolean
   autoItems: number
 }): Unsettled {
+  const steps = autoStuck
+    ? '列の型から作った手順では、数値でない列または欠損が残ります。手順を直してください。'
+    : priceStepErrors(recipe).length > 0
+      ? '価格の最適化では使えない手順があります。手順の下のエラーを見て直してください。'
+      : demandStepErrors(recipe, fits).length > 0
+        ? '需要の予測と発注では使えない手順があります。手順の下のエラーを見て直してください。'
+        : null
   return {
     split: splitUnsettled(recipe, timeRole),
-    steps:
-      autoStuck || priceStepErrors(recipe).length > 0 || demandStepErrors(recipe, fits).length > 0,
-    items: media && (recipe.item_steps ?? []).length === 0 && autoItems === 0,
+    steps,
+    items:
+      media && (recipe.item_steps ?? []).length === 0 && autoItems === 0
+        ? '分析から 1 件ごとの前処理を作れませんでした。「追加する 1 件ごとの前処理を選ぶ」から手で足してください。'
+        : null,
   }
 }

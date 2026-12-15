@@ -777,7 +777,11 @@ export function RecipeTab({
 
   // 既定で済まないので ① に出す前処理の欄. 一度 ① に出したら, 開き直すまで ① に置いたままにする
   // (直して保存した途端に欄が ② へ移り, 見ていた所が消えないように)
-  const [held, setHeld] = useState<Unsettled>({ split: false, steps: false, items: false })
+  const [held, setHeld] = useState<Record<keyof Unsettled, boolean>>({
+    split: false,
+    steps: false,
+    items: false,
+  })
   const changes = changedItems(draft, saved.data ?? null)
   useEffect(() => {
     onChanges?.(changes)
@@ -964,27 +968,31 @@ export function RecipeTab({
   // 分割と手順が既定で済むか (R32). 保存したレシピで判定する (編集中の下書きで判定すると,
   // ② で触っている間に欄が ① へ動くため). 手順を作っても学習できる形にならないかは,
   // 下書きが無く, 今の手順が列の型から作った手順と同じときだけ見る
-  if (saved.data) {
-    const autoStuck =
-      draft === null && untrainable && JSON.stringify(recipe.steps) === JSON.stringify(draftSteps())
-    const found = unsettledParts({
-      recipe: { ...saved.data, target },
+  const stuck = untrainable && JSON.stringify(recipe.steps) === JSON.stringify(draftSteps())
+  const judge = (subject: Recipe, autoStuck: boolean) =>
+    unsettledParts({
+      recipe: subject,
       timeRole: profile.overview.roles?.time,
       fits: (op) => infoOf(op)?.fits ?? false,
       autoStuck,
       media,
       autoItems: media ? autoItemSteps(kind, profile).length : 0,
     })
-    if (
-      (found.split && !held.split) ||
-      (found.steps && !held.steps) ||
-      (found.items && !held.items)
-    )
-      setHeld({
-        split: held.split || found.split,
-        steps: held.steps || found.steps,
-        items: held.items || found.items,
-      })
+  if (saved.data) {
+    const found = judge({ ...saved.data, target }, draft === null && stuck)
+    const next = {
+      split: held.split || found.split !== null,
+      steps: held.steps || found.steps !== null,
+      items: held.items || found.items !== null,
+    }
+    if (next.split !== held.split || next.steps !== held.steps || next.items !== held.items)
+      setHeld(next)
+  }
+  // ① に出した欄の頭に出す理由の文. 今のレシピ (編集中の下書き) で判定し, 直した欄では消す
+  const placeReasons = judge(recipe, stuck)
+  const reasonLine = (part: keyof Unsettled) => {
+    const text = held[part] ? placeReasons[part] : null
+    return text && <p className="mb-3 text-sm text-warning-text">{text}</p>
   }
   // 下書きが学習できる形 (数値でない列も欠損も残らない) で, 書き出せば手順も保存して段階が済みになる
   const trainableDraft = checking && dirty && Boolean(previewed) && !untrainable
@@ -1031,6 +1039,7 @@ export function RecipeTab({
   const splitCard = (
     <>
       <Card title="目的と分割">
+        {reasonLine('split')}
         {/* 長い選択肢の文で欄がカードの外へ広がらないように, 右の列は幅を超えない */}
         <div className="grid grid-cols-[minmax(0,1fr)] gap-x-2 gap-y-1 text-sm sm:grid-cols-[7rem_minmax(0,1fr)] sm:items-center sm:gap-2">
           <span className="text-ink-3">目的変数</span>
@@ -1583,6 +1592,7 @@ export function RecipeTab({
           </div>
         }
       >
+        {reasonLine('steps')}
         {/* 前の分析の気付き (前のタスクの正解の欠けなど) で手順を組まないように, 理由を出して待つ */}
         <div role="status">
           {stale && (
@@ -1719,6 +1729,7 @@ export function RecipeTab({
             </Button>
           }
         >
+          {reasonLine('items')}
           <p className="mb-2 text-xs text-ink-3">
             1 件ずつの中身 (画像、文、点群、音声) を学習用の配列にする手順。
             上の表の手順で件を絞った後に、書き出すときにかける
