@@ -121,6 +121,7 @@ def test_names_come_from_the_libraries(client: TestClient) -> None:
         "types": ml_eda.TYPE_NAMES,
         "kinds": ml_eda.KIND_NAMES,
         "entries": ml_eda.ENTRY_KIND_NAMES,
+        "origins": ml_eda.ORIGIN_NAMES,
         "roles": ml_quest.ROLE_NAMES,
     }
     # 前処理の手順の全てと, 画面で選べるタスクの全てに名前がある

@@ -3,14 +3,11 @@ import YAML from 'yaml'
 
 import type { PairOrigin } from '../api/types'
 
-/** 正解の出どころの種類の日本語の名前 (ML-EDA の target.origin.type) */
-export const ORIGIN_LABELS: Record<string, string> = {
-  unknown: '分からない',
-  annotation: '人が付けた',
-  process: '今ある処理の出力',
-  measurement: '測定',
-  synthetic: '作った正確な正解',
-}
+/**
+ * データセットに書ける正解の出どころの種類 (ML-EDA の target.origin.type. 選択肢の並び). 名前は
+ * /api/names の origins (ML-EDA の ORIGIN_NAMES) から引く
+ */
+export const ORIGIN_TYPES = ['unknown', 'annotation', 'process', 'measurement', 'synthetic']
 
 /** 文を辞書にした結果 (エラーがあれば error) */
 export type Parsed<T> = { value: T; error: null } | { value: null; error: string }

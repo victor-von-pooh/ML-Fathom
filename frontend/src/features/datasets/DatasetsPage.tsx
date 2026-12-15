@@ -7,12 +7,12 @@ import type { ItemsDataset, TableDataset, UnreadableDataset, DatasetSummary } fr
 import { Card, EmptyState, ErrorBox, PageHeader, Spinner } from '../../components/common'
 import { stepText } from '../../lib/entrySteps'
 import { formatNumber } from '../../lib/format'
-import { entryName, kindName, roleName, taskName } from '../../lib/names'
+import { entryName, kindName, originName, roleName, taskName } from '../../lib/names'
 import { AnomalyRows } from '../source/AnomalyRows'
 import { DemandRows } from '../source/DemandRows'
 import { PriceRows } from '../source/PriceRows'
 import { UpliftRows } from '../source/UpliftRows'
-import { conventionText, depthConventionText, ORIGIN_LABELS, originNote } from '../../lib/pairs'
+import { conventionText, depthConventionText, originNote } from '../../lib/pairs'
 import { splitLabel } from '../../lib/recipe'
 import { ModelNeeds } from './ModelNeeds'
 import { useShortPath } from '../../lib/useShortPath'
@@ -202,7 +202,7 @@ function ItemsCard({ item }: { item: ItemsDataset }) {
           <>
             <dt className="text-ink-3">正解の出どころ</dt>
             <dd>
-              {ORIGIN_LABELS[origin.type] ?? origin.type} ({origin.type})
+              {originName(origin.type)} ({origin.type})
               {origin.name && <span className="ml-1 font-mono">{origin.name}</span>}
               {Object.keys(settings).length > 0 && (
                 <div className="font-mono text-xs break-all text-ink-2">

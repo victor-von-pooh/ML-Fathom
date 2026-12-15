@@ -27,12 +27,13 @@ import {
 } from '../../components/common'
 import { itemStepsBody, itemStepsDrafts, stepText, type EntryDrafts } from '../../lib/entrySteps'
 import { formatNumber } from '../../lib/format'
+import { originName } from '../../lib/names'
 import {
   classesText,
   groupsText,
   itemsSnippet,
   numberText,
-  ORIGIN_LABELS,
+  ORIGIN_TYPES,
   originNote,
   parseClasses,
   parseGroups,
@@ -367,9 +368,9 @@ function CommonCard({
               onChange={(event) => set('originType', event.target.value)}
               className="h-8 w-full rounded border border-line bg-surface px-2"
             >
-              {Object.entries(ORIGIN_LABELS).map(([value, label]) => (
+              {ORIGIN_TYPES.map((value) => (
                 <option key={value} value={value}>
-                  {label} ({value})
+                  {originName(value)} ({value})
                 </option>
               ))}
             </select>
@@ -438,7 +439,7 @@ function savedFields(saved: Partial<PairDraft> | null): CommonFields {
     groups: saved.groups ?? INITIAL.groups,
     // 知らない種類は戻さない (選べない値を欄に入れないため)
     originType:
-      saved.originType !== undefined && Object.hasOwn(ORIGIN_LABELS, saved.originType)
+      saved.originType !== undefined && ORIGIN_TYPES.includes(saved.originType)
         ? saved.originType
         : INITIAL.originType,
     originName: saved.originName ?? INITIAL.originName,
