@@ -1095,3 +1095,24 @@ def test_shape_raw_csv(client: TestClient, tmp_path: Path) -> None:
     # 無い場所は 404
     none = client.post("/api/shape", json={"path": str(tmp_path / "x.csv")})
     assert none.status_code == 404
+
+
+def test_shown_note_drops_question_id() -> None:
+    """
+    通知の頭の問いの id (「(action.decision)」など) を外し, 他の通知は
+    そのまま返すことを確認する
+    """
+    note = (
+        "問題に直すところが残っています (action.decision): "
+        "「行動の損得と制約は何ですか」に答えてください。"
+    )
+    assert api.shown_note(note) == (
+        "問題に直すところが残っています: "
+        "「行動の損得と制約は何ですか」に答えてください。"
+    )
+    assert api.shown_note(
+        "問題に直すところが残っています (verification.backtest): x"
+    ) == "問題に直すところが残っています: x"
+    # 他の通知と, 文の途中の括弧は変えない
+    other = "目的の列 (y) の欠損がある行を落とします。"
+    assert api.shown_note(other) == other
