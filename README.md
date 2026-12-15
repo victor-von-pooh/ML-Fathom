@@ -17,7 +17,7 @@
   </tr>
   <tr>
     <td><img src="docs/images/pointcloud.png" alt="点群の中身: 1 件ずつの点群を 3D で回して見る"></td>
-    <td><img src="docs/images/recipe.png" alt="問題から始めたデータの画面: 問題のカード (問題との食い違いは無し) と, 問題の設定に反映するボタン. 決めてほしいことでは, 目的変数とほぼ同じ列を削除するかを聞く. 手順の前後の表と, 分割ごとの行数も並ぶ"></td>
+    <td><img src="docs/images/recipe.png" alt="問題から始めたデータの画面: 要点 (目的変数と読み方, 行数, 気付き), 問題のカード (問題との食い違いは無し), 保存と書き出し. 学習に使う列に数値でない列が残る間は書き出せず, 学習できる形にする手順を作るボタンが出る"></td>
   </tr>
   <tr>
     <td colspan="2" align="center"><img src="docs/images/pairs.png" width="50%" alt="ファイルの組の書き出し: 問題の値で埋めた画像と領域のフォルダと分割を確認し, 学習のプロジェクトへ書き出す"></td>
@@ -160,7 +160,7 @@ cd frontend && pnpm e2e   # 画面の E2E テスト
 
 `make dev-frontend` で起動する画面のサーバーは, `/api` への要求を Host を変えずに転送する (`frontend/vite.config.ts` の `changeOrigin: false`). バックエンドは Origin と Host が異なる書き込みを拒否する. そのため, Host を転送先に書き換えると, 画面からの書き込みが全て 403 になる.
 
-README の画面の例は, 画面の E2E テストの見本で起動したアプリを撮影して作る. `cd frontend && pnpm build && bash e2e/serve.sh` の後, 別の端末で `cd frontend && node e2e/shots.mts` を実行すると, 1600x900 の PNG を `docs/images/` に書き出す. 操作ガイドの図のうち `docs/images/guide/` の `add.jpg` と `datasets.jpg` も, 1600x1000 の JPEG で撮り直す.
+README の画面の例は, 画面の E2E テストの見本で起動したアプリを撮影して作る. `cd frontend && pnpm build && bash e2e/serve.sh` の後, 別の端末で `cd frontend && node e2e/shots.mts` を実行すると, 1600x900 の PNG を `docs/images/` に書き出す. 操作ガイドの図 (`docs/images/guide/`) も, 1600x1000 の JPEG で撮り直す. 起動した直後の画面から撮るので, `e2e/serve.sh` は撮るたびに起動し直す.
 
 | ディレクトリ | 内容 |
 | --- | --- |
