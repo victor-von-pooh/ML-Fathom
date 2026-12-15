@@ -164,6 +164,7 @@ export function SourcePage() {
   // ① の「気付きを開く」で ③ を開いた数 (データごと). ③ が閉じていれば key を替えて開いた形で
   // 作り直す (Fold は開いたかを中だけで持つため). 別のデータに移ったら捨てる
   const [detailOpens, setDetailOpens] = useState({ id, count: 0 })
+  if (detailOpens.id !== id) setDetailOpens({ id, count: 0 })
   const detailCount = detailOpens.id === id ? detailOpens.count : 0
   const detailRef = useRef<HTMLDivElement>(null)
   // ③ を開いた後に動かす (気付きの欄へ移る)
@@ -179,6 +180,7 @@ export function SourcePage() {
       pane?.scrollIntoView({ block: 'start' })
       pane?.focus({ preventScroll: true })
     }
+    // detailRef の中で最初の aria-expanded のボタンが Fold の見出しのボタン (DOM の順序に頼る)
     const shown =
       detailRef.current?.querySelector('button[aria-expanded]')?.getAttribute('aria-expanded') ===
       'true'
