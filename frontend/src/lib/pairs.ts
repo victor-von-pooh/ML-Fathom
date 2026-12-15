@@ -12,15 +12,6 @@ export const ORIGIN_LABELS: Record<string, string> = {
   synthetic: '作った正確な正解',
 }
 
-/** 役割の日本語の名前 (ML-Quest の役割と同じ値) */
-export const ROLE_LABELS: Record<string, string> = {
-  predict: '予測する',
-  generate: '作る',
-  rank: 'ランキング',
-  group: 'クラスタリング',
-  effect: '効果を見積もる',
-}
-
 /** 文を辞書にした結果 (エラーがあれば error) */
 export type Parsed<T> = { value: T; error: null } | { value: null; error: string }
 

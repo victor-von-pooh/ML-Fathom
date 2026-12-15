@@ -507,5 +507,5 @@ def test_other_roles(client: TestClient, tmp_path: Path) -> None:
     )
     assert response.status_code == 422
     detail = response.json()["detail"]
-    assert "「作る」(generate)" in detail and "「文」(text)" in detail
+    assert "「生成する」(generate)" in detail and "「文」(text)" in detail
     assert "まだ扱えません" in detail

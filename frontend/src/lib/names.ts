@@ -16,10 +16,12 @@ export interface Names {
   kinds: Record<string, string>
   /** 項目の種類の名前 (キーはデータセットの説明の entries の kind) */
   entries: Record<string, string>
+  /** 役割の名前 (キーは問題の設定とデータセットの説明の role) */
+  roles: Record<string, string>
 }
 
 /** 読み込む前の空の表 */
-const EMPTY: Names = { tasks: {}, steps: {}, types: {}, kinds: {}, entries: {} }
+const EMPTY: Names = { tasks: {}, steps: {}, types: {}, kinds: {}, entries: {}, roles: {} }
 
 let current: Names = EMPTY
 const listeners = new Set<() => void>()
@@ -71,4 +73,9 @@ export function kindName(kind: string): string {
 /** 項目の種類の日本語の名前 (表に無い種類は other. 省くと種類の値のまま) */
 export function entryName(kind: string, other: string = kind): string {
   return lookup(current.entries, kind, other)
+}
+
+/** 役割の日本語の名前 (表に無い値はそのまま) */
+export function roleName(role: string): string {
+  return lookup(current.roles, role)
 }

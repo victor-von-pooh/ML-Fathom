@@ -7,18 +7,12 @@ import type { ItemsDataset, TableDataset, UnreadableDataset, DatasetSummary } fr
 import { Card, EmptyState, ErrorBox, PageHeader, Spinner } from '../../components/common'
 import { stepText } from '../../lib/entrySteps'
 import { formatNumber } from '../../lib/format'
-import { entryName, kindName, taskName } from '../../lib/names'
+import { entryName, kindName, roleName, taskName } from '../../lib/names'
 import { AnomalyRows } from '../source/AnomalyRows'
 import { DemandRows } from '../source/DemandRows'
 import { PriceRows } from '../source/PriceRows'
 import { UpliftRows } from '../source/UpliftRows'
-import {
-  conventionText,
-  depthConventionText,
-  ORIGIN_LABELS,
-  originNote,
-  ROLE_LABELS,
-} from '../../lib/pairs'
+import { conventionText, depthConventionText, ORIGIN_LABELS, originNote } from '../../lib/pairs'
 import { splitLabel } from '../../lib/recipe'
 import { ModelNeeds } from './ModelNeeds'
 import { useShortPath } from '../../lib/useShortPath'
@@ -150,7 +144,7 @@ function ItemsCard({ item }: { item: ItemsDataset }) {
       <dl className="grid grid-cols-[7rem_minmax(0,1fr)] gap-1 text-sm">
         <dt className="text-ink-3">役割と正解</dt>
         <dd>
-          {item.role ? (ROLE_LABELS[item.role] ?? item.role) : '-'} ·{' '}
+          {item.role ? roleName(item.role) : '-'} ·{' '}
           {grouped
             ? '正解なし'
             : item.target.kind
