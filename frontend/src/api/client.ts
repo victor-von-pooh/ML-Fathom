@@ -239,6 +239,8 @@ export function createApi(base: string, part: string | null = null) {
       follow_links: boolean
     }) => call<ProblemPairsResult>(`${base}/problems/pairs/export`, json('POST', body)),
     problemReading: (id: string) => call<ProblemReading>(`${base}/sources/${id}/problem/reading`),
+    problemRecipe: (id: string) =>
+      call<{ recipe: Recipe | null }>(`${base}/sources/${id}/problem/recipe`),
     rereadProblem: (id: string) =>
       call<ProblemReread>(`${base}/sources/${id}/problem/reread`, json('POST', {})),
     checkProblem: (id: string, recipe: Recipe) =>

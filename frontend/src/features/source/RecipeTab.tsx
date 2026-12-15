@@ -782,7 +782,19 @@ export function RecipeTab({
     steps: false,
     items: false,
   })
-  const changes = changedItems(draft, saved.data ?? null)
+  // ② のたたんだ行に足す, 既定から変えたレシピの項目の数. 問題から始めたデータは, 問題の設定から
+  // 作る既定 (始めたときに保存したレシピと同じ) と今のレシピを比べる. 問題から始めていないか,
+  // 既定を読めないときは, 保存したレシピと編集中の下書きを比べる
+  const problemDefault = useQuery({
+    queryKey: ['problem_recipe', sourceId],
+    queryFn: () => api.problemRecipe(sourceId),
+    enabled: Boolean(problem),
+    retry: false,
+  })
+  const defaultRecipe = problem ? problemDefault.data?.recipe : null
+  const changes = defaultRecipe
+    ? changedItems(recipe, defaultRecipe)
+    : changedItems(draft, saved.data ?? null)
   useEffect(() => {
     onChanges?.(changes)
   }, [changes, onChanges])
