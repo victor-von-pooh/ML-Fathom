@@ -69,6 +69,7 @@ function renderPage(
   source: Source = SOURCE,
   profile: Profile = PROFILE,
   others: Source[] = [],
+  recipe: Recipe = RECIPE,
 ) {
   vi.spyOn(api, 'listSources').mockResolvedValue([source, ...others])
   vi.spyOn(api, 'info').mockResolvedValue({
@@ -76,7 +77,7 @@ function renderPage(
     steps: [],
     item_steps: [],
   } as unknown as Info)
-  vi.spyOn(api, 'recipe').mockResolvedValue(RECIPE)
+  vi.spyOn(api, 'recipe').mockResolvedValue(recipe)
   vi.spyOn(api, 'profile').mockResolvedValue(profile)
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
@@ -145,6 +146,44 @@ test('読み込みの設定と保存していないレシピの項目を, ② �
 
   const adjust = await fold(/^調整する/)
   await within(adjust).findByText('2 項目を変えた')
+})
+
+test('グループで分ける問題でグループの列が無ければ, 目的と分割の欄を ① に出す', async () => {
+  const grouped: Recipe = { ...RECIPE, split: { ...RECIPE.split, method: 'group' } }
+  const saved = vi.spyOn(api, 'saveRecipe').mockImplementation((_id, next) => Promise.resolve(next))
+  // グループの列の候補になる列を 1 つ持つ分析
+  const profile = {
+    ...PROFILE,
+    columns: {
+      user: {
+        type: 'categorical',
+        dtype: 'object',
+        count: 10,
+        missing: 0,
+        missing_ratio: 0,
+        unique: 3,
+      },
+    },
+  } as unknown as Profile
+  renderPage('/sources/s1', SOURCE, profile, [], grouped)
+
+  // ② を開かずに目的と分割の欄が見え, 手順の欄は ② にたたんだまま
+  expect(await screen.findByRole('region', { name: '目的と分割' })).toBeInTheDocument()
+  expect(await fold(/^調整する/)).toHaveAttribute('aria-expanded', 'false')
+  expect(screen.queryByRole('region', { name: '手順' })).toBeNull()
+
+  // 列を選んで保存しても, 開き直すまでは ① に置いたまま
+  fireEvent.change(screen.getByLabelText('グループの列'), { target: { value: 'user' } })
+  fireEvent.click(screen.getByRole('button', { name: 'レシピを保存' }))
+  await waitFor(() =>
+    expect(saved).toHaveBeenCalledWith(
+      's1',
+      expect.objectContaining({ split: expect.objectContaining({ column: 'user' }) }),
+    ),
+  )
+  expect(await screen.findByText('保存しました')).toBeInTheDocument()
+  expect(screen.getByRole('region', { name: '目的と分割' })).toBeInTheDocument()
+  expect(await fold(/^調整する/)).toHaveAttribute('aria-expanded', 'false')
 })
 
 /** 注意の気付きが 1 件ある分析 */
