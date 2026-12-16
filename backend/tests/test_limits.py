@@ -530,7 +530,7 @@ def image_problem(tmp_path: Path, images: Path) -> Path:
     path: Path
         problem.yaml を持つディレクトリ
     """
-    # 見本の課題の 1 から 4 と 9, 10 はそのまま, 役割は画像の生成
+    # 見本の問題の設定から, 役割と出力だけを画像の生成に変える
     problem = example_problem(FORECAST_SAMPLE)
     problem["ml"]["parts"] = [{}]
     for key in ("decision", "basis", "current"):
@@ -615,7 +615,8 @@ def test_problem_image_over(client: TestClient, tmp_path: Path) -> None:
     over = [note for note in expected if note.startswith("big.png は")]
     assert len(over) == 1
 
-    # 始められて, 同じ文が通知と登録したデータの問題の通知にある
+    # 始められて, 同じ文が, 返事の notes と登録したデータの problem_notes
+    # にある
     path = image_problem(tmp_path, images)
     response = client.post("/api/problems/start", json={"path": str(path)})
     assert response.status_code == 201, response.text
