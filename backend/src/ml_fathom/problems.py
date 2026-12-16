@@ -35,6 +35,7 @@ from ml_fathom.api import (
     load_source,
     model_hints,
     pair_result,
+    place_limits,
     source_view,
     undecided_of,
     unreadable_message,
@@ -1200,6 +1201,9 @@ def recipe_reading(
         if not candidates:
             raise HTTPException(422, unreadable_message(data_path))
         loader = candidates[0]["loader"]
+    # 登録の前の確認と同じく, メモリに載らない表は読まずに断り, 1 件ごとの
+    # 前処理の上限を超える件は通知に足す
+    notes.extend(place_limits(data_path, str(loader)))
     data = load_source(
         {"path": str(data_path), "loader": loader, "options": options}
     )
@@ -2058,6 +2062,8 @@ def load_place(
         if not candidates:
             raise HTTPException(422, unreadable_message(data_path))
         loader = candidates[0]["loader"]
+    # 登録の前の確認と同じく, メモリに載らない表は読まずに断る
+    place_limits(data_path, str(loader))
     options = place["options"]
     data = load_source(
         {"path": str(data_path), "loader": loader, "options": options}

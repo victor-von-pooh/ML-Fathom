@@ -14,7 +14,7 @@ from fastapi.testclient import TestClient
 from ml_quest import example_problem
 from samples import FORECAST_SAMPLE
 
-from ml_fathom import problems
+from ml_fathom import api, problems
 from ml_fathom.app import create_app
 from ml_fathom.store import SourceStore
 
@@ -419,6 +419,44 @@ def test_rank_refusals(client: TestClient, tmp_path: Path) -> None:
     ):
         assert response.status_code == 422
         assert "when" in response.json()["detail"]
+
+
+def test_rank_memory_over(
+    client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    ランキングの問題の設定から始めるときも, メモリに載らない反応の表は
+    読まずに, 登録の前の確認と同じ理由と直し方で断ることを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+    monkeypatch: pytest.MonkeyPatch
+        メモリの量の差し替え
+
+    Returns
+    ----------
+    None
+    """
+    # メモリを 1000 バイトとみなすと, 入れた反応の表は載らない
+    path, _ = saved_problem(tmp_path, rank_problem())
+    place = problems.data_place(
+        ml_quest.load_problem(path / "problem.yaml")
+    )
+    assert place is not None
+    data = Path(place["path"])
+    monkeypatch.setattr(api, "total_memory", lambda: 1000)
+    reason = client.post(
+        "/api/check", json={"path": str(data)}
+    ).json()["reason"]
+    assert reason is not None and "この PC のメモリ" in reason
+    response = client.post("/api/problems/start", json={"path": str(path)})
+    assert response.status_code == 422
+    assert response.json()["detail"] == reason
+    assert client.get("/api/sources").json() == []
 
 
 def outside_place(kind: str, project: Path, outside: Path) -> Path:

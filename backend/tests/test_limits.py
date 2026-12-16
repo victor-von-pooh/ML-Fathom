@@ -1,7 +1,8 @@
 """
 登録の前の確認 (/api/check) が, メモリに載らない表と, 1 件ごとの前処理の
 上限 (画像の辺, 点の数, 音声の長さ) を超える件について, どの上限かと直し方を
-出し, その直し方で直したデータは登録できることを確認するテスト
+出し, その直し方で直したデータは登録できることを確認するテスト.
+問題の設定から始めるときも, 同じ文で断るか通知することを確かめる
 """
 import struct
 import wave
@@ -9,9 +10,13 @@ import zlib
 from pathlib import Path
 from typing import Any
 
+import ml_quest
+import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
+from ml_quest import example_problem
 from PIL import Image
+from samples import FORECAST_SAMPLE
 
 from ml_fathom import api
 from ml_fathom.app import create_app
@@ -476,3 +481,154 @@ def test_table_without_limits(client: TestClient, tmp_path: Path) -> None:
     table = write_csv(tmp_path / "table.csv", 5)
     assert check(client, table)["notes"] == []
     assert api.item_limit_notes(table, "csv") == []
+
+
+def forecast_problem(tmp_path: Path) -> tuple[Path, Path]:
+    """
+    総菜の見本の問題の設定に, 日々の売れた数の表を入れて保存する関数
+
+    Parameters
+    ----------
+    tmp_path: Path
+        pytest が用意する一時ディレクトリ
+
+    Returns
+    ----------
+    paths: tuple[Path, Path]
+        problem.yaml を持つディレクトリと, 入れた表
+    """
+    # 見本の問題が使う列を持つ, 20 日 × 1 店 × 1 品の表
+    rows = [
+        {"date": day.strftime("%Y-%m-%d"), "store": 1, "item": 1,
+         "sales": 10 + day.day_of_week, "temperature_forecast": 15.0,
+         "promo": 0, "customers": 30}
+        for day in pd.date_range("2025-01-01", periods=20)
+    ]
+    data = tmp_path / "sozai.csv"
+    pd.DataFrame(rows).to_csv(data, index=False)
+    problem = ml_quest.attach_data(example_problem(FORECAST_SAMPLE), data)
+    path = tmp_path / "problem"
+    ml_quest.save_problem(problem, path)
+    paths = (path, data)
+
+    return paths
+
+
+def image_problem(tmp_path: Path, images: Path) -> Path:
+    """
+    作るものが画像の問題の設定に, 画像のフォルダを入れて保存する関数
+
+    Parameters
+    ----------
+    tmp_path: Path
+        pytest が用意する一時ディレクトリ
+    images: Path
+        画像のフォルダ
+
+    Returns
+    ----------
+    path: Path
+        problem.yaml を持つディレクトリ
+    """
+    # 見本の課題の 1 から 4 と 9, 10 はそのまま, 役割は画像の生成
+    problem = example_problem(FORECAST_SAMPLE)
+    problem["ml"]["parts"] = [{}]
+    for key in ("decision", "basis", "current"):
+        problem["action"].pop(key, None)
+    for key, value in [("role", "generate"), ("unit", "row"),
+                       ("output", "image"), ("target.source", "self"),
+                       ("target.kind", "image"), ("method", "scratch"),
+                       ("what", "似た見本"), ("item", "1 件"),
+                       ("baseline", "手で作る"),
+                       ("evaluation.metric", "loss"),
+                       ("evaluation.link", "見本で確かめる")]:
+        problem = ml_quest.answer(problem, f"{ml_quest.PART}.{key}", value)
+    problem = ml_quest.attach_data(problem, str(images))
+    path = tmp_path / "problem"
+    ml_quest.save_problem(problem, path)
+
+    return path
+
+
+def test_problem_memory_over(
+    client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    問題の設定から始めるときも, メモリに載らない表は読まずに, 登録の前の
+    確認と同じ理由と直し方で断ることを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        pytest が用意する一時ディレクトリ
+    monkeypatch: pytest.MonkeyPatch
+        メモリの量の差し替え
+
+    Returns
+    ----------
+    None
+    """
+    # メモリを 1000 バイトとみなすと, 入れた表は載らない
+    path, data = forecast_problem(tmp_path)
+    monkeypatch.setattr(api, "total_memory", lambda: 1000)
+    reason = check(client, data)["reason"]
+    assert reason is not None and "この PC のメモリ" in reason
+
+    # 読まずに 422 で断り, 文は登録の前の確認と同じ. 登録もしない
+    response = client.post("/api/problems/start", json={"path": str(path)})
+    assert response.status_code == 422
+    assert response.json()["detail"] == reason
+    assert client.get("/api/sources").json() == []
+
+    # メモリに載るなら始められる
+    monkeypatch.setattr(api, "total_memory", lambda: None)
+    response = client.post("/api/problems/start", json={"path": str(path)})
+    assert response.status_code == 201, response.text
+    assert not any("メモリ" in note for note in response.json()["notes"])
+
+
+def test_problem_image_over(client: TestClient, tmp_path: Path) -> None:
+    """
+    問題の設定から始めるときも, 1 件ごとの前処理の上限を超える件があれば,
+    登録の前の確認と同じ文を通知に足し, 問題のカードにも残すことを確かめる
+    関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        pytest が用意する一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # 辺が 4097 画素の画像が 1 枚だけ混ざったフォルダ
+    images = tmp_path / "images"
+    for index in range(3):
+        write_image(images / f"{index}.png", 8, 8)
+    write_image(images / "big.png", 4097, 2)
+    expected = check(client, images)["notes"]
+    over = [note for note in expected if note.startswith("big.png は")]
+    assert len(over) == 1
+
+    # 始められて, 同じ文が通知と登録したデータの問題の通知にある
+    path = image_problem(tmp_path, images)
+    response = client.post("/api/problems/start", json={"path": str(path)})
+    assert response.status_code == 201, response.text
+    body = response.json()
+    assert over[0] in body["notes"]
+    sources = client.get("/api/sources").json()
+    source = next(
+        item for item in sources if item["id"] == body["source"]["id"]
+    )
+    assert over[0] in source["problem_notes"]
+
+    # 上限の内に直せば, 上限の通知は出ない
+    write_image(images / "big.png", 8, 8)
+    response = client.post("/api/problems/start", json={"path": str(path)})
+    assert response.status_code == 201, response.text
+    assert not any("4096 画素" in note for note in response.json()["notes"])
