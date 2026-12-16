@@ -3,6 +3,7 @@ import { afterEach, expect, test } from 'vitest'
 import names from '../test/names.json'
 import {
   anomalyRowName,
+  datasetFormName,
   entryName,
   getNames,
   kindName,
@@ -32,6 +33,8 @@ test('読んだ表から名前を引き, 表に無いキーはそのまま出す
   expect(entryName('point_cloud')).toBe('点群')
   expect(entryName('my_kind')).toBe('my_kind')
   expect(entryName('my_kind', 'その他の値')).toBe('その他の値')
+  expect(datasetFormName('items')).toBe('ファイルの組')
+  expect(datasetFormName('group')).toBe('クラスタリングの表')
   expect(stepName('my_step')).toBe('my_step')
   expect(metricName('ari_min')).toBe('調整ランド指数 (ARI) の最も低い値')
   expect(metricName('my_metric')).toBe('my_metric')

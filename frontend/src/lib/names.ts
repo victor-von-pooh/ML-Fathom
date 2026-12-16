@@ -2,7 +2,7 @@
  * 画面に出す日本語の名前 (バックエンドの `/api/names` が返す表)
  *
  * 名前は値を決めているライブラリが持つ (タスク, 役割, 指標, 効果の見積もりの結果の種類, 評価の列は ML-Quest,
- * 前処理の手順と引数, 列の型, データの種類, 項目の種類, 読み込みと読み込みの設定, 分割のしかた,
+ * 前処理の手順と引数, 列の型, データの種類, 項目の種類, データセットの形, 読み込みと読み込みの設定, 分割のしかた,
  * 正解の欠けた行の扱い, 異常の検知の行の分け方, 正解の出どころ, エピソードの終わり方, 安全上の
  * 制約の結果は ML-EDA). 画面は名前の表を持たず, 起動のときに 1 回読んだ表から引く. 読み込む前と,
  * 表に無いキーは, キーをそのまま出す
@@ -22,6 +22,8 @@ export interface Names {
   kinds: Record<string, string>
   /** 項目の種類の名前 (キーはデータセットの説明の entries の kind) */
   entries: Record<string, string>
+  /** データセットの形の名前 (キーは table, items, group. 書き出したデータセットのバージョンと役割で決まる) */
+  dataset_forms: Record<string, string>
   /** 役割の名前 (キーは問題の設定とデータセットの説明の role) */
   roles: Record<string, string>
   /** 正解の出どころの名前 (キーはデータセットの説明の target.origin.type) */
@@ -57,6 +59,7 @@ const EMPTY: Names = {
   types: {},
   kinds: {},
   entries: {},
+  dataset_forms: {},
   roles: {},
   origins: {},
   ends: {},
@@ -134,6 +137,14 @@ export function kindName(kind: string): string {
 /** 項目の種類の日本語の名前 (表に無い種類は other. 省くと種類の値のまま) */
 export function entryName(kind: string, other: string = kind): string {
   return lookup(current.entries, kind, other)
+}
+
+/**
+ * データセットの形の日本語の名前 (table はバージョン 1 の表, items はバージョン 2 と 3 のファイルの組,
+ * group は role: group のクラスタリングの表)
+ */
+export function datasetFormName(form: string): string {
+  return lookup(current.dataset_forms, form)
 }
 
 /** 役割の日本語の名前 (表に無い値はそのまま) */
