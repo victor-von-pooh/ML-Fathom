@@ -1,5 +1,6 @@
 import { afterEach, expect, test, vi } from 'vitest'
 
+import { FETCH_FAILED_TEXT } from '../components/common-utils'
 import { ApiError, createApi, request } from './client'
 
 afterEach(() => {
@@ -30,8 +31,26 @@ test('入力の検証のエラー (422) は欄ごとに 1 行の文にする', a
 test('画面の文 message がある形はその文, 本文が JSON でなければ状態の番号と文', async () => {
   respond(Response.json({ detail: { message: '問題が他で変わりました' } }, { status: 409 }))
   await expect(request('/api/x')).rejects.toThrow('問題が他で変わりました')
+  respond(new Response('oops', { status: 404, statusText: 'Not Found' }))
+  await expect(request('/api/x')).rejects.toThrow('404 Not Found')
+})
+
+test('本文が JSON でない 500 以上の応答は, 英語の状態の文でなく日本語の文にする', async () => {
   respond(new Response('oops', { status: 502, statusText: 'Bad Gateway' }))
-  await expect(request('/api/x')).rejects.toThrow('502 Bad Gateway')
+  await expect(request('/api/x')).rejects.toThrow(
+    'サーバーから読めない応答が返りました (ステータスコード 502)。' +
+      'サーバーを起動した端末に出ているログを確認してください。',
+  )
+})
+
+test('サーバーに接続できないときは, 英語の Failed to fetch でなく日本語の文にする', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => {
+      throw new TypeError('Failed to fetch')
+    }),
+  )
+  await expect(request('/api/x')).rejects.toThrow(FETCH_FAILED_TEXT)
 })
 
 test('段を選んでいれば, 全ての呼び出しに段の名前をヘッダーで送る', async () => {
