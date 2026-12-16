@@ -1,7 +1,7 @@
 /**
  * 画面に出す日本語の名前 (バックエンドの `/api/names` が返す表)
  *
- * 名前は値を決めているライブラリが持つ (タスク, 役割, 指標, 効果の見積もりの結果の種類, 評価の列は ML-Quest,
+ * 名前は値を決めているライブラリが持つ (タスク, 役割, 指標, 効果の見積もりの結果の種類, 評価の列, 良し悪しのバッジの語は ML-Quest,
  * 前処理の手順と引数, 列の型, データの種類, 項目の種類, データセットの形, 読み込みと読み込みの設定, 分割のしかた,
  * 正解の欠けた行の扱い, 異常の検知の行の分け方, 正解の出どころ, エピソードの終わり方, 安全上の
  * 制約の結果は ML-EDA). 画面は名前の表を持たず, 起動のときに 1 回読んだ表から引く. 読み込む前と,
@@ -48,6 +48,8 @@ export interface Names {
   outcomes: Record<string, string>
   /** 評価の種類ごとの列の名前 (キーは評価の種類と列. 群分けの group_summary と group_stability など) */
   evaluation_columns: Record<string, Record<string, string>>
+  /** 良し悪しのバッジの語 (キーは good, unclear, bad, unknown) */
+  level_badges: Record<string, string>
 }
 
 /** 読み込む前の空の表 */
@@ -72,6 +74,7 @@ const EMPTY: Names = {
   metrics: {},
   outcomes: {},
   evaluation_columns: {},
+  level_badges: {},
 }
 
 let current: Names = EMPTY
@@ -210,4 +213,9 @@ export function evaluationColumnName(kind: string, column: string): string {
     ? current.evaluation_columns[kind]!
     : {}
   return lookup(columns, column)
+}
+
+/** 良し悪しのバッジの語 (キーは good, unclear, bad, unknown. 表に無いキーはそのまま) */
+export function levelBadgeName(level: string): string {
+  return lookup(current.level_badges, level)
 }

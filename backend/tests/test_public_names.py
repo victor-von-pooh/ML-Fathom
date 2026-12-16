@@ -17,9 +17,9 @@ PUBLIC = {
     "ml_quest": set(ml_quest.__all__),
 }
 
-# 持ち主 (ML-EDA) に公開してもらうのを待つ名前 (待っている理由は TODO.md.
-# 公開されたら置き換えて消す)
-WAITING: set[str] = set()
+# 持ち主 (ML-EDA, ML-Quest) に公開してもらうのを待つ名前 (待っている理由は
+# TODO.md. 公開されたら置き換えて消す)
+WAITING: set[str] = {"ml_quest.verdict.LEVEL_BADGES"}
 
 
 def private_names(tree: ast.AST) -> set[str]:

@@ -9,6 +9,7 @@ from typing import Annotated, Any, Literal, Optional
 
 import ml_eda
 import ml_quest
+import ml_quest.verdict
 import numpy as np
 import pandas as pd
 import yaml
@@ -682,10 +683,11 @@ def get_names() -> dict[str, dict[str, Any]]:
     画面に出す日本語の名前の表を返す関数
 
     名前は値を決めているライブラリが持つ (タスク, 役割, 指標, 効果の見積もり
-    の結果の種類, 評価の列は ML-Quest, 前処理の手順と引数, 列の型, データの種類, 項目の
-    種類, データセットの形, 読み込みと読み込みの設定, 分割のしかた, 正解の欠けた行の扱い, 異常
-    の検知の行の分け方, 正解の出どころ, エピソードの終わり方, 安全上の制約の
-    結果は ML-EDA). 画面は名前の表を持たず, ここから読む
+    の結果の種類, 評価の列, 良し悪しのバッジの語は ML-Quest, 前処理の手順と
+    引数, 列の型, データの種類, 項目の種類, データセットの形, 読み込みと読み
+    込みの設定, 分割のしかた, 正解の欠けた行の扱い, 異常の検知の行の分け方,
+    正解の出どころ, エピソードの終わり方, 安全上の制約の結果は ML-EDA). 画面
+    は名前の表を持たず, ここから読む
 
     Parameters
     ----------
@@ -703,7 +705,8 @@ def get_names() -> dict[str, dict[str, Any]]:
         上の制約の結果), ends (エピソードの終わり方), origins (正解の出どこ
         ろ), roles (役割), metrics (指標), outcomes (効果の見積もりの結果の
         種類), evaluation_columns (評価の種類ごとの列. 群分けの group_summary
-        と group_stability など) ごとの, キーから名前への辞書
+        と group_stability など), level_badges (良し悪しのバッジの語. キーは
+        good, unclear, bad, unknown) ごとの, キーから名前への辞書
     """
     names: dict[str, dict[str, Any]] = {
         "tasks": dict(ml_quest.TASK_NAMES),
@@ -735,6 +738,7 @@ def get_names() -> dict[str, dict[str, Any]]:
             kind: dict(columns)
             for kind, columns in ml_quest.EVALUATION_COLUMN_NAMES.items()
         },
+        "level_badges": dict(ml_quest.verdict.LEVEL_BADGES),
     }
 
     return names

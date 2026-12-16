@@ -354,5 +354,11 @@
       "level": "発注に使う水準 τ",
       "max_order": "発注の数の上限"
     }
+  },
+  "level_badges": {
+    "good": "良い",
+    "unclear": "注意",
+    "bad": "失敗",
+    "unknown": "判定できない"
   }
 }

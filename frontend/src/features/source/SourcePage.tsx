@@ -14,10 +14,11 @@ import {
   Tabs,
   VerdictBadge,
   type TabItem,
+  type VerdictLevel,
 } from '../../components/common'
 import { readDraft, useRecipeDraft, writeDraft } from '../../lib/drafts'
 import { formatBytes, formatCount } from '../../lib/format'
-import { kindName } from '../../lib/names'
+import { kindName, levelBadgeName } from '../../lib/names'
 import { ANOMALY_KINDS, untargetedDraft } from '../../lib/recipe'
 import { STAGE_NAMES, belongsToProject, hasUnknownPart, useStage } from '../../lib/stage'
 import { UnknownPartBanner } from '../sources/UnknownPart'
@@ -46,6 +47,21 @@ type TabId =
 
 // 群分け (正解の無い表) の群を作れる種類 (ML-EDA の describe_groups が読むもの)
 const GROUP_KINDS = new Set(['table', 'timeseries'])
+
+/** 部品の判定から, ML-Quest の LEVEL_BADGES のキーへの対応 (部品の caution は unclear に当たる) */
+const LEVEL_BADGE_KEYS: Record<VerdictLevel, string> = {
+  good: 'good',
+  caution: 'unclear',
+  bad: 'bad',
+  unknown: 'unknown',
+}
+
+/** このデータの良し悪しのバッジ (語は ML-Quest の LEVEL_BADGES から読む) */
+function DataVerdict({ level }: { level: VerdictLevel }) {
+  return (
+    <VerdictBadge text={`このデータ: ${levelBadgeName(LEVEL_BADGE_KEYS[level])}`} level={level} />
+  )
+}
 
 /** 1 つのデータの分析と前処理 */
 export function SourcePage() {
@@ -342,8 +358,7 @@ export function SourcePage() {
                 <dt className="text-[13px] text-ink-2">気付き</dt>
                 <dd className="flex flex-col items-start gap-1 pt-1">
                   {/* 良し悪しは短いバッジにし, 件数はバッジの外に普通の文字で出す */}
-                  <VerdictBadge
-                    subject="このデータ"
+                  <DataVerdict
                     level={decisiveCount > 0 ? 'bad' : warnings > 0 ? 'caution' : 'good'}
                   />
                   {decisiveCount > 0 && (
