@@ -1,13 +1,7 @@
 import type { UpliftSplits } from '../../api/types'
 import { formatNumber } from '../../lib/format'
-import { outcomeName } from '../../lib/names'
+import { outcomeName, unlabeledName } from '../../lib/names'
 import { splitLabel } from '../../lib/recipe'
-
-/** 結果の欠けた行の扱いの言葉 */
-const UNLABELED_TEXT: Record<UpliftSplits['unlabeled'], string> = {
-  drop: '削除する',
-  keep: 'unlabeled の分割に残す',
-}
 
 /**
  * 効果の見積もりの分割ごとの処置の群と対照の群の行の数, 結果の平均と差 (ML-EDA の説明の
@@ -18,11 +12,10 @@ export function UpliftRows({ summary }: { summary: UpliftSplits }) {
     <div className="space-y-1 text-sm">
       <p className="text-xs text-ink-3">
         処置の列: <span className="font-mono">{summary.treatment}</span>。結果の種類:{' '}
-        {outcomeName(summary.outcome)}。結果の無い行:{' '}
-        {UNLABELED_TEXT[summary.unlabeled] ?? summary.unlabeled}。行の id の列:{' '}
-        <span className="font-mono">{summary.id}</span>。処置群は処置の列が 1 の行 (配った行)、
-        対照群は 0 の行 (配らなかった行) です。差は処置群の平均 − 対照群の平均です (unlabeled
-        の分割は行の数だけ)。
+        {outcomeName(summary.outcome)}。結果の無い行: {unlabeledName(summary.unlabeled)}。行の id
+        の列: <span className="font-mono">{summary.id}</span>。処置群は処置の列が 1 の行
+        (配った行)、 対照群は 0 の行 (配らなかった行) です。差は処置群の平均 − 対照群の平均です
+        (unlabeled の分割は行の数だけ)。
       </p>
       <div className="relative overflow-x-auto">
         <table className="text-xs whitespace-nowrap">

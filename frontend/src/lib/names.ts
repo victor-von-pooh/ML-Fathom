@@ -2,15 +2,20 @@
  * 画面に出す日本語の名前 (バックエンドの `/api/names` が返す表)
  *
  * 名前は値を決めているライブラリが持つ (タスク, 役割, 指標, 効果の見積もりの結果の種類は ML-Quest,
- * 前処理の手順, 列の型, データの種類, 項目の種類, 読み込み, 正解の出どころ, エピソードの終わり方,
- * 安全上の制約の結果は ML-EDA). 画面は名前の表を持たず, 起動のときに 1 回読んだ表から引く. 読み込む
- * 前と, 表に無いキーは, キーをそのまま出す
+ * 前処理の手順と引数, 列の型, データの種類, 項目の種類, 読み込みと読み込みの設定, 分割のしかた,
+ * 正解の欠けた行の扱い, 異常の検知の行の分け方, 正解の出どころ, エピソードの終わり方, 安全上の
+ * 制約の結果は ML-EDA). 画面は名前の表を持たず, 起動のときに 1 回読んだ表から引く. 読み込む前と,
+ * 表に無いキーは, キーをそのまま出す
  */
 export interface Names {
   /** タスクの名前 (キーは問題の設定とレシピの task) */
   tasks: Record<string, string>
   /** 前処理の手順の名前 (キーは ML-EDA の手順の名前 op) */
   steps: Record<string, string>
+  /** 前処理の手順の引数の名前 (キーは ML-EDA の引数の名前) */
+  params: Record<string, string>
+  /** 手順ごとに意味の違う引数の名前 (キーは手順の名前 op. params より先に引く) */
+  step_params: Record<string, Record<string, string>>
   /** 列の型の名前 (キーは分析の結果の列の type) */
   types: Record<string, string>
   /** データの種類の名前 (キーはデータの kind) */
@@ -27,6 +32,14 @@ export interface Names {
   guards: Record<string, string>
   /** 読み込みの名前 (キーは ML-EDA の読み込みの名前) */
   loaders: Record<string, string>
+  /** 読み込みの設定の名前 (キーは読み込みに渡す options の名前) */
+  options: Record<string, string>
+  /** 分割のしかたの名前 (キーはレシピの split.method) */
+  splits: Record<string, string>
+  /** 正解の欠けた行の扱いの名前 (キーはレシピの split.unlabeled) */
+  unlabeled: Record<string, string>
+  /** 異常の検知の行の分け方の名前 (キーはデータセットの説明の anomaly.rows の分割ごとの鍵) */
+  anomaly_rows: Record<string, string>
   /** 指標の名前 (キーは問題の設定の evaluation.metric と, 群分けの要約の指標) */
   metrics: Record<string, string>
   /** 効果の見積もりの結果の種類の言葉 (キーはレシピの outcome) */
@@ -37,6 +50,8 @@ export interface Names {
 const EMPTY: Names = {
   tasks: {},
   steps: {},
+  params: {},
+  step_params: {},
   types: {},
   kinds: {},
   entries: {},
@@ -45,6 +60,10 @@ const EMPTY: Names = {
   ends: {},
   guards: {},
   loaders: {},
+  options: {},
+  splits: {},
+  unlabeled: {},
+  anomaly_rows: {},
   metrics: {},
   outcomes: {},
 }
@@ -142,4 +161,31 @@ export function metricName(value: string): string {
 /** 効果の見積もりの結果の種類の言葉 (表に無い値はそのまま) */
 export function outcomeName(value: string): string {
   return lookup(current.outcomes, value)
+}
+
+/** 前処理の手順の引数の日本語の名前 (手順を渡せば手順ごとの名前を先に引く. 表に無い引数はキーのまま) */
+export function paramName(name: string, op?: string): string {
+  const own =
+    op !== undefined && Object.hasOwn(current.step_params, op) ? current.step_params[op]! : {}
+  return lookup(own, name, lookup(current.params, name))
+}
+
+/** 読み込みの設定の日本語の名前 (表に無い設定はキーのまま) */
+export function optionName(name: string): string {
+  return lookup(current.options, name)
+}
+
+/** 分割のしかたの日本語の名前 (表に無い値はそのまま) */
+export function splitMethodName(method: string): string {
+  return lookup(current.splits, method)
+}
+
+/** 正解の欠けた行の扱いの日本語の名前 (表に無い値はそのまま) */
+export function unlabeledName(mode: string): string {
+  return lookup(current.unlabeled, mode)
+}
+
+/** 異常の検知の行の分け方の日本語の名前 (表に無い値はそのまま) */
+export function anomalyRowName(key: string): string {
+  return lookup(current.anomaly_rows, key)
 }

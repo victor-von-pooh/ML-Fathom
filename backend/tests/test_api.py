@@ -118,10 +118,16 @@ def test_names_come_from_the_libraries(client: TestClient) -> None:
     assert names == {
         "tasks": ml_quest.TASK_NAMES,
         "steps": ml_eda.STEP_NAMES,
+        "params": ml_eda.PARAM_NAMES,
+        "step_params": ml_eda.STEP_PARAM_NAMES,
         "types": ml_eda.TYPE_NAMES,
         "kinds": ml_eda.KIND_NAMES,
         "entries": ml_eda.ENTRY_KIND_NAMES,
         "loaders": ml_eda.LOADER_NAMES,
+        "options": ml_eda.OPTION_NAMES,
+        "splits": ml_eda.SPLIT_METHOD_NAMES,
+        "unlabeled": ml_eda.UNLABELED_NAMES,
+        "anomaly_rows": ml_eda.ANOMALY_ROW_NAMES,
         "guards": ml_eda.GUARD_NAMES,
         "ends": ml_eda.END_NAMES,
         "origins": ml_eda.ORIGIN_NAMES,
@@ -135,6 +141,9 @@ def test_names_come_from_the_libraries(client: TestClient) -> None:
     # 前処理の手順の全てと, 画面で選べるタスクの全てに名前がある
     assert set(ml_eda.STEPS) | set(ml_eda.ITEM_STEPS) <= set(names["steps"])
     assert set(ml_eda.recipe.TASKS) <= set(names["tasks"])
+    # 分割のしかたと正解の欠けた行の扱いの全てに名前がある
+    assert set(ml_eda.recipe.SPLIT_METHODS) <= set(names["splits"])
+    assert set(ml_eda.recipe.UNLABELED_MODES) <= set(names["unlabeled"])
     # 画面のテストが先に置く写しも同じ中身
     copy = Path(__file__).parents[2] / "frontend/src/test/names.json"
     assert json.loads(copy.read_text(encoding="utf-8")) == names

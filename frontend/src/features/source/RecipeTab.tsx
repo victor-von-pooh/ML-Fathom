@@ -21,7 +21,7 @@ import type {
 import { describedBy } from '../../components/common-utils'
 import { Button, Card, ErrorBox, FieldError, Spinner } from '../../components/common'
 import { defaultDatasetName, formatNumber } from '../../lib/format'
-import { outcomeName, taskName } from '../../lib/names'
+import { outcomeName, splitMethodName, taskName, unlabeledName } from '../../lib/names'
 import {
   adviseNotes,
   confirmUndecided,
@@ -1114,23 +1114,24 @@ export function RecipeTab({
               value="random"
               disabled={(uplift || priced || demanded) && recipe.split.method !== 'random'}
             >
-              無作為
+              {splitMethodName('random')}
             </option>
+            {/* 名前は ML-EDA の表から引き, 括弧の中にこの画面での意味を添える */}
             {(
               [
                 [
                   'stratified',
                   uplift
-                    ? '層化 (処置で層を作る)'
+                    ? '処置で層を作る'
                     : priced
-                      ? '層化 (値段の区分で層を作る)'
-                      : '層化 (クラスの割合を保つ)',
+                      ? '値段の区分で層を作る'
+                      : 'クラスの割合を保つ',
                 ],
-                ['time', demanded ? '時刻の順 (発注を決める日の順)' : '時刻の順 (最後を検証用に)'],
-                ['group', 'グループごと'],
-                ['group_time', 'グループと時刻の組 (新しい相手を検証用に)'],
+                ['time', demanded ? '発注を決める日の順' : '最後を検証用に'],
+                ['group', ''],
+                ['group_time', '新しい相手を検証用に'],
               ] as const
-            ).map(([value, label]) => (
+            ).map(([value, note]) => (
               <option
                 key={value}
                 value={value}
@@ -1141,7 +1142,7 @@ export function RecipeTab({
                   recipe.split.method !== value
                 }
               >
-                {label}
+                {note ? `${splitMethodName(value)} (${note})` : splitMethodName(value)}
               </option>
             ))}
             <option
@@ -1151,15 +1152,15 @@ export function RecipeTab({
                 recipe.split.method !== 'stratified_group'
               }
             >
-              {stratifiable
-                ? 'グループの層化 (クラスの割合を保つ)'
-                : 'グループの層化 (回帰と時系列では使えない)'}
+              {`${splitMethodName('stratified_group')} (${
+                stratifiable ? 'クラスの割合を保つ' : '回帰と時系列では使えない'
+              })`}
             </option>
             <option
               value="none"
               disabled={(anomaly || uplift || priced || demanded) && recipe.split.method !== 'none'}
             >
-              分けない
+              {splitMethodName('none')}
             </option>
           </select>
           {/* 異常の検知は正常の行を無作為に分け, 異常の行を検証用とテスト用に配る (ML-EDA は
@@ -1337,11 +1338,11 @@ export function RecipeTab({
                 }
                 className="h-8 rounded border border-line bg-surface px-2 disabled:opacity-60"
               >
-                <option value="drop">削除する</option>
-                <option value="keep">unlabeled の分割に残す</option>
+                <option value="drop">{unlabeledName('drop')}</option>
+                <option value="keep">{unlabeledName('keep')}</option>
                 {/* 正常と見なすは異常の検知だけ (ML-EDA が他のタスクでエラーにする) */}
                 {(anomaly || recipe.split.unlabeled === 'normal') && (
-                  <option value="normal">正常と見なす</option>
+                  <option value="normal">{unlabeledName('normal')}</option>
                 )}
               </select>
               <p id="split-unlabeled-help" className="sm:col-span-2 text-xs text-ink-3">
@@ -1354,7 +1355,7 @@ export function RecipeTab({
                   : uplift || priced
                     ? `${uplift ? '結果' : '販売数'}に欠損のある行を、削除するか unlabeled の分割に残すかを選びます。残した行は学習・評価に使わず、推論と同じ前処理をかけて取っておきます。`
                     : anomaly
-                      ? '「正常と見なす」は正解の列が空の行を正常 (正解 0) として扱い、正常の行と同じく学習用、検証用、テスト用に分けます。異常の行にだけ 1 を入れた表で選びます。空の行を学習に使わずに別に取っておく場合は「unlabeled の分割に残す」を選びます。'
+                      ? `「${unlabeledName('normal')}」は正解の列が空の行を正常 (正解 0) として扱い、正常の行と同じく学習用、検証用、テスト用に分けます。異常の行にだけ 1 を入れた表で選びます。空の行を学習に使わずに別に取っておく場合は「${unlabeledName('keep')}」を選びます。`
                       : '半教師あり学習や異常の検知のように、正解の無い行も学習に使う場合は残します。train、valid、test の中身は変わらず、残した行には学習用で当てはめた前処理をかけます。'}
               </p>
             </>

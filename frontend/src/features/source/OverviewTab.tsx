@@ -1,7 +1,7 @@
 import type { AnomalyProfile, Profile, TargetInfo } from '../../api/types'
 import { Card, StatTile } from '../../components/common'
 import { formatCount, formatNumber, formatPercent } from '../../lib/format'
-import { typeName } from '../../lib/names'
+import { typeName, unlabeledName } from '../../lib/names'
 import { Findings } from './Findings'
 
 /** 異常の検知の正解の付いた行, 異常の行の数と割合 (全ての行で数えたもの) */
@@ -33,7 +33,8 @@ function AnomalyCounts({ anomaly }: { anomaly: AnomalyProfile }) {
         正解の列 <span className="font-mono">{anomaly.column}</span> (異常は 1 か真、正常は 0 か偽)
         を見本ではなく全ての {formatNumber(anomaly.rows)} 行で数えました。正解が正常の行は{' '}
         {formatNumber(anomaly.normal)} 行です。異常の行にだけラベルを付けた表は、
-        前処理で正解の無い行を「正常と見なす」と、正解の無い行も正常と見なした割合で書き出します。
+        前処理で正解の無い行を「{unlabeledName('normal')}
+        」と、正解の無い行も正常と見なした割合で書き出します。
       </p>
       {!anomaly.valid && (
         <p className="text-sm text-warning-text">

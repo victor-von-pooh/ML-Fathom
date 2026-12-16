@@ -1,12 +1,7 @@
 import type { PriceSplits } from '../../api/types'
 import { formatNumber } from '../../lib/format'
+import { unlabeledName } from '../../lib/names'
 import { splitLabel } from '../../lib/recipe'
-
-/** 売れた数の欠けた行の扱いの言葉 */
-const UNLABELED_TEXT: Record<PriceSplits['unlabeled'], string> = {
-  drop: '削除する',
-  keep: 'unlabeled の分割に残す',
-}
 
 /**
  * 価格の最適化の分割ごとの行と商品の数, 元の値段の範囲, 売れた数と原価の平均 (ML-EDA の説明の
@@ -24,8 +19,8 @@ export function PriceRows({ summary }: { summary: PriceSplits }) {
         <span className="font-mono">{summary.product ?? '-'}</span>
         {!summary.product && ' (行ごとに値段を選びます)'}。行の id の列:{' '}
         <span className="font-mono">{summary.id}</span>。販売数の無い行:{' '}
-        {UNLABELED_TEXT[summary.unlabeled] ?? summary.unlabeled}。値段は手順をかける前の元の値段です
-        (unlabeled の分割は販売数の平均を出しません)。
+        {unlabeledName(summary.unlabeled)}。値段は手順をかける前の元の値段です (unlabeled
+        の分割は販売数の平均を出しません)。
       </p>
       <div className="relative overflow-x-auto">
         <table className="text-xs whitespace-nowrap">

@@ -41,6 +41,50 @@
     "mix_channels": "チャンネル数の統一",
     "fix_length": "長さの統一"
   },
+  "params": {
+    "columns": "列",
+    "column": "列",
+    "by": "系列を分ける列",
+    "compare": "比べ方",
+    "value": "比べる値",
+    "drop": "元の列を削除する",
+    "factor": "四分位範囲の倍率",
+    "freq": "ずらす間隔",
+    "gap": "移動平均の始まり",
+    "horizon": "何期先",
+    "indicator": "欠損を示す列を加える",
+    "lags": "ラグ幅",
+    "windows": "移動平均の幅",
+    "lowercase": "小文字にする",
+    "match": "時刻の合わせ方",
+    "max_categories": "カテゴリの上限",
+    "mode": "正解の作り方",
+    "name": "作る列の名前",
+    "positive": "合う行の値",
+    "negative": "合わない行の値",
+    "parts": "取り出す部分",
+    "strategy": "埋め方",
+    "time": "時刻の列",
+    "to": "変換後の型",
+    "width": "幅",
+    "height": "高さ",
+    "points": "点の数",
+    "seed": "乱数のシード",
+    "rate": "標本化の周波数",
+    "method": "補間の方法",
+    "channels": "チャンネルの数",
+    "seconds": "長さの秒数",
+    "align": "残す位置",
+    "max_tokens": "語彙の上限",
+    "min_count": "最小の出現数",
+    "length": "並びの長さ",
+    "unit": "区切りの単位"
+  },
+  "step_params": {
+    "impute": {
+      "value": "定数の値"
+    }
+  },
   "types": {
     "numeric": "数値",
     "categorical": "カテゴリ",
@@ -87,6 +131,46 @@
     "pointcloud": "点群のファイル",
     "capture": "多視点の撮影のフォルダ",
     "audio_folder": "音声のフォルダ"
+  },
+  "options": {
+    "sep": "区切り文字",
+    "encoding": "文字コード",
+    "header": "列の名前の行",
+    "header_row": "表に整えるときの列の名前の行",
+    "data_start": "データの始まる行",
+    "names": "使う列に付ける名前",
+    "headers": "列の名前の行に書かれていた文字列",
+    "derive": "条件から作る列",
+    "time_column": "日時の列",
+    "text_column": "文の列",
+    "kind": "データの種類",
+    "sheet": "シート",
+    "records": "レコードの鍵",
+    "key": "配列の名前",
+    "columns": "列の名前",
+    "digest": "中身のハッシュを求める",
+    "follow_links": "外を指すリンクの先も読む",
+    "min_confidence": "深度の信頼度の下限"
+  },
+  "splits": {
+    "random": "無作為",
+    "stratified": "層化",
+    "time": "時刻の順",
+    "group": "グループごと",
+    "group_time": "グループと時刻の組",
+    "stratified_group": "グループの層化",
+    "none": "分けない"
+  },
+  "unlabeled": {
+    "drop": "削除する",
+    "keep": "unlabeled の分割に残す",
+    "normal": "正常と見なす"
+  },
+  "anomaly_rows": {
+    "normal": "正常",
+    "presumed": "正常 (見なし)",
+    "anomaly": "異常",
+    "unlabeled": "正解なし"
   },
   "guards": {
     "ok": "通過",
