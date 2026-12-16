@@ -4896,7 +4896,7 @@ def export_reactions(
     )
 
     target, copied = copy_to_project(
-        record, data_path, body.overwrite, "反応の表"
+        record, data_path, body.overwrite, ml_eda.KIND_NAMES["reactions"]
     )
     remember_answers(get_store(request), problem, path, stamped=copied)
     result = {

@@ -7,6 +7,7 @@ import { useId, useState } from 'react'
 
 import type { Shape } from '../../api/types'
 import { Badge, Button, Dialog, ErrorBox } from '../../components/common'
+import { optionName, paramName } from '../../lib/names'
 import {
   COMPARES,
   draftOptions,
@@ -120,7 +121,7 @@ export function ShapeDialog({
 
         <section aria-labelledby={`${base}-rows`} className="flex flex-col gap-2">
           <h3 id={`${base}-rows`} className="font-medium">
-            1. 列の名前の行とデータの始まる行
+            {`1. ${optionName('header')}と${optionName('data_start')}`}
           </h3>
           <p className="text-xs text-ink-2">
             ファイルの先頭の {shape.rows.length}{' '}
@@ -128,7 +129,7 @@ export function ShapeDialog({
           </p>
           <div className="flex flex-wrap gap-4">
             <label className="flex max-w-full flex-wrap items-center gap-x-2 gap-y-1">
-              列の名前の行
+              {optionName('header')}
               <select
                 value={draft.headerRow ?? ''}
                 onChange={(event) =>
@@ -153,7 +154,7 @@ export function ShapeDialog({
               </select>
             </label>
             <label className="flex max-w-full flex-wrap items-center gap-x-2 gap-y-1">
-              データの始まる行
+              {optionName('data_start')}
               <select
                 value={draft.dataStart}
                 onChange={(event) => setDraft({ ...draft, dataStart: Number(event.target.value) })}
@@ -188,7 +189,7 @@ export function ShapeDialog({
                       <td className="px-2 py-1 whitespace-nowrap">
                         {role === 'header' ? (
                           <Badge tone="done" mark={false}>
-                            列の名前
+                            {optionName('columns')}
                           </Badge>
                         ) : role === 'data' ? (
                           <Badge tone="todo" mark={false}>
@@ -217,10 +218,10 @@ export function ShapeDialog({
 
         <section aria-labelledby={`${base}-columns`} className="flex flex-col gap-2">
           <h3 id={`${base}-columns`} className="font-medium">
-            2. 使う列と列の名前
+            {`2. 使う列と${optionName('columns')}`}
           </h3>
           <p className="text-xs text-ink-2">
-            {'名前は、列の名前の行の文字のままでも、rain のような短い英字の名前に変えてもかまいません。' +
+            {`名前は、${optionName('header')}の文字のままでも、rain のような短い英字の名前に変えてもかまいません。` +
               'この後の分析や学習では、ここで付けた名前で列を選びます。'}
           </p>
           {unused > 0 && (
@@ -244,7 +245,7 @@ export function ShapeDialog({
                     列
                   </th>
                   <th scope="col" className="px-2 py-1">
-                    列の名前の行の文字
+                    {`${optionName('header')}の文字`}
                   </th>
                   <th scope="col" className="px-2 py-1">
                     補足の行の文字
@@ -328,8 +329,8 @@ export function ShapeDialog({
               className="flex flex-wrap items-center gap-2 rounded-lg border border-line px-3 py-2"
             >
               <input
-                aria-label="作る列の名前"
-                placeholder="作る列の名前（例: umbrella）"
+                aria-label={paramName('name')}
+                placeholder={`${paramName('name')}（例: umbrella）`}
                 value={rule.name}
                 onChange={(event) => setRule(i, { name: event.target.value })}
                 className={clsx(INPUT, 'h-8 w-56')}
@@ -354,14 +355,14 @@ export function ShapeDialog({
               </select>
               <span>が</span>
               <input
-                aria-label="比べる値"
+                aria-label={paramName('value')}
                 placeholder="値"
                 value={rule.value}
                 onChange={(event) => setRule(i, { value: event.target.value })}
                 className={clsx(INPUT, 'h-8 w-24')}
               />
               <select
-                aria-label="比べ方"
+                aria-label={paramName('compare')}
                 value={rule.compare}
                 onChange={(event) => setRule(i, { compare: event.target.value })}
                 className={clsx(INPUT, 'h-8')}

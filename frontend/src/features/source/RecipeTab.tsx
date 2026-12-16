@@ -1212,13 +1212,13 @@ export function RecipeTab({
           {/* 時系列として読んだので外した時刻の列の指定 (黙って外さないように出す) */}
           {staleTime && (
             <p role="status" className="sm:col-start-2 text-xs text-ink-2">
-              {`時刻の列「${staleTime}」の指定を外しました。時系列として読むときは、読み方の日時の列の順に分けます。`}
+              {`${paramName('time')}「${staleTime}」の指定を外しました。時系列として読むときは、読み方の日時の列の順に分けます。`}
             </p>
           )}
           {timeSplit && (
             <>
               <label htmlFor="split-time" className="text-ink-3">
-                時刻の列
+                {paramName('time')}
               </label>
               <select
                 id="split-time"
@@ -1248,7 +1248,7 @@ export function RecipeTab({
               {!recipe.split.time && (
                 <div className="sm:col-start-2">
                   <FieldError id="split-time-error">
-                    時刻の列を選んでください。選んだ列の順で、新しい行を検証用とテスト用に分けます。
+                    {`${paramName('time')}を選んでください。選んだ列の順で、新しい行を検証用とテスト用に分けます。`}
                   </FieldError>
                 </div>
               )}
