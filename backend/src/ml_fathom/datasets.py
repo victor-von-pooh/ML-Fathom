@@ -135,7 +135,7 @@ def items_model(
     except Exception as error:  # noqa: BLE001 (理由を出して続ける)
         model = {
             "model": None, "model_error": message_of(
-                error, "モデルの入力を調べられませんでした",
+                error, "モデルの入力の確認に失敗しました",
                 str(error) or type(error).__name__
             ),
         }
@@ -278,7 +278,7 @@ def dataset_summary(path: Path) -> Optional[dict[str, Any]]:
         summary.update(
             form="unreadable", unknown_version=False,
             error=message_of(
-                error, "データセットを読めませんでした",
+                error, "データセットの読み込みに失敗しました",
                 str(error) or type(error).__name__
             )
         )

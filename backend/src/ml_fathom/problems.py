@@ -4691,7 +4691,7 @@ def export_project(
         raise HTTPException(409, str(error)) from error
     except (ValueError, KeyError, TypeError, AttributeError) as error:
         raise HTTPException(
-            422, message_of(error, "書き出せませんでした")
+            422, message_of(error, "書き出しに失敗しました")
         ) from error
     except OSError as error:
         raise HTTPException(

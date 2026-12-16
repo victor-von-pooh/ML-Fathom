@@ -147,7 +147,7 @@ def read_reactions(
         )
     except (ValueError, TypeError, KeyError) as error:
         raise HTTPException(422, message_of(
-            error, "反応の表として読めません",
+            error, "反応の表の読み込みに失敗しました",
             f"反応の表として読めません: {error}"
         )) from error
 

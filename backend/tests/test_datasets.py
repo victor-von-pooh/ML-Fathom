@@ -362,7 +362,8 @@ def test_capture_clouds_export(client: TestClient, tmp_path: Path) -> None:
         **body, "clouds": str(broken), "name": "broken", "groups": None,
     })
     assert response.status_code == 422
-    assert "書き出せませんでした" in response.json()["detail"]
+    # 読み込みの英語の文は出さず, 固定の文にする (中身はログ)
+    assert response.json()["detail"].startswith("書き出しに失敗しました。")
 
     # 一覧は単位と正規化, 深度の測り方と画素の中心を出し, 元の場所を出さない
     item = client.get("/api/datasets").json()[0]

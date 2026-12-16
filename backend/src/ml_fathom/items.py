@@ -11,6 +11,8 @@ from fastapi import HTTPException
 from fastapi.responses import JSONResponse, Response
 from ml_eda import read_image
 
+from ml_fathom.unexpected import message_of
+
 # 点群として返す点の数の上限 (多い場合は間引く)
 MAX_POINTS = 50_000
 
@@ -75,7 +77,9 @@ def item_response(
         raise HTTPException(422, str(error)) from error
     except Exception as error:
         # 壊れたファイルや大きすぎる画像など, 読めない理由は様々
-        raise HTTPException(422, f"読めませんでした: {error}") from error
+        raise HTTPException(422, message_of(
+            error, "読み込みに失敗しました", f"読めませんでした: {error}"
+        )) from error
     if data.kind == "image":
         response = png_response(item, size)
     elif data.kind == "pointcloud":
@@ -85,7 +89,10 @@ def item_response(
             response = JSONResponse(capture_body(data, index, item))
         except Exception as error:
             raise HTTPException(
-                422, f"撮影を描けませんでした: {error}"
+                422, message_of(
+                    error, "撮影の描画に失敗しました",
+                    f"撮影を描けませんでした: {error}"
+                )
             ) from error
     else:
         response = JSONResponse({"text": str(item)})
@@ -125,7 +132,9 @@ def audio_clip(data: ml_eda.Data, index: int) -> dict[str, Any]:
         raise HTTPException(422, str(error)) from error
     except Exception as error:
         # 壊れたファイルや soundfile の無い形式など, 読めない理由は様々
-        raise HTTPException(422, f"読めませんでした: {error}") from error
+        raise HTTPException(422, message_of(
+            error, "読み込みに失敗しました", f"読めませんでした: {error}"
+        )) from error
 
     return audio
 
