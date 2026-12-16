@@ -719,11 +719,13 @@ def test_group_start_refusals(
     assert response.status_code == 404
     assert "customers.csv" in response.json()["detail"]
 
-    # 入れた場所がディレクトリなら 422
+    # 入れた場所がディレクトリなら 422 (データセットの形の名前は ML-EDA から)
     raw.mkdir()
     response = client.post("/api/problems/start", json={"path": str(path)})
     assert response.status_code == 422
-    assert "ファイルではありません" in response.json()["detail"]
+    detail = response.json()["detail"]
+    assert "ファイルではありません" in detail
+    assert f"{ml_eda.DATASET_FORM_NAMES['group']}は" in detail
     raw.rmdir()
 
     # 表か時系列として読めなければ 422 (読み込みの種類を出す)

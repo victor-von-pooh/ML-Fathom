@@ -2176,7 +2176,7 @@ def start_group(
         表に無ければ 422
     """
     # 群分けのタブが読む種類で, 骨組みが読む列があること
-    loaded = load_place(problem, "クラスタリングの表")
+    loaded = load_place(problem, ml_eda.DATASET_FORM_NAMES["group"])
     data = loaded[3]
     if data.kind not in GROUP_KINDS:
         raise HTTPException(
@@ -5194,7 +5194,7 @@ def export_group_project(
         raise HTTPException(422, reason)
     target, copied = copy_to_project(
         project_record(problem), Path(source["path"]), body.overwrite,
-        "クラスタリングの表"
+        ml_eda.DATASET_FORM_NAMES["group"],
     )
     remember_answers(get_store(request), problem, path, stamped=copied)
     result = {
