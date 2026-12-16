@@ -1979,7 +1979,9 @@ def project_reason(problem: dict[str, Any]) -> Optional[str]:
     try:
         error = ml_quest.project_error(problem)
     except SHAPE_ERRORS as shape:
-        error = str(shape)
+        return message_of(
+            shape, "問題の読み込みに失敗しました", f"問題を渡せません: {shape}"
+        )
     reason = f"問題を渡せません: {error}" if error else None
 
     return reason
@@ -2933,7 +2935,9 @@ def problem_entry(path: Path) -> dict[str, Any]:
         entry["reason"] = str(error.detail)
         return entry
     except SHAPE_ERRORS as error:
-        entry["reason"] = f"問題を渡せません: {error}"
+        entry["reason"] = message_of(
+            error, "問題の読み込みに失敗しました", f"問題を渡せません: {error}"
+        )
         return entry
     if is_items_part(problem):
         entry["startable"] = True
