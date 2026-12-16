@@ -22,6 +22,10 @@
 
 ## 条件待ち
 
+### 良し悪しのバッジの語を ML-Quest の公開の名前から読む
+- 何を: `GET /api/names` の `level_badges` は, ML-Quest の公開されていない `ml_quest.verdict.LEVEL_BADGES` を読んでいる. ML-Quest が `LEVEL_BADGES` を `__all__` に入れたら `ml_quest.LEVEL_BADGES` に置き換え, `backend/tests/test_public_names.py` の `WAITING` から消す
+- 待っているもの: ML-Quest が `LEVEL_BADGES` を公開すること
+
 ### グループ分けの安定性の抽出の割合と回数を, 問題の設定から読む
 - 何を: 「グループ分け」のタブで安定性を計算するときに, 問題の設定で答えた抽出の割合 (`group.fraction`) と作り直す回数 (`group.repeats`) を使う
 - 待っているもの: ML-Quest の問題の設定が, この 2 つを問うこと. 今は雛形の config に既定値 (0.8 と 5) を書くだけで, ML-EDA の既定値と同じなので送らない

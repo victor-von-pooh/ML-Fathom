@@ -3,6 +3,7 @@ import os
 from pathlib import Path
 
 import ml_quest
+import ml_quest.verdict
 import numpy as np
 import pandas as pd
 import pytest
@@ -139,7 +140,10 @@ def test_names_come_from_the_libraries(client: TestClient) -> None:
             for choice in ml_quest.UPLIFT_OUTCOMES
         },
         "evaluation_columns": ml_quest.EVALUATION_COLUMN_NAMES,
+        "level_badges": ml_quest.verdict.LEVEL_BADGES,
     }
+    # 良し悪しの 4 つの判定の全てにバッジの語がある
+    assert set(names["level_badges"]) == {"good", "unclear", "bad", "unknown"}
     # 前処理の手順の全てと, 画面で選べるタスクの全てに名前がある
     assert set(ml_eda.STEPS) | set(ml_eda.ITEM_STEPS) <= set(names["steps"])
     assert set(ml_eda.recipe.TASKS) <= set(names["tasks"])
