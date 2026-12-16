@@ -16,7 +16,13 @@ import { Button, Card, ErrorBox, Spinner, StatTile } from '../../components/comm
 import { PlaceDetails } from '../../components/PlaceDetails'
 import { nextStepText, STAGE_NAMES, useMainVariant, useStage } from '../../lib/stage'
 import { defaultDatasetName, formatNumber, formatPercent, projectRelative } from '../../lib/format'
-import { evaluationColumnName, metricName, splitMethodName, typeName } from '../../lib/names'
+import {
+  datasetFormName,
+  evaluationColumnName,
+  metricName,
+  splitMethodName,
+  typeName,
+} from '../../lib/names'
 import {
   answerColumns,
   answerId,
@@ -391,8 +397,8 @@ function ProjectExportCard({
         表を前処理せず、ファイル 1 つのまま、問題に記録した学習のプロジェクトの雛形が読む場所
         (config の data.dataset) にコピーします。雛形は問題の読み方で表を読み、
         答えたグループを作る列と行を見分ける列だけを使い、学習用と検証用に分けます。
-        学習のプロジェクトへ渡すのはこの書き出しです (下の「クラスタリングの表を分析用に書き出す」は
-        分析用の書き出しで、雛形は読みません)。
+        学習のプロジェクトへ渡すのはこの書き出しです (下の「{datasetFormName('group')}
+        を分析用に書き出す」は 分析用の書き出しで、雛形は読みません)。
       </p>
       {place.dataset && (
         <>
@@ -508,12 +514,12 @@ function ExportCard({
   // かを取り違えないように)
   const done = exporter.variables?.selection === selection ? exporter.data : undefined
   return (
-    <Card title="クラスタリングの表を分析用に書き出す">
+    <Card title={`${datasetFormName('group')}を分析用に書き出す`}>
       <p className="text-sm text-ink-2">
         選んだ列を、後でグループの要約を見直すために、分析用として書き出します。学習には使えません。
         学習のプロジェクトへ表を渡すには、クラスタリングの問題から始めて
         「学習のプロジェクトへ書き出す」を使います。書き出すのはグループを作る列 (上で選んだ列) と
-        行を見分ける列だけで、データセットの一覧にクラスタリングの表として並びます。
+        行を見分ける列だけで、データセットの一覧に{datasetFormName('group')}として並びます。
       </p>
       <div className="mt-3 grid grid-cols-[minmax(0,1fr)] gap-x-2 gap-y-1 text-sm sm:grid-cols-[9rem_minmax(0,1fr)] sm:items-center sm:gap-2">
         <label htmlFor="group-id" className="text-ink-3">
@@ -609,7 +615,7 @@ function ExportCard({
         aria-describedby={reason ? reasonId : undefined}
         onClick={() => exporter.mutate({ k, selection })}
       >
-        {exporter.isPending ? '書き出し中…' : 'クラスタリングの表を分析用に書き出す'}
+        {exporter.isPending ? '書き出し中…' : `${datasetFormName('group')}を分析用に書き出す`}
       </Button>
       {exporter.error && (
         <ErrorBox error={exporter.error}>
