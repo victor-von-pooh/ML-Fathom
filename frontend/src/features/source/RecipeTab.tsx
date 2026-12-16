@@ -1168,8 +1168,7 @@ export function RecipeTab({
           {splitErrors.anomaly && (
             <div className="sm:col-start-2">
               <FieldError id="split-error-anomaly">
-                異常の検知の分割は無作為だけです (正常の行を無作為に分け、
-                異常の行を検証用とテスト用に置くため)。分割を無作為にしてください
+                {`異常の検知の分割は${splitMethodName('random')}だけです (正常の行を無作為に分け、異常の行を検証用とテスト用に置くため)。分割を${splitMethodName('random')}にしてください`}
               </FieldError>
             </div>
           )}
@@ -1178,9 +1177,7 @@ export function RecipeTab({
           {splitErrors.uplift && (
             <div className="sm:col-start-2">
               <FieldError id="split-error-uplift">
-                {
-                  '「効果を見積もる」の分割は層化だけです (処置で層を作り、全ての分割に処置群と対照群を置くため)。分割を層化にしてください'
-                }
+                {`「効果を見積もる」の分割は${splitMethodName('stratified')}だけです (処置で層を作り、全ての分割に処置群と対照群を置くため)。分割を${splitMethodName('stratified')}にしてください`}
               </FieldError>
             </div>
           )}
@@ -1189,9 +1186,7 @@ export function RecipeTab({
           {splitErrors.price && (
             <div className="sm:col-start-2">
               <FieldError id="split-error-price">
-                {
-                  '価格の最適化の分割は層化だけです (値段の区分で層を作り、値段の高い行と低い行を全ての分割に置くため)。分割を層化にしてください'
-                }
+                {`価格の最適化の分割は${splitMethodName('stratified')}だけです (値段の区分で層を作り、値段の高い行と低い行を全ての分割に置くため)。分割を${splitMethodName('stratified')}にしてください`}
               </FieldError>
             </div>
           )}
@@ -1200,9 +1195,7 @@ export function RecipeTab({
           {splitErrors.demand && (
             <div className="sm:col-start-2">
               <FieldError id="split-error-demand">
-                {
-                  '需要の予測と発注の分割は時刻の順だけです (発注を決める日の順に分け、学習用の正解に検証用の日の販売数が入らないようにするため)。分割を時刻の順にしてください'
-                }
+                {`需要の予測と発注の分割は${splitMethodName('time')}だけです (発注を決める日の順に分け、学習用の正解に検証用の日の販売数が入らないようにするため)。分割を${splitMethodName('time')}にしてください`}
               </FieldError>
             </div>
           )}
@@ -1210,8 +1203,7 @@ export function RecipeTab({
           {splitErrors.group && (
             <div className="sm:col-start-2">
               <FieldError id="split-error-group">
-                グループの層化は回帰と時系列の予測では使えません (目的の値で層を作れないため)。
-                グループごとかグループと時刻の組を選ぶか、タスクを分類にしてください
+                {`${splitMethodName('stratified_group')}は回帰と時系列の予測では使えません (目的の値で層を作れないため)。${splitMethodName('group')}か${splitMethodName('group_time')}を選ぶか、タスクを分類にしてください`}
               </FieldError>
             </div>
           )}

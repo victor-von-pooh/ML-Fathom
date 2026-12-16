@@ -28,7 +28,7 @@ import {
 import { itemStepsBody, itemStepsDrafts, stepText, type EntryDrafts } from '../../lib/entrySteps'
 import { formatNumber, projectRelative } from '../../lib/format'
 import { PlaceDetails } from '../../components/PlaceDetails'
-import { entryName, originName, splitMethodName } from '../../lib/names'
+import { entryName, originName, splitMethodName, unlabeledName } from '../../lib/names'
 import {
   classesText,
   groupsText,
@@ -305,8 +305,8 @@ function CommonCard({
               }
               className="h-8 w-full rounded border border-line bg-surface px-2"
             >
-              <option value="drop">除く (数と例を書き出しの注意に書く)</option>
-              <option value="keep">unlabeled の分割に書く</option>
+              <option value="drop">{`${unlabeledName('drop')} (数と例を書き出しの注意に書く)`}</option>
+              <option value="keep">{unlabeledName('keep')}</option>
             </select>
           </Row>
           <p id={`${prefix}-unlabeled-note`} className="sm:col-start-2 text-xs text-ink-3">
