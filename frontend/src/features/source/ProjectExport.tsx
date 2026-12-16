@@ -223,8 +223,9 @@ export function ProjectExport({
       {data.ready && hasText && (
         <div className="mt-1 space-y-1">
           <p id={textId} className="text-xs text-warning-text">
-            学習に使う列に数値でない列 ({shownText}) が残っているので書き出せません
-            (学習・評価の段階の学習が失敗するため)。学習できる形にしてから書き出してください。
+            学習に使う列に数値でない列 ({shownText}) が残っているので書き出せません (
+            {STAGE_NAMES.train}
+            の段階の学習が失敗するため)。学習できる形にしてから書き出してください。
           </p>
           {onMakeTrainable && (
             <Button
@@ -241,8 +242,8 @@ export function ProjectExport({
       {data.ready && hasMissing && (
         <div className="mt-1 space-y-1">
           <p id={missingId} className="text-xs text-warning-text">
-            学習に使う列 ({shownMissing}) に欠損が残っているので書き出せません
-            (学習・評価の段階の学習で loss が nan になり、失敗するため)。
+            学習に使う列 ({shownMissing}) に欠損が残っているので書き出せません ({STAGE_NAMES.train}
+            の段階の学習で loss が nan になり、失敗するため)。
             「気付きから手順を足す」か下のボタンで欠損を埋めてから書き出してください。
           </p>
           {onMakeTrainable && (

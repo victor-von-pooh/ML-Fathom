@@ -69,7 +69,7 @@ function OverviewPanel({ result }: { result: ReactionsResult }) {
               : '反応の強さの列が無いので、全ての行を反応とみなします。'}{' '}
             {columns.shown &&
               '表示だけのフラグが真の行は表示だけの記録 (学習の負例) にし、反応には数えません。'}
-            他の列は読みません。列は問題の設定の段階で答え直せます。
+            他の列は読みません。列は{STAGE_NAMES.problem}の段階で答え直せます。
           </p>
         </Card>
         <Card title="除いた行">
@@ -348,7 +348,7 @@ export function ReactionsView({ source }: { source: Source }) {
   return (
     <>
       <PageHeader
-        breadcrumb={<Link to="/">データの分析</Link>}
+        breadcrumb={<Link to="/">{STAGE_NAMES.data}</Link>}
         title={source.name}
         subtitle={
           <span className="font-mono" title={source.path}>

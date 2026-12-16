@@ -8,7 +8,7 @@ import { DatasetsPage } from './features/datasets/DatasetsPage'
 import { PairExportPage } from './features/datasets/PairExportPage'
 import { SourcePage } from './features/source/SourcePage'
 import { SourcesPage } from './features/sources/SourcesPage'
-import { useStage } from './lib/stage'
+import { STAGE_NAMES, useStage } from './lib/stage'
 import { useTheme } from './lib/themeContext'
 
 /** 左の欄の移動先 */
@@ -36,7 +36,7 @@ function NavItem({ to, icon: Icon, label }: { to: string; icon: typeof Database;
 function NotFound() {
   return (
     <>
-      <PageHeader title="データの分析" />
+      <PageHeader title={STAGE_NAMES.data} />
       <EmptyState icon={SearchX} title="ページが見つかりません">
         <Link to="/" className="text-accent-text hover:underline">
           データの一覧へ戻る

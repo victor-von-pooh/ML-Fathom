@@ -2,6 +2,7 @@ import { useId, useRef } from 'react'
 
 import { Button, Dialog } from '../../components/common'
 import type { Decision } from '../../lib/decisions'
+import { STAGE_NAMES } from '../../lib/stage'
 
 /**
  * 「学習のプロジェクトへ書き出す」の確認. 決めてほしいことの残りと, 前に書き出したデータセットの
@@ -37,7 +38,7 @@ export function ExportConfirm({
               ))}
             </ul>
             <p className="text-ink-2">
-              決めないまま書き出すと、今のレシピのまま学習・評価の段階で使われます。
+              決めないまま書き出すと、今のレシピのまま{STAGE_NAMES.train}の段階で使われます。
             </p>
           </section>
         )}

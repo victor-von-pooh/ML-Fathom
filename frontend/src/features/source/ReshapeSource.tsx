@@ -9,7 +9,7 @@ import { clearDraft } from '../../lib/drafts'
 import { reshapedOptions } from '../../lib/reshape'
 import { putSource } from '../../lib/sourceCache'
 import { isShaped } from '../../lib/shape'
-import { useStage } from '../../lib/stage'
+import { STAGE_NAMES, useStage } from '../../lib/stage'
 import { ShapeDialog } from '../sources/ShapeDialog'
 
 /**
@@ -65,7 +65,7 @@ export function ReshapeSource({ source }: { source: Source }) {
   if (source.problem)
     return (
       <p className="text-xs text-ink-3">
-        読み方は、問題の設定の段階の「読み方を変える」で変えます。
+        読み方は、{STAGE_NAMES.problem}の段階の「読み方を変える」で変えます。
       </p>
     )
   return (

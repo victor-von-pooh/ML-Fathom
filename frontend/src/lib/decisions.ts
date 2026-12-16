@@ -1,6 +1,7 @@
 import type { ColumnInfo, DecisiveColumn, Finding, Profile, Recipe, RecipeStep } from '../api/types'
 import { looksLikeDatetime } from './recipe'
 import { autoItemSteps, autoRecipe, ITEM_KINDS, unreadableFilter } from './suggest'
+import { STAGE_NAMES } from './stage'
 
 /** 選んだときにすること (レシピを置き換える, データの設定を変える, このままにする) */
 export type DecisionAction =
@@ -650,7 +651,7 @@ export function confirmUndecided(decisions: Decision[]): boolean {
   const titles = decisions.map((item) => `・${item.title}`).join('\n')
   return window.confirm(
     `決めてほしいことが ${decisions.length} 件残っています。\n\n${titles}\n\n` +
-      '決めないまま書き出すと、今のレシピのまま学習・評価の段階で使われます。このまま書き出しますか。',
+      `決めないまま書き出すと、今のレシピのまま${STAGE_NAMES.train}の段階で使われます。このまま書き出しますか。`,
   )
 }
 

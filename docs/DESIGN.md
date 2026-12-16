@@ -477,6 +477,7 @@ API と, 認証の確認と画面の配信を, 2 つの FastAPI のアプリに�
 - 画面では, 1 つの問題を「問題」と呼ぶ. 「問題の設定」は段階の名前だけに使う
 - 学習のプロジェクトは, 縮めずに「学習のプロジェクト」と書く (この段階は学習・評価の段階ではないため)
 - 他の段階は, 段階の名前で呼ぶ (単独の起動での左の欄の「ML-Fathom」は除く)
+- 段階の名前は, ML-Studio の `parts/stage-names.json` (正) のコピー `frontend/src/components/stage-names.json` の `stages` から `lib/stage.ts` の `STAGE_NAMES` で読み, 画面の文に直書きしない (名前を直すときに 1 か所でも漏れると, 段階ごとに呼び方が食い違うため). コピーは ML-Studio の `scripts/check_parts.py` が正と比べる
 
 次の表は, このアプリに固有の語.
 
