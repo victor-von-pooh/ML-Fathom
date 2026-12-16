@@ -290,9 +290,12 @@ export function DatasetsPage() {
         breadcrumb={<Link to="/">{STAGE_NAMES.data}</Link>}
         title="書き出したデータセット"
         subtitle={
-          <span title="表は load_dataset、ファイルの組 (バージョン 2, 3) は load_items で読み込めます">
-            表とファイルの組は、学習のプロジェクトの学習スクリプトで読み込めます
-            (クラスタリングの表は分析用です)。
+          <span
+            title={`${datasetFormName('table')}は load_dataset、${datasetFormName('items')} (バージョン 2, 3) は load_items で読み込めます`}
+          >
+            {datasetFormName('table')}と{datasetFormName('items')}
+            は、学習のプロジェクトの学習スクリプトで読み込めます ({datasetFormName('group')}
+            は分析用です)。
           </span>
         }
         actions={
