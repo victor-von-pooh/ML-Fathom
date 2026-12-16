@@ -7,6 +7,7 @@ import yaml
 from ml_eda import DATASET_FORMAT_VERSION, ITEMS_FORMAT_VERSIONS
 
 from ml_fathom.jsonable import to_json
+from ml_fathom.unexpected import message_of
 
 # 一覧に出す項目の欄 (steps はバージョン 3 でかけた中身の手順. バージョン 2 は
 # 無し)
@@ -133,7 +134,10 @@ def items_model(
         }
     except Exception as error:  # noqa: BLE001 (理由を出して続ける)
         model = {
-            "model": None, "model_error": str(error) or type(error).__name__,
+            "model": None, "model_error": message_of(
+                error, "モデルの入力の確認に失敗しました",
+                str(error) or type(error).__name__
+            ),
         }
 
     return model
@@ -273,7 +277,10 @@ def dataset_summary(path: Path) -> Optional[dict[str, Any]]:
     except Exception as error:  # noqa: BLE001 (1 件のエラーで一覧を止めない)
         summary.update(
             form="unreadable", unknown_version=False,
-            error=str(error) or type(error).__name__
+            error=message_of(
+                error, "データセットの読み込みに失敗しました",
+                str(error) or type(error).__name__
+            )
         )
     summary = to_json(summary)
 

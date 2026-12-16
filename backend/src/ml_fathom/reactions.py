@@ -11,6 +11,7 @@ from fastapi import HTTPException
 
 from ml_fathom.jsonable import to_json
 from ml_fathom.places import Parent
+from ml_fathom.unexpected import message_of
 
 # ランキングの問題の設定から始めた反応の表の種類 (表として読み, 画面は反応の表
 # の分析を出す)
@@ -145,9 +146,10 @@ def read_reactions(
             presentation=answers["presentation"] if shown else None
         )
     except (ValueError, TypeError, KeyError) as error:
-        raise HTTPException(
-            422, f"反応の表として読めません: {error}"
-        ) from error
+        raise HTTPException(422, message_of(
+            error, "反応の表の読み込みに失敗しました",
+            f"反応の表として読めません: {error}"
+        )) from error
 
     return reactions
 

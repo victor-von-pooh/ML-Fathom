@@ -40,6 +40,7 @@ from ml_fathom.trajectories import (
     read_summary,
     trajectory_files,
 )
+from ml_fathom.unexpected import message_of
 from ml_fathom.usage import decisive_columns, effective_task
 
 # ログ
@@ -1263,7 +1264,9 @@ def get_profile(
     try:
         analysis = ml_eda.profile(data, target=target, task=task)
     except (ValueError, TypeError) as error:
-        raise HTTPException(422, f"分析できませんでした: {error}") from error
+        raise HTTPException(422, message_of(
+            error, "分析に失敗しました", f"分析できませんでした: {error}"
+        )) from error
     result = {"summary": to_json(data.summary()), **analysis}
     PROFILE_CACHE.put(key, result)
 
@@ -1496,7 +1499,9 @@ def get_capture_frame(
     except HTTPException:
         raise
     except Exception as error:
-        raise HTTPException(422, f"読めませんでした: {error}") from error
+        raise HTTPException(422, message_of(
+            error, "読み込みに失敗しました", f"読めませんでした: {error}"
+        )) from error
     response.headers["Cache-Control"] = "private, max-age=60"
 
     return response
@@ -1530,7 +1535,9 @@ def get_capture_cloud(
     try:
         cloud = ml_eda.read_cloud(Path(item["point_cloud"]))
     except Exception as error:
-        raise HTTPException(422, f"読めませんでした: {error}") from error
+        raise HTTPException(422, message_of(
+            error, "読み込みに失敗しました", f"読めませんでした: {error}"
+        )) from error
     response = points_response(cloud)
 
     return response
@@ -1575,7 +1582,9 @@ def capture_of(
     try:
         item = data.load_item(index)
     except Exception as error:
-        raise HTTPException(422, f"読めませんでした: {error}") from error
+        raise HTTPException(422, message_of(
+            error, "読み込みに失敗しました", f"読めませんでした: {error}"
+        )) from error
     CAPTURE_CACHE.put(key, item)
 
     return item
@@ -1639,7 +1648,9 @@ def put_recipe(
     try:
         recipe: dict[str, Any] = ml_eda.load_recipe(body.recipe)
     except (ValueError, TypeError, AttributeError) as error:
-        raise HTTPException(422, str(error)) from error
+        raise HTTPException(
+            422, message_of(error, "レシピの読み込みに失敗しました")
+        ) from error
     get_store(request).write_recipe(source_id, recipe)
 
     return recipe
@@ -2208,7 +2219,9 @@ def preview(
             # (書き出しの説明の demand と同じ形. 他のタスクでは None)
             result["demand"] = prepared.demand
     except (ValueError, KeyError, TypeError, AttributeError) as error:
-        raise HTTPException(422, str(error)) from error
+        raise HTTPException(
+            422, message_of(error, "前処理の試しに失敗しました")
+        ) from error
 
     converted: dict[str, Any] = to_json(result)
 
@@ -2273,7 +2286,9 @@ def item_preview(
             for item in result["items"]
         ]
     except (ValueError, KeyError, TypeError, AttributeError) as error:
-        raise HTTPException(422, str(error)) from error
+        raise HTTPException(
+            422, message_of(error, "1 件ごとの前処理の試しに失敗しました")
+        ) from error
     converted = {"items": items, "fit_rows": result["fit_rows"]}
 
     return converted
@@ -2321,7 +2336,9 @@ def export(
     except FileExistsError as error:
         raise HTTPException(409, f"{body.name} は既にあります。") from error
     except (ValueError, KeyError, TypeError, AttributeError) as error:
-        raise HTTPException(422, str(error)) from error
+        raise HTTPException(
+            422, message_of(error, "書き出しに失敗しました")
+        ) from error
     store.write_recipe(source_id, ml_eda.load_recipe(body.recipe))
     result = {
         "path": str(target), "info": to_json(info),
@@ -2596,9 +2613,12 @@ def export_message(error: Exception) -> str:
     """
     # 入力のエラー (ValueError) はそのまま, 他は壊れたファイルなどとして
     if isinstance(error, ValueError):
-        message = str(error)
+        message = message_of(error, "書き出しに失敗しました")
     else:
-        message = f"書き出せませんでした ({type(error).__name__}): {error}"
+        message = message_of(
+            error, "書き出しに失敗しました",
+            f"書き出せませんでした ({type(error).__name__}): {error}"
+        )
 
     return message
 

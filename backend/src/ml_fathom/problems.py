@@ -68,6 +68,7 @@ from ml_fathom.reactions import (
     read_reactions,
 )
 from ml_fathom.store import SourceStore
+from ml_fathom.unexpected import message_of
 from ml_fathom.uplift import UPLIFT_KINDS
 from ml_fathom.usage import (
     chain_gap,
@@ -1978,7 +1979,9 @@ def project_reason(problem: dict[str, Any]) -> Optional[str]:
     try:
         error = ml_quest.project_error(problem)
     except SHAPE_ERRORS as shape:
-        error = str(shape)
+        return message_of(
+            shape, "問題の読み込みに失敗しました", f"問題を渡せません: {shape}"
+        )
     reason = f"問題を渡せません: {error}" if error else None
 
     return reason
@@ -2932,7 +2935,9 @@ def problem_entry(path: Path) -> dict[str, Any]:
         entry["reason"] = str(error.detail)
         return entry
     except SHAPE_ERRORS as error:
-        entry["reason"] = f"問題を渡せません: {error}"
+        entry["reason"] = message_of(
+            error, "問題の読み込みに失敗しました", f"問題を渡せません: {error}"
+        )
         return entry
     if is_items_part(problem):
         entry["startable"] = True
@@ -4689,7 +4694,9 @@ def export_project(
     except FileExistsError as error:
         raise HTTPException(409, str(error)) from error
     except (ValueError, KeyError, TypeError, AttributeError) as error:
-        raise HTTPException(422, str(error)) from error
+        raise HTTPException(
+            422, message_of(error, "書き出しに失敗しました")
+        ) from error
     except OSError as error:
         raise HTTPException(
             422, f"{target} に書き出せません: {error}"
