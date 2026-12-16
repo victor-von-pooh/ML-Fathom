@@ -19,7 +19,7 @@ import { readDraft, useRecipeDraft, writeDraft } from '../../lib/drafts'
 import { formatBytes, formatCount } from '../../lib/format'
 import { kindName } from '../../lib/names'
 import { ANOMALY_KINDS, untargetedDraft } from '../../lib/recipe'
-import { belongsToProject, hasUnknownPart, useStage } from '../../lib/stage'
+import { STAGE_NAMES, belongsToProject, hasUnknownPart, useStage } from '../../lib/stage'
 import { UnknownPartBanner } from '../sources/UnknownPart'
 import { ColumnsTab } from './ColumnsTab'
 import { DataTab } from './DataTab'
@@ -196,7 +196,7 @@ export function SourcePage() {
     setSearch({ tab: next, ...extra }, { replace: true })
 
   // 読み込み中と開けないときも, 段階の頭へのパンくずと見出しを出す
-  const crumb = <Link to="/">データの分析</Link>
+  const crumb = <Link to="/">{STAGE_NAMES.data}</Link>
   if (sources.isPending) {
     return (
       <>
@@ -295,7 +295,7 @@ export function SourcePage() {
       {banner}
       <ProblemReading key={source.id} source={source} />
       <PageHeader
-        breadcrumb={<Link to="/">データの分析</Link>}
+        breadcrumb={<Link to="/">{STAGE_NAMES.data}</Link>}
         title={source.name}
         subtitle="目的変数と決めてほしいことを確認し、学習用のデータセットを書き出す。"
       />

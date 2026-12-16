@@ -74,7 +74,7 @@ import {
   suggestSteps,
   type AfterSteps,
 } from '../../lib/suggest'
-import { useMainVariant, useStage } from '../../lib/stage'
+import { STAGE_NAMES, useMainVariant, useStage } from '../../lib/stage'
 import { paramName, stepName, stepSummary } from '../../lib/stepNames'
 import { type Unsettled, unsettledParts } from '../../lib/settled'
 import { useDecided } from '../../lib/useDecided'
@@ -1350,7 +1350,7 @@ export function RecipeTab({
                     profile.overview.sampled ? ' (間引いて分析した行で)' : ''
                   }. `}
                 {demanded
-                  ? '予測期間の合計の分からない発注を決める日の行 (記録の終わりの近くの日と、予測期間に欠損日のある日) を、削除するか unlabeled の分割に残すかを選びます。残した行は学習・評価に使わず、推論と同じ前処理をかけて取っておきます (記録の最後の日の近くは推論の段階で発注の数を決める行と同じ形です)。'
+                  ? `予測期間の合計の分からない発注を決める日の行 (記録の終わりの近くの日と、予測期間に欠損日のある日) を、削除するか unlabeled の分割に残すかを選びます。残した行は学習・評価に使わず、推論と同じ前処理をかけて取っておきます (記録の最後の日の近くは${STAGE_NAMES.infer}の段階で発注の数を決める行と同じ形です)。`
                   : uplift || priced
                     ? `${uplift ? '結果' : '販売数'}に欠損のある行を、削除するか unlabeled の分割に残すかを選びます。残した行は学習・評価に使わず、推論と同じ前処理をかけて取っておきます。`
                     : anomaly

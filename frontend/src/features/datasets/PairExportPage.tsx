@@ -1126,7 +1126,7 @@ function ProblemPairsView({ path }: { path: string }) {
 function DatasetsCrumb() {
   return (
     <>
-      <Link to="/">データの分析</Link> / <Link to="/datasets">データセット</Link>
+      <Link to="/">{STAGE_NAMES.data}</Link> / <Link to="/datasets">データセット</Link>
     </>
   )
 }

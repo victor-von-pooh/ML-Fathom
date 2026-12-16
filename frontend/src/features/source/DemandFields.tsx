@@ -10,6 +10,7 @@ import {
   type DemandPeriod,
   type DemandRole,
 } from '../../lib/recipe'
+import { STAGE_NAMES } from '../../lib/stage'
 
 /** 列を選ぶ欄 1 つ (候補でない列も, 選んだままと分かるように出す) */
 function RoleSelect({
@@ -125,9 +126,7 @@ export function DemandFields({
         onChange={role('stock')}
       />
       <p id="demand-stock-help" className="sm:col-span-2 text-xs text-ink-3">
-        {
-          'その日の始めの在庫の数 (0 以上の数) の列です (任意)。学習に使う列から除き、全ての分割に元の値で残します。推論の段階は、予測した需要から在庫の数を引いた数を発注します。在庫が 0 の日の販売数は需要より少ないので、要約と書き出しで数えます。'
-        }
+        {`その日の始めの在庫の数 (0 以上の数) の列です (任意)。学習に使う列から除き、全ての分割に元の値で残します。${STAGE_NAMES.infer}の段階は、予測した需要から在庫の数を引いた数を発注します。在庫が 0 の日の販売数は需要より少ないので、要約と書き出しで数えます。`}
       </p>
       <label htmlFor="demand-horizon" className="text-ink-3">
         予測期間の日数

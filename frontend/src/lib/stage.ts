@@ -1,6 +1,7 @@
 import { createContext, useContext } from 'react'
 
 import type { Source } from '../api/types'
+import names from '../components/stage-names.json' with { type: 'json' }
 
 /** 段階の鍵 (ML-Studio の段階の並びと同じ) */
 export type StageKey = 'problem' | 'data' | 'model' | 'train' | 'infer'
@@ -10,14 +11,8 @@ export function isStageKey(value: string | null): value is StageKey {
   return value !== null && Object.hasOwn(STAGE_NAMES, value)
 }
 
-/** 段階の名前 (ML-Studio の言葉の表の名前) */
-export const STAGE_NAMES: Record<StageKey, string> = {
-  problem: '問題の設定',
-  data: 'データの分析',
-  model: 'モデルの作成・選定',
-  train: '学習・評価',
-  infer: '推論',
-}
+/** 段階の名前. 正は ML-Studio の parts/stage-names.json で, components/stage-names.json はそのコピー */
+export const STAGE_NAMES: Record<StageKey, string> = names.stages
 
 /**
  * 書き出した後の, 次にすることの文
@@ -27,7 +22,7 @@ export const STAGE_NAMES: Record<StageKey, string> = {
  */
 export function nextStepText(stage: Pick<StageValue, 'onStageChange' | 'nextStage'>): string {
   if (stage.onStageChange === undefined) {
-    return '次にすること: モデルの作成・選定の段階でモデルを組み (不要な問題ではこの段階を飛ばし)、学習・評価の段階で学習します。'
+    return `次にすること: ${STAGE_NAMES.model}の段階でモデルを組み (不要な問題ではこの段階を飛ばし)、${STAGE_NAMES.train}の段階で学習します。`
   }
   if (!stage.nextStage) return '次にすること: 必要な後続の段階はありません。'
   return `次にすること: ${STAGE_NAMES[stage.nextStage]}の段階へ進みます。`

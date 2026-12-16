@@ -9,7 +9,7 @@ import type { GroupProblem, ProblemChoice, ProblemFinding, Profile, Recipe } fro
 import { Button, Card, ErrorBox, Spinner } from '../../components/common'
 import { PlaceDetails } from '../../components/PlaceDetails'
 import { autoLag, removeDrop } from '../../lib/decisions'
-import { useStage } from '../../lib/stage'
+import { STAGE_NAMES, useStage } from '../../lib/stage'
 
 /** 食い違いの重大度の名前と色 */
 const LEVELS: Record<ProblemFinding['level'], { label: string; className: string }> = {
@@ -152,7 +152,7 @@ export function ProblemCard({
       tone="highlight"
     >
       <p className="mb-3 text-xs text-ink-3">
-        問題の設定の段階で決めた状態から始めたデータです。ここで変えた選び方を、
+        {STAGE_NAMES.problem}の段階で決めた状態から始めたデータです。ここで変えた選び方を、
         問題と比べて反映できます。列の使い方は自動では変えません。
       </p>
       {/* 問題の設定を読み直す間は, 前の内容を薄くして出したまま操作を止める (確認は呼ばない).

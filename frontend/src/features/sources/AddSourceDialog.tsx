@@ -22,6 +22,7 @@ import { useStartFromProblem } from './useStartFromProblem'
 import { useShortPath } from '../../lib/useShortPath'
 import { loaderName } from '../../lib/stepNames'
 import { ShapeDialog } from './ShapeDialog'
+import { STAGE_NAMES } from '../../lib/stage'
 
 /**
  * ML-Pathfinder の保存場所にある問題の設定の一覧. 押すとその問題の設定を選ぶ.
@@ -41,7 +42,7 @@ function StoredProblems({
   return (
     <section aria-labelledby="stored-problems" className="mb-4">
       <h3 id="stored-problems" className="mb-1 text-xs font-semibold text-ink-2">
-        問題の設定の段階で保存した問題
+        {STAGE_NAMES.problem}の段階で保存した問題
       </h3>
       {problems.isPending && <Spinner />}
       {problems.error && <ErrorBox error={problems.error} />}
@@ -230,7 +231,8 @@ export function AddSourceDialog({
     >
       {fromProblem ? (
         <p className="mb-3 text-xs text-ink-2">
-          問題の設定の段階で保存した問題を一覧から選ぶか、problem.yaml (か、それが入ったフォルダ)
+          {STAGE_NAMES.problem}の段階で保存した問題を一覧から選ぶか、problem.yaml
+          (か、それが入ったフォルダ)
           をファイルから選びます。入れたデータを登録し、目的変数、タスク、分割、
           使わない列を決めた状態で始めます。
           ここで変えた選び方は、開いたデータの「問題」のカードから問題の設定に反映できます。

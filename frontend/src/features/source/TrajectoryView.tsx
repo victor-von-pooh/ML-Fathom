@@ -35,6 +35,7 @@ import {
 } from '../../lib/trajectory'
 import { Stat } from './ColumnsTab'
 import { useShortPath } from '../../lib/useShortPath'
+import { STAGE_NAMES } from '../../lib/stage'
 
 type TabId = 'overview' | 'elements' | 'guard' | 'episodes'
 
@@ -437,7 +438,7 @@ export function TrajectoryView({ source }: { source: Source }) {
   return (
     <>
       <PageHeader
-        breadcrumb={<Link to="/">データの分析</Link>}
+        breadcrumb={<Link to="/">{STAGE_NAMES.data}</Link>}
         title={source.name}
         subtitle={
           <span className="font-mono" title={source.path}>

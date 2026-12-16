@@ -270,7 +270,7 @@ export function SourcesPage() {
   return (
     <>
       <PageHeader
-        title="データの分析"
+        title={STAGE_NAMES.data}
         subtitle="データを分析し、前処理して学習用に書き出す。"
         actions={
           <Button variant={registerVariant} icon={Plus} onClick={() => setAdding('data')}>

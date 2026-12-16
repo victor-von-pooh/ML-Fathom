@@ -16,6 +16,7 @@ import { conventionText, depthConventionText, originNote } from '../../lib/pairs
 import { splitLabel } from '../../lib/recipe'
 import { ModelNeeds } from './ModelNeeds'
 import { useShortPath } from '../../lib/useShortPath'
+import { STAGE_NAMES } from '../../lib/stage'
 
 /** 分割ごとの数を 1 行にする */
 function splitText(splits: Record<string, number>, unit: string): string {
@@ -279,7 +280,7 @@ export function DatasetsPage() {
   return (
     <>
       <PageHeader
-        breadcrumb={<Link to="/">データの分析</Link>}
+        breadcrumb={<Link to="/">{STAGE_NAMES.data}</Link>}
         title="書き出したデータセット"
         subtitle={
           <span title="表は load_dataset、ファイルの組 (バージョン 2, 3) は load_items で読み込めます">
