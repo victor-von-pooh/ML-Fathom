@@ -87,15 +87,6 @@ STEP_LIMITS: dict[str, int | float] = {
     "max_tokens": 65_536, "length": 65_536,
 }
 
-# 上限のある引数の画面の名前 (frontend/src/lib/stepNames.ts の PARAM_NAMES と
-# 同じ. エラーメッセージに英字のキーを出さないため)
-LIMIT_NAMES: dict[str, str] = {
-    "width": "幅", "height": "高さ", "points": "点の数",
-    "rate": "標本化の周波数", "seconds": "長さの秒数",
-    "channels": "チャンネルの数", "max_tokens": "語彙の上限",
-    "length": "並びの長さ",
-}
-
 # 書き出しの項目 (item_steps のキー) の, データセットの説明の項目の種類
 # (エラーメッセージの名前を ML-EDA の ENTRY_KIND_NAMES から引くため)
 ENTRY_KINDS: dict[str, str] = {
@@ -617,11 +608,12 @@ def check_step_limits(item_steps: Any) -> None:
                 ):
                     continue
                 if value > highest:
+                    # 引数の名前は ML-EDA の表から (英字のキーを出さない)
                     op = str(spec.get("op"))
                     raise HTTPException(
                         422, f"{label}手順 {number} "
                         f"({ml_eda.STEP_NAMES.get(op, op)}) の"
-                        f"{LIMIT_NAMES.get(name, name)}は {highest} 以下に"
+                        f"{ml_eda.param_name(name, op)}は {highest} 以下に"
                         f"してください (入れた値は {value})。"
                     )
 
@@ -685,14 +677,15 @@ def get_info() -> dict[str, Any]:
 
 
 @router.get("/names")
-def get_names() -> dict[str, dict[str, str]]:
+def get_names() -> dict[str, dict[str, Any]]:
     """
     画面に出す日本語の名前の表を返す関数
 
     名前は値を決めているライブラリが持つ (タスク, 役割, 指標, 効果の見積もり
-    の結果の種類は ML-Quest, 前処理の手順, 列の型, データの種類, 項目の種類,
-    読み込み, 正解の出どころ, エピソードの終わり方, 安全上の制約の結果は
-    ML-EDA). 画面は名前の表を持たず, ここから読む
+    の結果の種類は ML-Quest, 前処理の手順と引数, 列の型, データの種類, 項目の
+    種類, 読み込みと読み込みの設定, 分割のしかた, 正解の欠けた行の扱い, 異常
+    の検知の行の分け方, 正解の出どころ, エピソードの終わり方, 安全上の制約の
+    結果は ML-EDA). 画面は名前の表を持たず, ここから読む
 
     Parameters
     ----------
@@ -700,20 +693,32 @@ def get_names() -> dict[str, dict[str, str]]:
 
     Returns
     ----------
-    names: dict[str, dict[str, str]]
-        tasks (タスク), steps (前処理の手順), types (列の型), kinds (データの
-        種類), entries (項目の種類), loaders (読み込み), guards (安全上の制約
-        の結果), ends (エピソードの終わり方), origins (正解の出どころ), roles
-        (役割), metrics (指標), outcomes (効果の見積もりの結果の種類) ごとの,
-        キーから名前への辞書
+    names: dict[str, dict[str, Any]]
+        tasks (タスク), steps (前処理の手順), params (手順の引数),
+        step_params (手順ごとに意味の違う引数. 手順ごとの辞書), types (列の
+        型), kinds (データの種類), entries (項目の種類), loaders (読み込み),
+        options (読み込みの設定), splits (分割のしかた), unlabeled (正解の
+        欠けた行の扱い), anomaly_rows (異常の検知の行の分け方), guards (安全
+        上の制約の結果), ends (エピソードの終わり方), origins (正解の出どこ
+        ろ), roles (役割), metrics (指標), outcomes (効果の見積もりの結果の
+        種類) ごとの, キーから名前への辞書
     """
-    names = {
+    names: dict[str, dict[str, Any]] = {
         "tasks": dict(ml_quest.TASK_NAMES),
         "steps": dict(ml_eda.STEP_NAMES),
+        "params": dict(ml_eda.PARAM_NAMES),
+        "step_params": {
+            op: dict(params)
+            for op, params in ml_eda.STEP_PARAM_NAMES.items()
+        },
         "types": dict(ml_eda.TYPE_NAMES),
         "kinds": dict(ml_eda.KIND_NAMES),
         "entries": dict(ml_eda.ENTRY_KIND_NAMES),
         "loaders": dict(ml_eda.LOADER_NAMES),
+        "options": dict(ml_eda.OPTION_NAMES),
+        "splits": dict(ml_eda.SPLIT_METHOD_NAMES),
+        "unlabeled": dict(ml_eda.UNLABELED_NAMES),
+        "anomaly_rows": dict(ml_eda.ANOMALY_ROW_NAMES),
         "guards": dict(ml_eda.GUARD_NAMES),
         "ends": dict(ml_eda.END_NAMES),
         "origins": dict(ml_eda.ORIGIN_NAMES),

@@ -703,9 +703,10 @@ def test_check_step_limits() -> None:
                                         "height": 8}]})
     assert str(caught.value.detail).startswith("多視点の撮影の手順 1 ")
 
-    # 上限のある引数は, 全てエラーメッセージで日本語の名前にする
-    from ml_fathom.api import ENTRY_KINDS, LIMIT_NAMES, PAIR_STEPS
-    assert set(LIMIT_NAMES) == set(STEP_LIMITS)
+    # 上限のある引数は, 全てエラーメッセージで日本語の名前にする (名前は
+    # ML-EDA の PARAM_NAMES から引く)
+    from ml_fathom.api import ENTRY_KINDS, PAIR_STEPS
+    assert set(STEP_LIMITS) <= set(ml_eda.PARAM_NAMES)
     # 1 件ごとの前処理の手順の名前は ML-EDA の STEP_NAMES から引く (全て名前を持つ)
     assert set(ITEM_STEPS) <= set(ml_eda.STEP_NAMES)
     # 書き出しの項目は全て項目の種類を持ち, 名前は ML-EDA の ENTRY_KIND_NAMES から引く

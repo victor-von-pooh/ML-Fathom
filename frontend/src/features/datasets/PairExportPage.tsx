@@ -28,7 +28,7 @@ import {
 import { itemStepsBody, itemStepsDrafts, stepText, type EntryDrafts } from '../../lib/entrySteps'
 import { formatNumber, projectRelative } from '../../lib/format'
 import { PlaceDetails } from '../../components/PlaceDetails'
-import { entryName, originName } from '../../lib/names'
+import { entryName, originName, splitMethodName, unlabeledName } from '../../lib/names'
 import {
   classesText,
   groupsText,
@@ -289,10 +289,10 @@ function CommonCard({
               onChange={(event) => set('method', event.target.value as CommonFields['method'])}
               className="h-8 w-full rounded border border-line bg-surface px-2"
             >
-              <option value="">自動 (グループがあればグループごと、無ければ無作為)</option>
-              <option value="random">無作為</option>
-              <option value="group">グループごと</option>
-              <option value="none">分けない (全て学習用)</option>
+              <option value="">{`自動 (グループがあれば${splitMethodName('group')}、無ければ${splitMethodName('random')})`}</option>
+              <option value="random">{splitMethodName('random')}</option>
+              <option value="group">{splitMethodName('group')}</option>
+              <option value="none">{`${splitMethodName('none')} (全て学習用)`}</option>
             </select>
           </Row>
           <Row id={`${prefix}-unlabeled`} label="正解の無い件">
@@ -305,8 +305,8 @@ function CommonCard({
               }
               className="h-8 w-full rounded border border-line bg-surface px-2"
             >
-              <option value="drop">除く (数と例を書き出しの注意に書く)</option>
-              <option value="keep">unlabeled の分割に書く</option>
+              <option value="drop">{`${unlabeledName('drop')} (数と例を書き出しの注意に書く)`}</option>
+              <option value="keep">{unlabeledName('keep')}</option>
             </select>
           </Row>
           <p id={`${prefix}-unlabeled-note`} className="sm:col-start-2 text-xs text-ink-3">

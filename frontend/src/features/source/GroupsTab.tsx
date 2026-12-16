@@ -16,7 +16,7 @@ import { Button, Card, ErrorBox, Spinner, StatTile } from '../../components/comm
 import { PlaceDetails } from '../../components/PlaceDetails'
 import { nextStepText, STAGE_NAMES, useMainVariant, useStage } from '../../lib/stage'
 import { defaultDatasetName, formatNumber, formatPercent, projectRelative } from '../../lib/format'
-import { metricName, typeName } from '../../lib/names'
+import { metricName, splitMethodName, typeName } from '../../lib/names'
 import {
   answerColumns,
   answerId,
@@ -543,8 +543,8 @@ function ExportCard({
           }}
           className="h-8 w-full rounded border border-line bg-surface px-2"
         >
-          <option value="random">無作為 (学習用と検証用)</option>
-          <option value="none">分けない (全て学習用)</option>
+          <option value="random">{`${splitMethodName('random')} (学習用と検証用)`}</option>
+          <option value="none">{`${splitMethodName('none')} (全て学習用)`}</option>
         </select>
         {method === 'random' && (
           <>

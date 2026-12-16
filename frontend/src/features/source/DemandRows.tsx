@@ -1,12 +1,7 @@
 import type { DemandSplits } from '../../api/types'
 import { formatNumber } from '../../lib/format'
+import { unlabeledName } from '../../lib/names'
 import { splitLabel } from '../../lib/recipe'
-
-/** 先の期間の合計の分からない行の扱いの言葉 */
-const UNLABELED_TEXT: Record<DemandSplits['unlabeled'], string> = {
-  drop: '削除する',
-  keep: 'unlabeled の分割に残す',
-}
 
 /**
  * 需要の予測と発注の列と期間, 落とした行の数と, 分割ごとの行と商品の数, 発注を決める日の範囲,
@@ -28,7 +23,7 @@ export function DemandRows({ summary }: { summary: DemandSplits }) {
         <span className="font-mono">{summary.units}</span>。在庫の数の列:{' '}
         <span className="font-mono">{summary.stock ?? '-'}</span>。行の id の列:{' '}
         <span className="font-mono">{summary.id}</span>。予測期間の合計の分からない行:{' '}
-        {UNLABELED_TEXT[summary.unlabeled] ?? summary.unlabeled}。削除した行: 直前の期間が揃わない{' '}
+        {unlabeledName(summary.unlabeled)}。削除した行: 直前の期間が揃わない{' '}
         {formatNumber(summary.skipped.previous)} 行、予測期間が分割の境目をまたぐ{' '}
         {formatNumber(summary.skipped.boundary)} 行 (unlabeled
         の分割は予測期間の合計の平均を出しません)。
