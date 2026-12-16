@@ -68,6 +68,7 @@ from ml_fathom.reactions import (
     read_reactions,
 )
 from ml_fathom.store import SourceStore
+from ml_fathom.unexpected import message_of
 from ml_fathom.uplift import UPLIFT_KINDS
 from ml_fathom.usage import (
     chain_gap,
@@ -4689,7 +4690,9 @@ def export_project(
     except FileExistsError as error:
         raise HTTPException(409, str(error)) from error
     except (ValueError, KeyError, TypeError, AttributeError) as error:
-        raise HTTPException(422, str(error)) from error
+        raise HTTPException(
+            422, message_of(error, "書き出せませんでした")
+        ) from error
     except OSError as error:
         raise HTTPException(
             422, f"{target} に書き出せません: {error}"
