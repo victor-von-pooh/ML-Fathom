@@ -1,13 +1,15 @@
 import json
 import logging
+import math
 import os
+import re
 import threading
 import time
 import wave
 from collections import OrderedDict
 from collections.abc import Iterator
 from pathlib import Path
-from typing import Annotated, Any, Literal, Optional
+from typing import Annotated, Any, Literal, Optional, Union
 
 import ml_eda
 import ml_quest
@@ -1160,6 +1162,8 @@ def item_size(kind: str, path: Path) -> Optional[tuple[float, str]]:
         side = image_size(path)
         if side is None:
             return None
+        if isinstance(side, float):
+            return side, huge_text(side)
         width, height = side
         return max(width, height), f"{width}×{height} 画素"
     if kind == "cloud":
@@ -1175,9 +1179,14 @@ def item_size(kind: str, path: Path) -> Optional[tuple[float, str]]:
     return size
 
 
-def image_size(path: Path) -> Optional[tuple[int, int]]:
+def image_size(path: Path) -> Union[tuple[int, int], float, None]:
     """
     画像の幅と高さを, 画素を読まずにヘッダーから求める関数
+
+    Pillow は画素の数が多すぎる画像 (約 1.78 億画素を超える) を開かずに
+    DecompressionBombError を出すので, その画像は辺の上限を超えたとみなし,
+    画素の数 (エラーの文から読めなければ無限大) を返す. Pillow の画素の数の
+    上限 (MAX_IMAGE_PIXELS) は他の読み込みにも効くので書き換えない
 
     Parameters
     ----------
@@ -1186,20 +1195,46 @@ def image_size(path: Path) -> Optional[tuple[int, int]]:
 
     Returns
     ----------
-    size: Optional[tuple[int, int]]
-        幅と高さ (読めなければ None)
+    size: Union[tuple[int, int], float, None]
+        幅と高さ. 画素が多すぎる画像は画素の数. 読めなければ None
     """
-    # 開くだけでは画素を読まない. 大きな画像の警告で止めないよう, 画素の
-    # 数の上限は見ない
+    # 開くだけでは画素を読まない
     from PIL import Image
 
     try:
         with Image.open(path) as image:
-            size = (int(image.width), int(image.height))
+            size: Union[tuple[int, int], float] = (
+                int(image.width), int(image.height)
+            )
+    except Image.DecompressionBombError as error:
+        found = re.search(r"\((\d+) pixels\)", str(error))
+        return float(found.group(1)) if found else math.inf
     except Exception:
         return None
 
     return size
+
+
+def huge_text(pixels: float) -> str:
+    """
+    画素が多すぎる画像の大きさを, 例に出す言い方にする関数
+
+    Parameters
+    ----------
+    pixels: float
+        画素の数 (分からなければ無限大)
+
+    Returns
+    ----------
+    text: str
+        「約 9.0 億画素」の形 (分からなければ「画素がとても多い画像」)
+    """
+    # 億の単位で丸める
+    if math.isinf(pixels):
+        return "画素がとても多い画像"
+    text = f"約 {pixels / 100_000_000:.1f} 億画素"
+
+    return text
 
 
 def audio_seconds(path: Path) -> Optional[float]:
@@ -1238,14 +1273,14 @@ def audio_seconds(path: Path) -> Optional[float]:
 
 # 中身の種類ごとの, 上限 (STEP_LIMITS の引数), 上限の単位, 件の数え方,
 # 何が超えたか, 直し方.
-# 直し方は手元で動く道具の例を添える
+# 直し方は手元で動く道具の例を, コードを書かずに使える道具から添える
 LIMIT_TEXTS: dict[str, dict[str, str]] = {
     "image": {
         "limit": "width", "measure": "画素", "unit": "枚", "name": "画像",
         "over": "辺が {limit}を超えています",
         "rule": "1 件ごとの前処理で扱える辺は {limit}までです。",
-        "fix": "Pillow などで、辺を {limit}以下に縮めるか切り分けてから"
-               "選び直してください。",
+        "fix": "macOS のプレビューや GIMP などで、辺を {limit}以下に縮めるか"
+               "切り分けてから選び直してください。",
     },
     "cloud": {
         "limit": "points", "measure": "点", "unit": "個", "name": "点群",
@@ -1258,9 +1293,9 @@ LIMIT_TEXTS: dict[str, dict[str, str]] = {
         "limit": "seconds", "measure": "秒", "unit": "個", "name": "音声",
         "over": "長さが {limit}を超えています",
         "rule": "1 件ごとの前処理で扱える長さは {limit}までです。",
-        "fix": "ffmpeg などで {limit}以下のファイルに分けてから選び直して"
-               "ください (例: ffmpeg -i 元.wav -f segment -segment_time "
-               "{number} 分けた_%03d.wav)。",
+        "fix": "Audacity などで {limit}以下のファイルに分けてから選び直して"
+               "ください (ffmpeg なら ffmpeg -i 元.wav -f segment "
+               "-segment_time {number} 分けた_%03d.wav)。",
     },
 }
 
@@ -1306,19 +1341,21 @@ def item_limit_notes(path: Path, loader: str) -> list[str]:
         limit = with_unit(number, texts["measure"])
         name, example = found[0]
         unit = texts["unit"]
+        rest = ""
         if more:
             head = (
-                f"調べた{texts['name']} {checked[kind]} {unit}のうち "
+                f"先頭の {checked[kind]} {unit}だけを調べて、そのうち "
                 f"{len(found)} {unit}は"
             )
             detail = f" (例: {name} は {example})"
+            rest = f"ほかの{texts['name']}は調べていません。"
         elif len(found) == 1:
             head, detail = f"{name} は", f" ({example})"
         else:
             head = f"{texts['name']} {len(found)} {unit}は"
             detail = f" (例: {name} は {example})"
         notes.append(
-            f"{head}{texts['over'].format(limit=limit)}{detail}。"
+            f"{head}{texts['over'].format(limit=limit)}{detail}。{rest}"
             f"{texts['rule'].format(limit=limit)}"
             f"{texts['fix'].format(limit=limit, number=number)}"
         )

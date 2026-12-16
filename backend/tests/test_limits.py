@@ -3,7 +3,9 @@
 上限 (画像の辺, 点の数, 音声の長さ) を超える件について, どの上限かと直し方を
 出し, その直し方で直したデータは登録できることを確認するテスト
 """
+import struct
 import wave
+import zlib
 from pathlib import Path
 from typing import Any
 
@@ -284,8 +286,9 @@ def test_image_over(
     assert body["readable"] is True
     assert body["notes"] == [
         "big.png は辺が 4096 画素を超えています (4097×2 画素)。1 件ごとの"
-        "前処理で扱える辺は 4096 画素までです。Pillow などで、辺を 4096 "
-        "画素以下に縮めるか切り分けてから選び直してください。"
+        "前処理で扱える辺は 4096 画素までです。macOS のプレビューや GIMP "
+        "などで、辺を 4096 画素以下に縮めるか切り分けてから選び直して"
+        "ください。"
     ]
 
     # 2 枚なら数と例. 全部を見ていなければ, 調べた数を添える
@@ -299,7 +302,9 @@ def test_image_over(
     write_image(photo / "b" / "big.png", 4097, 2)
     notes = check(client, photo)["notes"]
     assert notes[0].startswith(
-        "調べた画像 1 枚のうち 1 枚は辺が 4096 画素を超えています (例: "
+        "先頭の 1 枚だけを調べて、そのうち 1 枚は辺が 4096 画素を超えて"
+        "います (例: big.png は 4097×2 画素)。ほかの画像は調べていません。"
+        "1 件ごとの前処理で扱える辺は 4096 画素までです。"
     )
 
     # 直し方のとおり 4096 画素に縮めると, 通知は出ずに登録できる
@@ -308,6 +313,69 @@ def test_image_over(
     body = check(client, photos)
     assert body["readable"] is True and body["notes"] == []
     register(client, photos)
+
+
+def write_png_header(path: Path, width: int, height: int) -> Path:
+    """
+    ヘッダー (IHDR) だけの PNG を書く関数
+
+    画素を持たないので, 大きな幅と高さでもファイルは小さい
+
+    Parameters
+    ----------
+    path: Path
+        書く場所
+    width: int
+        幅
+    height: int
+        高さ
+
+    Returns
+    ----------
+    path: Path
+        書いた場所
+    """
+    def chunk(name: bytes, data: bytes) -> bytes:
+        crc = zlib.crc32(name + data) & 0xFFFFFFFF
+        return struct.pack(">I", len(data)) + name + data + struct.pack(
+            ">I", crc
+        )
+
+    header = struct.pack(">IIBBBBB", width, height, 8, 0, 0, 0, 0)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(
+        b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header) + chunk(b"IEND", b"")
+    )
+
+    return path
+
+
+def test_huge_image(client: TestClient, tmp_path: Path) -> None:
+    """
+    Pillow が開かない画素の多すぎる画像も, 辺の上限を超えた件として
+    画素の数を添えて出すことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        pytest が用意する一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # 30000×30000 (9 億画素) は Pillow の画素の数の上限を超える
+    huge = write_png_header(tmp_path / "huge" / "a" / "huge.png", 30000, 30000)
+    notes = check(client, huge.parent.parent)["notes"]
+    assert notes == [
+        "huge.png は辺が 4096 画素を超えています (約 9.0 億画素)。1 件ごとの"
+        "前処理で扱える辺は 4096 画素までです。macOS のプレビューや GIMP "
+        "などで、辺を 4096 画素以下に縮めるか切り分けてから選び直して"
+        "ください。"
+    ]
+    assert api.huge_text(float("inf")) == "画素がとても多い画像"
 
 
 def test_points_over(
@@ -376,9 +444,9 @@ def test_audio_over(client: TestClient, tmp_path: Path) -> None:
     assert body["readable"] is True
     assert body["notes"] == [
         "long.wav は長さが 600 秒を超えています (601 秒)。1 件ごとの前処理"
-        "で扱える長さは 600 秒までです。ffmpeg などで 600 秒以下のファイル"
-        "に分けてから選び直してください (例: ffmpeg -i 元.wav -f segment "
-        "-segment_time 600 分けた_%03d.wav)。"
+        "で扱える長さは 600 秒までです。Audacity などで 600 秒以下の"
+        "ファイルに分けてから選び直してください (ffmpeg なら ffmpeg -i "
+        "元.wav -f segment -segment_time 600 分けた_%03d.wav)。"
     ]
 
     # 直し方のとおり 600 秒以下に分けると, 通知は出ずに登録できる
