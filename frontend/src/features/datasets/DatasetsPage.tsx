@@ -147,7 +147,7 @@ function ItemsCard({ item }: { item: ItemsDataset }) {
         <dd>
           {item.role ? roleName(item.role) : '-'} ·{' '}
           {grouped
-            ? '正解なし'
+            ? originName('none')
             : item.target.kind
               ? `${entryName(item.target.kind)} (${item.target.kind})`
               : '-'}

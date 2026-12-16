@@ -16,7 +16,7 @@ import { Button, Card, ErrorBox, Spinner, StatTile } from '../../components/comm
 import { PlaceDetails } from '../../components/PlaceDetails'
 import { nextStepText, STAGE_NAMES, useMainVariant, useStage } from '../../lib/stage'
 import { defaultDatasetName, formatNumber, formatPercent, projectRelative } from '../../lib/format'
-import { metricName, splitMethodName, typeName } from '../../lib/names'
+import { evaluationColumnName, metricName, splitMethodName, typeName } from '../../lib/names'
 import {
   answerColumns,
   answerId,
@@ -66,7 +66,10 @@ function Measures({ summary }: { summary: GroupSummary }) {
   return (
     <div className="space-y-2">
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <StatTile label="グループの数" value={formatNumber(summary.k)} />
+        <StatTile
+          label={evaluationColumnName('group_stability', 'k')}
+          value={formatNumber(summary.k)}
+        />
         <StatTile label="行" value={formatNumber(summary.rows)} />
         <WrapStat
           label={metricName('ari')}
@@ -98,7 +101,7 @@ function SummaryTable({ summary }: { summary: GroupSummary }) {
           <thead className="text-xs text-ink-3">
             <tr>
               <th scope="col" className="py-1 pr-3 text-left font-normal">
-                グループ
+                {evaluationColumnName('group_summary', 'group')}
               </th>
               <th scope="col" className="pr-3 text-right font-normal">
                 行
@@ -107,7 +110,7 @@ function SummaryTable({ summary }: { summary: GroupSummary }) {
                 割合
               </th>
               <th scope="col" className="pr-3 text-right font-normal">
-                安定性
+                {evaluationColumnName('group_summary', 'stability')}
               </th>
               {columns.map((name) => (
                 <th key={name} scope="col" className="pr-3 text-right font-normal">
@@ -204,7 +207,10 @@ function ProblemAnswersCard({
               行を見分ける列が「-」なら、行の番号で見分けます。
             </p>
           )}
-          <Stat label="グループの数" value={answers.k === null ? '未回答' : String(answers.k)} />
+          <Stat
+            label={evaluationColumnName('group_stability', 'k')}
+            value={answers.k === null ? '未回答' : String(answers.k)}
+          />
           <Stat label="安定性の算出方法" value={answers.stability_label ?? '未回答'} />
           {answers.stability === 'sample' && (
             <p className="mt-2 text-xs text-ink-3">
@@ -784,7 +790,9 @@ function GroupsBody({
         </fieldset>
         <div className="mt-3 flex flex-wrap items-end gap-4 text-sm">
           <label htmlFor={kId} className="flex flex-col gap-1">
-            <span className="text-xs text-ink-3">グループの数</span>
+            <span className="text-xs text-ink-3">
+              {evaluationColumnName('group_stability', 'k')}
+            </span>
             <input
               id={kId}
               type="number"

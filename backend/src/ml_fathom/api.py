@@ -682,7 +682,7 @@ def get_names() -> dict[str, dict[str, Any]]:
     画面に出す日本語の名前の表を返す関数
 
     名前は値を決めているライブラリが持つ (タスク, 役割, 指標, 効果の見積もり
-    の結果の種類は ML-Quest, 前処理の手順と引数, 列の型, データの種類, 項目の
+    の結果の種類, 評価の列は ML-Quest, 前処理の手順と引数, 列の型, データの種類, 項目の
     種類, 読み込みと読み込みの設定, 分割のしかた, 正解の欠けた行の扱い, 異常
     の検知の行の分け方, 正解の出どころ, エピソードの終わり方, 安全上の制約の
     結果は ML-EDA). 画面は名前の表を持たず, ここから読む
@@ -701,7 +701,8 @@ def get_names() -> dict[str, dict[str, Any]]:
         欠けた行の扱い), anomaly_rows (異常の検知の行の分け方), guards (安全
         上の制約の結果), ends (エピソードの終わり方), origins (正解の出どこ
         ろ), roles (役割), metrics (指標), outcomes (効果の見積もりの結果の
-        種類) ごとの, キーから名前への辞書
+        種類), evaluation_columns (評価の種類ごとの列. 群分けの group_summary
+        と group_stability など) ごとの, キーから名前への辞書
     """
     names: dict[str, dict[str, Any]] = {
         "tasks": dict(ml_quest.TASK_NAMES),
@@ -727,6 +728,10 @@ def get_names() -> dict[str, dict[str, Any]]:
         "outcomes": {
             str(choice["value"]): str(choice["label"])
             for choice in ml_quest.UPLIFT_OUTCOMES
+        },
+        "evaluation_columns": {
+            kind: dict(columns)
+            for kind, columns in ml_quest.EVALUATION_COLUMN_NAMES.items()
         },
     }
 
