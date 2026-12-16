@@ -1,5 +1,6 @@
-// ML-Pathfinder の frontend/src/features/problems/ShapeDialog.tsx の写し. 違いは「分析や学習」の文と,
-// 狭い幅で行の欄を折り返すことだけ. 元を直したら写しも直す (#303)
+// ML-Pathfinder の frontend/src/features/problems/ShapeDialog.tsx の写し. 違いは「分析や学習」の文,
+// 狭い幅で行の欄を折り返すこと, 欄の名前の引き方 (ここは lib/names の関数, 元は useNameOf のフック)
+// だけ. 元を直したら写しも直す (#303)
 // `current`, `fromPart`, `changing` は ML-Pathfinder で使うもの
 import clsx from 'clsx'
 import { Plus, Trash2 } from 'lucide-react'
