@@ -35,6 +35,7 @@ from ml_fathom.api import (
     load_source,
     model_hints,
     pair_result,
+    place_limits,
     source_view,
     undecided_of,
     unreadable_message,
@@ -1200,6 +1201,9 @@ def recipe_reading(
         if not candidates:
             raise HTTPException(422, unreadable_message(data_path))
         loader = candidates[0]["loader"]
+    # 登録の前の確認と同じく, メモリに載らない表は読まずに断り, 1 件ごとの
+    # 前処理の上限を超える件は通知に足す
+    notes.extend(place_limits(data_path, str(loader)))
     data = load_source(
         {"path": str(data_path), "loader": loader, "options": options}
     )
@@ -1276,7 +1280,7 @@ def start_from_problem(
         started: dict[str, Any] = {
             "source": None, "problem": str(path),
             "form": PAIR_FORMS[draft["export"]["function"]],
-            "notes": draft["notes"], "tab": None,
+            "notes": pairs_notes(draft), "tab": None,
         }
         return started
     if is_rank(problem):
@@ -2058,6 +2062,8 @@ def load_place(
         if not candidates:
             raise HTTPException(422, unreadable_message(data_path))
         loader = candidates[0]["loader"]
+    # 登録の前の確認と同じく, メモリに載らない表は読まずに断る
+    place_limits(data_path, str(loader))
     options = place["options"]
     data = load_source(
         {"path": str(data_path), "loader": loader, "options": options}
@@ -2228,6 +2234,33 @@ def pairs_draft(problem: dict[str, Any]) -> dict[str, Any]:
     return start
 
 
+def pairs_notes(draft: dict[str, Any]) -> list[str]:
+    """
+    ファイルの組の役割の下書きの通知に, 1 件ごとの前処理の上限を超える件の
+    文を足して返す関数
+
+    登録の前の確認 (/api/check) と同じ文にする. 問題の設定に入れたデータの
+    場所が無ければ足さない
+
+    Parameters
+    ----------
+    draft: dict[str, Any]
+        pairs_draft の結果 (load と notes)
+
+    Returns
+    ----------
+    notes: list[str]
+        下書きの通知と, 上限を超える件の文
+    """
+    # 進捗では読まないので, 始めるときと書き出しの画面の下書きだけで調べる
+    notes = [str(note) for note in draft["notes"]]
+    load = draft.get("load")
+    if load and Path(load["path"]).exists():
+        notes.extend(place_limits(Path(load["path"]), "items"))
+
+    return notes
+
+
 @router.get("/problems/pairs")
 def get_problem_pairs(request: Request, path: str) -> dict[str, Any]:
     """
@@ -2263,7 +2296,7 @@ def get_problem_pairs(request: Request, path: str) -> dict[str, Any]:
     result = {
         "name": problem.get("name"), "path": str(found), "version": version,
         "form": PAIR_FORMS[draft["export"]["function"]],
-        "export": draft["export"], "notes": draft["notes"],
+        "export": draft["export"], "notes": pairs_notes(draft),
         "project": with_stale(
             request, project_place_checked(project_record(problem)), problem, found,
             False

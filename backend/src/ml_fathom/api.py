@@ -1363,6 +1363,47 @@ def item_limit_notes(path: Path, loader: str) -> list[str]:
     return notes
 
 
+def place_limits(path: Path, loader: str) -> list[str]:
+    """
+    読む前に, 登録の前の確認 (/api/check) と同じ上限を調べる関数
+
+    「問題から始める」は登録の前の確認を通らないので, 問題の設定に入れた
+    データを読む前に使う. 表はメモリの目安がこの PC のメモリを超えれば
+    読まずに止める. ファイルの集まりは, 1 件ごとの前処理の上限を超える件の
+    文を返す. 文は登録の前の確認と同じ
+
+    Parameters
+    ----------
+    path: Path
+        ファイルかディレクトリ
+    loader: str
+        読み込みの名前
+
+    Returns
+    ----------
+    notes: list[str]
+        1 件ごとの前処理の上限を超える件の文 (無ければ空)
+
+    Raises
+    ----------
+    HTTPException
+        表を読むメモリの目安がこの PC のメモリを超える場合は 422 (理由と
+        直し方)
+    """
+    # 表の大きさは, 登録の前の確認と同じくファイルの大きさで見る
+    if loader not in TABLE_LOADERS:
+        return item_limit_notes(path, loader)
+    if not path.is_file():
+        return []
+    size = path.stat().st_size
+    memory = [size * factor for factor in MEMORY_FACTORS]
+    reason = memory_reason(path.name, loader, size, memory)
+    if reason is not None:
+        raise HTTPException(422, reason)
+
+    return []
+
+
 @router.post("/check")
 def check(body: DetectRequest) -> dict[str, Any]:
     """

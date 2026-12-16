@@ -13,6 +13,7 @@ import yaml
 from fastapi.testclient import TestClient
 from ml_eda.synthetic import write_image_masks, write_shape_captures
 from ml_quest import example_problem
+from PIL import Image
 from samples import FORECAST_SAMPLE
 
 from ml_fathom import problems
@@ -803,3 +804,40 @@ def test_export_remembers_answers_when_not_saved(
     assert stored is not None and stored["problem"] == str(
         path / "problem.yaml"
     )
+
+
+def test_start_image_over(client: TestClient, tmp_path: Path) -> None:
+    """
+    ファイルの組の役割の問題の設定から始めるときも, 1 件ごとの前処理の
+    上限を超える画像があれば, 登録の前の確認と同じ文を, 始めたときの
+    通知と書き出しの画面の下書きの通知に足すことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # 見本の画像のフォルダに, 辺が 4097 画素の画像を 1 枚足す
+    path = write_kind_problem(tmp_path, "mask")
+    raw = tmp_path / "raw"
+    Image.new("L", (4097, 2), 128).save(raw / "images" / "big.png")
+    expected = client.post(
+        "/api/check", json={"path": str(raw)}
+    ).json()["notes"]
+    over = [note for note in expected if "4096 画素" in note]
+    assert len(over) == 1
+
+    # 始めたときの返事の notes と, 書き出しの画面が読む下書きの notes にある
+    started = client.post("/api/problems/start", json={"path": str(path)})
+    assert started.status_code == 201, started.text
+    assert over[0] in started.json()["notes"]
+    draft = client.get(
+        "/api/problems/pairs", params={"path": str(path)}
+    ).json()
+    assert over[0] in draft["notes"]
