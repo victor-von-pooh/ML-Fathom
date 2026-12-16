@@ -3,7 +3,9 @@ import logging
 import os
 import threading
 import time
+import wave
 from collections import OrderedDict
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Annotated, Any, Literal, Optional
 
@@ -848,6 +850,481 @@ TABLE_LOADERS = ("csv", "json", "parquet", "excel", "npy", "text_lines")
 # 測った値に幅を持たせたもの)
 MEMORY_FACTORS = (2, 4)
 
+# 1 件ごとの前処理の上限を超える件を探すときに, 中を見るファイルの数の上限
+# (ヘッダーだけを読むが, 確認を数秒で返すため)
+LIMIT_FILES = 200
+
+# 読み込みごとの, 1 件ごとの前処理の上限と比べる中身の種類と, その拡張子を
+# 引く読み込み (ファイルの組のデータセットは画像と点群を持つ)
+LIMIT_KINDS: dict[str, tuple[str, ...]] = {
+    "image_folder": ("image",),
+    "pointcloud": ("cloud",),
+    "audio_folder": ("audio",),
+    "items": ("image", "cloud"),
+}
+KIND_LOADERS = {
+    "image": "image_folder", "cloud": "pointcloud", "audio": "audio_folder",
+}
+
+
+def total_memory() -> Optional[int]:
+    """
+    この PC のメモリの量を返す関数
+
+    Parameters
+    ----------
+    None
+
+    Returns
+    ----------
+    total: Optional[int]
+        バイトの数 (OS から求められなければ None)
+    """
+    # Linux と macOS はページの大きさと数から求める
+    try:
+        total = os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES")
+    except (AttributeError, OSError, ValueError):
+        return None
+    result = total if total > 0 else None
+
+    return result
+
+
+def bytes_text(size: float) -> str:
+    """
+    バイトの数を画面の言い方 (1.0 GB など) にする関数
+
+    画面の formatBytes と同じ形にする
+
+    Parameters
+    ----------
+    size: float
+        バイトの数
+
+    Returns
+    ----------
+    text: str
+        GB, MB, KB, B のどれかを付けた文字
+    """
+    # 1024 ごとに単位を上げる
+    for unit, power in (("GB", 3), ("MB", 2), ("KB", 1)):
+        if size >= 1024 ** power:
+            return f"{size / 1024 ** power:.1f} {unit}"
+    text = f"{int(size)} B"
+
+    return text
+
+
+def number_text(count: int) -> str:
+    """
+    数を画面の言い方 (1 万で割り切れれば「100 万」, それ以外は数字のまま)
+    にする関数
+
+    Parameters
+    ----------
+    count: int
+        数
+
+    Returns
+    ----------
+    text: str
+        数の文字
+    """
+    # 万の単位
+    if count >= 10_000 and count % 10_000 == 0:
+        return f"{count // 10_000} 万"
+    text = str(count)
+
+    return text
+
+
+def with_unit(count: int, unit: str) -> str:
+    """
+    数に単位を付ける関数 (「100 万点」「4096 画素」のように, 万の後は
+    空けない)
+
+    Parameters
+    ----------
+    count: int
+        数
+    unit: str
+        単位
+
+    Returns
+    ----------
+    text: str
+        単位を付けた文字
+    """
+    # 万の後は詰める
+    number = number_text(count)
+    text = f"{number}{unit}" if number.endswith("万") else f"{number} {unit}"
+
+    return text
+
+
+def memory_reason(
+    name: str, loader: str, size: int, memory: list[int]
+) -> Optional[str]:
+    """
+    表を読むのに使うメモリの目安が, この PC のメモリを超えるときの理由と
+    直し方の文を返す関数
+
+    少ない側の目安でも超えるときだけ読めないとする. 直し方は, 多い側の
+    目安でも載る大きさ (メモリの 1/4) を示す
+
+    Parameters
+    ----------
+    name: str
+        ファイルの名前
+    loader: str
+        読み込みの名前
+    size: int
+        ファイルの大きさ (バイト)
+    memory: list[int]
+        メモリの目安の [少ない, 多い]
+
+    Returns
+    ----------
+    reason: Optional[str]
+        理由と直し方 (メモリに載るか, メモリの量が分からなければ None)
+    """
+    # 少ない側の目安で比べる (目安は幅を持つため)
+    total = total_memory()
+    if total is None or memory[0] <= total:
+        return None
+    target = total // MEMORY_FACTORS[-1]
+    reason = (
+        f"{name} は {bytes_text(size)} あり、読むのにメモリを "
+        f"{bytes_text(memory[0])}〜{bytes_text(memory[1])} ほど使います。"
+        f"この PC のメモリ ({bytes_text(total)}) に載らないので読めません。"
+        "使う列だけを残すか、行を分けて、1 つのファイルを "
+        f"{bytes_text(target)} 以下にしてから選び直してください。"
+    )
+    if loader == "csv":
+        reason += (
+            "pandas なら、read_csv の usecols で使う列を選び、chunksize で"
+            "行を分けて読んで、to_csv で書き出せます。"
+        )
+
+    return reason
+
+
+def two_levels(root: Path) -> Iterator[Path]:
+    """
+    ディレクトリの直下と 1 つ下の, 隠しでないファイルを返す関数
+
+    読めないディレクトリは飛ばす. 並びは OS の返す順
+
+    Parameters
+    ----------
+    root: Path
+        ディレクトリ
+
+    Returns
+    ----------
+    files: Iterator[Path]
+        ファイル
+    """
+    # 直下を見て, ディレクトリなら 1 つ下も見る
+    pending = [(root, 1)]
+    while pending:
+        folder, depth = pending.pop(0)
+        try:
+            entries = sorted(os.scandir(folder), key=lambda item: item.name)
+        except OSError:
+            continue
+        for entry in entries:
+            if entry.name.startswith("."):
+                continue
+            try:
+                if entry.is_dir() and depth < 2:
+                    pending.append((Path(entry.path), depth + 1))
+                elif entry.is_file():
+                    yield Path(entry.path)
+            except OSError:
+                continue
+
+
+def limit_files(path: Path, kinds: tuple[str, ...]) -> tuple[
+    list[tuple[str, Path]], bool
+]:
+    """
+    1 件ごとの前処理の上限と比べるファイルを, 上限の数まで並べる関数
+
+    Parameters
+    ----------
+    path: Path
+        ファイルかディレクトリ
+    kinds: tuple[str, ...]
+        中身の種類 (image, cloud, audio)
+
+    Returns
+    ----------
+    files: list[tuple[str, Path]]
+        中身の種類とファイル (LIMIT_FILES まで)
+    more: bool
+        上限の数を超えて, 見ていないファイルがあるか
+    """
+    # 拡張子は ML-EDA の読み込みから引く. 点群の .npy は表の .npy と
+    # 見分けられないので, 点群の読み込みのときだけ見る
+    extensions = {
+        kind: tuple(
+            suffix for suffix in ml_eda.LOADERS[KIND_LOADERS[kind]].extensions
+            if suffix != ".npy" or kinds == ("cloud",)
+        )
+        for kind in kinds
+    }
+    candidates = [path] if path.is_file() else two_levels(path)
+    files: list[tuple[str, Path]] = []
+    for file in candidates:
+        suffix = file.suffix.lower()
+        kind = next(
+            (kind for kind in kinds if suffix in extensions[kind]), None
+        )
+        if kind is None:
+            continue
+        if len(files) >= LIMIT_FILES:
+            return files, True
+        files.append((kind, file))
+
+    return files, False
+
+
+def cloud_points(path: Path) -> Optional[int]:
+    """
+    点群のファイルの点の数を, 中身を読まずに求める関数
+
+    PLY と PCD はヘッダー, .npy は配列の形, .xyz と .pts は行の数から
+    求める. 行は上限を超えたところで数えるのをやめる
+
+    Parameters
+    ----------
+    path: Path
+        点群のファイル
+
+    Returns
+    ----------
+    points: Optional[int]
+        点の数 (求められなければ None)
+    """
+    # 形式ごとに, ヘッダーか形だけを読む
+    suffix = path.suffix.lower()
+    try:
+        if suffix == ".npy":
+            shape = np.load(path, mmap_mode="r", allow_pickle=False).shape
+            return int(shape[0]) if shape else None
+        if suffix in (".ply", ".pcd"):
+            with open(path, "rb") as stream:
+                head = stream.read(65_536).decode("ascii", errors="replace")
+            for line in head.splitlines():
+                parts = line.split()
+                if suffix == ".ply" and parts[:2] == ["element", "vertex"]:
+                    return int(parts[2])
+                if suffix == ".pcd" and parts[:1] == ["POINTS"]:
+                    return int(parts[1])
+            return None
+        lines = 0
+        limit = int(STEP_LIMITS["points"])
+        with open(path, "rb") as stream:
+            while lines <= limit:
+                block = stream.read(1 << 20)
+                if not block:
+                    break
+                lines += block.count(b"\n")
+    except (OSError, ValueError, IndexError):
+        return None
+    points = lines
+
+    return points
+
+
+def item_size(kind: str, path: Path) -> Optional[tuple[float, str]]:
+    """
+    1 件の中身の大きさを, 上限と比べる値と画面の言い方で返す関数
+
+    Parameters
+    ----------
+    kind: str
+        中身の種類 (image, cloud, audio)
+    path: Path
+        ファイル
+
+    Returns
+    ----------
+    size: Optional[tuple[float, str]]
+        比べる値 (画像は長い辺, 点群は点の数, 音声は秒) と, 例に出す文字
+        (求められなければ None)
+    """
+    # 画像と音声はヘッダーだけを読む
+    if kind == "image":
+        side = image_size(path)
+        if side is None:
+            return None
+        width, height = side
+        return max(width, height), f"{width}×{height} 画素"
+    if kind == "cloud":
+        points = cloud_points(path)
+        if points is None:
+            return None
+        return points, with_unit(points, "点")
+    seconds = audio_seconds(path)
+    if seconds is None:
+        return None
+    size = (seconds, f"{seconds:.0f} 秒")
+
+    return size
+
+
+def image_size(path: Path) -> Optional[tuple[int, int]]:
+    """
+    画像の幅と高さを, 画素を読まずにヘッダーから求める関数
+
+    Parameters
+    ----------
+    path: Path
+        画像のファイル
+
+    Returns
+    ----------
+    size: Optional[tuple[int, int]]
+        幅と高さ (読めなければ None)
+    """
+    # 開くだけでは画素を読まない. 大きな画像の警告で止めないよう, 画素の
+    # 数の上限は見ない
+    from PIL import Image
+
+    try:
+        with Image.open(path) as image:
+            size = (int(image.width), int(image.height))
+    except Exception:
+        return None
+
+    return size
+
+
+def audio_seconds(path: Path) -> Optional[float]:
+    """
+    音声の長さ (秒) を, 中身を読まずにヘッダーから求める関数
+
+    WAVE の PCM は標準ライブラリ, 他は soundfile で読む
+
+    Parameters
+    ----------
+    path: Path
+        音声のファイル
+
+    Returns
+    ----------
+    seconds: Optional[float]
+        長さ (読めなければ None)
+    """
+    # WAVE の PCM は標準ライブラリで読む. 浮動小数の WAVE と他の形式は
+    # soundfile (無ければ求めない)
+    try:
+        with wave.open(str(path), "rb") as stream:
+            frames, rate = stream.getnframes(), stream.getframerate()
+    except Exception:
+        try:
+            import soundfile
+
+            info = soundfile.info(str(path))
+            frames, rate = int(info.frames), int(info.samplerate)
+        except Exception:
+            return None
+    seconds = frames / max(rate, 1)
+
+    return seconds
+
+
+# 中身の種類ごとの, 上限 (STEP_LIMITS の引数), 上限の単位, 件の数え方,
+# 何が超えたか, 直し方.
+# 直し方は手元で動く道具の例を添える
+LIMIT_TEXTS: dict[str, dict[str, str]] = {
+    "image": {
+        "limit": "width", "measure": "画素", "unit": "枚", "name": "画像",
+        "over": "辺が {limit}を超えています",
+        "rule": "1 件ごとの前処理で扱える辺は {limit}までです。",
+        "fix": "Pillow などで、辺を {limit}以下に縮めるか切り分けてから"
+               "選び直してください。",
+    },
+    "cloud": {
+        "limit": "points", "measure": "点", "unit": "個", "name": "点群",
+        "over": "点が {limit}を超えています",
+        "rule": "1 件ごとの前処理で扱える点は {limit}までです。",
+        "fix": "CloudCompare などで、{limit}以下に間引くか範囲ごとに分けて"
+               "から選び直してください。",
+    },
+    "audio": {
+        "limit": "seconds", "measure": "秒", "unit": "個", "name": "音声",
+        "over": "長さが {limit}を超えています",
+        "rule": "1 件ごとの前処理で扱える長さは {limit}までです。",
+        "fix": "ffmpeg などで {limit}以下のファイルに分けてから選び直して"
+               "ください (例: ffmpeg -i 元.wav -f segment -segment_time "
+               "{number} 分けた_%03d.wav)。",
+    },
+}
+
+
+def item_limit_notes(path: Path, loader: str) -> list[str]:
+    """
+    1 件ごとの前処理の上限 (画像の辺, 点の数, 音声の長さ) を超える件が
+    あるときに, どの上限を超えたかと直し方の文を返す関数
+
+    中身は読まずにヘッダーだけを見て, 先頭の LIMIT_FILES 個までを調べる
+
+    Parameters
+    ----------
+    path: Path
+        ファイルかディレクトリ
+    loader: str
+        読み込みの名前
+
+    Returns
+    ----------
+    notes: list[str]
+        中身の種類ごとの文 (超える件が無ければ空)
+    """
+    # 種類ごとに, 超えた件の数と最初の例を集める
+    kinds = LIMIT_KINDS.get(loader)
+    if kinds is None:
+        return []
+    files, more = limit_files(path, kinds)
+    checked: dict[str, int] = {}
+    over: dict[str, list[tuple[str, str]]] = {}
+    for kind, file in files:
+        checked[kind] = checked.get(kind, 0) + 1
+        size = item_size(kind, file)
+        highest = STEP_LIMITS[LIMIT_TEXTS[kind]["limit"]]
+        if size is not None and size[0] > highest:
+            over.setdefault(kind, []).append((file.name, size[1]))
+
+    # 1 件なら名前を, 複数なら数と例を出す. 全部を見ていなければ調べた数も
+    notes = []
+    for kind, found in over.items():
+        texts = LIMIT_TEXTS[kind]
+        number = int(STEP_LIMITS[texts["limit"]])
+        limit = with_unit(number, texts["measure"])
+        name, example = found[0]
+        unit = texts["unit"]
+        if more:
+            head = (
+                f"調べた{texts['name']} {checked[kind]} {unit}のうち "
+                f"{len(found)} {unit}は"
+            )
+            detail = f" (例: {name} は {example})"
+        elif len(found) == 1:
+            head, detail = f"{name} は", f" ({example})"
+        else:
+            head = f"{texts['name']} {len(found)} {unit}は"
+            detail = f" (例: {name} は {example})"
+        notes.append(
+            f"{head}{texts['over'].format(limit=limit)}{detail}。"
+            f"{texts['rule'].format(limit=limit)}"
+            f"{texts['fix'].format(limit=limit, number=number)}"
+        )
+
+    return notes
+
 
 @router.post("/check")
 def check(body: DetectRequest) -> dict[str, Any]:
@@ -855,7 +1332,9 @@ def check(body: DetectRequest) -> dict[str, Any]:
     登録する前に, 読めるか, 読めない理由と直し方, 使わないもの, 大きさ,
     時間とメモリの目安を返す関数
 
-    読み込みはしないので, 大きなデータでもすぐに返す
+    読み込みはしないので, 大きなデータでもすぐに返す. 表を読むメモリの
+    目安がこの PC のメモリを超えれば読めないとし, 理由と直し方を返す.
+    1 件ごとの前処理の上限を超える件があれば, 通知 (notes) に足す
 
     Parameters
     ----------
@@ -892,8 +1371,18 @@ def check(body: DetectRequest) -> dict[str, Any]:
     if found["readable"] and found["loader"] in TABLE_LOADERS:
         seconds = [found["bytes"] / rate for rate in TABLE_RATES]
         memory = [found["bytes"] * factor for factor in MEMORY_FACTORS]
+        # この PC のメモリに載らない表は, 登録で止まるので先に断る
+        reason = memory_reason(
+            path.name, found["loader"], found["bytes"], memory
+        )
+        if reason is not None:
+            found.update(readable=False, reason=reason, notes=[], loader=None)
+            seconds = None
     elif found["readable"]:
         seconds = [found["files"] * each for each in ITEM_SECONDS]
+        found["notes"] = [
+            *found["notes"], *item_limit_notes(path, found["loader"])
+        ]
     result = {**found, "seconds": seconds, "memory": memory}
 
     return result
