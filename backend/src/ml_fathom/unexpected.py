@@ -38,12 +38,14 @@ def is_unexpected(error: BaseException) -> bool:
     Returns
     ----------
     unexpected: bool
-        組み込みのクラスそのもので不具合を示す例外なら True (ライブラリが
-        作った子のクラスは, ユーザーの設定などを指すので False)
+        組み込みのクラスそのもので不具合を示す例外なら True. ライブラリが
+        作った子のクラスは, ユーザーの設定などを指すので False. 文が「。」で
+        終わる例外も, ライブラリが日本語で理由を書いたものなので False
     """
     unexpected = (
         type(error).__module__ == "builtins"
         and isinstance(error, BUG_ERRORS)
+        and not str(error).rstrip().endswith("。")
     )
 
     return unexpected

@@ -43,6 +43,11 @@ def test_is_unexpected() -> None:
 
     assert not is_unexpected(ConfigKeyError("x"))
 
+    # 文が「。」で終わる例外は, ライブラリが日本語で書いた理由なので想定どおり.
+    # KeyError は文が引用符で囲まれるので, 日本語の列の名前でも想定外
+    assert not is_unexpected(IndexError("3 番目の件はありません。"))
+    assert is_unexpected(KeyError("降水量の合計。"))
+
 
 def test_message_of(caplog: pytest.LogCaptureFixture) -> None:
     """
