@@ -566,7 +566,7 @@ requires-dist = [
     { name = "pytest", marker = "extra == 'dev'" },
     { name = "pyyaml" },
     { name = "soundfile", marker = "extra == 'audio'", specifier = ">=0.12" },
-    { name = "tokenizers", marker = "extra == 'text'", specifier = ">=0.20" },
+    { name = "tokenizers", marker = "extra == 'text'", specifier = ">=0.20,<1" },
 ]
 provides-extras = ["parquet", "excel", "image", "text", "audio", "all", "dev"]
 

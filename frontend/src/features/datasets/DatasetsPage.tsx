@@ -7,7 +7,14 @@ import type { ItemsDataset, TableDataset, UnreadableDataset, DatasetSummary } fr
 import { Card, EmptyState, ErrorBox, PageHeader, Spinner } from '../../components/common'
 import { stepText } from '../../lib/entrySteps'
 import { formatNumber } from '../../lib/format'
-import { entryName, kindName, originName, roleName, taskName } from '../../lib/names'
+import {
+  datasetFormName,
+  entryName,
+  kindName,
+  originName,
+  roleName,
+  taskName,
+} from '../../lib/names'
 import { AnomalyRows } from '../source/AnomalyRows'
 import { DemandRows } from '../source/DemandRows'
 import { PriceRows } from '../source/PriceRows'
@@ -65,7 +72,7 @@ function TableCard({ item }: { item: TableDataset }) {
       actions={
         <span className="flex gap-1">
           {item.project !== undefined && <Badge>学習のプロジェクト</Badge>}
-          <Badge>バージョン 1 · 表</Badge>
+          <Badge>{`バージョン 1 · ${datasetFormName('table')}`}</Badge>
         </span>
       }
     >
@@ -138,7 +145,7 @@ function ItemsCard({ item }: { item: ItemsDataset }) {
       actions={
         <span className="flex gap-1">
           {item.project !== undefined && <Badge>学習のプロジェクト</Badge>}
-          <Badge>{`バージョン ${String(item.format_version)} · ${grouped ? 'クラスタリングの表' : 'ファイルの組'}`}</Badge>
+          <Badge>{`バージョン ${String(item.format_version)} · ${datasetFormName(grouped ? 'group' : 'items')}`}</Badge>
         </span>
       }
     >

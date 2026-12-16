@@ -123,6 +123,7 @@ def test_names_come_from_the_libraries(client: TestClient) -> None:
         "types": ml_eda.TYPE_NAMES,
         "kinds": ml_eda.KIND_NAMES,
         "entries": ml_eda.ENTRY_KIND_NAMES,
+        "dataset_forms": ml_eda.DATASET_FORM_NAMES,
         "loaders": ml_eda.LOADER_NAMES,
         "options": ml_eda.OPTION_NAMES,
         "splits": ml_eda.SPLIT_METHOD_NAMES,

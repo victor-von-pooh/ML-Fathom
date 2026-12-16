@@ -683,7 +683,7 @@ def get_names() -> dict[str, dict[str, Any]]:
 
     名前は値を決めているライブラリが持つ (タスク, 役割, 指標, 効果の見積もり
     の結果の種類, 評価の列は ML-Quest, 前処理の手順と引数, 列の型, データの種類, 項目の
-    種類, 読み込みと読み込みの設定, 分割のしかた, 正解の欠けた行の扱い, 異常
+    種類, データセットの形, 読み込みと読み込みの設定, 分割のしかた, 正解の欠けた行の扱い, 異常
     の検知の行の分け方, 正解の出どころ, エピソードの終わり方, 安全上の制約の
     結果は ML-EDA). 画面は名前の表を持たず, ここから読む
 
@@ -696,7 +696,8 @@ def get_names() -> dict[str, dict[str, Any]]:
     names: dict[str, dict[str, Any]]
         tasks (タスク), steps (前処理の手順), params (手順の引数),
         step_params (手順ごとに意味の違う引数. 手順ごとの辞書), types (列の
-        型), kinds (データの種類), entries (項目の種類), loaders (読み込み),
+        型), kinds (データの種類), entries (項目の種類), dataset_forms
+        (データセットの形), loaders (読み込み),
         options (読み込みの設定), splits (分割のしかた), unlabeled (正解の
         欠けた行の扱い), anomaly_rows (異常の検知の行の分け方), guards (安全
         上の制約の結果), ends (エピソードの終わり方), origins (正解の出どこ
@@ -715,6 +716,7 @@ def get_names() -> dict[str, dict[str, Any]]:
         "types": dict(ml_eda.TYPE_NAMES),
         "kinds": dict(ml_eda.KIND_NAMES),
         "entries": dict(ml_eda.ENTRY_KIND_NAMES),
+        "dataset_forms": dict(ml_eda.DATASET_FORM_NAMES),
         "loaders": dict(ml_eda.LOADER_NAMES),
         "options": dict(ml_eda.OPTION_NAMES),
         "splits": dict(ml_eda.SPLIT_METHOD_NAMES),

@@ -352,7 +352,7 @@ API と, 認証の確認と画面の配信を, 2 つの FastAPI のアプリに�
 
 | メソッドとパス | 内容 |
 | --- | --- |
-| `GET /api/names` | 画面に出す名前の表. `tasks`, `roles` (ML-Quest の `TASK_NAMES`, `ROLE_NAMES`), `steps`, `types`, `kinds`, `entries`, `loaders`, `origins`, `ends`, `guards` (ML-EDA の `STEP_NAMES`, `TYPE_NAMES`, `KIND_NAMES`, `ENTRY_KIND_NAMES`, `LOADER_NAMES`, `ORIGIN_NAMES`, `END_NAMES`, `GUARD_NAMES`) ごとの, キーから名前への辞書 |
+| `GET /api/names` | 画面に出す名前の表. `tasks`, `roles` (ML-Quest の `TASK_NAMES`, `ROLE_NAMES`), `steps`, `types`, `kinds`, `entries`, `dataset_forms`, `loaders`, `origins`, `ends`, `guards` (ML-EDA の `STEP_NAMES`, `TYPE_NAMES`, `KIND_NAMES`, `ENTRY_KIND_NAMES`, `DATASET_FORM_NAMES`, `LOADER_NAMES`, `ORIGIN_NAMES`, `END_NAMES`, `GUARD_NAMES`) ごとの, キーから名前への辞書 |
 | `GET /api/info` | 読み込み, 前処理の手順, 1 件ごとの前処理 (`item_steps`. 引数の上限 `limits` 付き) の一覧と, ファイルの組の書き出しで項目ごとに選べる 1 件ごとの前処理 (`pair_steps`) |
 | `GET /api/browse?path=` | ディレクトリの中身 (隠しファイルを除く) |
 | `POST /api/detect` | 場所を読める読み込みの候補 (記録した軌跡として読めれば `trajectory` を先頭に) |

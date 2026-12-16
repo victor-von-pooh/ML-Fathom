@@ -120,6 +120,11 @@
     "class": "種類の値",
     "id": "ID"
   },
+  "dataset_forms": {
+    "table": "表",
+    "items": "ファイルの組",
+    "group": "クラスタリングの表"
+  },
   "loaders": {
     "csv": "CSV",
     "json": "JSON",
