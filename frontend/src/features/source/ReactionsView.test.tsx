@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { MemoryRouter } from 'react-router'
+import type { ReactNode } from 'react'
+import { Link, MemoryRouter } from 'react-router'
 import { afterEach, expect, test, vi } from 'vitest'
 
 import { api, ApiError } from '../../api/client'
@@ -94,9 +95,11 @@ const PLACE: ProjectPlace = {
 
 function renderView(
   summary: ReactionsSummary,
-  tab = 'overview',
+  tab: string | null = 'overview',
   place: ProjectPlace = PLACE,
   shell: Partial<StageValue> = {},
+  // 画面の外に置く部品 (行き先を替えるリンクなど)
+  extra: ReactNode = null,
 ) {
   const result: ReactionsResult = {
     name: '総菜の推薦',
@@ -119,13 +122,19 @@ function renderView(
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={[`/sources/s1?tab=${tab}`]}>
+      <MemoryRouter initialEntries={[tab === null ? '/sources/s1' : `/sources/s1?tab=${tab}`]}>
         <Shell {...shell}>
           <ReactionsView source={source} />
+          {extra}
         </Shell>
       </MemoryRouter>
     </QueryClientProvider>,
   )
+}
+
+/** ③ 詳しく見る欄の見出しのボタン */
+function detailFold(): HTMLElement {
+  return screen.getByRole('button', { name: /^詳しく見る/ })
 }
 
 /** 見出しの付いたカード */
@@ -133,13 +142,16 @@ function card(title: string): HTMLElement {
   return screen.getByText(title, { selector: 'h2' }).closest('section')!
 }
 
-test('概要に数, 気付き, 読んだ列, 除いた行, 時刻の範囲を出す', async () => {
+test('③ の頭に気付きを出し, 概要に数, 読んだ列, 除いた行, 時刻の範囲を出す', async () => {
   renderView(summaryOf())
   expect(
     await screen.findByText('ユーザー、アイテムか時刻の欠損した 3 行を除きました'),
   ).toBeInTheDocument()
-  expect(screen.getByText('ランキングの件数 (K)').parentElement).toHaveTextContent('10')
-  expect(screen.getByText('除いた行', { selector: 'div' }).parentElement).toHaveTextContent('4')
+  const panel = screen.getByRole('tabpanel')
+  expect(within(panel).getByText('ランキングの件数 (K)').parentElement).toHaveTextContent('10')
+  expect(within(panel).getByText('除いた行', { selector: 'div' }).parentElement).toHaveTextContent(
+    '4',
+  )
   const columns = card('読んだ列 (問題の答え)')
   expect(within(columns).getByText('qty')).toBeInTheDocument()
   expect(within(columns).getByText(/0 より大きい行だけ/)).toBeInTheDocument()
@@ -410,4 +422,62 @@ test('書き出し先の様子を読めない間は, 前に読んだ古い旨を
   await waitFor(() => expect(read).toHaveBeenCalledTimes(2))
   expect(await screen.findAllByRole('alert')).not.toHaveLength(0)
   expect(screen.queryByText(stale)).not.toBeInTheDocument()
+})
+
+test('?tab=export で開くと ③ をたたみ, ① に要点と書き出しを出す', async () => {
+  renderView(summaryOf(), 'export')
+  expect(
+    await screen.findByRole('button', { name: '学習のプロジェクトへ書き出す' }),
+  ).toBeInTheDocument()
+  const gist = screen.getByRole('region', { name: '要点' })
+  expect(await within(gist).findByText('反応')).toBeInTheDocument()
+  expect(within(gist).getByText('ランキングの件数 (K)').nextSibling).toHaveTextContent('10')
+  expect(within(gist).getByText('1 件')).toBeInTheDocument()
+  expect(detailFold()).toHaveAttribute('aria-expanded', 'false')
+  expect(screen.queryByRole('tab', { name: '概要' })).not.toBeInTheDocument()
+  // この画面で変えられるものは無いので ② は出さない
+  expect(screen.queryByRole('button', { name: /^調整する/ })).not.toBeInTheDocument()
+})
+
+test('?tab= が無ければ ③ をたたんで始め, 分析のタブを指せば ③ を開いてそのタブを選ぶ', async () => {
+  const view = renderView(summaryOf(), null)
+  await screen.findByRole('button', { name: '学習のプロジェクトへ書き出す' })
+  expect(detailFold()).toHaveAttribute('aria-expanded', 'false')
+  view.unmount()
+
+  renderView(summaryOf(), 'bias')
+  expect(await screen.findByText('アイテムの人気の偏り')).toBeInTheDocument()
+  expect(detailFold()).toHaveAttribute('aria-expanded', 'true')
+  expect(screen.getByRole('tab', { name: '偏り' })).toHaveAttribute('aria-selected', 'true')
+})
+
+test('要点の「気付きを開く」で ③ を開き, 気付きの欄に focus を移す', async () => {
+  renderView(summaryOf(), 'export')
+  fireEvent.click(await screen.findByRole('button', { name: '気付きを開く' }))
+  await waitFor(() => expect(document.getElementById('reactions-notes')).toHaveFocus())
+  expect(detailFold()).toHaveAttribute('aria-expanded', 'true')
+  expect(screen.getByText('ユーザー、アイテムか時刻の欠損した 3 行を除きました')).toBeVisible()
+})
+
+test('気付きが 0 件なら「気付きを開く」を出さない', async () => {
+  renderView(summaryOf({ notes: [] }), 'export')
+  const gist = screen.getByRole('region', { name: '要点' })
+  expect(await within(gist).findByText('0 件')).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: '気付きを開く' })).not.toBeInTheDocument()
+})
+
+test('③ のタブを見ているときに行き先が ?tab=export に替わると, ① の書き出しの欄へ移り, ③ のタブは残る', async () => {
+  const scroll = vi.spyOn(Element.prototype, 'scrollIntoView')
+  renderView(summaryOf(), 'bias', PLACE, {}, <Link to="/sources/s1?tab=export">書き出しへ</Link>)
+  expect(await screen.findByText('アイテムの人気の偏り')).toBeInTheDocument()
+  const pane = document.getElementById('reactions-export-pane')
+  expect(pane).not.toHaveFocus()
+  scroll.mockClear()
+
+  // ML-Studio のバーを押したときと同じく, 開いた画面のまま ?tab=export に替える
+  fireEvent.click(screen.getByRole('link', { name: '書き出しへ' }))
+  await waitFor(() => expect(pane).toHaveFocus())
+  expect(scroll.mock.contexts).toContain(pane)
+  expect(detailFold()).toHaveAttribute('aria-expanded', 'true')
+  expect(screen.getByRole('tab', { name: '偏り' })).toHaveAttribute('aria-selected', 'true')
 })

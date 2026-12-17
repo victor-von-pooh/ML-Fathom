@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { FolderOutput } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 
 import { ApiError, useApi } from '../../api/client'
@@ -11,6 +12,7 @@ import {
   Button,
   Card,
   ErrorBox,
+  Fold,
   PageHeader,
   Spinner,
   StatTile,
@@ -27,12 +29,14 @@ import { Stat } from './ColumnsTab'
 import { DataTab } from './DataTab'
 import { Notes } from './TrajectoryView'
 import { useShortPath } from '../../lib/useShortPath'
+import { useDetailPane } from '../../lib/useDetailPane'
+import { KeyFacts } from './KeyFacts'
 import { projectKey } from '../../lib/progress'
 import { loaderName } from '../../lib/stepNames'
 
 type TabId = 'overview' | 'bias' | 'data' | 'export'
 
-/** 概要: 数, 気付き, 読んだ列, 除いた行, 時刻の範囲, 反応の強さ, 表示だけの記録 */
+/** 概要: 数, 読んだ列, 除いた行, 時刻の範囲, 反応の強さ, 表示だけの記録 */
 function OverviewPanel({ result }: { result: ReactionsResult }) {
   const summary = result.summary
   const { columns, dropped, time, reaction, shown } = summary
@@ -52,9 +56,6 @@ function OverviewPanel({ result }: { result: ReactionsResult }) {
         />
         <StatTile label="ランキングの件数 (K)" value={formatNumber(result.k)} />
       </div>
-      <Card name="気付き" title={`気付き (${summary.notes.length} 件)`}>
-        <Notes notes={summary.notes} />
-      </Card>
       <div className="grid grid-cols-[minmax(0,1fr)] gap-4 xl:grid-cols-2">
         <Card title="読んだ列 (問題の答え)">
           <Stat label="ユーザー" value={columns.user} />
@@ -327,7 +328,17 @@ function ExportPanel({ sourceId }: { sourceId: string }) {
   )
 }
 
-/** ランキングの反応の表の分析 (ML-EDA の describe_reactions) と, プロジェクトへの書き出し */
+/** 分析のタブ (③ 詳しく見る欄に入れる) */
+type AnalysisTab = Exclude<TabId, 'export'>
+
+const ANALYSIS_TABS = new Set<string>(['overview', 'bias', 'data'])
+
+/**
+ * ランキングの反応の表の分析 (ML-EDA の describe_reactions) と, プロジェクトへの書き出し.
+ * データごとの画面と同じく欄に分ける (R32). ① に要点と「学習のプロジェクトへ書き出す」を並べ,
+ * 気付き, このデータ, 分析のタブは ③ 詳しく見る欄にたたむ. この画面で変えられるものは無いので,
+ * ② 調整する欄は出さない (列は問題の設定の段階で答え直す)
+ */
 export function ReactionsView({ source }: { source: Source }) {
   const short = useShortPath()
   const api = useApi()
@@ -337,46 +348,124 @@ export function ReactionsView({ source }: { source: Source }) {
     queryFn: () => api.reactions(source.id),
   })
   const data = result.data
-  const items: TabItem<TabId>[] = [
-    { id: 'overview', label: '概要と気付き', count: data?.summary.notes.length },
+  const items: TabItem<AnalysisTab>[] = [
+    { id: 'overview', label: '概要' },
     { id: 'bias', label: '偏り' },
     { id: 'data', label: '表の中身' },
-    { id: 'export', label: '書き出し' },
   ]
-  const requested = (search.get('tab') as TabId | null) ?? 'overview'
-  const tab = items.some((item) => item.id === requested) ? requested : 'overview'
+  const raw = search.get('tab')
+  // ?tab=export は ① の書き出しを指し, 分析のタブは ③ を開いてそのタブを選ぶ (無い名前は概要)
+  const requested: TabId =
+    raw === 'export' ? 'export' : raw && ANALYSIS_TABS.has(raw) ? (raw as AnalysisTab) : 'overview'
+  // 開いた画面のまま export に替わったら ① の書き出しの欄へ移る (替わった数を数え, 描画した後に動かす).
+  // ③ で選んでいた分析のタブは, export に替わっても残す
+  const [opened, setOpened] = useState(() => ({
+    tab: requested,
+    analysis: requested === 'export' ? ('overview' as AnalysisTab) : requested,
+    exports: 0,
+    detail: raw !== null && requested !== 'export',
+  }))
+  if (opened.tab !== requested) {
+    setOpened({
+      ...opened,
+      tab: requested,
+      analysis: requested === 'export' ? opened.analysis : requested,
+      exports: opened.exports + (requested === 'export' ? 1 : 0),
+    })
+  }
+  useEffect(() => {
+    if (opened.exports === 0) return
+    const pane = document.getElementById('reactions-export-pane')
+    pane?.scrollIntoView({ block: 'start' })
+    pane?.focus({ preventScroll: true })
+  }, [opened.exports])
+  const { ref: detailRef, count: detailCount, goDetail } = useDetailPane(source.id)
+  const tab = requested === 'export' ? opened.analysis : requested
   return (
     <>
       <PageHeader
         breadcrumb={<Link to="/">{STAGE_NAMES.data}</Link>}
         title={source.name}
-        subtitle={
-          <span className="font-mono" title={source.path}>
-            {kindName(source.kind)} · {loaderName(source.loader)} · {short(source.path)}
-          </span>
-        }
+        subtitle="除く行と偏りを確認し、反応の表を学習のプロジェクトへ書き出す。"
       />
-      {source.problem && (
-        <p className="mb-3 truncate text-xs text-ink-3" title={source.problem}>
-          ランキングの問題から始めました: <span className="font-mono">{source.problem}</span>
-        </p>
-      )}
-      <Tabs
-        items={items}
-        value={tab}
-        onChange={(next) => setSearch({ tab: next }, { replace: true })}
-        idBase="reactions"
-        label="反応の表の分析"
-      />
-      <div {...tabPanelProps('reactions', tab)} tabIndex={0} className="pt-4">
-        {tab !== 'data' && tab !== 'export' && result.isPending && (
-          <Spinner label="分析しています" />
-        )}
-        {tab !== 'data' && tab !== 'export' && result.error && <ErrorBox error={result.error} />}
-        {data && tab === 'overview' && <OverviewPanel result={data} />}
-        {data && tab === 'bias' && <BiasPanel summary={data.summary} />}
-        {tab === 'data' && <DataTab sourceId={source.id} />}
-        {tab === 'export' && <ExportPanel sourceId={source.id} />}
+      <div className="flex flex-col gap-4">
+        {/* ① 決める欄: 要点と, 学習のプロジェクトへの書き出し */}
+        <Card title="要点">
+          {result.isPending && <p className="text-sm text-ink-3">分析しています。</p>}
+          {result.error && <ErrorBox live={false} error={result.error} />}
+          {data && (
+            <KeyFacts
+              facts={[
+                { label: '反応', value: formatCount(data.summary.reactions) },
+                { label: '除いた行', value: formatCount(data.summary.dropped.total) },
+                { label: 'ユーザー', value: formatCount(data.summary.users) },
+                { label: 'アイテム', value: formatCount(data.summary.items) },
+                { label: 'ランキングの件数 (K)', value: formatNumber(data.k) },
+              ]}
+              notes={data.summary.notes.length}
+              onNotes={() => goDetail('reactions-notes')}
+            />
+          )}
+        </Card>
+        {/* 開いた画面のまま行き先が ?tab=export に替わったときに focus を移す先 */}
+        <div id="reactions-export-pane" tabIndex={-1} className="rounded-xl focus:outline-none">
+          <ExportPanel sourceId={source.id} />
+        </div>
+        {/* ③ 詳しく見る欄: 気付き, このデータ, 分析のタブ (見るだけのもの) */}
+        <div ref={detailRef} className="flex flex-col">
+          <Fold
+            key={`detail:${detailCount}`}
+            title="詳しく見る"
+            defaultOpen={opened.detail || detailCount > 0}
+          >
+            <div className="flex flex-col gap-4">
+              {data && (
+                // ① の「気付きを開く」で focus を移す先
+                <div id="reactions-notes" tabIndex={-1} className="rounded-xl focus:outline-none">
+                  <Card name="気付き" title={`気付き (${data.summary.notes.length} 件)`}>
+                    <Notes notes={data.summary.notes} />
+                  </Card>
+                </div>
+              )}
+              <section aria-label="このデータ" className="flex flex-col gap-1.5 text-[15px]">
+                <h3 className="text-[15px] font-bold">このデータ</h3>
+                <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 [&>dd]:break-words [&>dt]:whitespace-nowrap">
+                  <dt className="text-ink-2">種類</dt>
+                  <dd>{kindName(source.kind)}</dd>
+                  <dt className="text-ink-2">読み込み</dt>
+                  <dd title={source.loader}>{loaderName(source.loader)}</dd>
+                  {source.problem && (
+                    <>
+                      <dt className="text-ink-2">始めた問題</dt>
+                      <dd className="font-mono text-[13px] break-all" title={source.problem}>
+                        {short(source.problem)}
+                      </dd>
+                    </>
+                  )}
+                </dl>
+                <p className="font-mono text-[13px] break-all text-ink-3" title={source.path}>
+                  {short(source.path)}
+                </p>
+              </section>
+              <div>
+                <Tabs
+                  items={items}
+                  value={tab}
+                  onChange={(next) => setSearch({ tab: next }, { replace: true })}
+                  idBase="reactions"
+                  label="反応の表の分析"
+                />
+                <div {...tabPanelProps('reactions', tab)} tabIndex={0} className="pt-4">
+                  {tab !== 'data' && result.isPending && <Spinner label="分析しています" />}
+                  {tab !== 'data' && result.error && <ErrorBox error={result.error} />}
+                  {data && tab === 'overview' && <OverviewPanel result={data} />}
+                  {data && tab === 'bias' && <BiasPanel summary={data.summary} />}
+                  {tab === 'data' && <DataTab sourceId={source.id} />}
+                </div>
+              </div>
+            </div>
+          </Fold>
+        </div>
       </div>
     </>
   )
