@@ -755,9 +755,12 @@ export function RecipeTab({
             decided,
             decisive,
             problemGroup,
-          })
+          }).filter(
+            // クラスタリングの問題は目的変数を使わないので, 目的変数を選ぶカードは無し
+            (item) => !(grouping && item.id === 'target'),
+          )
         : [],
-    [profile, recipe, kind, target, loader, options, decided, decisive, problemGroup],
+    [profile, recipe, kind, target, loader, options, decided, decisive, problemGroup, grouping],
   )
   // 決めてほしいことが残るときの, 書き出す前に決めてほしい旨の文
   const undecided = undecidedNote(decisions.length)

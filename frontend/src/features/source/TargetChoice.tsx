@@ -15,13 +15,17 @@ export function TargetChoice({
   source,
   profile,
   onTarget,
+  noTarget = false,
 }: {
   source: Source
   profile: Profile
   onTarget: (target: string | null) => void
+  /** 目的変数を使わないデータか (クラスタリングの問題から始めたデータ. 読み方だけを出す) */
+  noTarget?: boolean
 }) {
-  // 多視点の撮影はデータの画面で前処理と書き出しをしないので, 目的の列の選択は無し
-  const hasTarget = source.kind !== 'capture'
+  // 多視点の撮影はデータの画面で前処理と書き出しをしないので, 目的の列の選択は無し.
+  // クラスタリングの問題には目的変数が無いので, 同じく無し
+  const hasTarget = source.kind !== 'capture' && !noTarget
   // 開いたときに目的変数を決めていなければ開いたままにする (選んだ途端に欄が消えないように).
   // 多視点の撮影は目的変数が無いので, open によらず欄を出す (下の folded を見る)
   const [open, setOpen] = useState(source.target == null)

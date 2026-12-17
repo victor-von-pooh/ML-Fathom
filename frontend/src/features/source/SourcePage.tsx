@@ -353,6 +353,7 @@ export function SourcePage() {
               source={source}
               profile={data}
               onTarget={(target) => setTarget.mutate(target)}
+              noTarget={grouping}
             />
           )}
           {profile.isPending && !data && <p className="text-sm text-ink-3">分析しています。</p>}

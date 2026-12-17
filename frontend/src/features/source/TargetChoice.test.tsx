@@ -64,3 +64,15 @@ test('決めた目的変数は 1 行にたたみ, 開けて閉じるとフォー
   expect(toggle).toHaveFocus()
   expect(toggle).toHaveAttribute('aria-expanded', 'false')
 })
+
+test('目的変数を使わないデータ (クラスタリング) は, 目的変数の欄を出さず読み方だけを出す', () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  render(
+    <QueryClientProvider client={client}>
+      <TargetChoice source={SOURCE} profile={PROFILE} onTarget={() => {}} noTarget />
+    </QueryClientProvider>,
+  )
+  expect(screen.queryByRole('combobox', { name: '目的変数' })).not.toBeInTheDocument()
+  expect(screen.getByRole('combobox', { name: '読み方' })).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: '変える' })).not.toBeInTheDocument()
+})

@@ -305,6 +305,9 @@ test('クラスタリングの問題は ?tab=export で ② と ③ を開かず
 
   // ① に答えと「グループを作る」と書き出しが出て, ② と ③ はたたんだまま
   expect(await screen.findByRole('button', { name: 'グループを作る' })).toBeInTheDocument()
+  // クラスタリングは目的変数を使わないので, 要点に目的変数の欄を出さない
+  expect(screen.queryByRole('combobox', { name: '目的変数' })).toBeNull()
+  expect(screen.queryByText(/目的変数 bought/)).toBeNull()
   expect(screen.getByRole('region', { name: '学習のプロジェクトへ書き出す' })).toBeInTheDocument()
   expect(await fold(/^調整する/)).toHaveAttribute('aria-expanded', 'false')
   expect(await fold(/^詳しく見る/)).toHaveAttribute('aria-expanded', 'false')
