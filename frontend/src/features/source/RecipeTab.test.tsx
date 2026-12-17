@@ -145,20 +145,24 @@ test('役割を読み込む間は, 確認のカードも学習のプロジェク
   expect(check).not.toHaveBeenCalled()
 })
 
-test('まとめるなら, 確かめずに案内を出し, 学習のプロジェクトへの書き出しを出さない', async () => {
-  vi.spyOn(api, 'groupProblem').mockResolvedValue(
-    linked({
+test('まとめるなら, 確認せずに答えと「グループを作る」を出し, 書き出しは答えの書き出し先へ', async () => {
+  vi.spyOn(api, 'groupProblem').mockResolvedValue({
+    ...linked({
       columns: ['spend'],
       id: null,
       k: 3,
       stability: 'seed',
       stability_label: '種を変えて作り直す',
     }),
-  )
+    project: { ...PLACE, project: '/work/project', dataset: '/work/project/data/table.csv' },
+  })
   const check = renderTab()
   expect(await screen.findByRole('link', { name: 'グループ分けのタブへ移る' })).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'グループを作る' })).toBeTruthy()
   expect(screen.queryByRole('button', { name: '問題の設定に反映する' })).toBeNull()
-  expect(screen.queryByText('学習のプロジェクトへ書き出す')).toBeNull()
+  // 学習のプロジェクトへの書き出しは, 表をそのままコピーする 1 つだけ (レシピの書き出しは出さない)
+  expect(screen.getAllByRole('button', { name: '学習のプロジェクトへ書き出す' })).toHaveLength(1)
+  expect(screen.getByText(/前処理はせず、ファイル 1 つのまま/)).toBeTruthy()
   expect(check).not.toHaveBeenCalled()
 })
 

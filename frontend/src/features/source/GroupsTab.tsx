@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ClipboardCheck, FolderOutput, Shapes, Upload } from 'lucide-react'
+import { ClipboardCheck, Shapes, Upload } from 'lucide-react'
 import { type ReactNode, useId, useState } from 'react'
 
 import { ApiError, useApi } from '../../api/client'
@@ -14,8 +14,8 @@ import type {
 } from '../../api/types'
 import { Button, Card, ErrorBox, Spinner, StatTile } from '../../components/common'
 import { PlaceDetails } from '../../components/PlaceDetails'
-import { nextStepText, STAGE_NAMES, useMainVariant, useStage } from '../../lib/stage'
-import { defaultDatasetName, formatNumber, formatPercent, projectRelative } from '../../lib/format'
+import { useStage } from '../../lib/stage'
+import { defaultDatasetName, formatNumber, formatPercent } from '../../lib/format'
 import {
   datasetFormName,
   evaluationColumnName,
@@ -67,7 +67,7 @@ function WrapStat({ label, value, hint }: { label: string; value: ReactNode; hin
  * 群の数, 安定性, まとまりの数と, 指標の意味 (指標の名前は ML-Quest の METRIC_NAMES を
  * /api/names で受け取る)
  */
-function Measures({ summary }: { summary: GroupSummary }) {
+export function Measures({ summary }: { summary: GroupSummary }) {
   const stability = summary.stability
   return (
     <div className="space-y-2">
@@ -349,121 +349,6 @@ function GroupWriteBack({
 }
 
 /**
- * 表を前処理せず, ファイル 1 つのまま, 問題の設定に記録したプロジェクトの骨組みが読む場所へ
- * 写す. 前に置いたファイルは確かめてから置き換え, ファイルでないものは置き換えない
- */
-function ProjectExportCard({
-  sourceId,
-  problem,
-  fetching,
-}: {
-  sourceId: string
-  problem: GroupProblem
-  fetching: boolean
-}) {
-  const api = useApi()
-  const queryClient = useQueryClient()
-  const stage = useStage()
-  const { onStageChange, nextStage, onProgressChange } = stage
-  const exporter = useMutation({
-    mutationFn: (overwrite: boolean) => api.exportGroupProject(sourceId, overwrite),
-    onSuccess: () => onProgressChange(),
-    onSettled: (_, error) => {
-      // 書き出した後と, 他で書き出し先が変わった (409) ときは様子を読み直す
-      if (!error || (error instanceof ApiError && error.status === 409)) {
-        void queryClient.invalidateQueries({ queryKey: ['group_problem', sourceId] })
-      }
-    },
-  })
-  const place = problem.project
-  if (!place) return null
-  const run = () => {
-    const replace = place.state === 'file'
-    if (
-      replace &&
-      !window.confirm(`${place.dataset} には前に置いた表があります。上書きしますか。`)
-    ) {
-      return
-    }
-    exporter.mutate(replace)
-  }
-  const done = exporter.data
-  // 書き出した直後の読み直しの間は, 読み直す前の古さを出さない
-  const showStale = Boolean(place.stale_summary) && !(exporter.isSuccess && fetching)
-  const staleId = `group-stale-${sourceId}`
-  return (
-    <Card title="学習のプロジェクトへ書き出す">
-      <p className="text-sm text-ink-2">
-        表を前処理せず、ファイル 1 つのまま、問題に記録した学習のプロジェクトの雛形が読む場所
-        (config の data.dataset) にコピーします。雛形は問題の読み方で表を読み、
-        答えたグループを作る列と行を見分ける列だけを使い、学習用と検証用に分けます。
-        学習のプロジェクトへ渡すのはこの書き出しです (下の「{datasetFormName('group')}
-        を分析用に書き出す」は 分析用の書き出しで、雛形は読みません)。
-      </p>
-      {place.dataset && (
-        <>
-          <p className="mt-2 text-xs">
-            書き出し先: {projectRelative(place.dataset, place.project)}
-          </p>
-          <PlaceDetails path={place.dataset} />
-        </>
-      )}
-      {place.state === 'file' && (
-        <p className="text-xs text-ink-3">
-          前に置いたファイルがあります。書き出すと、確認してから上書きします。
-        </p>
-      )}
-      {place.reason && <p className="mt-1 text-xs text-warning-text">{place.reason}</p>}
-      {showStale && (
-        <p id={staleId} className="mt-1 text-xs text-warning-text">
-          {place.stale_summary}
-        </p>
-      )}
-      {place.ready && (
-        <Button
-          icon={FolderOutput}
-          className="mt-3"
-          // 書き出し先の様子を読み直す間は押せない (古い様子で置き換えを決めないように)
-          disabled={exporter.isPending || fetching}
-          aria-describedby={showStale ? staleId : undefined}
-          onClick={run}
-        >
-          {exporter.isPending ? '書き出し中…' : '学習のプロジェクトへ書き出す'}
-        </Button>
-      )}
-      {exporter.error && <ErrorBox error={exporter.error} />}
-      {/* 読み上げに知らせるため, 枠は常に置いて中身だけ変える (空の間は見た目だけ隠し, 読み上げの木に残す) */}
-      <p role="status" className="mt-3 text-sm text-good-text empty:sr-only">
-        {done && (
-          <>
-            {done.copied
-              ? '学習のプロジェクトへ書き出しました: '
-              : '書き出し先は登録した表そのものなので、コピーせずにそのまま使います: '}
-            {projectRelative(done.path, place.project)}
-            {` (${formatNumber(done.rows)} 行。雛形がグループを作る列 ${done.columns.join('、')}${
-              done.id ? `、行を見分ける列 ${done.id}` : ''
-            })`}
-          </>
-        )}
-      </p>
-      {done && (
-        <>
-          <PlaceDetails path={done.path} />
-          <p className="mt-2 text-xs text-ink-3">{nextStepText(stage)}</p>
-          {onStageChange && nextStage && (
-            <div className="mt-2">
-              <Button onClick={() => onStageChange(nextStage)}>
-                {STAGE_NAMES[nextStage]}の段階へ
-              </Button>
-            </div>
-          )}
-        </>
-      )}
-    </Card>
-  )
-}
-
-/**
  * 群を作る列で, 群分けの表を分析用の書き出しとしてデータセット (バージョン 2) に書き出す (学習には使わず,
  * 学習のプロジェクトへは「プロジェクトへ書き出す」で表のファイルを写す)
  */
@@ -711,8 +596,6 @@ function GroupsBody({
   onWritten: (result: GroupWritten) => void
 }) {
   const api = useApi()
-  // 緑のボタンは「グループを作る」だけ (反映と書き出しはほかの操作)
-  const mainVariant = useMainVariant()
   const all = Object.keys(profile.columns)
   const answers: GroupAnswers | null = problem?.group ?? null
   const [columns, setColumns] = useState(() =>
@@ -822,8 +705,8 @@ function GroupsBody({
               className="h-8 w-24 rounded border border-line bg-surface px-2 font-mono"
             />
           </label>
+          {/* 主な操作は ① の書き出しなので, ここはほかの操作 (緑にしない) */}
           <Button
-            variant={mainVariant}
             icon={Shapes}
             disabled={grouping.isPending || reason !== null || waiting !== null}
             aria-describedby={reason || waiting ? reasonId : undefined}
@@ -849,8 +732,11 @@ function GroupsBody({
           <UsedColumns summary={summary} />
         </>
       )}
-      {problem?.group && (
-        <ProjectExportCard sourceId={source.id} problem={problem} fetching={fetching} />
+      {problem?.group && problem.project && (
+        // 学習のプロジェクトへの書き出しは ① に置く (同じボタンを 2 か所に置かないため)
+        <p className="text-sm text-ink-2">
+          学習のプロジェクトへは、上の「学習のプロジェクトへ書き出す」の欄で表を書き出します。
+        </p>
       )}
       <ExportCard
         source={source}

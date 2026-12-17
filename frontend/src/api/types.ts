@@ -1048,8 +1048,8 @@ export interface ProblemStarted {
   problem: string
   form: 'image_masks' | 'capture_clouds' | null
   notes: string[]
-  /** 開くタブ (まとめるは群分けのタブ. 他は null) */
-  tab: 'groups' | null
+  /** 開くタブ (クラスタリングは ① の書き出しを指す export. 他は null) */
+  tab: 'export' | null
 }
 
 /** 多視点の撮影の 1 件 (各枚と上から見たカメラの配置) */

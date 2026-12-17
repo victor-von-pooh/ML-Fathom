@@ -1500,49 +1500,81 @@ test('正解の無い表で群を作る列と群の数を選び, 群の要約を
   await expect(card.getByText(/^- \(クラスタリングの表は学習に使わないので/)).toBeVisible()
 })
 
-test('クラスタリングの問題から始め, 答えの列で群を作って学習のプロジェクトへ写す', async ({
+test('クラスタリングの問題から始め, ① だけで答えの列でグループを作って学習のプロジェクトへコピーする', async ({
   page,
 }) => {
-  // 骨組みが入れたデータを写しているので, 置き換えの確認を受け入れる
+  // 雛形が入れたデータをコピーしているので, 置き換えの確認を受け入れる
   page.on('dialog', (dialog) => void dialog.accept())
 
-  // 一覧から始めると, 群分けのタブが開き, 問題の設定の答えで欄を埋める
+  // 一覧から始めると, ② と ③ を開かずに ① の「問題」のカードと書き出しを出す
   await page.goto('/')
   await openProblemDialog(page)
   const stored = page.getByRole('list', { name: '保存した問題' })
   await stored.getByRole('button', { name: /客の群の問題/ }).click()
   await page.getByRole('button', { name: 'この問題から始める' }).click()
   await expect(page.getByRole('heading', { name: '客の群の問題', exact: true })).toBeVisible()
-  await expect(await tab(page, 'グループ分け')).toHaveAttribute('aria-selected', 'true', {
+  // ③ のタブにも「問題」のカードがあるので, 先に並ぶ ① のものを選ぶ
+  const card = page.getByRole('region', { name: '問題', exact: true }).first()
+  await expect(card.getByText(/クラスタリングの問題から始めたデータには/)).toBeVisible({
     timeout: 20_000,
   })
-  const fields = page.getByRole('group', { name: 'グループを作る列' })
-  await expect(fields.getByRole('checkbox', { name: /spend/ })).toBeChecked()
-  await expect(fields.getByRole('checkbox', { name: /visits/ })).toBeChecked()
-  await expect(fields.getByRole('checkbox', { name: /region/ })).not.toBeChecked()
-  await expect(page.getByLabel('グループの数', { exact: true })).toHaveValue('3')
-
-  // 安定性の数え方は答えの「標本を変えて作り直す」で, 骨組みと同じ数え方と添える
-  // (答えの文は ML-Quest が返すので写さず, 欄の名前と, ここの数え方の添えの文で確かめる)
-  const stability = page.getByText('安定性の算出方法', { exact: true })
-  await expect(stability).toBeVisible()
-  // 値が出ている (答えが読めて「未回答」になっていない)
+  await expect(page.getByRole('button', { name: /^調整する/ })).toHaveAttribute(
+    'aria-expanded',
+    'false',
+  )
+  await expect(page.getByRole('button', { name: /^詳しく見る/ })).toHaveAttribute(
+    'aria-expanded',
+    'false',
+  )
+  // 答え (グループを作る列, グループの数, 安定性の算出方法) をカードに出す
+  // (算出方法の言葉は ML-Quest が返すので写さず, 値が出ていることで確かめる)
+  await expect(card.getByText('spend、visits', { exact: true })).toBeVisible()
+  const stability = card.getByText('安定性の算出方法', { exact: true })
   await expect(stability.locator('xpath=following-sibling::span[1]')).not.toHaveText('未回答')
-  await expect(stability.locator('xpath=following-sibling::span[1]')).not.toBeEmpty()
-  await expect(page.getByText(/ここの調整ランド指数も雛形と同じく/)).toBeVisible()
 
-  // 答えの列で群を作ると, 40 行ずつの 3 つの群になり, 行の 8 割を引き直して数える.
-  // はっきりした群なので, 引き直しても同じ群になる
-  await page.getByRole('button', { name: 'グループを作る' }).click()
-  const table = page.getByRole('table', { name: 'グループごとの行の数、割合、安定性と列の特徴' })
-  await expect(table.getByText('40', { exact: true })).toHaveCount(3, { timeout: 20_000 })
-  await expect(page.getByText(/全ての行から 80% の行を引き直し/)).toBeVisible()
-  const ari = page
+  // 答えの列でグループを作ると, 行の 8 割を引き直して数える. はっきりしたグループなので,
+  // 引き直しても同じグループになる
+  await card.getByRole('button', { name: 'グループを作る' }).click()
+  await expect(card.getByText(/全ての行から 80% の行を引き直し/)).toBeVisible({ timeout: 20_000 })
+  const ari = card
     .getByText('調整ランド指数 (ARI) の平均', { exact: true })
     .locator('..')
     .locator('div')
     .nth(1)
   await expect(ari).toHaveText('1')
+
+  // 雛形の読む場所 (data/segments.csv) へ, ファイル 1 つのままコピーする
+  const exportCard = page.getByRole('region', { name: '学習のプロジェクトへ書き出す' })
+  await expect(exportCard.getByText('書き出し先: data/segments.csv', { exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: '学習のプロジェクトへ書き出す' })).toHaveCount(1)
+  await exportCard.getByRole('button', { name: '学習のプロジェクトへ書き出す' }).click()
+  await expect(page.getByText(/学習のプロジェクトへ書き出しました/)).toContainText(
+    '120 行。雛形がグループを作る列 spend、visits、行を見分ける列 member',
+    { timeout: 20_000 },
+  )
+
+  // 「グループ分けのタブへ移る」で ③ を開き, 答えで埋めた欄とグループの要約の表を見る
+  await card.getByRole('link', { name: 'グループ分けのタブへ移る' }).click()
+  await expect(page.getByRole('button', { name: /^詳しく見る/ })).toHaveAttribute(
+    'aria-expanded',
+    'true',
+  )
+  await expect(page.getByRole('tab', { name: 'グループ分け' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  )
+  const panel = page.getByRole('tabpanel', { name: 'グループ分け' })
+  const fields = panel.getByRole('group', { name: 'グループを作る列' })
+  await expect(fields.getByRole('checkbox', { name: /spend/ })).toBeChecked({ timeout: 20_000 })
+  await expect(fields.getByRole('checkbox', { name: /visits/ })).toBeChecked()
+  await expect(fields.getByRole('checkbox', { name: /region/ })).not.toBeChecked()
+  await expect(panel.getByLabel('グループの数', { exact: true })).toHaveValue('3')
+  await expect(panel.getByText(/ここの調整ランド指数も雛形と同じく/)).toBeVisible()
+  // タブには書き出しのボタンを置かず, ① の欄を案内する
+  await expect(panel.getByText(/上の「学習のプロジェクトへ書き出す」の欄で/)).toBeVisible()
+  await panel.getByRole('button', { name: 'グループを作る' }).click()
+  const table = panel.getByRole('table', { name: 'グループごとの行の数、割合、安定性と列の特徴' })
+  await expect(table.getByText('40', { exact: true })).toHaveCount(3, { timeout: 20_000 })
 
   // 答えと違う列を選ぶと知らせ, 戻すと消える
   await fields.getByRole('checkbox', { name: /region/ }).check()
@@ -1550,27 +1582,16 @@ test('クラスタリングの問題から始め, 答えの列で群を作って
   await fields.getByRole('checkbox', { name: /region/ }).uncheck()
   await expect(page.getByText(/問題の答えと違います/)).toHaveCount(0)
 
-  // 骨組みの読む場所 (data/segments.csv) へ, ファイル 1 つのまま写す
-  await expect(page.getByText('書き出し先: data/segments.csv', { exact: true })).toBeVisible()
-  await page.getByRole('button', { name: '学習のプロジェクトへ書き出す' }).click()
-  await expect(page.getByText(/学習のプロジェクトへ書き出しました/)).toContainText(
-    '120 行。雛形がグループを作る列 spend、visits、行を見分ける列 member',
-    { timeout: 20_000 },
-  )
-
-  // 「調整する」の欄は, レシピの確認のエラーでなく案内を出し, 群分けのタブへ導く
-  await openRecipe(page)
-  await expect(page.getByText(/クラスタリングの問題から始めたデータには/)).toBeVisible({
+  // 「調整する」の欄は, レシピの確認をせず, 保存と書き出しを置く
+  await openFold(page, /^調整する/)
+  await expect(page.getByRole('region', { name: '保存と書き出し' })).toBeVisible({
     timeout: 20_000,
   })
   await expect(page.getByText(/レシピがありません \(表をファイル/)).toHaveCount(0)
-  await expect(page.getByRole('button', { name: '問題の設定に反映する' })).toHaveCount(0)
-  await page.getByRole('link', { name: 'グループ分けのタブへ移る' }).click()
-  await expect(await tab(page, 'グループ分け')).toHaveAttribute('aria-selected', 'true')
 
-  // 群の数を答えと違う値にすると, 変わる点を確かめてから問題の設定に反映できる.
-  // 反映すると答えが欄と同じになり, 通知が消える
-  await page.getByLabel('グループの数', { exact: true }).fill('4')
+  // グループの数を答えと違う値にすると, 変わる点を確認してから問題の設定に反映できる.
+  // 反映すると答えが欄と同じになり, 通知が消える. ① の答えも読み直す
+  await panel.getByLabel('グループの数', { exact: true }).fill('4')
   await expect(page.getByText(/問題の答えと違います/)).toBeVisible()
   const changes = page.getByRole('region', { name: '反映すると変わる点' })
   // (変わる点の文は ML-Quest が返すので写さず, 反映する値と, 点が出ていることで確かめる)
@@ -1581,7 +1602,10 @@ test('クラスタリングの問題から始め, 答えの列で群を作って
   await expect(page.getByText('問題の設定に反映しました。')).toBeVisible({ timeout: 20_000 })
   await expect(page.getByText(/問題の答えと違います/)).toHaveCount(0)
   await expect(page.getByRole('button', { name: '問題の設定に反映する' })).toHaveCount(0)
-  await expect(page.getByLabel('グループの数', { exact: true })).toHaveValue('4')
+  await expect(panel.getByLabel('グループの数', { exact: true })).toHaveValue('4')
+  await expect(
+    card.getByText('グループの数', { exact: true }).locator('xpath=following-sibling::span[1]'),
+  ).toHaveText('4', { timeout: 20_000 })
 })
 
 test('値段を変えた売れ行きの記録で値段と原価と商品を選び, 要約を見て価格の最適化を書き出す', async ({

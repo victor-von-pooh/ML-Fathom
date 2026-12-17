@@ -1,12 +1,11 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { MemoryRouter } from 'react-router'
 import { afterEach, expect, test, vi } from 'vitest'
 
 import { api } from '../../api/client'
 import { Shell } from '../../test/stage'
-import type { GroupProblem, ProblemCheck, Recipe } from '../../api/types'
-import { GroupProblemNote, ProblemCard } from './ProblemCard'
+import type { ProblemCheck, Recipe } from '../../api/types'
+import { ProblemCard } from './ProblemCard'
 
 afterEach(() => {
   vi.restoreAllMocks()
@@ -121,39 +120,6 @@ test('分かる列をレシピで削除していれば, 食い違いとして聞
   // 分からない列にするは答えとして選び, 反映できるようになる
   fireEvent.click(screen.getByRole('button', { name: '予測の時点で分からない列にする' }))
   await waitFor(() => expect((button as HTMLButtonElement).disabled).toBe(false))
-})
-
-/** クラスタリングの問題の設定 (群分けのタブが読むもの) */
-const GROUPED: GroupProblem = {
-  name: '客のグループ',
-  path: '/work/group/problem.yaml',
-  group: {
-    columns: ['spend', 'visits'],
-    id: 'member',
-    k: 3,
-    stability: 'seed',
-    stability_label: '種を変えて作り直す',
-  },
-  project: null,
-}
-
-test('クラスタリングの問題は, エラーでなく案内を出してグループ分けのタブへ導く', () => {
-  const call = vi.spyOn(api, 'checkProblem')
-  render(
-    <QueryClientProvider client={new QueryClient()}>
-      <MemoryRouter initialEntries={['/sources/s1?tab=recipe']}>
-        <GroupProblemNote problem={GROUPED} />
-      </MemoryRouter>
-    </QueryClientProvider>,
-  )
-  expect(screen.getByText('問題: 客のグループ')).toBeTruthy()
-  expect(screen.getByText(/レシピがありません/)).toBeTruthy()
-  expect(screen.queryByRole('alert')).toBeNull()
-  expect(screen.queryByRole('button', { name: '問題の設定に反映する' })).toBeNull()
-  const link = screen.getByRole('link', { name: 'グループ分けのタブへ移る' })
-  expect(link.getAttribute('href')).toBe('/sources/s1?tab=groups')
-  // レシピの確認 (クラスタリングでは 422) を呼ばない
-  expect(call).not.toHaveBeenCalled()
 })
 
 test('反映できたら onProgressChange を呼び, 失敗したら呼ばない', async () => {

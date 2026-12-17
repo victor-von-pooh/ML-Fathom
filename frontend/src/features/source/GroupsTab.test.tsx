@@ -340,11 +340,13 @@ test('答えと同じ選び方なら知らせず, 役割が変わったら答え
     group: { ...GROUP_PROBLEM.group!, columns: ['spend', 'region'], stability: 'seed' },
   })
   const view = renderLinked()
-  // 書き出しの欄は見出しの名前の区域で選べる
-  const exportCard = await screen.findByRole('region', { name: '学習のプロジェクトへ書き出す' })
+  // 学習のプロジェクトへの書き出しは ① にあり, タブには案内だけを出す
   expect(
-    await within(exportCard).findByRole('button', { name: '学習のプロジェクトへ書き出す' }),
-  ).toBeEnabled()
+    await screen.findByText(/上の「学習のプロジェクトへ書き出す」の欄で表を書き出します/),
+  ).toBeInTheDocument()
+  expect(
+    screen.queryByRole('button', { name: '学習のプロジェクトへ書き出す' }),
+  ).not.toBeInTheDocument()
   expect(screen.queryByText(/問題の答えと違います/)).not.toBeInTheDocument()
   expect(screen.queryByText(/ここの調整ランド指数も雛形と同じく/)).not.toBeInTheDocument()
   // 種を変えるの答えなら, 種を変えて数える
@@ -364,34 +366,6 @@ test('答えと同じ選び方なら知らせず, 役割が変わったら答え
   expect(
     screen.queryByRole('button', { name: '学習のプロジェクトへ書き出す' }),
   ).not.toBeInTheDocument()
-})
-
-test('前に置いた表は確かめてから置き換え, 写した場所と雛形が読む列を出す', async () => {
-  vi.spyOn(api, 'groupProblem').mockResolvedValue(GROUP_PROBLEM)
-  const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValue(true)
-  const exporter = vi.spyOn(api, 'exportGroupProject').mockResolvedValue({
-    path: '/projects/group/data/customers.csv',
-    copied: true,
-    rows: 120,
-    columns: ['region', 'spend'],
-    id: 'member',
-  })
-  renderLinked()
-  const button = await screen.findByRole('button', { name: '学習のプロジェクトへ書き出す' })
-  // 学習のプロジェクトへ渡すのはこちらで, バージョン 2 の書き出しは分析用の書き出しと案内する
-  expect(screen.getByText(/学習のプロジェクトへ渡すのはこの書き出しです/)).toBeInTheDocument()
-
-  // 置き換えを断れば送らない
-  fireEvent.click(button)
-  expect(confirm).toHaveBeenCalledTimes(1)
-  expect(exporter).not.toHaveBeenCalled()
-  fireEvent.click(button)
-  await waitFor(() => expect(exporter).toHaveBeenCalledWith('s1', true))
-  await waitFor(() =>
-    expect(screen.getByText(/学習のプロジェクトへ書き出しました/)).toHaveTextContent(
-      '学習のプロジェクトへ書き出しました: data/customers.csv (120 行。雛形がグループを作る列 region、spend、行を見分ける列 member)',
-    ),
-  )
 })
 
 test('問題を読めなくてもグループ分けを続けられる', async () => {
@@ -585,121 +559,14 @@ test('反映できない選び方は理由を出して押せず, 他で変わっ
   await waitFor(() => expect(check.mock.calls.length).toBeGreaterThan(calls))
 })
 
-test('書き出した後に次の段階へのボタンを出して進みを知らせ, 失敗では出さず知らせない', async () => {
+test('緑のボタンは置かない (主な操作は ① の書き出し)', async () => {
   vi.spyOn(api, 'groupProblem').mockResolvedValue(GROUP_PROBLEM)
-  vi.spyOn(window, 'confirm').mockReturnValue(true)
-  const exporter = vi
-    .spyOn(api, 'exportGroupProject')
-    .mockRejectedValueOnce(new ApiError(500, '書けません'))
-    .mockResolvedValue({
-      path: '/projects/group/data/customers.csv',
-      copied: true,
-      rows: 120,
-      columns: ['region', 'spend'],
-      id: 'member',
-    })
-  const onStageChange = vi.fn()
-  const onProgressChange = vi.fn()
-  renderLinked({ onStageChange, nextStage: 'model', onProgressChange })
-  const button = await screen.findByRole('button', { name: '学習のプロジェクトへ書き出す' })
-  expect(screen.queryByRole('button', { name: /の段階へ/ })).not.toBeInTheDocument()
-
-  fireEvent.click(button)
-  await waitFor(() => expect(exporter).toHaveBeenCalledTimes(1))
-  await screen.findByText(/書けません/)
-  expect(onProgressChange).not.toHaveBeenCalled()
-  expect(screen.queryByRole('button', { name: /の段階へ/ })).not.toBeInTheDocument()
-
-  fireEvent.click(button)
-  fireEvent.click(await screen.findByRole('button', { name: 'モデルの作成・選定の段階へ' }))
-  expect(onProgressChange).toHaveBeenCalledTimes(1)
-  expect(onStageChange).toHaveBeenCalledWith('model')
-})
-
-test('書き出した後は, nextStage が null ならボタンを出さない', async () => {
-  vi.spyOn(api, 'groupProblem').mockResolvedValue(GROUP_PROBLEM)
-  vi.spyOn(window, 'confirm').mockReturnValue(true)
-  vi.spyOn(api, 'exportGroupProject').mockResolvedValue({
-    path: '/projects/group/data/customers.csv',
-    copied: true,
-    rows: 120,
-    columns: ['region'],
-    id: null,
-  })
-  renderLinked({ onStageChange: () => {}, nextStage: null })
-  fireEvent.click(await screen.findByRole('button', { name: '学習のプロジェクトへ書き出す' }))
-  await screen.findByText(/学習のプロジェクトへ書き出しました/)
-  expect(screen.queryByRole('button', { name: /の段階へ/ })).not.toBeInTheDocument()
-})
-
-test('書き出した後に答えが変わっていれば古い旨を出し, 書き出し直すと消え, 読み直しの失敗では出さない', async () => {
-  const stale =
-    'ファイルを書き出した後に問題の答え (問いへの答え) が変わりました (どの問いかは記録していません). 上書きして書き出し直してください'
-  const read = vi.spyOn(api, 'groupProblem').mockResolvedValue({
-    ...GROUP_PROBLEM,
-    project: { ...GROUP_PROBLEM.project!, stale: true, stale_summary: stale },
-  })
-  vi.spyOn(window, 'confirm').mockReturnValue(true)
-  const exporter = vi.spyOn(api, 'exportGroupProject').mockResolvedValue({
-    path: '/projects/group/data/customers.csv',
-    copied: true,
-    rows: 120,
-    columns: ['region', 'spend'],
-    id: 'member',
-  })
-  const onProgressChange = vi.fn()
-  renderLinked({ onProgressChange })
-  expect(await screen.findByText(stale)).toBeInTheDocument()
-
-  // 書き出し直すと読み直した様子から消える
-  read.mockResolvedValue(GROUP_PROBLEM)
-  fireEvent.click(screen.getByRole('button', { name: '学習のプロジェクトへ書き出す' }))
-  await waitFor(() => expect(read).toHaveBeenCalledTimes(2))
-  await waitFor(() => expect(screen.queryByText(stale)).not.toBeInTheDocument())
-  expect(exporter).toHaveBeenCalledTimes(1)
-  expect(onProgressChange).toHaveBeenCalledTimes(1)
-
-  // 読み直しの失敗では出さない (肯定の後に確かめる)
-  read.mockResolvedValue({
-    ...GROUP_PROBLEM,
-    project: { ...GROUP_PROBLEM.project!, stale: true, stale_summary: stale },
-  })
-  fireEvent.click(screen.getByRole('button', { name: '学習のプロジェクトへ書き出す' }))
-  await waitFor(() => expect(read).toHaveBeenCalledTimes(3))
-  expect(await screen.findByText(stale)).toBeInTheDocument()
-  read.mockRejectedValue(new ApiError(500, '読めません'))
-  fireEvent.click(screen.getByRole('button', { name: '学習のプロジェクトへ書き出す' }))
-  await waitFor(() => expect(read).toHaveBeenCalledTimes(4))
-  expect(await screen.findByRole('alert')).toHaveTextContent('読めません')
-  expect(screen.queryByText(stale)).not.toBeInTheDocument()
-})
-
-test('緑のボタンは「グループを作る」の 1 つで, ML-Studio で問題を選んでいる間は緑にしない', async () => {
-  vi.spyOn(api, 'groupProblem').mockResolvedValue(GROUP_PROBLEM)
-  vi.spyOn(api, 'checkGroupProblem').mockResolvedValue(CHECKED)
   vi.spyOn(api, 'groups').mockResolvedValue(SUMMARY)
-  vi.spyOn(window, 'confirm').mockReturnValue(true)
-  vi.spyOn(api, 'exportGroupProject').mockResolvedValue({
-    path: '/projects/group/data/customers.csv',
-    copied: true,
-    rows: 120,
-    columns: ['region', 'spend'],
-    id: 'member',
-  })
-  const greens = () =>
-    screen
-      .getAllByRole('button')
-      .filter((button) => button.className.includes('bg-primary-bg'))
-      .map((button) => button.textContent)
-  const view = renderLinked({ onStageChange: vi.fn(), nextStage: 'model' })
-  // 要約, 書き出し, 次の段階へのボタンを全て出した形での数
+  renderLinked({ onStageChange: vi.fn(), nextStage: 'model' })
   fireEvent.click(await screen.findByRole('button', { name: 'グループを作る' }))
-  fireEvent.click(await screen.findByRole('button', { name: '学習のプロジェクトへ書き出す' }))
-  await screen.findByRole('button', { name: 'モデルの作成・選定の段階へ' })
-  expect(greens()).toEqual(['グループを作る'])
-  view.unmount()
-
-  renderLinked({ project: 'group', onStageChange: vi.fn(), nextStage: 'model' })
-  await screen.findByRole('button', { name: 'グループを作る' })
-  expect(greens()).toEqual([])
+  await screen.findByRole('table', { name: 'グループごとの行の数、割合、安定性と列の特徴' })
+  const greens = screen
+    .getAllByRole('button')
+    .filter((button) => button.className.includes('bg-primary-bg'))
+  expect(greens).toEqual([])
 })
