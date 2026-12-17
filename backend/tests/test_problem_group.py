@@ -267,7 +267,7 @@ def test_group_start_and_export(client: TestClient, tmp_path: Path) -> None:
     ----------
     None
     """
-    # 始められるものとして並び, レシピの無い表として登録して群分けを開く
+    # 始められるものとして並び, レシピの無い表として登録して ① の書き出しを開く
     path, project = saved_problem(tmp_path, group_problem())
     listed = client.get("/api/problems").json()["problems"]
     assert [item["startable"] for item in listed] == [True]
@@ -276,7 +276,7 @@ def test_group_start_and_export(client: TestClient, tmp_path: Path) -> None:
     body = started.json()
     source = body["source"]
     assert body["form"] is None and body["notes"] == []
-    assert body["tab"] == "groups"
+    assert body["tab"] == "export"
     assert source["kind"] == "table" and source["loader"] == "csv"
     assert source["target"] is None
     url = f"/api/sources/{source['id']}"
@@ -380,9 +380,9 @@ def test_group_progress_next(client: TestClient, tmp_path: Path) -> None:
     body = progress()
     assert body["next"] == {
         "label": "学習のプロジェクトへ書き出す",
-        "detail": "下の同じ名前の欄で書き出すと、学習・評価の段階がこの"
-        "データで学習できます。",
-        "path": f"/sources/{source}?tab=groups",
+        "detail": "「学習のプロジェクトへ書き出す」の欄で書き出すと、学習・"
+        "評価の段階がこのデータで学習できます。",
+        "path": f"/sources/{source}?tab=export",
     }
 
     # この段階で書き出すと done
@@ -396,7 +396,7 @@ def test_group_progress_next(client: TestClient, tmp_path: Path) -> None:
     assert progress()["state"] == "done"
 
     # 問題の設定の段階のように, 元の表を更新時刻を保って写し直すと古い.
-    # 戻る段階は無く, 群分けのタブの書き出しの欄を指す
+    # 戻る段階は無く, ① の書き出しの欄を指す
     original = Path(started.json()["source"]["path"])
     copying = target.with_name(f".{target.name}.copying")
     shutil.copy2(original, copying)
@@ -411,9 +411,9 @@ def test_group_progress_next(client: TestClient, tmp_path: Path) -> None:
     assert body["next"] == {
         "label": "学習のプロジェクトへ書き出す",
         "detail": "書き出した後に、書き出し先のファイルが変わりました。問題"
-        "の設定の段階で書き出し直した可能性があります。下の同じ名前の欄で"
-        "書き出し直してください。",
-        "path": f"/sources/{source}?tab=groups",
+        "の設定の段階で書き出し直した可能性があります。「学習のプロジェク"
+        "トへ書き出す」の欄で書き出し直してください。",
+        "path": f"/sources/{source}?tab=export",
     }
 
 

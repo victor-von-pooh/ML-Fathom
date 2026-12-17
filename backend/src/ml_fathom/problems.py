@@ -1263,7 +1263,7 @@ def start_from_problem(
         problem (problem.yaml の場所), form (ファイルの組の書き出しの画面の
         欄. 列の予測, 画像か表の生成, 異常の検知, 効果の見積もり, 価格の
         最適化と需要の予測と発注では None), notes
-        (通知の文の並び), tab (開くタブ. クラスタリングでは groups, 他は
+        (通知の文の並び), tab (開くタブ. クラスタリングでは export, 他は
         None)
 
     Raises
@@ -2176,7 +2176,7 @@ def start_group(
     ----------
     started: dict[str, Any]
         source (登録したデータ), problem, form (None), notes (空), tab
-        (groups. 群分けのタブを開く)
+        (export. ① の書き出しを指し, ② と ③ を開かない)
 
     Raises
     ----------
@@ -2197,7 +2197,7 @@ def start_group(
     source = register_linked(request, path, problem, loaded, data.kind)
     started: dict[str, Any] = {
         "source": source_view(source), "problem": str(path), "form": None,
-        "notes": [], "tab": "groups",
+        "notes": [], "tab": "export",
     }
 
     return started
@@ -4115,12 +4115,11 @@ def progress_next(
         if source is None:
             source = started_source(request, problem, path)
         if source is not None:
-            tab = (
-                "export" if is_rank(problem)
-                else "groups" if is_group(problem) else "recipe"
-            )
-            if tab != "export":
-                detail = export_detail(tab == "groups", again, reason)
+            # ランキングは書き出しのタブ, クラスタリングは ① の書き出しの欄
+            group = is_group(problem)
+            tab = "export" if is_rank(problem) or group else "recipe"
+            if not is_rank(problem):
+                detail = export_detail(group, again, reason)
             return {"label": label, "detail": detail,
                     "path": f"/sources/{source['id']}?tab={tab}"}
     start = {
@@ -4154,8 +4153,8 @@ def export_detail(
     Parameters
     ----------
     group: bool
-        群分けのタブか (欄の見出しはボタンと同じ「学習のプロジェクトへ
-        書き出す」で, タブの下にある. データの画面は「保存と書き出し」)
+        クラスタリングの問題から始めたデータか (欄の見出しはボタンと同じ
+        「学習のプロジェクトへ書き出す」. 他のデータは「保存と書き出し」)
     again: bool
         書き出し直すか (stale)
     reason: StaleReason = "answer"
@@ -4167,10 +4166,13 @@ def export_detail(
     detail: str
         理由と, 書き出しの欄の見出し
     """
-    # 群分けの欄の見出しはボタンの文と同じなので「同じ名前の欄」と呼ぶ.
+    # クラスタリングの書き出しの欄の見出しは, ボタンの文と同じ.
     # データの画面の「学習のプロジェクトへ書き出す」は, 編集中の手順でも
     # そのまま保存して書き出すので, 先に「レシピを保存」を押さなくてよい
-    where = "下の同じ名前の欄" if group else "「保存と書き出し」の欄"
+    where = (
+        "「学習のプロジェクトへ書き出す」の欄" if group
+        else "「保存と書き出し」の欄"
+    )
     if again and reason == "undecided" and not group:
         detail = (
             "決めてほしいことを決める前に書き出しました。「学習のプロジェク"

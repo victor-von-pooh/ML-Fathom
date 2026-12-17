@@ -2,10 +2,9 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import clsx from 'clsx'
 import { Check, ClipboardList } from 'lucide-react'
 import { useEffect, useId, useState } from 'react'
-import { Link } from 'react-router'
 
 import { ApiError, useApi } from '../../api/client'
-import type { GroupProblem, ProblemChoice, ProblemFinding, Profile, Recipe } from '../../api/types'
+import type { ProblemChoice, ProblemFinding, Profile, Recipe } from '../../api/types'
 import { Button, Card, ErrorBox, Spinner } from '../../components/common'
 import { PlaceDetails } from '../../components/PlaceDetails'
 import { autoLag, removeDrop } from '../../lib/decisions'
@@ -277,43 +276,6 @@ export function ProblemCard({
             </>
           )}
         </div>
-      </div>
-    </Card>
-  )
-}
-
-/**
- * クラスタリングで学習する問題の設定から始めたデータの「問題の設定」のカード.
- * まとめるはレシピを持たないので, 確認と反映をせず, 理由を案内として出して
- * 群分けのタブ (プロジェクトへ書き出す所) へ導く
- */
-export function GroupProblemNote({ problem }: { problem: GroupProblem }) {
-  return (
-    <Card
-      title={
-        <span className="flex items-center gap-1.5">
-          <ClipboardList className="size-4 text-accent" aria-hidden />
-          問題{problem.name ? `: ${problem.name}` : ''}
-        </span>
-      }
-      name="問題"
-      tone="highlight"
-    >
-      <div className="space-y-3 text-sm">
-        <p className="text-ink-2">
-          クラスタリングの問題から始めたデータにはレシピがありません。
-          学習のプロジェクトは表をファイル 1 つのまま読み、分割も学習のプロジェクトが行うため、
-          ここでの前処理は問題の設定に反映さず、学習のプロジェクトへも書き出しません。
-        </p>
-        <p>
-          <Link to="?tab=groups" replace className="text-accent-text underline">
-            グループ分けのタブへ移る
-          </Link>
-          <span className="ml-1 text-xs text-ink-3">
-            (答えた列でグループを見て、表をそのまま学習のプロジェクトへ書き出します)
-          </span>
-        </p>
-        <PlaceDetails path={problem.path} label="問題の設定の場所" />
       </div>
     </Card>
   )

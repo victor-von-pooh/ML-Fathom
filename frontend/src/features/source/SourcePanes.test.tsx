@@ -274,3 +274,52 @@ test('問題から始めたデータは, 問題の既定と比べた項目を �
   const adjust = await fold(/^調整する/)
   await within(adjust).findByText('2 項目を変えた')
 })
+
+test('クラスタリングの問題は ?tab=export で ② と ③ を開かずに始め, ① からグループ分けのタブへ移れる', async () => {
+  vi.spyOn(api, 'groupProblem').mockResolvedValue({
+    name: '客のグループ',
+    path: '/p/problem.yaml',
+    group: {
+      columns: ['spend'],
+      id: null,
+      k: 3,
+      stability: 'seed',
+      stability_label: '種を変えて作り直す',
+    },
+    project: {
+      project: '/proj',
+      dataset: '/proj/data/people.csv',
+      state: 'missing',
+      ready: true,
+      reason: null,
+      stale: false,
+      stale_summary: null,
+    },
+  })
+  vi.spyOn(api, 'problemRecipe').mockResolvedValue({ recipe: RECIPE })
+  vi.spyOn(api, 'problemReading').mockResolvedValue({ changed: false } as never)
+  const check = vi.spyOn(api, 'checkProblem')
+  vi.spyOn(api, 'project').mockResolvedValue({ dataset: null } as never)
+  renderPage('/sources/s1?tab=export', { ...SOURCE, target: null, problem: '/p/problem.yaml' })
+
+  // ① に答えと「グループを作る」と書き出しが出て, ② と ③ はたたんだまま
+  expect(await screen.findByRole('button', { name: 'グループを作る' })).toBeInTheDocument()
+  expect(screen.getByRole('region', { name: '学習のプロジェクトへ書き出す' })).toBeInTheDocument()
+  expect(await fold(/^調整する/)).toHaveAttribute('aria-expanded', 'false')
+  expect(await fold(/^詳しく見る/)).toHaveAttribute('aria-expanded', 'false')
+  // 保存と書き出しは ② に置くので, たたんだ間は出ない
+  expect(screen.queryByRole('region', { name: '保存と書き出し' })).toBeNull()
+  expect(check).not.toHaveBeenCalled()
+
+  // 「グループ分けのタブへ移る」で ③ を開き, グループ分けのタブを選ぶ
+  fireEvent.click(screen.getByRole('link', { name: 'グループ分けのタブへ移る' }))
+  expect(await fold(/^詳しく見る/)).toHaveAttribute('aria-expanded', 'true')
+  expect(await screen.findByRole('tab', { name: 'グループ分け' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  )
+
+  // ② を開くと, 保存と書き出しはそこにある
+  fireEvent.click(await fold(/^調整する/))
+  expect(await screen.findByRole('region', { name: '保存と書き出し' })).toBeInTheDocument()
+})

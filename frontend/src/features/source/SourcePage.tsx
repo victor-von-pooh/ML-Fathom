@@ -43,7 +43,18 @@ import { loaderName } from '../../lib/stepNames'
 import { changedOptions } from '../../lib/options'
 
 type TabId =
-  'overview' | 'columns' | 'relations' | 'timeseries' | 'samples' | 'groups' | 'data' | 'recipe'
+  | 'overview'
+  | 'columns'
+  | 'relations'
+  | 'timeseries'
+  | 'samples'
+  | 'groups'
+  | 'data'
+  | 'recipe'
+  | 'export'
+
+/** 分析のタブでない行き先 (recipe は ② を指し, export は ① の書き出しを指す) */
+const PANE_TABS = new Set<TabId>(['recipe', 'export'])
 
 // 群分け (正解の無い表) の群を作れる種類 (ML-EDA の describe_groups が読むもの)
 const GROUP_KINDS = new Set(['table', 'timeseries'])
@@ -160,13 +171,14 @@ export function SourcePage() {
 
   const requested = (search.get('tab') as TabId | null) ?? 'overview'
   // URL の ?tab= が欄の中を指すときは, その欄を開いて始める (R32). recipe (前処理の手順) は
-  // ② を指し, 分析のタブは ③ を指す. 開いた画面のまま recipe に替わったら ② を作り直して開く
+  // ② を指し, 分析のタブは ③ を指す. export (クラスタリングの書き出し) は ① を指し, 欄を開かない.
+  // 開いた画面のまま recipe に替わったら ② を作り直して開く
   // 別のデータに移ったときは, 開き直したのと同じく初めの形に戻す
   const initial = () => ({
     id,
     tab: requested,
     adjust: requested === 'recipe' ? 1 : 0,
-    detail: search.get('tab') !== null && requested !== 'recipe',
+    detail: search.get('tab') !== null && !PANE_TABS.has(requested),
   })
   const [opened, setOpened] = useState(initial)
   if (opened.id !== id) {
@@ -190,10 +202,10 @@ export function SourcePage() {
     afterOpen.current?.()
     afterOpen.current = null
   }, [detailOpens])
-  // ③ の「気付き」へスクロールして focus を移す. ③ が閉じていれば開いてから移る
-  const goFindings = () => {
+  // ③ の中の要素へスクロールして focus を移す. ③ が閉じていれば開いてから移る
+  const goDetail = (target: string) => {
     const go = () => {
-      const pane = document.getElementById('findings-pane')
+      const pane = document.getElementById(target)
       pane?.scrollIntoView({ block: 'start' })
       pane?.focus({ preventScroll: true })
     }
@@ -207,6 +219,9 @@ export function SourcePage() {
       setDetailOpens((now) => ({ id, count: (now.id === id ? now.count : 0) + 1 }))
     }
   }
+  const goFindings = () => goDetail('findings-pane')
+  // ① の「グループ分けのタブへ移る」は, タブを選ぶ (リンクが ?tab=groups にする) と同時に ③ を開く
+  const goGroups = () => goDetail('source-tab-groups')
   const column = search.get('column')
   const go = (next: TabId, extra: Record<string, string> = {}) =>
     setSearch({ tab: next, ...extra }, { replace: true })
@@ -250,7 +265,7 @@ export function SourcePage() {
   }
   const data = profile.data
   const warnings = data?.findings.filter((item) => item.severity === 'warning').length ?? 0
-  const items: TabItem<Exclude<TabId, 'recipe'>>[] = [
+  const items: TabItem<Exclude<TabId, 'recipe' | 'export'>>[] = [
     // 注意の気付きをタブの上に出している間は, タブに件数を出さない (タブの中に一覧が無いため)
     {
       id: 'overview',
@@ -266,13 +281,14 @@ export function SourcePage() {
       : []),
     { id: 'data', label: '表の中身' },
   ]
-  // 読み方を変えて無くなったタブは概要に戻す (recipe は分析のタブではなく ② を指す)
+  // 読み方を変えて無くなったタブは概要に戻す (recipe と export は分析のタブではなく欄を指す)
   const tab =
-    data && requested !== 'recipe' && !items.some((item) => item.id === requested)
+    data && !PANE_TABS.has(requested) && !items.some((item) => item.id === requested)
       ? 'overview'
       : requested
   const decisiveCount = decisive.id === id ? decisive.columns.length : 0
-  const analysisTab: Exclude<TabId, 'recipe'> = tab === 'recipe' ? 'overview' : tab
+  const analysisTab: Exclude<TabId, 'recipe' | 'export'> =
+    tab === 'recipe' || tab === 'export' ? 'overview' : tab
   // 読み込みの設定は, 分析に失敗した (設定が合わない) ときは ① に出す (直さないと進めないため)
   const loaderBlock = (
     <div className="flex flex-col items-start gap-1.5">
@@ -509,6 +525,7 @@ export function SourcePage() {
           }
           slots={{ decide: decideEl, adjust: adjustEl, detail: detailEl }}
           onChanges={onRecipeChanges}
+          onGroupsTab={goGroups}
         />
       )}
     </>

@@ -84,7 +84,8 @@ import { AnomalyRows } from './AnomalyRows'
 import { DemandFields } from './DemandFields'
 import { DemandRows } from './DemandRows'
 import { DemandSummaryCard } from './DemandSummaryCard'
-import { GroupProblemNote, ProblemCard } from './ProblemCard'
+import { GroupDecide } from './GroupDecide'
+import { ProblemCard } from './ProblemCard'
 import { ProjectExport } from './ProjectExport'
 import { ItemPreviewCard } from './ItemPreviewCard'
 import { ModelHintsView } from './ModelHintsView'
@@ -489,6 +490,7 @@ export function RecipeTab({
   onDecisive,
   slots,
   onChanges,
+  onGroupsTab,
 }: {
   sourceId: string
   sourceName: string
@@ -521,6 +523,8 @@ export function RecipeTab({
   slots?: RecipeSlots
   /** 編集中で保存していないレシピの項目の数が変わるたびに呼ぶ (② のたたんだ行の要約に足す) */
   onChanges?: (count: number) => void
+  /** クラスタリングの問題の ① で「グループ分けのタブへ移る」を押したとき (③ を開く) */
+  onGroupsTab?: () => void
 }) {
   const short = useShortPath()
   const api = useApi()
@@ -1824,33 +1828,12 @@ export function RecipeTab({
       )}
     </>
   )
-  // 3 つの欄の中身 (R32). ① は書き出しに要るもの, ② は触ると段階のものが変わるもの, ③ は見るだけのもの
-  const decidePart = (
+  // 決めてほしいこと, 既定で済まない欄, 保存と書き出し. クラスタリングの問題では段階を済みに
+  // するのに要らないので ② に置く (① は答えでグループを作ることと書き出しだけにする).
+  // 役割を初めて読む間はどちらにも出さない (読み終えて ① から ② へ動かないように)
+  const recipeIn = Boolean(problem) && linked.isPending ? null : grouping ? 'adjust' : 'decide'
+  const recipeDecide = (
     <>
-      {/* 初めて読む間だけ. 読み直しの間は確認のカードの中に小さく出す (上に足すと下の欄が動くため) */}
-      {waiting && !grouping && !checking && <Spinner label="問題を読んでいます" />}
-      {grouping && <GroupProblemNote problem={grouping} />}
-      {checking && (
-        <ProblemCard
-          sourceId={sourceId}
-          notes={problemNotes}
-          recipe={pending.recipe}
-          latest={recipe}
-          profile={profile}
-          paused={waiting}
-          onRecipe={(next) => {
-            setSelected(null)
-            update(next)
-          }}
-          onWritten={() => {
-            // 反映したレシピはここにも保存したので, 編集中の目印を外す
-            setSelected(null)
-            setDraft(null)
-            save.reset()
-            exporter.reset()
-          }}
-        />
-      )}
       <DecisionsCard
         sourceId={sourceId}
         decisions={decisions}
@@ -2014,8 +1997,47 @@ export function RecipeTab({
       </Card>
     </>
   )
+  // 3 つの欄の中身 (R32). ① は書き出しに要るもの, ② は触ると段階のものが変わるもの, ③ は見るだけのもの
+  const decidePart = (
+    <>
+      {/* 初めて読む間だけ. 読み直しの間は確認のカードの中に小さく出す (上に足すと下の欄が動くため) */}
+      {waiting && !grouping && !checking && <Spinner label="問題を読んでいます" />}
+      {grouping && (
+        <GroupDecide
+          sourceId={sourceId}
+          problem={grouping}
+          profile={profile}
+          fetching={waiting}
+          onGroupsTab={onGroupsTab}
+        />
+      )}
+      {checking && (
+        <ProblemCard
+          sourceId={sourceId}
+          notes={problemNotes}
+          recipe={pending.recipe}
+          latest={recipe}
+          profile={profile}
+          paused={waiting}
+          onRecipe={(next) => {
+            setSelected(null)
+            update(next)
+          }}
+          onWritten={() => {
+            // 反映したレシピはここにも保存したので, 編集中の目印を外す
+            setSelected(null)
+            setDraft(null)
+            save.reset()
+            exporter.reset()
+          }}
+        />
+      )}
+      {recipeIn === 'decide' && recipeDecide}
+    </>
+  )
   const adjustPart = (
     <>
+      {recipeIn === 'adjust' && recipeDecide}
       {!held.split && splitCard}
       {taskCards}
       {!held.steps && stepsCard}
