@@ -70,6 +70,8 @@ function renderPage(
   profile: Profile = PROFILE,
   others: Source[] = [],
   recipe: Recipe = RECIPE,
+  /** 開いた画面のまま行き先を替えるリンク (ML-Studio のバーの代わり) */
+  places: string[] = [],
 ) {
   vi.spyOn(api, 'listSources').mockResolvedValue([source, ...others])
   vi.spyOn(api, 'info').mockResolvedValue({
@@ -92,6 +94,11 @@ function renderPage(
                 {[source, ...others].map((item) => (
                   <Link key={item.id} to={`/sources/${item.id}`}>
                     {`${item.id} へ`}
+                  </Link>
+                ))}
+                {places.map((place) => (
+                  <Link key={place} to={place}>
+                    {`${place} へ`}
                   </Link>
                 ))}
                 <SourcePage />
@@ -287,7 +294,8 @@ test('問題から始めた表は, 役割を読み終えるまで要点に目的
   expect(screen.queryByRole('combobox', { name: '目的変数' })).toBeNull()
 })
 
-test('クラスタリングの問題は ?tab=export で ② と ③ を開かずに始め, ① からグループ分けのタブへ移れる', async () => {
+/** クラスタリングの問題から始めたデータの問題の設定 (書き出せる形) */
+function mockGroupProblem() {
   vi.spyOn(api, 'groupProblem').mockResolvedValue({
     name: '客のグループ',
     path: '/p/problem.yaml',
@@ -310,8 +318,12 @@ test('クラスタリングの問題は ?tab=export で ② と ③ を開かず
   })
   vi.spyOn(api, 'problemRecipe').mockResolvedValue({ recipe: RECIPE })
   vi.spyOn(api, 'problemReading').mockResolvedValue({ changed: false } as never)
-  const check = vi.spyOn(api, 'checkProblem')
   vi.spyOn(api, 'project').mockResolvedValue({ dataset: null } as never)
+}
+
+test('クラスタリングの問題は ?tab=export で ② と ③ を開かずに始め, ① からグループ分けのタブへ移れる', async () => {
+  mockGroupProblem()
+  const check = vi.spyOn(api, 'checkProblem')
   // 決めてほしいことが残らないよう目的変数を決めておく (残ると書き出しは緑にならない)
   renderPage('/sources/s1?tab=export', { ...SOURCE, problem: '/p/problem.yaml' })
 
@@ -346,4 +358,38 @@ test('クラスタリングの問題は ?tab=export で ② と ③ を開かず
     .filter((button) => button.className.includes('bg-primary-bg'))
     .map((button) => button.textContent)
   expect(greens).toEqual(['学習のプロジェクトへ書き出す'])
+})
+
+test('③ のタブを見ているときに行き先が ?tab=export に替わると, ① の書き出しの欄へ移り, ③ のタブは残る', async () => {
+  mockGroupProblem()
+  vi.spyOn(api, 'checkProblem').mockResolvedValue({ conflicts: [], changes: [] } as never)
+  renderPage(
+    '/sources/s1?tab=export',
+    { ...SOURCE, problem: '/p/problem.yaml' },
+    PROFILE,
+    [],
+    RECIPE,
+    ['/sources/s1?tab=export'],
+  )
+
+  // 初めに ?tab=export で開いたときは, ① が上にあるので focus を動かさない
+  expect(await screen.findByRole('button', { name: 'グループを作る' })).toBeInTheDocument()
+  expect(document.getElementById('group-export-pane')).not.toHaveFocus()
+
+  fireEvent.click(screen.getByRole('link', { name: 'グループ分けのタブへ移る' }))
+  expect(await screen.findByRole('tab', { name: 'グループ分け' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  )
+  const pane = document.getElementById('group-export-pane')
+  const scroll = vi.mocked(Element.prototype.scrollIntoView)
+  scroll.mockClear()
+
+  // ML-Studio のバーを押したときと同じく, 開いた画面のまま ?tab=export に替える
+  fireEvent.click(screen.getByRole('link', { name: '/sources/s1?tab=export へ' }))
+  await waitFor(() => expect(pane).toHaveFocus())
+  expect(scroll.mock.contexts).toContain(pane)
+  // ③ は開いたままで, 選んでいたグループ分けのタブも残る
+  expect(await fold(/^詳しく見る/)).toHaveAttribute('aria-expanded', 'true')
+  expect(screen.getByRole('tab', { name: 'グループ分け' })).toHaveAttribute('aria-selected', 'true')
 })

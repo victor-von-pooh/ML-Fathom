@@ -1609,6 +1609,21 @@ test('クラスタリングの問題から始め, ① だけで答えの列で�
   await expect(
     card.getByText('グループの数', { exact: true }).locator('xpath=following-sibling::span[1]'),
   ).toHaveText('4', { timeout: 20_000 })
+
+  // ML-Studio の次にすることのバーと同じく, 開いた画面のまま行き先を ?tab=export に替えると,
+  // ① の書き出しの欄へ移る. ③ で選んでいたグループ分けのタブはそのまま
+  await page.evaluate(() => {
+    const url = new URL(window.location.href)
+    url.searchParams.set('tab', 'export')
+    window.history.pushState(null, '', url)
+    window.dispatchEvent(new PopStateEvent('popstate'))
+  })
+  await expect(page.locator('#group-export-pane')).toBeFocused()
+  await expect(exportCard).toBeInViewport()
+  await expect(page.getByRole('tab', { name: 'グループ分け' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  )
 })
 
 test('値段を変えた売れ行きの記録で値段と原価と商品を選び, 要約を見て価格の最適化を書き出す', async ({

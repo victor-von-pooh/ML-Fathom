@@ -184,12 +184,16 @@ export function SourcePage() {
   const requested = (search.get('tab') as TabId | null) ?? 'overview'
   // URL の ?tab= が欄の中を指すときは, その欄を開いて始める (R32). recipe (前処理の手順) は
   // ② を指し, 分析のタブは ③ を指す. export (クラスタリングの書き出し) は ① を指し, 開く欄は無し.
-  // 開いた画面のまま recipe に替わったら ② を作り直して開く
+  // 開いた画面のまま recipe に替わったら ② を作り直して開く. export に替わったら ① の書き出しの
+  // 欄へ移る (替わった数を数え, 描画した後に動かす). ③ で選んでいた分析のタブは, 欄を指す行き先に
+  // 替わっても残す (③ のタブが概要に戻らないように)
   // 別のデータに移ったときは, 開き直したのと同じく初めの形に戻す
   const initial = () => ({
     id,
     tab: requested,
+    analysis: PANE_TABS.has(requested) ? 'overview' : requested,
     adjust: requested === 'recipe' ? 1 : 0,
+    exports: 0,
     detail: search.get('tab') !== null && !PANE_TABS.has(requested),
   })
   const [opened, setOpened] = useState(initial)
@@ -199,9 +203,19 @@ export function SourcePage() {
     setOpened({
       ...opened,
       tab: requested,
+      analysis: PANE_TABS.has(requested) ? opened.analysis : requested,
       adjust: opened.adjust + (requested === 'recipe' ? 1 : 0),
+      exports: opened.exports + (requested === 'export' ? 1 : 0),
     })
   }
+  // ① の書き出しの欄へスクロールして focus を移す (初めに開いたときは ① が上にあるので動かさない)
+  const exportOpens = opened.id === id ? opened.exports : 0
+  useEffect(() => {
+    if (exportOpens === 0) return
+    const pane = document.getElementById('group-export-pane')
+    pane?.scrollIntoView({ block: 'start' })
+    pane?.focus({ preventScroll: true })
+  }, [exportOpens])
   // ① の「気付きを開く」で ③ を開いた数 (データごと). ③ が閉じていれば key を替えて開いた形で
   // 作り直す (Fold は開いたかを中だけで持つため). 別のデータに移ったら捨てる
   const [detailOpens, setDetailOpens] = useState({ id, count: 0 })
@@ -299,8 +313,14 @@ export function SourcePage() {
       ? 'overview'
       : requested
   const decisiveCount = decisive.id === id ? decisive.columns.length : 0
+  // 欄を指す行き先のときは, 前に選んでいた分析のタブを出す (読み方を変えて無くなっていれば概要)
+  const kept = opened.id === id ? opened.analysis : 'overview'
   const analysisTab: Exclude<TabId, 'recipe' | 'export'> =
-    tab === 'recipe' || tab === 'export' ? 'overview' : tab
+    tab === 'recipe' || tab === 'export'
+      ? data && !items.some((item) => item.id === kept)
+        ? 'overview'
+        : (kept as Exclude<TabId, 'recipe' | 'export'>)
+      : tab
   // 読み込みの設定は, 分析に失敗した (設定が合わない) ときは ① に出す (直さないと進めないため)
   const loaderBlock = (
     <div className="flex flex-col items-start gap-1.5">
