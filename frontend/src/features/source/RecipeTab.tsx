@@ -755,9 +755,12 @@ export function RecipeTab({
             decided,
             decisive,
             problemGroup,
-          })
+          }).filter(
+            // クラスタリングの問題は目的変数を使わないので, 目的変数を選ぶカードは無し
+            (item) => !(grouping && item.id === 'target'),
+          )
         : [],
-    [profile, recipe, kind, target, loader, options, decided, decisive, problemGroup],
+    [profile, recipe, kind, target, loader, options, decided, decisive, problemGroup, grouping],
   )
   // 決めてほしいことが残るときの, 書き出す前に決めてほしい旨の文
   const undecided = undecidedNote(decisions.length)
@@ -1062,7 +1065,13 @@ export function RecipeTab({
           <span className="text-ink-3">目的変数</span>
           <span>
             <span className="font-mono">{target ?? '-'}</span>
-            {!target && <span className="text-xs text-ink-3"> (上の欄で選びます)</span>}
+            {/* クラスタリングの問題は要点に目的変数の欄が無いので, 選ぶ所を案内しない.
+                役割を読み終えるまでは添えない (読む間に違う案内を出さないため) */}
+            {!target && !(Boolean(problem) && linked.isPending) && (
+              <span className="text-xs text-ink-3">
+                {grouping ? ' (クラスタリングでは使いません)' : ' (上の欄で選びます)'}
+              </span>
+            )}
           </span>
           <label htmlFor="task" className="text-ink-3">
             タスク

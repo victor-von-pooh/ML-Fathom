@@ -142,6 +142,10 @@ test('役割を読み込む間は, 確認のカードも学習のプロジェク
   expect(screen.queryByText('問題との食い違いはありません。')).toBeNull()
   expect(screen.queryByRole('button', { name: '問題の設定に反映する' })).toBeNull()
   expect(screen.queryByText('学習のプロジェクトへ書き出す')).toBeNull()
+  // 目的と分割の欄は出すが, 役割が分かるまで目的変数の行に案内を添えない
+  expect(screen.getByText('目的と分割')).toBeTruthy()
+  expect(screen.queryByText(/上の欄で選びます/)).toBeNull()
+  expect(screen.queryByText(/クラスタリングでは使いません/)).toBeNull()
   expect(check).not.toHaveBeenCalled()
 })
 
@@ -163,6 +167,11 @@ test('まとめるなら, 確認せずに答えと「グループを作る」を
   // 学習のプロジェクトへの書き出しは, 表をそのままコピーする 1 つだけ (レシピの書き出しは出さない)
   expect(screen.getAllByRole('button', { name: '学習のプロジェクトへ書き出す' })).toHaveLength(1)
   expect(screen.getByText(/前処理はせず、ファイル 1 つのまま/)).toBeTruthy()
+  // 目的変数を使わないので, 目的変数を選ぶ決めてほしいことも出さない
+  expect(screen.queryByText('目的変数を選んでください')).toBeNull()
+  // 目的と分割の欄も, 目的変数を選ぶ所を案内しない
+  expect(screen.getByText(/クラスタリングでは使いません/)).toBeTruthy()
+  expect(screen.queryByText(/上の欄で選びます/)).toBeNull()
   expect(check).not.toHaveBeenCalled()
 })
 
@@ -174,6 +183,8 @@ test('まとめるでなければ, 今までどおり確認のカードと学習
   expect(screen.getByRole('button', { name: '問題の設定に反映する' })).toBeTruthy()
   expect(await screen.findByRole('button', { name: '学習のプロジェクトへ書き出す' })).toBeTruthy()
   expect(screen.queryByRole('link', { name: 'グループ分けのタブへ移る' })).toBeNull()
+  // 目的変数の無いデータには, 目的変数を選ぶ決めてほしいことを出す
+  expect(screen.getByText('目的変数を選んでください')).toBeTruthy()
 })
 
 const REREAD_NOTE = '問題の設定を読み直しています。終わるまでボタンは押せません。'
