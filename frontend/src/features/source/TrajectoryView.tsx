@@ -42,6 +42,9 @@ import { STAGE_NAMES } from '../../lib/stage'
 
 type TabId = 'overview' | 'elements' | 'guard' | 'episodes'
 
+/** 分析のタブの識別子 (URL の ?tab= が分析のタブを指すかの判定) */
+const TAB_IDS = new Set<string>(['overview', 'elements', 'guard', 'episodes'])
+
 /** 説明の値を短い文にする */
 function describeValue(value: unknown): string {
   if (value === null || value === undefined) return '-'
@@ -440,8 +443,9 @@ export function TrajectoryView({ source }: { source: Source }) {
   const raw = search.get('tab')
   const requested = (raw as TabId | null) ?? 'overview'
   const tab = items.some((item) => item.id === requested) ? requested : 'overview'
-  // URL の ?tab= が分析のタブを指して開いたときは, ③ を開いてそのタブを選ぶ (初めの値だけを使う)
-  const [detailFirst] = useState(raw !== null)
+  // URL の ?tab= が分析のタブを指して開いたときは, ③ を開いてそのタブを選ぶ (初めの値だけを使う).
+  // 分析のタブでない行き先 (recipe, export) では ③ をたたんだまま
+  const [detailFirst] = useState(raw !== null && TAB_IDS.has(raw))
   const { ref: detailRef, count: detailCount, goDetail } = useDetailPane(source.id)
   return (
     <>

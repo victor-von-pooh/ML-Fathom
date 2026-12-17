@@ -386,7 +386,7 @@ export function ReactionsView({ source }: { source: Source }) {
       <PageHeader
         breadcrumb={<Link to="/">{STAGE_NAMES.data}</Link>}
         title={source.name}
-        subtitle="除く行と偏りを確認し、反応の表を学習のプロジェクトへ書き出す。"
+        subtitle="除いた行と偏りを確認し、反応の表を学習のプロジェクトへ書き出す。"
       />
       <div className="flex flex-col gap-4">
         {/* ① 決める欄: 要点と, 学習のプロジェクトへの書き出し */}

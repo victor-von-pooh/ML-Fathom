@@ -249,3 +249,13 @@ test('分析のタブを指して開くと ③ を開いてそのタブを選ぶ
   )
   expect(screen.getByRole('tab', { name: /エピソード/ })).toHaveAttribute('aria-selected', 'true')
 })
+
+test('分析のタブでない行き先 (?tab=export) で開くと, ③ をたたんだまま概要を選ぶ', async () => {
+  renderView(summaryOf(), 'export')
+  const gist = screen.getByRole('region', { name: '要点' })
+  expect(await within(gist).findByText('エピソード')).toBeInTheDocument()
+  const fold = screen.getByRole('button', { name: /^詳しく見る/ })
+  expect(fold).toHaveAttribute('aria-expanded', 'false')
+  fireEvent.click(fold)
+  expect(await screen.findByRole('tab', { name: '概要' })).toHaveAttribute('aria-selected', 'true')
+})
