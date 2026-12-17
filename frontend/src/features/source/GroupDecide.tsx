@@ -166,79 +166,82 @@ export function GroupProjectExport({
   const showStale = Boolean(place.stale_summary) && !(exporter.isSuccess && fetching)
   const staleId = `group-stale-${sourceId}`
   return (
-    <Card title="学習のプロジェクトへ書き出す">
-      <p className="text-sm text-ink-2">
-        {'表をそのままコピーします。'}
-        {
-          '前処理はせず、ファイル 1 つのまま、学習のプロジェクトの雛形が読む場所 (config の data.dataset) に置きます。'
-        }
-      </p>
-      <p className="mt-1 text-sm text-ink-2">
-        {
-          '雛形は問題の読み方で表を読み、答えたグループを作る列と行を見分ける列だけを使って、学習用と検証用に分けます。'
-        }
-      </p>
-      {place.dataset && (
-        <>
-          <p className="mt-2 text-xs">
-            書き出し先: {projectRelative(place.dataset, place.project)}
-          </p>
-          <PlaceDetails path={place.dataset} />
-        </>
-      )}
-      {place.state === 'file' && (
-        <p className="text-xs text-ink-3">
-          前に置いたファイルがあります。書き出すと、確認してから上書きします。
+    // 開いた画面のまま行き先が ?tab=export に替わったときに focus を移す先 (SourcePage)
+    <div id="group-export-pane" tabIndex={-1} className="rounded-xl focus:outline-none">
+      <Card title="学習のプロジェクトへ書き出す">
+        <p className="text-sm text-ink-2">
+          {'表をそのままコピーします。'}
+          {
+            '前処理はせず、ファイル 1 つのまま、学習のプロジェクトの雛形が読む場所 (config の data.dataset) に置きます。'
+          }
         </p>
-      )}
-      {place.reason && <p className="mt-1 text-xs text-warning-text">{place.reason}</p>}
-      {showStale && (
-        <p id={staleId} className="mt-1 text-xs text-warning-text">
-          {place.stale_summary}
+        <p className="mt-1 text-sm text-ink-2">
+          {
+            '雛形は問題の読み方で表を読み、答えたグループを作る列と行を見分ける列だけを使って、学習用と検証用に分けます。'
+          }
         </p>
-      )}
-      {place.ready && (
-        <Button
-          variant={mainVariant}
-          icon={FolderOutput}
-          className="mt-3"
-          // 書き出し先の様子を読み直す間は押せない (古い様子で置き換えを決めないように)
-          disabled={exporter.isPending || fetching}
-          aria-describedby={showStale ? staleId : undefined}
-          onClick={run}
-        >
-          {exporter.isPending ? '書き出し中…' : '学習のプロジェクトへ書き出す'}
-        </Button>
-      )}
-      {exporter.error && <ErrorBox error={exporter.error} />}
-      {/* 読み上げに知らせるため, 枠は常に置いて中身だけ変える (空の間は見た目だけ隠し, 読み上げの木に残す) */}
-      <p role="status" className="mt-3 text-sm text-good-text empty:sr-only">
-        {done && (
+        {place.dataset && (
           <>
-            {done.copied
-              ? '学習のプロジェクトへ書き出しました: '
-              : '書き出し先は登録した表そのものなので、コピーせずにそのまま使います: '}
-            {projectRelative(done.path, place.project)}
-            {` (${formatNumber(done.rows)} 行。雛形がグループを作る列 ${done.columns.join('、')}${
-              done.id ? `、行を見分ける列 ${done.id}` : ''
-            })`}
+            <p className="mt-2 text-xs">
+              書き出し先: {projectRelative(place.dataset, place.project)}
+            </p>
+            <PlaceDetails path={place.dataset} />
           </>
         )}
-      </p>
-      {done && (
-        <>
-          <PlaceDetails path={done.path} />
-          <p className="mt-2 text-xs text-ink-3">{nextStepText(stage)}</p>
-          {onStageChange && nextStage && (
-            <div className="mt-2">
-              <Button onClick={() => onStageChange(nextStage)}>
-                {STAGE_NAMES[nextStage]}の段階へ
-              </Button>
-            </div>
+        {place.state === 'file' && (
+          <p className="text-xs text-ink-3">
+            前に置いたファイルがあります。書き出すと、確認してから上書きします。
+          </p>
+        )}
+        {place.reason && <p className="mt-1 text-xs text-warning-text">{place.reason}</p>}
+        {showStale && (
+          <p id={staleId} className="mt-1 text-xs text-warning-text">
+            {place.stale_summary}
+          </p>
+        )}
+        {place.ready && (
+          <Button
+            variant={mainVariant}
+            icon={FolderOutput}
+            className="mt-3"
+            // 書き出し先の様子を読み直す間は押せない (古い様子で置き換えを決めないように)
+            disabled={exporter.isPending || fetching}
+            aria-describedby={showStale ? staleId : undefined}
+            onClick={run}
+          >
+            {exporter.isPending ? '書き出し中…' : '学習のプロジェクトへ書き出す'}
+          </Button>
+        )}
+        {exporter.error && <ErrorBox error={exporter.error} />}
+        {/* 読み上げに知らせるため, 枠は常に置いて中身だけ変える (空の間は見た目だけ隠し, 読み上げの木に残す) */}
+        <p role="status" className="mt-3 text-sm text-good-text empty:sr-only">
+          {done && (
+            <>
+              {done.copied
+                ? '学習のプロジェクトへ書き出しました: '
+                : '書き出し先は登録した表そのものなので、コピーせずにそのまま使います: '}
+              {projectRelative(done.path, place.project)}
+              {` (${formatNumber(done.rows)} 行。雛形がグループを作る列 ${done.columns.join('、')}${
+                done.id ? `、行を見分ける列 ${done.id}` : ''
+              })`}
+            </>
           )}
-        </>
-      )}
-    </Card>
+        </p>
+        {done && (
+          <>
+            <PlaceDetails path={done.path} />
+            <p className="mt-2 text-xs text-ink-3">{nextStepText(stage)}</p>
+            {onStageChange && nextStage && (
+              <div className="mt-2">
+                <Button onClick={() => onStageChange(nextStage)}>
+                  {STAGE_NAMES[nextStage]}の段階へ
+                </Button>
+              </div>
+            )}
+          </>
+        )}
+      </Card>
+    </div>
   )
 }
 
