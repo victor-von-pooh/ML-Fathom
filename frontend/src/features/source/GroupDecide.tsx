@@ -169,7 +169,9 @@ export function GroupProjectExport({
     <Card title="学習のプロジェクトへ書き出す">
       <p className="text-sm text-ink-2">
         {'表をそのままコピーします。'}
-        {'前処理はせず、ファイル 1 つのまま、雛形が読む場所 (config の data.dataset) に置きます。'}
+        {
+          '前処理はせず、ファイル 1 つのまま、学習のプロジェクトの雛形が読む場所 (config の data.dataset) に置きます。'
+        }
       </p>
       <p className="mt-1 text-sm text-ink-2">
         {

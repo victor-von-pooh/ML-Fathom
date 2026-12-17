@@ -139,7 +139,7 @@ export function SourcePage() {
     enabled: anomalyKind && !draft,
   })
   const task = anomalyKind && (draft ?? saved.data)?.task === 'anomaly' ? 'anomaly' : undefined
-  // 始めた問題の役割 (RecipeTab と同じ鍵. クラスタリングなら見出しの下の文を替える)
+  // 始めた問題の役割 (RecipeTab と同じクエリのキー. クラスタリングなら見出しの下の文を替える)
   const linked = useQuery({
     queryKey: ['group_problem', id, 'recipe'],
     queryFn: () => api.groupProblem(id),

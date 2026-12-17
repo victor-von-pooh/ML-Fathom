@@ -4153,8 +4153,9 @@ def export_detail(
     Parameters
     ----------
     group: bool
-        クラスタリングの問題から始めたデータか (書き出しの欄は ① の上に
-        あり, ML-Studio のバーの文と同じ名前なので欄を指さない)
+        クラスタリングの問題から始めたデータか (書き出しの欄は ① の頭に
+        あり, 名前もバーの label と同じなので, detail では欄の名前を
+        言わない)
     again: bool
         書き出し直すか (stale)
     reason: StaleReason = "answer"
