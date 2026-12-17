@@ -142,6 +142,10 @@ test('役割を読み込む間は, 確認のカードも学習のプロジェク
   expect(screen.queryByText('問題との食い違いはありません。')).toBeNull()
   expect(screen.queryByRole('button', { name: '問題の設定に反映する' })).toBeNull()
   expect(screen.queryByText('学習のプロジェクトへ書き出す')).toBeNull()
+  // 目的と分割の欄は出すが, 役割が分かるまで目的変数の行に案内を添えない
+  expect(screen.getByText('目的と分割')).toBeTruthy()
+  expect(screen.queryByText(/上の欄で選びます/)).toBeNull()
+  expect(screen.queryByText(/クラスタリングでは使いません/)).toBeNull()
   expect(check).not.toHaveBeenCalled()
 })
 

@@ -275,6 +275,18 @@ test('問題から始めたデータは, 問題の既定と比べた項目を �
   await within(adjust).findByText('2 項目を変えた')
 })
 
+test('問題から始めた表は, 役割を読み終えるまで要点に目的変数の欄を出さない', async () => {
+  vi.spyOn(api, 'groupProblem').mockReturnValue(new Promise(() => undefined))
+  vi.spyOn(api, 'problemRecipe').mockResolvedValue({ recipe: RECIPE })
+  vi.spyOn(api, 'problemReading').mockResolvedValue({ changed: false } as never)
+  vi.spyOn(api, 'project').mockResolvedValue({ dataset: null } as never)
+  renderPage('/sources/s1', { ...SOURCE, problem: '/p/problem.yaml' })
+
+  // 読み方の欄は出し, 目的変数の欄は出さない (読み終えてから消えないように)
+  expect(await screen.findByRole('combobox', { name: '読み方' })).toBeInTheDocument()
+  expect(screen.queryByRole('combobox', { name: '目的変数' })).toBeNull()
+})
+
 test('クラスタリングの問題は ?tab=export で ② と ③ を開かずに始め, ① からグループ分けのタブへ移れる', async () => {
   vi.spyOn(api, 'groupProblem').mockResolvedValue({
     name: '客のグループ',
