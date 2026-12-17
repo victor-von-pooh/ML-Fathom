@@ -1,5 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 
 import { useApi } from '../../api/client'
@@ -39,6 +39,7 @@ import { TimeSeriesTab } from './TimeSeriesTab'
 import { ReactionsView } from './ReactionsView'
 import { TrajectoryView } from './TrajectoryView'
 import { useShortPath } from '../../lib/useShortPath'
+import { useDetailPane } from '../../lib/useDetailPane'
 import { loaderName } from '../../lib/stepNames'
 import { changedOptions } from '../../lib/options'
 
@@ -216,35 +217,8 @@ export function SourcePage() {
     pane?.scrollIntoView({ block: 'start' })
     pane?.focus({ preventScroll: true })
   }, [exportOpens])
-  // ① の「気付きを開く」で ③ を開いた数 (データごと). ③ が閉じていれば key を替えて開いた形で
-  // 作り直す (Fold は開いたかを中だけで持つため). 別のデータに移ったら捨てる
-  const [detailOpens, setDetailOpens] = useState({ id, count: 0 })
-  if (detailOpens.id !== id) setDetailOpens({ id, count: 0 })
-  const detailCount = detailOpens.id === id ? detailOpens.count : 0
-  const detailRef = useRef<HTMLDivElement>(null)
-  // ③ を開いた後に動かす (気付きの欄へ移る)
-  const afterOpen = useRef<(() => void) | null>(null)
-  useEffect(() => {
-    afterOpen.current?.()
-    afterOpen.current = null
-  }, [detailOpens])
-  // ③ の中の要素へスクロールして focus を移す. ③ が閉じていれば開いてから移る
-  const goDetail = (target: string) => {
-    const go = () => {
-      const pane = document.getElementById(target)
-      pane?.scrollIntoView({ block: 'start' })
-      pane?.focus({ preventScroll: true })
-    }
-    // detailRef の中で最初の aria-expanded のボタンが Fold の見出しのボタン (DOM の順序に頼る)
-    const shown =
-      detailRef.current?.querySelector('button[aria-expanded]')?.getAttribute('aria-expanded') ===
-      'true'
-    if (shown) go()
-    else {
-      afterOpen.current = go
-      setDetailOpens((now) => ({ id, count: (now.id === id ? now.count : 0) + 1 }))
-    }
-  }
+  // ① の「気付きを開く」などで ③ を開いて, その中の要素へ移る (別のデータに移ったら捨てる)
+  const { ref: detailRef, count: detailCount, goDetail } = useDetailPane(id)
   const goFindings = () => goDetail('findings-pane')
   // ① の「グループ分けのタブへ移る」は, タブを選ぶ (リンクが ?tab=groups にする) と同時に ③ を開く
   const goGroups = () => goDetail('source-tab-groups')

@@ -48,8 +48,8 @@ async function openRecipe(page: Page) {
 
 /**
  * データの画面のタブ. 分析のタブは ③ 詳しく見る欄の中にあるので, 欄があれば開いてから返す
- * (軌跡と反応の表の画面には欄が無いので, そのまま返す). 欄のある画面から欄の無い画面へ
- * 移った直後には使わない (移る前の欄を数えてしまうため)
+ * (欄の無い画面ではそのまま返す). 欄のある画面から別の画面へ移った直後には使わない
+ * (移る前の欄を数えてしまうため)
  */
 async function tab(page: Page, name: string | RegExp) {
   const found = page.getByRole('tab', { name })
@@ -1279,9 +1279,21 @@ test('記録した軌跡を登録し, 分布と行動の偏りと守りとエピ
   await expect(page.getByLabel('読み込み', { exact: true })).toHaveValue('trajectory')
   await page.getByRole('button', { name: '登録', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'guarded.csv', exact: true })).toBeVisible()
-  await expect(page.getByText(/^記録した軌跡 · /)).toBeVisible()
+
+  // ① の要点に数が出て, ③ はたたんで始まる
+  const gist = page.getByRole('region', { name: '要点', exact: true })
+  await expect(gist.getByText('エピソード', { exact: true })).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByRole('button', { name: /^詳しく見る/ })).toHaveAttribute(
+    'aria-expanded',
+    'false',
+  )
+  await expect(page.getByRole('button', { name: '分析を書き出す' })).toBeVisible()
 
   // 概要: 数, 長さと報酬の和の分布, 終わり方, 説明
+  await (await tab(page, '概要')).click()
+  await expect(
+    page.getByRole('region', { name: 'このデータ', exact: true }).getByText('記録した軌跡'),
+  ).toBeVisible()
   await expect(page.getByRole('img', { name: 'エピソードの長さのヒストグラム' })).toBeVisible({
     timeout: 20_000,
   })
@@ -1411,10 +1423,17 @@ test('ランキングの問題から始め, 反応の表の偏りを見て学習
   await expect(page.getByRole('heading', { name: '推薦の問題', exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: /^調整する/ })).toHaveCount(0)
 
-  // 他の問題と同じく, 書き出しの役目のタブが最初に開く
-  await expect(await tab(page, '書き出し')).toHaveAttribute('aria-selected', 'true')
-  // 概要に除いた行の気付き, 読んだ列, 日時の時刻の範囲が出る
-  await (await tab(page, '概要と気付き')).click()
+  // ① に要点と書き出しが出て, ③ はたたんで始まる (書き出しはタブを開かずに済む)
+  const gist = page.getByRole('region', { name: '要点', exact: true })
+  await expect(gist.getByText('反応', { exact: true })).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByText('書き出し先: data/reactions.csv', { exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: /^詳しく見る/ })).toHaveAttribute(
+    'aria-expanded',
+    'false',
+  )
+  // 「気付きを開く」で ③ の頭の気付きへ移る. 概要に読んだ列, 日時の時刻の範囲が出る
+  await gist.getByRole('button', { name: '気付きを開く' }).click()
+  await (await tab(page, '概要')).click()
   const dropped = page.getByText('ユーザー、アイテムか時刻の欠損した 2 行を除きました。')
   await expect(dropped).toBeVisible({ timeout: 20_000 })
   await expect(
@@ -1432,14 +1451,12 @@ test('ランキングの問題から始め, 反応の表の偏りを見て学習
   // 反応の数の分布の統計と図は, 幅 390 でも画面に収まる
   await expectFitsNarrowHere(page)
 
-  // 骨組みの読む場所 (data/reactions.csv) へ, ファイル 1 つのまま写す
-  await (await tab(page, '書き出し')).click()
-  await expect(page.getByText('書き出し先: data/reactions.csv', { exact: true })).toBeVisible()
+  // 骨組みの読む場所 (data/reactions.csv) へ, ① からファイル 1 つのまま写す
   await page.getByRole('button', { name: '学習のプロジェクトへ書き出す' }).click()
   await expect(page.getByRole('status')).toContainText('学習のプロジェクトへ書き出しました', {
     timeout: 20_000,
   })
-  // 保存先の長いパスは折り返し, 幅 390 でも書き出しのタブが画面に収まる
+  // 保存先の長いパスは折り返し, 幅 390 でも書き出しの欄が画面に収まる
   await expectFitsNarrow(page)
 })
 

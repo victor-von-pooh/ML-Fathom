@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { Download, Info } from 'lucide-react'
-import { useMemo, type ReactNode } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router'
 
 import { useApi } from '../../api/client'
@@ -16,6 +16,7 @@ import {
   Button,
   Card,
   ErrorBox,
+  Fold,
   PageHeader,
   Spinner,
   StatTile,
@@ -35,9 +36,14 @@ import {
 } from '../../lib/trajectory'
 import { Stat } from './ColumnsTab'
 import { useShortPath } from '../../lib/useShortPath'
+import { useDetailPane } from '../../lib/useDetailPane'
+import { KeyFacts } from './KeyFacts'
 import { STAGE_NAMES } from '../../lib/stage'
 
 type TabId = 'overview' | 'elements' | 'guard' | 'episodes'
+
+/** 分析のタブの識別子 (URL の ?tab= が分析のタブを指すかの判定) */
+const TAB_IDS = new Set<string>(['overview', 'elements', 'guard', 'episodes'])
 
 /** 説明の値を短い文にする */
 function describeValue(value: unknown): string {
@@ -114,7 +120,7 @@ function Distribution({
   )
 }
 
-/** 概要: 数, 長さと報酬の和の分布, 終わり方, 気付き, 説明 */
+/** 概要: 数, 長さと報酬の和の分布, 終わり方, 説明 */
 function OverviewPanel({ summary }: { summary: TrajectorySummary }) {
   const episodes = summary.per_episode
   const lengths = useMemo(() => episodes.map((row) => row.length), [episodes])
@@ -157,9 +163,6 @@ function OverviewPanel({ summary }: { summary: TrajectorySummary }) {
           hint="確率の列"
         />
       </div>
-      <Card name="気付き" title={`気付き (${summary.notes.length} 件)`}>
-        <Notes notes={summary.notes} />
-      </Card>
       <div className="grid grid-cols-[minmax(0,1fr)] gap-4 xl:grid-cols-2">
         <Distribution
           title="エピソードの長さ"
@@ -417,7 +420,11 @@ function EpisodesPanel({ summary }: { summary: TrajectorySummary }) {
   )
 }
 
-/** 記録した軌跡の分析 (ML-EDA の describe_trajectory) */
+/**
+ * 記録した軌跡の分析 (ML-EDA の describe_trajectory). データごとの画面と同じく欄に分ける (R32).
+ * ① に要点と「分析を書き出す」を並べ, 気付き, このデータ, 分析のタブは ③ 詳しく見る欄にたたむ.
+ * 読み込みの設定も前処理も持たず, この画面で変えられるものは無いので, ② 調整する欄は出さない
+ */
 export function TrajectoryView({ source }: { source: Source }) {
   const short = useShortPath()
   const api = useApi()
@@ -428,43 +435,104 @@ export function TrajectoryView({ source }: { source: Source }) {
   })
   const data = summary.data
   const items: TabItem<TabId>[] = [
-    { id: 'overview', label: '概要と気付き', count: data?.notes.length },
+    { id: 'overview', label: '概要' },
     { id: 'elements', label: '観測と行動' },
     ...(data?.guard ? [{ id: 'guard' as const, label: '安全上の制約' }] : []),
     { id: 'episodes', label: 'エピソード', count: data?.episodes },
   ]
-  const requested = (search.get('tab') as TabId | null) ?? 'overview'
+  const raw = search.get('tab')
+  const requested = (raw as TabId | null) ?? 'overview'
   const tab = items.some((item) => item.id === requested) ? requested : 'overview'
+  // URL の ?tab= が分析のタブを指して開いたときは, ③ を開いてそのタブを選ぶ (初めの値だけを使う).
+  // 分析のタブでない行き先 (recipe, export) では ③ をたたんだまま
+  const [detailFirst] = useState(raw !== null && TAB_IDS.has(raw))
+  const { ref: detailRef, count: detailCount, goDetail } = useDetailPane(source.id)
   return (
     <>
       <PageHeader
         breadcrumb={<Link to="/">{STAGE_NAMES.data}</Link>}
         title={source.name}
-        subtitle={
-          <span className="font-mono" title={source.path}>
-            {kindName(source.kind)} · {short(source.path)}
-          </span>
-        }
-        actions={
-          <Button icon={Download} disabled={!data} onClick={() => data && downloadAnalysis(data)}>
+        subtitle="エピソードの長さと報酬を確認し、分析を書き出す。"
+      />
+      <div className="flex flex-col gap-4">
+        {/* ① 決める欄: 要点と, 分析の書き出し */}
+        <Card title="要点">
+          {summary.isPending && <p className="text-sm text-ink-3">分析しています。</p>}
+          {summary.error && <ErrorBox live={false} error={summary.error} />}
+          {data && (
+            <KeyFacts
+              facts={[
+                { label: 'エピソード', value: formatCount(data.episodes) },
+                { label: '行', value: formatCount(data.rows) },
+                { label: '長さの平均', value: formatNumber(data.length.mean) },
+                { label: '報酬の和の平均', value: formatNumber(data.return.mean) },
+                { label: '安全上の制約', value: data.guarded ? 'あり' : 'なし' },
+              ]}
+              notes={data.notes.length}
+              onNotes={() => goDetail('trajectory-notes')}
+            />
+          )}
+        </Card>
+        <Card title="分析を書き出す">
+          <p className="text-sm text-ink-2">
+            分析の要約を JSON のファイルとしてブラウザで保存します。
+            元のデータを読み直せば同じ要約を作れるので、データセットにはしません。
+          </p>
+          <Button
+            icon={Download}
+            className="mt-3"
+            disabled={!data}
+            onClick={() => data && downloadAnalysis(data)}
+          >
             分析を書き出す
           </Button>
-        }
-      />
-      <Tabs
-        items={items}
-        value={tab}
-        onChange={(next) => setSearch({ tab: next }, { replace: true })}
-        idBase="trajectory"
-        label="軌跡の分析"
-      />
-      <div {...tabPanelProps('trajectory', tab)} tabIndex={0} className="pt-4">
-        {summary.isPending && <Spinner label="分析しています" />}
-        {summary.error && <ErrorBox error={summary.error} />}
-        {data && tab === 'overview' && <OverviewPanel summary={data} />}
-        {data && tab === 'elements' && <ElementsPanel summary={data} />}
-        {data && tab === 'guard' && data.guard && <GuardPanel guard={data.guard} />}
-        {data && tab === 'episodes' && <EpisodesPanel summary={data} />}
+        </Card>
+        {/* ③ 詳しく見る欄: 気付き, このデータ, 分析のタブ (見るだけのもの) */}
+        <div ref={detailRef} className="flex flex-col">
+          <Fold
+            key={`detail:${detailCount}`}
+            title="詳しく見る"
+            defaultOpen={detailFirst || detailCount > 0}
+          >
+            <div className="flex flex-col gap-4">
+              {data && (
+                // ① の「気付きを開く」で focus を移す先
+                <div id="trajectory-notes" tabIndex={-1} className="rounded-xl focus:outline-none">
+                  <Card name="気付き" title={`気付き (${data.notes.length} 件)`}>
+                    <Notes notes={data.notes} />
+                  </Card>
+                </div>
+              )}
+              <section aria-label="このデータ" className="flex flex-col gap-1.5 text-[15px]">
+                <h3 className="text-[15px] font-bold">このデータ</h3>
+                <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 [&>dd]:break-words [&>dt]:whitespace-nowrap">
+                  <dt className="text-ink-2">種類</dt>
+                  <dd>{kindName(source.kind)}</dd>
+                </dl>
+                <p className="font-mono text-[13px] break-all text-ink-3" title={source.path}>
+                  {short(source.path)}
+                </p>
+              </section>
+              <div>
+                <Tabs
+                  items={items}
+                  value={tab}
+                  onChange={(next) => setSearch({ tab: next }, { replace: true })}
+                  idBase="trajectory"
+                  label="軌跡の分析"
+                />
+                <div {...tabPanelProps('trajectory', tab)} tabIndex={0} className="pt-4">
+                  {summary.isPending && <Spinner label="分析しています" />}
+                  {summary.error && <ErrorBox error={summary.error} />}
+                  {data && tab === 'overview' && <OverviewPanel summary={data} />}
+                  {data && tab === 'elements' && <ElementsPanel summary={data} />}
+                  {data && tab === 'guard' && data.guard && <GuardPanel guard={data.guard} />}
+                  {data && tab === 'episodes' && <EpisodesPanel summary={data} />}
+                </div>
+              </div>
+            </div>
+          </Fold>
+        </div>
       </div>
     </>
   )

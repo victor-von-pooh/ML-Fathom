@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, expect, test, vi } from 'vitest'
 
@@ -96,7 +96,7 @@ function summaryOf(overrides: Partial<TrajectorySummary> = {}): TrajectorySummar
   }
 }
 
-function renderView(summary: TrajectorySummary, tab = 'overview') {
+function renderView(summary: TrajectorySummary, tab: string | null = 'overview') {
   vi.spyOn(api, 'trajectory').mockResolvedValue(summary)
   const source = {
     id: 's1',
@@ -110,14 +110,14 @@ function renderView(summary: TrajectorySummary, tab = 'overview') {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={[`/sources/s1?tab=${tab}`]}>
+      <MemoryRouter initialEntries={[tab === null ? '/sources/s1' : `/sources/s1?tab=${tab}`]}>
         <TrajectoryView source={source} />
       </MemoryRouter>
     </QueryClientProvider>,
   )
 }
 
-test('概要に数と分布と終わり方と説明を出し, 安全上の制約のタブを出す', async () => {
+test('③ に気付きを出し, 概要に数と分布と終わり方と説明を出し, 安全上の制約のタブを出す', async () => {
   renderView(summaryOf({ notes: ['番号が 0 から続きません'] }))
   expect(await screen.findByText('番号が 0 から続きません')).toBeInTheDocument()
   expect(screen.getByRole('img', { name: 'エピソードの長さのヒストグラム' })).toBeInTheDocument()
@@ -214,4 +214,48 @@ test('確率の列の有無を概要に出し, 観測と行動に欠けと範囲
 test('確率の列が無い表は, 観測と行動で無いと知らせる', async () => {
   renderView(summaryOf(), 'elements')
   expect(await screen.findByText('表に行動を選んだ確率の列はありません。')).toBeInTheDocument()
+})
+
+test('?tab= が無ければ ③ をたたんで始め, ① に要点と「分析を書き出す」を出す', async () => {
+  renderView(summaryOf({ notes: ['番号が 0 から続きません'] }), null)
+  const gist = screen.getByRole('region', { name: '要点' })
+  expect(await within(gist).findByText('エピソード')).toBeInTheDocument()
+  expect(within(gist).getByText('エピソード').nextSibling).toHaveTextContent('2')
+  expect(within(gist).getByText('安全上の制約').nextSibling).toHaveTextContent('あり')
+  const fold = screen.getByRole('button', { name: /^詳しく見る/ })
+  expect(fold).toHaveAttribute('aria-expanded', 'false')
+  expect(screen.getByRole('button', { name: '分析を書き出す' })).toBeEnabled()
+  expect(screen.queryByRole('tab', { name: '概要' })).not.toBeInTheDocument()
+  // 読み込みの設定も前処理も持たないので ② は出さない
+  expect(screen.queryByRole('button', { name: /^調整する/ })).not.toBeInTheDocument()
+
+  // 「気付きを開く」で ③ を開き, 気付きの欄に focus を移す
+  fireEvent.click(screen.getByRole('button', { name: '気付きを開く' }))
+  await waitFor(() => expect(document.getElementById('trajectory-notes')).toHaveFocus())
+  // ③ は開いた形で作り直すので, ボタンを探し直す
+  expect(screen.getByRole('button', { name: /^詳しく見る/ })).toHaveAttribute(
+    'aria-expanded',
+    'true',
+  )
+  expect(screen.getByText('番号が 0 から続きません')).toBeVisible()
+})
+
+test('分析のタブを指して開くと ③ を開いてそのタブを選ぶ', async () => {
+  renderView(summaryOf(), 'episodes')
+  await screen.findByRole('table', { name: /エピソードごと/ })
+  expect(screen.getByRole('button', { name: /^詳しく見る/ })).toHaveAttribute(
+    'aria-expanded',
+    'true',
+  )
+  expect(screen.getByRole('tab', { name: /エピソード/ })).toHaveAttribute('aria-selected', 'true')
+})
+
+test('分析のタブでない行き先 (?tab=export) で開くと, ③ をたたんだまま概要を選ぶ', async () => {
+  renderView(summaryOf(), 'export')
+  const gist = screen.getByRole('region', { name: '要点' })
+  expect(await within(gist).findByText('エピソード')).toBeInTheDocument()
+  const fold = screen.getByRole('button', { name: /^詳しく見る/ })
+  expect(fold).toHaveAttribute('aria-expanded', 'false')
+  fireEvent.click(fold)
+  expect(await screen.findByRole('tab', { name: '概要' })).toHaveAttribute('aria-selected', 'true')
 })
