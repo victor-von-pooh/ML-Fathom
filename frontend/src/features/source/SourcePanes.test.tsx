@@ -300,7 +300,8 @@ test('クラスタリングの問題は ?tab=export で ② と ③ を開かず
   vi.spyOn(api, 'problemReading').mockResolvedValue({ changed: false } as never)
   const check = vi.spyOn(api, 'checkProblem')
   vi.spyOn(api, 'project').mockResolvedValue({ dataset: null } as never)
-  renderPage('/sources/s1?tab=export', { ...SOURCE, target: null, problem: '/p/problem.yaml' })
+  // 決めてほしいことが残らないよう目的変数を決めておく (残ると書き出しは緑にならない)
+  renderPage('/sources/s1?tab=export', { ...SOURCE, problem: '/p/problem.yaml' })
 
   // ① に答えと「グループを作る」と書き出しが出て, ② と ③ はたたんだまま
   expect(await screen.findByRole('button', { name: 'グループを作る' })).toBeInTheDocument()
@@ -322,4 +323,12 @@ test('クラスタリングの問題は ?tab=export で ② と ③ を開かず
   // ② を開くと, 保存と書き出しはそこにある
   fireEvent.click(await fold(/^調整する/))
   expect(await screen.findByRole('region', { name: '保存と書き出し' })).toBeInTheDocument()
+
+  // 単独の起動で ② を開いても, 緑は ① の「学習のプロジェクトへ書き出す」の 1 つだけ
+  expect(await screen.findByRole('button', { name: '学習用に書き出す' })).toBeInTheDocument()
+  const greens = screen
+    .getAllByRole('button')
+    .filter((button) => button.className.includes('bg-primary-bg'))
+    .map((button) => button.textContent)
+  expect(greens).toEqual(['学習のプロジェクトへ書き出す'])
 })

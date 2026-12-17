@@ -4153,8 +4153,8 @@ def export_detail(
     Parameters
     ----------
     group: bool
-        クラスタリングの問題から始めたデータか (欄の見出しはボタンと同じ
-        「学習のプロジェクトへ書き出す」. 他のデータは「保存と書き出し」)
+        クラスタリングの問題から始めたデータか (書き出しの欄は ① の上に
+        あり, ML-Studio のバーの文と同じ名前なので欄を指さない)
     again: bool
         書き出し直すか (stale)
     reason: StaleReason = "answer"
@@ -4166,24 +4166,33 @@ def export_detail(
     detail: str
         理由と, 書き出しの欄の見出し
     """
-    # クラスタリングの書き出しの欄の見出しは, ボタンの文と同じ.
+    # クラスタリングは欄を指さず短くする (欄の名前はバーの文と同じため).
     # データの画面の「学習のプロジェクトへ書き出す」は, 編集中の手順でも
     # そのまま保存して書き出すので, 先に「レシピを保存」を押さなくてよい
-    where = (
-        "「学習のプロジェクトへ書き出す」の欄" if group
-        else "「保存と書き出し」の欄"
-    )
-    if again and reason == "undecided" and not group:
+    where = "「保存と書き出し」の欄"
+    if group and again and reason == "replaced":
+        detail = (
+            "書き出した後に、書き出し先のファイルが変わりました。問題の設定の"
+            "段階で書き出し直した可能性があります。書き出し直してください。"
+        )
+    elif group and again:
+        detail = (
+            "書き出した後に問題の答えかデータが変わりました。書き出し直して"
+            "ください。"
+        )
+    elif group:
+        detail = "書き出すと、学習・評価の段階がこのデータで学習できます。"
+    elif again and reason == "undecided":
         detail = (
             "決めてほしいことを決める前に書き出しました。「学習のプロジェク"
             "トへ書き出す」で書き出し直してください。"
         )
-    elif again and reason == "load" and not group:
+    elif again and reason == "load":
         detail = (
             "書き出した後にデータの読み方を変えました。「学習のプロジェクトへ"
             "書き出す」で書き出し直してください。"
         )
-    elif again and reason == "recipe" and not group:
+    elif again and reason == "recipe":
         detail = (
             "書き出した後にレシピを変えました。「学習のプロジェクトへ書き出"
             "す」で書き出し直してください。"
@@ -4194,15 +4203,10 @@ def export_detail(
             f"段階で書き出し直した可能性があります。{where}で書き出し直して"
             "ください。"
         )
-    elif again and not group:
+    elif again:
         detail = (
             "書き出した後に問題の答えかデータが変わりました。「学習のプロジェ"
             "クトへ書き出す」で書き出し直します。"
-        )
-    elif again:
-        detail = (
-            "書き出した後に問題の答えかデータが変わりました。"
-            f"{where}で書き出し直します。"
         )
     else:
         detail = f"{where}で書き出すと、学習・評価の段階がこのデータで学習できます。"

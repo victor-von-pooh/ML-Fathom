@@ -10,7 +10,7 @@ import { PlaceDetails } from '../../components/PlaceDetails'
 import { useExportVariant } from '../../lib/exportVariant'
 import { formatNumber, projectRelative } from '../../lib/format'
 import { answerColumns, answerK, answersKey, MAX_GROUPS, MIN_GROUPS } from '../../lib/groups'
-import { datasetFormName, evaluationColumnName } from '../../lib/names'
+import { evaluationColumnName } from '../../lib/names'
 import { nextStepText, STAGE_NAMES, useStage } from '../../lib/stage'
 import { Stat } from './ColumnsTab'
 import { Measures } from './GroupsTab'
@@ -45,11 +45,11 @@ function GroupProblemCard({
   })
   const reason =
     columns.length === 0
-      ? 'グループを作る列に答えていないか、答えた列が表にありません。「グループ分け」のタブで列を選び、問題の設定に反映してください。'
+      ? '問題にグループを作る列の答えが無いか、答えた列が表にありません。「グループ分け」のタブで列を選び、問題の設定に反映してください。'
       : !Number.isInteger(k) || k < MIN_GROUPS || k > MAX_GROUPS
         ? `グループの数は ${MIN_GROUPS} から ${MAX_GROUPS} の整数にしてください。「グループ分け」のタブで選び、問題の設定に反映してください。`
         : null
-  // 問題の設定を読み直している間は, 古い答えでグループを作らない
+  // 問題の設定を読み直す間の止め (古い答えでグループを作らないため)
   const blocked = reason ?? (fetching ? '問題を読み込み直しています。' : null)
   const summary = grouping.data
   return (
@@ -66,9 +66,6 @@ function GroupProblemCard({
       <div className="space-y-3 text-sm">
         <p className="text-ink-2">
           {'クラスタリングの問題から始めたデータにはレシピがありません。'}
-          {
-            '学習のプロジェクトは表をファイル 1 つのまま読み、分割も学習のプロジェクトが行うためです。'
-          }
           {
             'ここでは問題の答えでグループを作って確認し、「学習のプロジェクトへ書き出す」で表をそのまま書き出します。'
           }
@@ -114,7 +111,7 @@ function GroupProblemCard({
             グループ分けのタブへ移る
           </Link>
           <span className="ml-1 text-xs text-ink-3">
-            (グループごとの表と気付きを見ます。列やグループの数を変えて試し、問題の設定に反映できます)
+            (グループごとの表と気付きを見られます。列やグループの数を変えて試し、問題の設定に反映できます)
           </span>
         </p>
         <PlaceDetails path={problem.path} label="問題の設定の場所" />
@@ -171,10 +168,13 @@ export function GroupProjectExport({
   return (
     <Card title="学習のプロジェクトへ書き出す">
       <p className="text-sm text-ink-2">
-        表を前処理せず、ファイル 1 つのまま、問題に記録した学習のプロジェクトの雛形が読む場所
-        (config の data.dataset) にコピーします。雛形は問題の読み方で表を読み、
-        答えたグループを作る列と行を見分ける列だけを使い、学習用と検証用に分けます。
-        {`学習のプロジェクトへ渡すのはこの書き出しです (「グループ分け」のタブの「${datasetFormName('group')}を分析用に書き出す」は分析用の書き出しで、雛形は読みません)。`}
+        {'表をそのままコピーします。'}
+        {'前処理はせず、ファイル 1 つのまま、雛形が読む場所 (config の data.dataset) に置きます。'}
+      </p>
+      <p className="mt-1 text-sm text-ink-2">
+        {
+          '雛形は問題の読み方で表を読み、答えたグループを作る列と行を見分ける列だけを使って、学習用と検証用に分けます。'
+        }
       </p>
       {place.dataset && (
         <>
@@ -263,7 +263,7 @@ export function GroupDecide({
   return (
     <>
       <GroupProblemCard
-        // 答えが変わったら, 前の答えで作ったグループの指標を消す
+        // 答えが変わったときの作り直し (前の答えで作ったグループの指標を消すため)
         key={answersKey(problem.group)}
         sourceId={sourceId}
         problem={problem}

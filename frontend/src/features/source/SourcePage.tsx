@@ -139,6 +139,15 @@ export function SourcePage() {
     enabled: anomalyKind && !draft,
   })
   const task = anomalyKind && (draft ?? saved.data)?.task === 'anomaly' ? 'anomaly' : undefined
+  // 始めた問題の役割 (RecipeTab と同じ鍵. クラスタリングなら見出しの下の文を替える)
+  const linked = useQuery({
+    queryKey: ['group_problem', id, 'recipe'],
+    queryFn: () => api.groupProblem(id),
+    enabled: Boolean(source?.problem) && GROUP_KINDS.has(source?.kind ?? ''),
+    retry: false,
+    gcTime: 0,
+  })
+  const grouping = Boolean(source?.problem) && Boolean(linked.data?.group)
   const profile = useQuery({
     queryKey: ['profile', id, source?.target ?? null, task ?? null],
     queryFn: () => api.profile(id, task),
@@ -171,7 +180,7 @@ export function SourcePage() {
 
   const requested = (search.get('tab') as TabId | null) ?? 'overview'
   // URL の ?tab= が欄の中を指すときは, その欄を開いて始める (R32). recipe (前処理の手順) は
-  // ② を指し, 分析のタブは ③ を指す. export (クラスタリングの書き出し) は ① を指し, 欄を開かない.
+  // ② を指し, 分析のタブは ③ を指す. export (クラスタリングの書き出し) は ① を指し, 開く欄は無し.
   // 開いた画面のまま recipe に替わったら ② を作り直して開く
   // 別のデータに移ったときは, 開き直したのと同じく初めの形に戻す
   const initial = () => ({
@@ -329,7 +338,11 @@ export function SourcePage() {
       <PageHeader
         breadcrumb={<Link to="/">{STAGE_NAMES.data}</Link>}
         title={source.name}
-        subtitle="目的変数と決めてほしいことを確認し、学習用のデータセットを書き出す。"
+        subtitle={
+          grouping
+            ? '問題の答えでグループを作って確認し、表を学習のプロジェクトへ書き出す。'
+            : '目的変数と決めてほしいことを確認し、学習用のデータセットを書き出す。'
+        }
       />
       <div className="flex flex-col gap-4">
         {/* ① 決める欄: 目的変数, 問題との確認, 決めてほしいこと, 保存と書き出し */}

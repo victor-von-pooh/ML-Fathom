@@ -162,7 +162,7 @@ test('まとめるなら, 確認せずに答えと「グループを作る」を
   expect(screen.queryByRole('button', { name: '問題の設定に反映する' })).toBeNull()
   // 学習のプロジェクトへの書き出しは, 表をそのままコピーする 1 つだけ (レシピの書き出しは出さない)
   expect(screen.getAllByRole('button', { name: '学習のプロジェクトへ書き出す' })).toHaveLength(1)
-  expect(screen.getByText(/表を前処理せず、ファイル 1 つのまま/)).toBeTruthy()
+  expect(screen.getByText(/前処理はせず、ファイル 1 つのまま/)).toBeTruthy()
   expect(check).not.toHaveBeenCalled()
 })
 

@@ -165,8 +165,11 @@ test('前に置いた表は確認してから置き換え, コピーした場所
   })
   renderDecide()
   const button = await screen.findByRole('button', { name: '学習のプロジェクトへ書き出す' })
-  // 学習のプロジェクトへ渡すのはこちらで, バージョン 2 の書き出しは分析用の書き出しと案内する
-  expect(screen.getByText(/学習のプロジェクトへ渡すのはこの書き出しです/)).toBeInTheDocument()
+  // 表を前処理せずにコピーすることと, 雛形が読む列を案内する
+  expect(screen.getByText(/前処理はせず、ファイル 1 つのまま/)).toBeInTheDocument()
+  expect(
+    screen.getByText(/行を見分ける列だけを使って、学習用と検証用に分けます/),
+  ).toBeInTheDocument()
 
   // 置き換えを断れば送らない
   fireEvent.click(button)
@@ -292,8 +295,7 @@ test('緑のボタンは書き出しの 1 つで, ML-Studio では行き先に�
     back: null,
     next: {
       label: '学習のプロジェクトへ書き出す',
-      detail:
-        '「学習のプロジェクトへ書き出す」の欄で書き出すと、学習・評価の段階がこのデータで学習できます。',
+      detail: '書き出すと、学習・評価の段階がこのデータで学習できます。',
       path: '/sources/s1?tab=export',
     },
   })

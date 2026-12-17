@@ -380,8 +380,7 @@ def test_group_progress_next(client: TestClient, tmp_path: Path) -> None:
     body = progress()
     assert body["next"] == {
         "label": "学習のプロジェクトへ書き出す",
-        "detail": "「学習のプロジェクトへ書き出す」の欄で書き出すと、学習・"
-        "評価の段階がこのデータで学習できます。",
+        "detail": "書き出すと、学習・評価の段階がこのデータで学習できます。",
         "path": f"/sources/{source}?tab=export",
     }
 
@@ -411,8 +410,8 @@ def test_group_progress_next(client: TestClient, tmp_path: Path) -> None:
     assert body["next"] == {
         "label": "学習のプロジェクトへ書き出す",
         "detail": "書き出した後に、書き出し先のファイルが変わりました。問題"
-        "の設定の段階で書き出し直した可能性があります。「学習のプロジェク"
-        "トへ書き出す」の欄で書き出し直してください。",
+        "の設定の段階で書き出し直した可能性があります。書き出し直して"
+        "ください。",
         "path": f"/sources/{source}?tab=export",
     }
 

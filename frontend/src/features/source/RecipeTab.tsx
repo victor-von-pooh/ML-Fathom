@@ -1828,9 +1828,9 @@ export function RecipeTab({
       )}
     </>
   )
-  // 決めてほしいこと, 既定で済まない欄, 保存と書き出し. クラスタリングの問題では段階を済みに
-  // するのに要らないので ② に置く (① は答えでグループを作ることと書き出しだけにする).
-  // 役割を初めて読む間はどちらにも出さない (読み終えて ① から ② へ動かないように)
+  // 決めてほしいこと, 既定で済まない欄, 保存と書き出しの置き場. クラスタリングの問題では
+  // 段階を済みにするのに要らないので ② (① は答えでグループを作ることと書き出しだけ).
+  // 役割を初めて読む間はどちらにも無し (読み終えて ① から ② へ動かないように)
   const recipeIn = Boolean(problem) && linked.isPending ? null : grouping ? 'adjust' : 'decide'
   const recipeDecide = (
     <>
@@ -1925,8 +1925,9 @@ export function RecipeTab({
           )}
           <Button
             // 学習のプロジェクトの記録があれば, 主の書き出しは学習のプロジェクトへ. 決めてほしい
-            // ことが残る間は, 決めることが先なので緑にしない (押すと確認してから書き出す)
-            variant={recorded || undecided ? 'secondary' : mainVariant}
+            // ことが残る間は, 決めることが先なので緑にしない (押すと確認してから書き出す).
+            // クラスタリングの問題では, 主な操作は ① の書き出しなので緑にしない
+            variant={recorded || undecided || grouping ? 'secondary' : mainVariant}
             icon={Upload}
             className="mt-3"
             disabled={
