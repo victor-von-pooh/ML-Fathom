@@ -1065,7 +1065,12 @@ export function RecipeTab({
           <span className="text-ink-3">目的変数</span>
           <span>
             <span className="font-mono">{target ?? '-'}</span>
-            {!target && <span className="text-xs text-ink-3"> (上の欄で選びます)</span>}
+            {/* クラスタリングの問題は要点に目的変数の欄が無いので, 選ぶ所を案内しない */}
+            {!target && (
+              <span className="text-xs text-ink-3">
+                {grouping ? ' (クラスタリングでは使いません)' : ' (上の欄で選びます)'}
+              </span>
+            )}
           </span>
           <label htmlFor="task" className="text-ink-3">
             タスク

@@ -165,6 +165,9 @@ test('まとめるなら, 確認せずに答えと「グループを作る」を
   expect(screen.getByText(/前処理はせず、ファイル 1 つのまま/)).toBeTruthy()
   // 目的変数を使わないので, 目的変数を選ぶ決めてほしいことも出さない
   expect(screen.queryByText('目的変数を選んでください')).toBeNull()
+  // 目的と分割の欄も, 目的変数を選ぶ所を案内しない
+  expect(screen.getByText(/クラスタリングでは使いません/)).toBeTruthy()
+  expect(screen.queryByText(/上の欄で選びます/)).toBeNull()
   expect(check).not.toHaveBeenCalled()
 })
 
