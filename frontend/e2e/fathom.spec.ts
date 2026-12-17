@@ -1526,6 +1526,9 @@ test('クラスタリングの問題から始め, ① だけで答えの列で�
     'aria-expanded',
     'false',
   )
+  // クラスタリングは目的変数を使わないので, 要点に目的変数の欄を出さない
+  await expect(page.getByRole('combobox', { name: '読み方' })).toBeVisible()
+  await expect(page.getByRole('combobox', { name: '目的変数' })).toHaveCount(0)
   // 答え (グループを作る列, グループの数, 安定性の算出方法) をカードに出す
   // (算出方法の言葉は ML-Quest が返すので写さず, 値が出ていることで確かめる)
   await expect(card.getByText('spend、visits', { exact: true })).toBeVisible()

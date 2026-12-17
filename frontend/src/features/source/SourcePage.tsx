@@ -148,6 +148,9 @@ export function SourcePage() {
     gcTime: 0,
   })
   const grouping = Boolean(source?.problem) && Boolean(linked.data?.group)
+  // 役割を読んでいる間 (要点の目的変数の欄を出してから消さないよう, 読み終えるまで出さない)
+  const roleLoading =
+    Boolean(source?.problem) && GROUP_KINDS.has(source?.kind ?? '') && linked.isPending
   const profile = useQuery({
     queryKey: ['profile', id, source?.target ?? null, task ?? null],
     queryFn: () => api.profile(id, task),
@@ -353,6 +356,7 @@ export function SourcePage() {
               source={source}
               profile={data}
               onTarget={(target) => setTarget.mutate(target)}
+              noTarget={grouping || roleLoading}
             />
           )}
           {profile.isPending && !data && <p className="text-sm text-ink-3">分析しています。</p>}
