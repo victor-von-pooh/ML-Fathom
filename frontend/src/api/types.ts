@@ -255,6 +255,19 @@ export interface Listing {
   truncated?: boolean
 }
 
+/** Finder のダイアログで選ぶ種類 */
+export type FinderKind = 'file' | 'folder'
+
+/** Finder のダイアログを使えるか (macOS で osascript があり, 手元の画面から開いたとき) */
+export interface FinderInfo {
+  available: boolean
+}
+
+/** Finder のダイアログで選んだ場所 (選ばずに閉じたら null) */
+export interface FinderResult {
+  path: string | null
+}
+
 export interface Histogram {
   counts: number[]
   edges: number[]

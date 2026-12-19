@@ -8,6 +8,9 @@ import type {
   DataCheck,
   DatasetSummary,
   ExportResult,
+  FinderInfo,
+  FinderKind,
+  FinderResult,
   GroupCheck,
   GroupChoice,
   GroupExport,
@@ -110,6 +113,13 @@ export function createApi(base: string, part: string | null = null) {
     names: () => call<Names>(`${base}/names`),
     browse: (path: string) => call<Listing>(`${base}/browse?path=${encodeURIComponent(path)}`),
     detect: (path: string) => call<Candidate[]>(`${base}/detect`, json('POST', { path })),
+    // Finder のダイアログを使えるか (macOS で, 手元の画面から開いたときだけ使える)
+    finder: () => call<FinderInfo>(`${base}/finder`),
+    // Finder のダイアログを開く (選ぶか閉じるまで返らない)
+    chooseInFinder: (kind: FinderKind) =>
+      call<FinderResult>(`${base}/finder`, json('POST', { kind })),
+    // 開いている Finder のダイアログを閉じる (待っている chooseInFinder は null を返す)
+    stopFinder: () => call<{ stopped: boolean }>(`${base}/finder`, { method: 'DELETE' }),
     // 登録する前の確認 (読み込みはしない)
     check: (path: string) => call<DataCheck>(`${base}/check`, json('POST', { path })),
     // 生の CSV の読み方の案 (「読み方を決める」の初めの値)
