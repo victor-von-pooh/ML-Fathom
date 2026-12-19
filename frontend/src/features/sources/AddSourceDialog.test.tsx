@@ -280,6 +280,19 @@ it('Finder のダイアログを待っている間は一覧から選べず, 「�
   expect(screen.queryByLabelText('選んだ場所')).toBeNull()
 })
 
+it('Finder のダイアログを待っている間は, 選んだ場所の登録も止める', async () => {
+  const held = heldFinder()
+  renderWithFinder(true, held.answer)
+  fireEvent.click(await screen.findByRole('button', { name: /a\.csv/ }))
+  const register = await screen.findByRole('button', { name: '登録' })
+  await waitFor(() => expect(register).toBeEnabled())
+  fireEvent.click(screen.getByRole('button', { name: 'Finder で選ぶ (ファイル)' }))
+  await screen.findByText('Finder のダイアログが開いています。選ぶか閉じてください。')
+  expect(register).toBeDisabled()
+  await act(async () => held.finish(null))
+  await waitFor(() => expect(register).toBeEnabled())
+})
+
 it('待っている間にダイアログを閉じると Finder も閉じ, 後で返った場所は使わない', async () => {
   const held = heldFinder()
   const { stopFinder, detect, unmount } = renderWithFinder(true, held.answer)
