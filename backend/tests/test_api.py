@@ -994,7 +994,7 @@ def test_check_before_adding(client: TestClient, tmp_path: Path) -> None:
     assert body["seconds"] == [size / rate for rate in api.TABLE_RATES]
     assert body["memory"] == [size * f for f in api.MEMORY_FACTORS]
 
-    # 画像のフォルダに置いた表は使わないと通知する
+    # 画像のフォルダの直下に置いたラベルの表は, ラベルに使うと通知する
     photos = tmp_path / "photos"
     photos.mkdir()
     for index in range(3):
@@ -1003,7 +1003,19 @@ def test_check_before_adding(client: TestClient, tmp_path: Path) -> None:
     body = client.post("/api/check", json={"path": str(photos)}).json()
     assert body["readable"] is True and body["memory"] is None
     assert body["notes"][0].startswith(
-        "表のファイル 1 個 (labels.csv) は使っていません。"
+        "画像のラベルは、表 labels.csv の列 label から付けます。"
+    )
+
+    # ラベルの表に見えない表は使わないと通知する
+    others = tmp_path / "others"
+    others.mkdir()
+    for index in range(3):
+        (others / f"{index}.png").write_bytes(b"\x89PNG\r\n\x1a\n")
+    (others / "memo.csv").write_text("a,b\n1,2\n", "utf-8")
+    body = client.post("/api/check", json={"path": str(others)}).json()
+    assert body["readable"] is True and body["memory"] is None
+    assert body["notes"][0].startswith(
+        "表のファイル 1 個 (memo.csv) は使っていません。"
     )
 
     # 見出しだけの CSV は, csv の候補が出ても読めない理由を返す
