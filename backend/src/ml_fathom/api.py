@@ -22,6 +22,7 @@ from fastapi.responses import Response
 from ml_eda import ITEM_STEPS, frame_view
 from pydantic import BaseModel, Field
 
+from ml_fathom import finder
 from ml_fathom.datasets import dataset_summary, items_model
 from ml_fathom.items import (
     audio_rate,
@@ -69,6 +70,13 @@ MAX_ROWS = 500
 # データセットの書き出しを 1 つずつにする鍵 (同じ名前の一時ディレクトリを
 # 2 つの書き出しが同時に使わないように)
 EXPORT_LOCK = threading.Lock()
+
+# Finder のダイアログを 1 つずつにする鍵
+FINDER_LOCK = threading.Lock()
+
+# Finder のダイアログを使えないときに画面に出す文
+FINDER_UNAVAILABLE = ("Finder のダイアログはこの環境では使えません。"
+                      "一覧かパスで選んでください。")
 
 # ファイルの組の書き出しの項目ごとに, 画面で選べる中身の手順 (登録簿の
 # 種類と手順の名前). かけた後もその項目のファイルの形に収まるもので,
@@ -196,6 +204,10 @@ class SourceUpdate(BaseModel):
 
 class DetectRequest(BaseModel):
     path: str
+
+
+class FinderRequest(BaseModel):
+    kind: Literal["file", "folder"]
 
 
 class ShapeRequest(BaseModel):
@@ -836,6 +848,125 @@ def detect(body: DetectRequest) -> list[dict[str, Any]]:
         ) from error
 
     return candidates
+
+
+def local_screen(request: Request) -> bool:
+    """
+    要求が手元の画面 (127.0.0.1 か ::1) から来たかを返す関数
+
+    Parameters
+    ----------
+    request: Request
+        リクエスト
+
+    Returns
+    ----------
+    local: bool
+        手元から来ていれば True
+    """
+    # 接続の相手のアドレス (中継のヘッダーは見ない)
+    local = request.client is not None and finder.is_local(
+        request.client.host)
+
+    return local
+
+
+@router.get("/finder")
+def finder_info(request: Request) -> dict[str, Any]:
+    """
+    Finder のダイアログを使えるかを返す関数
+
+    Parameters
+    ----------
+    request: Request
+        リクエスト
+
+    Returns
+    ----------
+    info: dict[str, Any]
+        available (macOS で osascript があり, 手元の画面からの要求なら
+        True)
+    """
+    # 画面は使えるときだけボタンを出す
+    info = {"available": finder.available() and local_screen(request)}
+
+    return info
+
+
+@router.post("/finder")
+def finder_choose(request: Request, body: FinderRequest) -> dict[str, Any]:
+    """
+    Finder のダイアログを開き, 選ばれた場所を返す関数
+
+    Parameters
+    ----------
+    request: Request
+        リクエスト
+    body: FinderRequest
+        選ぶ種類 (file か folder)
+
+    Returns
+    ----------
+    result: dict[str, Any]
+        path (選ばれた場所. 選ばずに閉じたか止めたら None)
+
+    Raises
+    ----------
+    HTTPException
+        使えない場合と手元の画面からでない場合は 501, 別のダイアログが開いて
+        いれば 409, 時間内に選ばれなければ 504, 開けなければ 400
+    """
+    # ダイアログは 1 つずつ (待たずに断る)
+    if not finder.available() or not local_screen(request):
+        raise HTTPException(501, FINDER_UNAVAILABLE)
+    if not FINDER_LOCK.acquire(blocking=False):
+        raise HTTPException(409, ("Finder のダイアログがもう開いています。先に"
+                                  "そちらで選ぶか閉じてください。"))
+    try:
+        path = finder.choose(body.kind)
+    except finder.FinderTimeout as error:
+        raise HTTPException(
+            504, "時間内に選ばれなかったので、Finder のダイアログを閉じました。"
+        ) from error
+    except OSError as error:
+        LOGGER.warning("Finder のダイアログを開けません", exc_info=error)
+        raise HTTPException(400, finder.FAILED) from error
+    except ValueError as error:
+        raise HTTPException(400, str(error)) from error
+    finally:
+        FINDER_LOCK.release()
+    result = {"path": path}
+
+    return result
+
+
+@router.delete("/finder")
+def finder_stop(request: Request) -> dict[str, Any]:
+    """
+    開いている Finder のダイアログを閉じる関数 (待っている POST は path が
+    None)
+
+    Parameters
+    ----------
+    request: Request
+        リクエスト
+
+    Returns
+    ----------
+    result: dict[str, Any]
+        stopped (閉じたダイアログがあれば True)
+
+    Raises
+    ----------
+    HTTPException
+        手元の画面からでない場合は 501
+    """
+    # 手元の画面からでなければ断る. 開いていなければ何もしない
+    if not local_screen(request):
+        raise HTTPException(501, FINDER_UNAVAILABLE)
+    result = {"stopped": finder.stop()}
+
+    return result
 
 
 # データを登録するのにかかる時間の目安. 手元の Mac で 1 回ずつ測った値

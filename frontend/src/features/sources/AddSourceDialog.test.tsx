@@ -174,3 +174,148 @@ it('csv で読まないファイルは, 読み方の案を問い合わせずに�
   expect(askShape).not.toHaveBeenCalled()
   expect(createSource).toHaveBeenCalledWith({ path: '/d/weather.csv', loader: undefined })
 })
+
+/** 結果を finish まで待たせる Finder のダイアログ (選んだ場所か, 選ばずに閉じたら null を返す) */
+function heldFinder() {
+  let finish: (path: string | null) => void = () => undefined
+  const answer = vi.fn(
+    () =>
+      new Promise<{ path: string | null }>((resolve) => {
+        finish = (path) => resolve({ path })
+      }),
+  )
+  return { answer, finish: (path: string | null) => finish(path) }
+}
+
+/**
+ * /d/a.csv だけがあるフォルダでダイアログを開く. available は Finder を使えるか, choose は
+ * Finder のダイアログを開く API
+ */
+function renderWithFinder(
+  available: boolean,
+  choose: (kind: string) => Promise<{ path: string | null }>,
+  mode: 'data' | 'problem' = 'data',
+) {
+  const stopFinder = vi.fn(() => Promise.resolve({ stopped: true }))
+  const chooseInFinder = vi.fn(choose)
+  const detect = vi.fn(() => Promise.resolve([{ loader: 'csv', kind: 'table', score: 0.6 }]))
+  const finder = vi.fn(() => Promise.resolve({ available }))
+  const api = {
+    ...createApi('/api'),
+    browse: () =>
+      Promise.resolve<Listing>({
+        path: '/d',
+        parent: '/',
+        home: '/home/u',
+        entries: [{ name: 'a.csv', path: '/d/a.csv', is_dir: false, size: 100 }],
+      }),
+    problems: () => Promise.resolve({ root: '/p', problems: [], error: null }),
+    detect,
+    check: () => Promise.resolve(readable),
+    finder,
+    chooseInFinder,
+    stopFinder,
+  }
+  const view = render(
+    <MemoryRouter>
+      <QueryClientProvider
+        client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+      >
+        <ApiContext.Provider value={api}>
+          <AddSourceDialog
+            onClose={() => undefined}
+            onAdded={() => Promise.resolve()}
+            mode={mode}
+          />
+        </ApiContext.Provider>
+      </QueryClientProvider>
+    </MemoryRouter>,
+  )
+  return { ...view, finder, chooseInFinder, stopFinder, detect }
+}
+
+it('Finder を使えるときはファイルとフォルダのボタンを出し, 選んだ場所を一覧で選んだのと同じに扱う', async () => {
+  const { chooseInFinder, detect } = renderWithFinder(true, () =>
+    Promise.resolve({ path: '/Users/u/images' }),
+  )
+  expect(
+    await screen.findByRole('button', { name: 'Finder で選ぶ (ファイル)' }),
+  ).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Finder で選ぶ (フォルダ)' }))
+  expect(await screen.findByLabelText('選んだ場所')).toHaveTextContent('/Users/u/images')
+  expect(chooseInFinder).toHaveBeenCalledWith('folder')
+  await waitFor(() => expect(detect).toHaveBeenCalledWith('/Users/u/images'))
+})
+
+it('問題から始めるときも Finder のボタンを出す', async () => {
+  const { chooseInFinder } = renderWithFinder(
+    true,
+    () => Promise.resolve({ path: '/Users/u/problem.yaml' }),
+    'problem',
+  )
+  fireEvent.click(await screen.findByRole('button', { name: 'Finder で選ぶ (ファイル)' }))
+  expect(await screen.findByLabelText('選んだ場所')).toHaveTextContent('/Users/u/problem.yaml')
+  expect(chooseInFinder).toHaveBeenCalledWith('file')
+})
+
+it('Finder のダイアログを待っている間は一覧から選べず, 「やめる」で閉じる', async () => {
+  const held = heldFinder()
+  const { stopFinder } = renderWithFinder(true, held.answer)
+  const entry = await screen.findByRole('button', { name: /a\.csv/ })
+  fireEvent.click(await screen.findByRole('button', { name: 'Finder で選ぶ (ファイル)' }))
+  expect(
+    await screen.findByText('Finder のダイアログが開いています。選ぶか閉じてください。'),
+  ).toBeInTheDocument()
+  expect(entry).toBeDisabled()
+  expect(screen.getByRole('button', { name: 'このフォルダを選ぶ' })).toBeDisabled()
+  expect(screen.getByRole('button', { name: '移動' })).toBeDisabled()
+  fireEvent.click(entry)
+  expect(screen.queryByLabelText('選んだ場所')).toBeNull()
+
+  // 閉じると待っている呼び出しは null を返し, 選びは変わらない
+  fireEvent.click(screen.getByRole('button', { name: 'やめる' }))
+  await waitFor(() => expect(stopFinder).toHaveBeenCalledTimes(1))
+  await act(async () => held.finish(null))
+  await waitFor(() => expect(entry).toBeEnabled())
+  expect(screen.queryByLabelText('選んだ場所')).toBeNull()
+})
+
+it('Finder のダイアログを待っている間は, 選んだ場所の登録も止める', async () => {
+  const held = heldFinder()
+  renderWithFinder(true, held.answer)
+  fireEvent.click(await screen.findByRole('button', { name: /a\.csv/ }))
+  const register = await screen.findByRole('button', { name: '登録' })
+  await waitFor(() => expect(register).toBeEnabled())
+  fireEvent.click(screen.getByRole('button', { name: 'Finder で選ぶ (ファイル)' }))
+  await screen.findByText('Finder のダイアログが開いています。選ぶか閉じてください。')
+  expect(register).toBeDisabled()
+  await act(async () => held.finish(null))
+  await waitFor(() => expect(register).toBeEnabled())
+})
+
+it('待っている間にダイアログを閉じると Finder も閉じ, 後で返った場所は使わない', async () => {
+  const held = heldFinder()
+  const { stopFinder, detect, unmount } = renderWithFinder(true, held.answer)
+  fireEvent.click(await screen.findByRole('button', { name: 'Finder で選ぶ (ファイル)' }))
+  await screen.findByText('Finder のダイアログが開いています。選ぶか閉じてください。')
+  unmount()
+  expect(stopFinder).toHaveBeenCalledTimes(1)
+  await act(async () => held.finish('/Users/u/late.csv'))
+  expect(detect).not.toHaveBeenCalled()
+})
+
+it('Finder のエラーは文をそのまま出し, 選びは変えない', async () => {
+  const detail = 'Finder のダイアログがもう開いています。先にそちらで選ぶか閉じてください。'
+  renderWithFinder(true, () => Promise.reject(new ApiError(409, detail)))
+  fireEvent.click(await screen.findByRole('button', { name: 'Finder で選ぶ (ファイル)' }))
+  expect(await screen.findByText(detail)).toBeInTheDocument()
+  expect(screen.queryByLabelText('選んだ場所')).toBeNull()
+})
+
+it('Finder を使えないときはボタンを出さない', async () => {
+  const { finder } = renderWithFinder(false, () => Promise.resolve({ path: null }))
+  expect(await screen.findByRole('button', { name: /a\.csv/ })).toBeInTheDocument()
+  await waitFor(() => expect(finder).toHaveBeenCalledTimes(1))
+  await act(async () => undefined)
+  expect(screen.queryByRole('button', { name: /Finder で選ぶ/ })).toBeNull()
+})

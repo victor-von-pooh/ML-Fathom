@@ -10,11 +10,12 @@ import {
   Info,
   TriangleAlert,
 } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 import { ApiError, useApi } from '../../api/client'
-import type { ProblemStarted, Shape, Source } from '../../api/types'
+import type { FinderKind, ProblemStarted, Shape, Source } from '../../api/types'
 import { Button, Dialog, ErrorBox, Spinner } from '../../components/common'
+import { FinderButtons } from '../../components/finder-buttons'
 import { checkMessages } from '../../lib/dataCheck'
 import { formatBytes } from '../../lib/format'
 import { kindName } from '../../lib/names'
@@ -31,9 +32,12 @@ import { STAGE_NAMES } from '../../lib/stage'
 function StoredProblems({
   picked,
   onPick,
+  disabled,
 }: {
   picked: string | null
   onPick: (path: string) => void
+  /** Finder のダイアログを待っている間は選べない */
+  disabled: boolean
 }) {
   const short = useShortPath()
   const api = useApi()
@@ -64,7 +68,7 @@ function StoredProblems({
                 type="button"
                 onClick={() => onPick(item.path)}
                 // 始められないものは理由を出して選べなくする
-                disabled={!item.startable}
+                disabled={!item.startable || disabled}
                 aria-pressed={picked === item.path}
                 aria-describedby={item.reason ? `reason-${item.path}` : undefined}
                 className={clsx(
@@ -127,6 +131,25 @@ export function AddSourceDialog({
   const [typed, setTyped] = useState('')
   const [picked, setPicked] = useState<string | null>(null)
   const [loader, setLoader] = useState<string>('')
+  // Finder のダイアログ (使えるかは起動の間は変わらないので 1 度だけ聞く. 聞けなければ出さない).
+  // データはファイルでもフォルダでもよく, 問題の設定も problem.yaml かそれが入ったフォルダなので両方を出す
+  const finder = useQuery({ queryKey: ['finder'], queryFn: api.finder, staleTime: Infinity })
+  const choose = useMutation({ mutationFn: (kind: FinderKind) => api.chooseInFinder(kind) })
+  const stopFinder = useMutation({ mutationFn: () => api.stopFinder() })
+  const finderKinds: FinderKind[] = ['file', 'folder']
+  // Finder のダイアログを待っている間は, 一覧などからも選べない (後から返った場所で選び直さないため)
+  const waiting = choose.isPending
+  // 待っている間にダイアログを閉じたら, Finder のダイアログも閉じる (外した後は結果を使わない)
+  const waitingNow = useRef(false)
+  useLayoutEffect(() => {
+    waitingNow.current = waiting
+  }, [waiting])
+  useEffect(
+    () => () => {
+      if (waitingNow.current) void api.stopFinder().catch(() => undefined)
+    },
+    [api],
+  )
   // 開けないディレクトリ (権限が無いなど) の後も, 前の一覧と「上へ」を使えるように
   const listing = useQuery({
     queryKey: ['browse', dir],
@@ -247,7 +270,7 @@ export function AddSourceDialog({
           のフォルダを選びます。元のファイルは変えません。
         </p>
       )}
-      {fromProblem && <StoredProblems picked={picked} onPick={pick} />}
+      {fromProblem && <StoredProblems picked={picked} onPick={pick} disabled={waiting} />}
       {fromProblem && <h3 className="mb-1 text-xs font-semibold text-ink-2">ファイルから選ぶ</h3>}
       <form
         className="mb-3 flex gap-2"
@@ -255,8 +278,8 @@ export function AddSourceDialog({
           event.preventDefault()
           // ディレクトリなら開き, ファイルならそれを選ぶ
           const value = typed.trim()
-          // 前に打った場所を調べている間は, Enter でも受け付けない
-          if (!value || moving) return
+          // 前に打った場所を調べている間と Finder のダイアログを待っている間は, Enter でも受け付けない
+          if (!value || moving || waiting) return
           // 打った場所を調べている間は, 前のフォルダを選べないようにする
           setMoving(true)
           api
@@ -279,10 +302,29 @@ export function AddSourceDialog({
           placeholder={listing.data?.path ?? '~/data'}
           className="h-8 flex-1 rounded-lg border border-line bg-surface px-2 font-mono text-sm"
         />
-        <Button type="submit" disabled={moving}>
+        <Button type="submit" disabled={moving || waiting}>
           移動
         </Button>
       </form>
+      {finder.data?.available && (
+        <FinderButtons
+          kinds={finderKinds}
+          waiting={waiting}
+          error={choose.error ?? stopFinder.error}
+          onChoose={(kind) =>
+            // 結果は呼び出しの callback で使う (ダイアログを外した後は呼ばれない)
+            choose.mutate(kind, {
+              onSuccess: (result) => {
+                // 選び終えたので, この後に閉じても Finder を止めに行かない
+                waitingNow.current = false
+                // 一覧で選んだのと同じに扱う (選ばずに閉じたら今の選びのまま)
+                if (result.path) pick(result.path)
+              },
+            })
+          }
+          onStop={() => stopFinder.mutate()}
+        />
+      )}
       <div className="mb-2 flex items-center gap-2 text-xs text-ink-3 [&>button]:shrink-0 [&>button]:whitespace-nowrap">
         <Button
           variant="ghost"
@@ -301,7 +343,7 @@ export function AddSourceDialog({
           <Button
             variant="ghost"
             className="ml-auto"
-            disabled={listing.isPlaceholderData || moving}
+            disabled={listing.isPlaceholderData || moving || waiting}
             onClick={() => pick(listing.data.path)}
           >
             このフォルダを選ぶ
@@ -318,10 +360,11 @@ export function AddSourceDialog({
           <li key={entry.path} className="flex items-center">
             <button
               type="button"
+              disabled={waiting}
               onClick={() => pick(entry.path)}
               onDoubleClick={() => entry.is_dir && setDir(entry.path)}
               className={clsx(
-                'flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm hover:bg-surface-2',
+                'flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50',
                 picked === entry.path && 'bg-accent-soft',
               )}
             >
@@ -363,7 +406,7 @@ export function AddSourceDialog({
             <div className="flex justify-end">
               <Button
                 variant="primary"
-                disabled={start.isPending}
+                disabled={start.isPending || waiting}
                 onClick={() => start.mutate(picked)}
               >
                 {start.isPending ? '読み込み中…' : 'この問題から始める'}
@@ -430,7 +473,7 @@ export function AddSourceDialog({
               <Button
                 variant="primary"
                 className="ml-auto"
-                disabled={add.isPending || check.isPending}
+                disabled={add.isPending || check.isPending || waiting}
                 onClick={() => add.mutate()}
               >
                 {add.isPending ? '読み込み中…' : '登録'}
