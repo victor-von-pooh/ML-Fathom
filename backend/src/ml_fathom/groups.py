@@ -71,8 +71,7 @@ class GroupExport(BaseModel):
 
 def is_group(problem: dict[str, Any]) -> bool:
     """
-    役割がクラスタリングで学習する (作り方が既製のモデルをそのままでない) か
-    を返す関数
+    役割がクラスタリングかを返す関数
 
     Parameters
     ----------
@@ -84,11 +83,11 @@ def is_group(problem: dict[str, Any]) -> bool:
     group: bool
         クラスタリングの骨組みを書き出す役割か (ML-Quest の骨組みと同じ決まり)
     """
-    # 役割と作り方の答え (要らない問いの古い答えは除外)
-    part = ml_quest.PART
+    # 役割の答え (要らない問いの古い答えは除外. 作り方は見ない. 選べなく
+    # なった作り方の答えが残った古い問題は, ML-Quest の確認が選び直すよう
+    # 伝える)
     group = bool(
-        ml_quest.active_value(problem, f"{part}.role") == "group"
-        and ml_quest.active_value(problem, f"{part}.method") != "pretrained"
+        ml_quest.active_value(problem, f"{ml_quest.PART}.role") == "group"
     )
 
     return group

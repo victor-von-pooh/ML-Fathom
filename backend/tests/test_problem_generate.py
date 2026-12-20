@@ -490,8 +490,9 @@ def test_other_roles(client: TestClient, tmp_path: Path) -> None:
     assert "「効果を見積もる」(effect)" in detail and "方策" in detail
     assert "使えません" in detail and "データを登録" in detail
 
-    # 既製のモデルをそのまま使う並べる (選べなくなった作り方の答えが残った
-    # 古い問題. ML-Quest の answer は断るので答えを直接書く)
+    # 選べなくなった作り方 (既製のモデルをそのまま) の答えが残った古い
+    # ランキングの問題は, ML-Quest の確認の文で作り方を選び直すよう伝える
+    # (ML-Quest の answer は断るので答えを直接書く)
     rank = ml_quest.answer(
         example_problem(FORECAST_SAMPLE), f"{PART}.role", "rank"
     )
@@ -502,9 +503,9 @@ def test_other_roles(client: TestClient, tmp_path: Path) -> None:
     )
     assert response.status_code == 422
     detail = response.json()["detail"]
-    assert "「ランキング」(rank)" in detail
-    # 理由の文の役割の名前も ML-Quest の ROLE_NAMES をそのまま使う
-    assert "そのまま使う役割「ランキング」は学習しない" in detail
+    assert "問題を渡せません" in detail
+    assert "作り方の「既製のモデルをそのまま」は選べなくなりました" in detail
+    assert "学習しない" not in detail
 
     # 生成でも正解の種類が文なら断る
     text = ml_quest.answer(generate_problem("table"), f"{PART}.output", "text")

@@ -300,11 +300,12 @@ def test_is_anomaly() -> None:
     ----------
     None
     """
-    # 既製のモデルをそのまま使うものと, 他の正解の種類は異常の検知でない
+    # 選べなくなった作り方の答えが残った古い問題も異常の検知と見分け (作り方
+    # を選び直すよう伝えるのは ML-Quest の確認), 他の正解の種類は違う
     problem = anomaly_part(ml_quest.example_problem(CLASSIFICATION_SAMPLE))
     assert problems.is_anomaly(problem)
     problem["ml"]["parts"][0]["method"] = "pretrained"
-    assert not problems.is_anomaly(problem)
+    assert problems.is_anomaly(problem)
     problem["ml"]["parts"][0].update(
         method="scratch", target={"source": "few", "kind": "column"}
     )

@@ -416,9 +416,7 @@ def test_is_demand() -> None:
     # (作り方を選び直すよう伝えるのは ML-Quest の確認)
     retired = demand_part(ml_quest.example_problem(CLASSIFICATION_SAMPLE))
     retired["ml"]["parts"][0]["method"] = "pretrained"
-    assert problems.is_demand(retired) == (
-        ml_quest.skeleton_type(retired) == "demand"
-    )
+    assert problems.is_demand(retired)
     assert not problems.is_demand(ml_quest.example_problem(CLASSIFICATION_SAMPLE))
 
 
@@ -442,7 +440,7 @@ def test_is_demand_old_quest(monkeypatch: pytest.MonkeyPatch) -> None:
     problem = demand_part(ml_quest.example_problem(CLASSIFICATION_SAMPLE))
     assert problems.is_demand(problem)
     problem["ml"]["parts"][0]["method"] = "pretrained"
-    assert not problems.is_demand(problem)
+    assert problems.is_demand(problem)
 
 
 def start_with(

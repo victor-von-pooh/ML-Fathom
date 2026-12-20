@@ -366,11 +366,15 @@ def test_is_price() -> None:
     treat = price_part(ml_quest.example_problem(CLASSIFICATION_SAMPLE))
     treat["ml"]["parts"][0]["varied"] = "treat"
     assert problems.is_uplift(treat) and not problems.is_price(treat)
-    for key, value in (("autonomous", True), ("collect", "online"),
-                       ("method", "pretrained")):
+    for key, value in (("autonomous", True), ("collect", "online")):
         other = price_part(ml_quest.example_problem(CLASSIFICATION_SAMPLE))
         other["ml"]["parts"][0][key] = value
         assert not problems.is_price(other)
+
+    # 選べなくなった作り方の答えが残った古い問題も価格の最適化と見分ける
+    retired = price_part(ml_quest.example_problem(CLASSIFICATION_SAMPLE))
+    retired["ml"]["parts"][0]["method"] = "pretrained"
+    assert problems.is_price(retired)
 
 
 def start_with(
