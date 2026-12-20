@@ -490,11 +490,12 @@ def test_other_roles(client: TestClient, tmp_path: Path) -> None:
     assert "「効果を見積もる」(effect)" in detail and "方策" in detail
     assert "使えません" in detail and "データを登録" in detail
 
-    # 既製のモデルをそのまま使う並べる
+    # 既製のモデルをそのまま使う並べる (選べなくなった作り方の答えが残った
+    # 古い問題. ML-Quest の answer は断るので答えを直接書く)
     rank = ml_quest.answer(
         example_problem(FORECAST_SAMPLE), f"{PART}.role", "rank"
     )
-    rank = ml_quest.answer(rank, f"{PART}.method", "pretrained")
+    rank["ml"]["parts"][0]["method"] = "pretrained"
     ml_quest.save_problem(rank, tmp_path / "rank")
     response = client.post(
         "/api/problems/start", json={"path": str(tmp_path / "rank")}
