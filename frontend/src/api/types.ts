@@ -366,6 +366,60 @@ export interface Profile {
   findings: Finding[]
 }
 
+/** 点の色分け (ML-EDA の place_points の color). クラスの色か, 数の濃さ */
+export type PointColor =
+  | { column: string; kind: 'category'; classes: ValueCount[] }
+  | { column: string; kind: 'number'; min: number | null; max: number | null }
+
+/** 1 つの点. [横, 縦, 色] で, 色はクラスの値か数 (色分けしないか欠けた値なら null) */
+export type PlotPoint = [number, number, string | number | null]
+
+/** 描く点の並び (ML-EDA の place_points の形に, 行の数を足したもの) */
+export interface PlacedPoints {
+  points: PlotPoint[]
+  color: PointColor | null
+  /** 全ての行の数 */
+  rows: number
+  /** 使った行の数 */
+  used: number
+  /** 欠けた値で除いた行の数 */
+  missing: number
+  /** 描いた点の数 */
+  shown: number
+  /** 使った行から抜き出したか */
+  sampled: boolean
+}
+
+/** 2 つの列の散布図 (ML-EDA の describe_scatter) */
+export interface Scatter extends PlacedPoints {
+  x: string
+  y: string
+}
+
+/** 最初に開く散布図の列の組 (ML-EDA の suggest_pair) */
+export interface PairSuggestion {
+  x: string | null
+  y: string | null
+  color: string | null
+  reason: string
+}
+
+/** GET /api/sources/{id}/scatter の応答 */
+export interface ScatterResult {
+  /** 列を省いたときに選んだ組 (列を渡したときは null) */
+  suggestion: PairSuggestion | null
+  /** 組を選べなかったときは null */
+  scatter: Scatter | null
+}
+
+/** 表の 1 行を 2 次元に縮めた図 (ML-EDA の describe_projection) */
+export interface Projection extends PlacedPoints {
+  columns: string[]
+  dropped: { column: string; reason: 'missing' | 'constant' }[]
+  axes: { explained: number; loadings: { column: string; weight: number }[] }[]
+  notes: string[]
+}
+
 /** 分析で全ての行から数えた異常の正解の数 (ML-EDA の profile の anomaly) */
 export interface AnomalyProfile {
   column: string | null

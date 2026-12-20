@@ -1,13 +1,15 @@
 import type { EChartsOption } from 'echarts'
 import { useState } from 'react'
 
-import type { Profile } from '../../api/types'
+import type { Profile, Source } from '../../api/types'
 import { Card, EmptyState } from '../../components/common'
 import { Chart } from '../../lib/chart'
 import { cssVar } from '../../lib/chartTheme'
 import { taskName } from '../../lib/names'
 import { countsOption } from '../../lib/charts'
 import { Link2 } from 'lucide-react'
+
+import { POINT_KINDS, ProjectionCard, ScatterCard } from './PointsCards'
 
 /** 正方行列のヒートマップの設定 (-1 から 1 か 0 から 1. 色を CSS の変数から読むので描く時に呼ぶ) */
 function heatmapOption(
@@ -71,8 +73,11 @@ function heatmapOption(
   }
 }
 
-/** 目的の列との関係と, 列の間の相関 */
-export function RelationsTab({ profile }: { profile: Profile }) {
+/**
+ * 目的の列との関係, 列の間の相関, 表と時系列では 2 つの列の散布図と行を 2 次元に縮めた図.
+ * 散布図は目的変数が変わったら選んだ組を捨てて選び直す (key に目的変数を入れる)
+ */
+export function RelationsTab({ profile, source }: { profile: Profile; source: Source }) {
   const [method, setMethod] = useState<'pearson' | 'spearman'>('spearman')
   const target = profile.target
   const correlations = profile.correlations
@@ -145,6 +150,16 @@ export function RelationsTab({ profile }: { profile: Profile }) {
             option={() => heatmapOption(associations.columns, associations.cramers_v, false)}
           />
         </Card>
+      )}
+      {POINT_KINDS.has(source.kind) && (
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-4 xl:grid-cols-2">
+          <ScatterCard
+            key={`${source.target ?? ''} ${JSON.stringify(source.options)}`}
+            source={source}
+            profile={profile}
+          />
+          <ProjectionCard source={source} />
+        </div>
       )}
     </div>
   )

@@ -489,7 +489,9 @@ export function SourcePage() {
                       onSelect={(name) => go('columns', { column: name })}
                     />
                   )}
-                  {data && analysisTab === 'relations' && <RelationsTab profile={data} />}
+                  {data && analysisTab === 'relations' && (
+                    <RelationsTab profile={data} source={source} />
+                  )}
                   {data && analysisTab === 'timeseries' && data.timeseries && (
                     <TimeSeriesTab series={data.timeseries} />
                   )}
