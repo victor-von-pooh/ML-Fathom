@@ -263,6 +263,10 @@ answers = [("role", "predict"), ("what", "画素ごとの領域"), ("item", "1 �
 for key, value in answers:
     problem = ml_quest.answer(problem, f"ml.parts.0.{key}", value)
 problem = ml_quest.attach_data(problem, work / "pairs")
+# 時刻の無い画像は, 過去の期間でなく学習に使わないまとまりで確かめる
+problem = ml_quest.answer(problem, "verification.method", "holdout")
+problem = ml_quest.answer(problem, "verification.holdout",
+                          "別の日に撮った写真の集まり")
 problem["name"] = "領域の問題"
 project = work / "mask_project"
 project.mkdir()
