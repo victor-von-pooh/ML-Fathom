@@ -18,6 +18,7 @@ from ml_fathom.api import router
 from ml_fathom.demand import router as demand_router
 from ml_fathom.groups import router as group_router
 from ml_fathom.parts import PartMiddleware
+from ml_fathom.points import router as point_router
 from ml_fathom.price import router as price_router
 from ml_fathom.problems import router as problem_router
 from ml_fathom.settings import get_data_dir, get_problems_dir
@@ -49,7 +50,7 @@ VERSION = "0.1.0"
 # API だけのアプリに加える router (どれも頭なし)
 ROUTERS = [
     router, problem_router, group_router, uplift_router, price_router,
-    demand_router
+    demand_router, point_router
 ]
 
 
