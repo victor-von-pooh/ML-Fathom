@@ -138,6 +138,11 @@ def write_kind_problem(
                        *KIND_ANSWERS[kind]]:
         problem = ml_quest.answer(problem, f"ml.parts.0.{key}", value)
     problem = ml_quest.attach_data(problem, raw)
+    # 時刻の無いファイルの組は, 過去の期間でなく学習に使わないまとまりで
+    # 確かめる
+    problem = ml_quest.answer(problem, "verification.method", "holdout")
+    problem = ml_quest.answer(problem, "verification.holdout",
+                              "別の日に撮った見本の集まり")
     problem["name"] = f"{kind} の問題"
     if project:
         place = tmp_path / "project"
