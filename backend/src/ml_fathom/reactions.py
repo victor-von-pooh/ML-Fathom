@@ -24,8 +24,7 @@ ROLES = ("user", "item", "time", "reaction", "shown", "presentation")
 
 def is_rank(problem: dict[str, Any]) -> bool:
     """
-    役割がランキングで学習する (作り方が既製のモデルをそのままでない) かを
-    返す関数
+    役割がランキングかを返す関数
 
     Parameters
     ----------
@@ -37,11 +36,11 @@ def is_rank(problem: dict[str, Any]) -> bool:
     rank: bool
         ランキングの骨組みを書き出す役割か (ML-Quest の骨組みと同じ決まり)
     """
-    # 役割と作り方の答え (要らない問いの古い答えは除外)
-    part = ml_quest.PART
+    # 役割の答え (要らない問いの古い答えは除外. 作り方は見ない. 選べなく
+    # なった作り方の答えが残った古い問題は, ML-Quest の確認が選び直すよう
+    # 伝える)
     rank = bool(
-        ml_quest.active_value(problem, f"{part}.role") == "rank"
-        and ml_quest.active_value(problem, f"{part}.method") != "pretrained"
+        ml_quest.active_value(problem, f"{ml_quest.PART}.role") == "rank"
     )
 
     return rank

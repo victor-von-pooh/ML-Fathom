@@ -412,9 +412,11 @@ def test_is_demand() -> None:
     assert problems.is_demand(problem)
     assert not problems.is_anomaly(problem)
     assert not ml_quest.is_column_part(problem)
-    ready = demand_part(ml_quest.example_problem(CLASSIFICATION_SAMPLE))
-    ready["ml"]["parts"][0]["method"] = "pretrained"
-    assert not problems.is_demand(ready)
+    # 選べなくなった作り方の答えが残った古い問題も骨組みの型のまま見分ける
+    # (作り方を選び直すよう伝えるのは ML-Quest の確認)
+    retired = demand_part(ml_quest.example_problem(CLASSIFICATION_SAMPLE))
+    retired["ml"]["parts"][0]["method"] = "pretrained"
+    assert problems.is_demand(retired)
     assert not problems.is_demand(ml_quest.example_problem(CLASSIFICATION_SAMPLE))
 
 
@@ -438,7 +440,7 @@ def test_is_demand_old_quest(monkeypatch: pytest.MonkeyPatch) -> None:
     problem = demand_part(ml_quest.example_problem(CLASSIFICATION_SAMPLE))
     assert problems.is_demand(problem)
     problem["ml"]["parts"][0]["method"] = "pretrained"
-    assert not problems.is_demand(problem)
+    assert problems.is_demand(problem)
 
 
 def start_with(

@@ -310,11 +310,14 @@ def test_is_uplift() -> None:
     ----------
     None
     """
-    # 方策, 試して集めるもの, 既製のモデルをそのまま使うものは違う
+    # 方策と試して集めるものは違う. 選べなくなった作り方の答えが残った古い
+    # 問題は効果の見積もりと見分ける
     problem = uplift_part(ml_quest.example_problem(CLASSIFICATION_SAMPLE))
     assert problems.is_uplift(problem)
-    for key, value in (("autonomous", True), ("collect", "online"),
-                       ("method", "pretrained")):
+    retired = uplift_part(ml_quest.example_problem(CLASSIFICATION_SAMPLE))
+    retired["ml"]["parts"][0]["method"] = "pretrained"
+    assert problems.is_uplift(retired)
+    for key, value in (("autonomous", True), ("collect", "online")):
         other = uplift_part(ml_quest.example_problem(CLASSIFICATION_SAMPLE))
         other["ml"]["parts"][0][key] = value
         assert not problems.is_uplift(other)

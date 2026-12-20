@@ -420,8 +420,7 @@ def is_generate(problem: dict[str, Any]) -> bool:
 
 def is_anomaly(problem: dict[str, Any]) -> bool:
     """
-    役割が異常の検知 (予測で, 正解の種類が異常. 作り方が既製の
-    モデルをそのままでない) かを返す関数
+    役割が異常の検知 (予測で, 正解の種類が異常) かを返す関数
 
     ML-Quest の is_anomaly_part と同じ決まり (公開の名前でないので, 公開の
     active_value で見分ける)
@@ -436,22 +435,18 @@ def is_anomaly(problem: dict[str, Any]) -> bool:
     anomaly: bool
         異常の検知の役割か
     """
-    # 役割, 正解の種類と作り方の答え (要らない問いの古い答えは除外)
+    # 役割と正解の種類の答え (要らない問いの古い答えは除外. 作り方は見ない)
     part = ml_quest.PART
     role = ml_quest.active_value(problem, f"{part}.role")
     kind = ml_quest.active_value(problem, f"{part}.target.kind")
-    method = ml_quest.active_value(problem, f"{part}.method")
-    anomaly = bool(
-        role == "predict" and kind == "anomaly" and method != "pretrained"
-    )
+    anomaly = bool(role == "predict" and kind == "anomaly")
 
     return anomaly
 
 
 def is_logged(problem: dict[str, Any]) -> bool:
     """
-    役割が, 効果の見積もりで方策でなく, 今ある記録から学ぶ (作り方が
-    既製のモデルをそのままでない) かを返す関数
+    役割が, 効果の見積もりで方策でなく, 今ある記録から学ぶかを返す関数
 
     ML-Quest の is_logged_part と同じ決まり (公開の名前でないので, 公開の
     active_value で見分ける)
@@ -466,13 +461,13 @@ def is_logged(problem: dict[str, Any]) -> bool:
     logged: bool
         効果の見積もりか価格の最適化の役割か
     """
-    # 役割, 方策か, 集め方と作り方の答え (要らない問いの古い答えは除外)
+    # 役割, 方策か, 集め方の答え (要らない問いの古い答えは除外. 作り方は
+    # 見ない)
     part = ml_quest.PART
     logged = bool(
         ml_quest.active_value(problem, f"{part}.role") == "effect"
         and ml_quest.active_value(problem, f"{part}.autonomous") is not True
         and ml_quest.active_value(problem, f"{part}.collect") == "log"
-        and ml_quest.active_value(problem, f"{part}.method") != "pretrained"
     )
 
     return logged
@@ -481,8 +476,7 @@ def is_logged(problem: dict[str, Any]) -> bool:
 def is_uplift(problem: dict[str, Any]) -> bool:
     """
     役割が効果の見積もり (効果の見積もりで, 方策でなく, 今ある記録から
-    配ったかの効果を見積もる. 作り方が既製のモデルをそのままでない) かを
-    返す関数
+    配ったかの効果を見積もる) かを返す関数
 
     ML-Quest の is_uplift_part と同じ決まり (公開の名前でないので, 公開の
     active_value で見分ける)
@@ -575,7 +569,7 @@ def demand_supported() -> bool:
 def is_demand(problem: dict[str, Any]) -> bool:
     """
     役割が需要の予測と発注 (予測で, 正解の種類が先の期間の
-    需要. 作り方が既製のモデルをそのままでない) かを返す関数
+    需要) かを返す関数
 
     受け付けるバージョンの ML-Quest では, 書き出す骨組みの型 (skeleton_type) で
     見分ける (決まりを写して持たないため). 受け付けないバージョンでは理由を
@@ -600,12 +594,11 @@ def is_demand(problem: dict[str, Any]) -> bool:
             demand = False
         return demand
 
-    # 受け付けないバージョンは役割, 正解の種類と作り方の答え
+    # 受け付けないバージョンは役割と正解の種類の答え
     part = ml_quest.PART
     demand = bool(
         ml_quest.active_value(problem, f"{part}.role") == "predict"
         and ml_quest.active_value(problem, f"{part}.target.kind") == "demand"
-        and ml_quest.active_value(problem, f"{part}.method") != "pretrained"
     )
 
     return demand
@@ -709,12 +702,6 @@ def require_recipe(problem: dict[str, Any]) -> None:
     ) is True:
         why = ("方策は行動の結果を環境とのやり取りで集めるので、データの"
                "分析の段階を通りません")
-    elif role in ("predict", "rank", "group") and ml_quest.active_value(
-        problem, f"{part}.method"
-    ) == "pretrained":
-        name = ml_quest.ROLE_NAMES.get(role, role)
-        why = (f"既製のモデルをそのまま使う役割「{name}」は学習しないので、"
-               "データの分析の段階を通りません")
     else:
         why = "この役割と正解の種類はまだ扱えません"
     # 役割の名前は ML-Quest の表から引く (段階をまたいで同じ名前にするため).
