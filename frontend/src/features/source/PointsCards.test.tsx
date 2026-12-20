@@ -149,9 +149,7 @@ test('2 次元の図を描けない理由は, 赤いエラーにせず普通の�
   )
   wrap(<ProjectionCard source={SOURCE} />)
 
-  expect(
-    await screen.findByText('使える数の列が 2 つ以上要ります。'),
-  ).toBeInTheDocument()
+  expect(await screen.findByText('使える数の列が 2 つ以上要ります。')).toBeInTheDocument()
   expect(screen.queryByRole('alert')).not.toBeInTheDocument()
 })
 
