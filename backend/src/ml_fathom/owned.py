@@ -205,7 +205,7 @@ def delete_owned(request: Request, body: ProblemOwned) -> dict[str, Any]:
         書き出しが待つ秒数の内に終わらない場合は 409 (何も消さない),
         保存場所のファイルを読めないか書けない場合は 422
     """
-    # 書き出しは目印を書くので, 書き出しの鍵を取ってから消す
+    # 書き出しは目印を書くので, 書き出しのロックを取ってから消す
     if not EXPORT_LOCK.acquire(timeout=EXPORT_WAIT):
         raise HTTPException(409, EXPORT_BUSY)
     try:
