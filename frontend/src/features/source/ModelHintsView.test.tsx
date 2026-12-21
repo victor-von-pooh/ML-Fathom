@@ -48,6 +48,8 @@ test('既製のモデルの tokenizer の文は, 入力ごとに形と中身の�
       'int64 (既製のモデル org/bert の tokenizer で付けたトークンの番号。中身の配列の 0 行目)',
     ),
   ).toBeInTheDocument()
-  expect(screen.getByText('int64 (パディングの位置が 0。中身の配列の 1 行目)')).toBeInTheDocument()
+  expect(
+    screen.getByText('int64 (パディングの位置は 0、それ以外は 1。中身の配列の 1 行目)'),
+  ).toBeInTheDocument()
   expect(screen.queryByText('入力の形')).toBeNull()
 })

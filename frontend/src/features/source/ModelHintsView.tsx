@@ -9,7 +9,7 @@ function inputNote(input: ModelHintInput) {
   if (input.tokenizer) {
     parts.push(`既製のモデル ${input.tokenizer.model} の tokenizer で付けたトークンの番号`)
   } else if (input.name === 'attention_mask') {
-    parts.push('パディングの位置が 0')
+    parts.push('パディングの位置は 0、それ以外は 1')
   }
   if (input.row !== undefined) parts.push(`中身の配列の ${input.row} 行目`)
   return parts.length ? `${input.dtype} (${parts.join('。')})` : input.dtype
