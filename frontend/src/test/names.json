@@ -396,7 +396,7 @@
       "products": "商品の数",
       "mae": "需要の MAE",
       "pinball_loss": "pinball loss の平均",
-      "order_cost_ratio": "発注の数の損の比",
+      "order_cost_ratio": "発注の損の比",
       "capped": "上限に当たった行の数",
       "level": "発注に使う水準 τ",
       "max_order": "発注の数の上限",
