@@ -254,8 +254,8 @@ problem = example_problem("総菜を作る量")
 problem["ml"]["parts"] = [{}]
 for key in ("decision", "basis", "current"):
     problem["action"].pop(key, None)
-answers = [("role", "predict"), ("what", "画素ごとの領域"), ("item", "1 枚"),
-           ("baseline", "今のやり方"), ("evaluation.link", "損が減る"),
+answers = [("role", "predict"), ("what", "画素ごとの領域"),
+           ("baseline", "今のやり方"),
            ("unit", "pair"), ("output", "region"),
            ("target.source", "process"), ("target.process.name", "塗り分け"),
            ("method", "scratch"), ("target.kind", "mask"),
@@ -263,10 +263,6 @@ answers = [("role", "predict"), ("what", "画素ごとの領域"), ("item", "1 �
 for key, value in answers:
     problem = ml_quest.answer(problem, f"ml.parts.0.{key}", value)
 problem = ml_quest.attach_data(problem, work / "pairs")
-# 時刻の無い画像は, 過去の期間でなく学習に使わないまとまりで確かめる
-problem = ml_quest.answer(problem, "verification.method", "holdout")
-problem = ml_quest.answer(problem, "verification.holdout",
-                          "別の日に撮った写真の集まり")
 problem["name"] = "領域の問題"
 project = work / "mask_project"
 project.mkdir()
@@ -302,9 +298,8 @@ for key in ("decision", "basis", "current"):
 answers = [("role", "generate"), ("unit", "row"), ("output", "table"),
            ("target.source", "self"), ("target.kind", "table"),
            ("method", "scratch"), ("what", "客の表に似た行"),
-           ("item", "客の 1 行"), ("baseline", "手で作る"),
-           ("evaluation.metric", "column_distance"),
-           ("evaluation.link", "近いほど元の表の代わりに使える")]
+           ("baseline", "手で作る"),
+           ("evaluation.metric", "column_distance")]
 for key, value in answers:
     problem = ml_quest.answer(problem, f"ml.parts.0.{key}", value)
 problem = ml_quest.attach_data(problem, work / "customers.csv")
@@ -348,9 +343,8 @@ for key in ("decision", "basis", "current"):
 problem = ml_quest.answer(problem, "information.columns", list(frame.columns))
 answers = [("role", "rank"), ("unit", "query"), ("output", "ranking"),
            ("target.source", "feedback"), ("method", "scratch"),
-           ("what", "会員ごとに勧める品"), ("item", "会員ごとの品の並び"),
+           ("what", "会員ごとに勧める品"),
            ("baseline", "人気順"), ("evaluation.metric", "ndcg"),
-           ("evaluation.link", "上位に買う品が来るほど売上が増える"),
            ("rank.user", "member"), ("rank.item", "item_id"),
            ("rank.time", "ts"), ("rank.reaction", "qty"), ("rank.k", 5)]
 for key, value in answers:
@@ -405,10 +399,9 @@ problem = ml_quest.answer(
 )
 answers = [("role", "group"), ("unit", "row"), ("output", "cluster"),
            ("target.source", "none"), ("method", "scratch"),
-           ("what", "客の群"), ("item", "客 1 人"),
+           ("what", "客の群"),
            ("baseline", "今の区分 (地域)"),
            ("evaluation.metric", "silhouette"),
-           ("evaluation.link", "群ごとに連絡の仕方を変える"),
            ("group.columns", ["spend", "visits"]), ("group.id", "member"),
            ("group.k", 3), ("group.stability", "sample")]
 for key, value in answers:
@@ -497,12 +490,10 @@ problem = ml_quest.answer(
 answers = [("role", "predict"), ("unit", "row"), ("output", "distribution"),
            ("target.kind", "demand"), ("target.source", "column"),
            ("method", "scratch"), ("what", "先の 7 日の売れる数"),
-           ("item", "商品と発注を決める日ごとの 1 行"),
            ("baseline", "前の 7 日と同じ数を発注する"),
            ("demand.product", "product_id"), ("demand.date", "date"),
            ("demand.units", "units"), ("demand.stock", "stock"),
-           ("demand.columns", ["category"]), ("evaluation.metric", "loss"),
-           ("evaluation.link", "pinball loss が小さいほど発注の損が減る")]
+           ("demand.columns", ["category"]), ("evaluation.metric", "loss")]
 for key, value in answers:
     problem = ml_quest.answer(problem, f"ml.parts.0.{key}", value)
 problem = ml_quest.answer(problem, "action.decision", {

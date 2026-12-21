@@ -606,12 +606,11 @@ def quest_problem(tmp_path: Path, data: Path) -> tuple[Path, Path]:
         ("role", "predict"), ("unit", "row"), ("output", "value"),
         ("target.source", "few"), ("method", "scratch"),
         ("target.kind", "anomaly"), ("what", "機械の異常の度合い"),
-        ("item", "1 回の計測"), ("baseline", "決まった値を超えたら"),
+        ("baseline", "決まった値を超えたら"),
         ("anomaly.id", "reading_id"),
         ("anomaly.columns", ["temp", "vibration"]),
         ("anomaly.label", "is_anomaly"), ("anomaly.score", "autoencoder"),
         ("anomaly.capacity", 5), ("evaluation.metric", "average_precision"),
-        ("evaluation.link", "上位に異常が多いほど見逃しが減る"),
     ]:
         problem = ml_quest.answer(problem, f"{PART}.{key}", value)
     problem = ml_quest.attach_data(problem, str(data))

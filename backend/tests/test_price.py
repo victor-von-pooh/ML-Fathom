@@ -715,14 +715,12 @@ def quest_problem(tmp_path: Path, data: Path) -> tuple[Path, Path]:
         ("target.source", "intervention"), ("method", "scratch"),
         ("autonomous", False), ("collect", "log"), ("varied", "price"),
         ("what", "値段を変えたときの販売数"),
-        ("item", "商品と日ごとの 1 行"), ("baseline", "今の値段のまま"),
+        ("baseline", "今の値段のまま"),
         ("price.price", "price"), ("price.units", "units"),
         ("price.cost", "unit_cost"), ("price.product", "product_id"),
         ("price.id", "record_id"),
         ("price.columns", ["category", "weekday"]),
         ("evaluation.metric", "mae"),
-        ("evaluation.link", "販売数の外れが小さいほど選ぶ値段の利益の"
-         "見込みが当たる"),
     ]:
         problem = ml_quest.answer(problem, f"{PART}.{key}", value)
     problem = ml_quest.answer(problem, "action.decision", {

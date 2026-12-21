@@ -511,11 +511,8 @@ def test_single_file(client: TestClient, tmp_path: Path) -> None:
                        ("output", "ranking"),
                        ("target.source", "feedback"), ("method", "scratch"),
                        ("what", "会員ごとに勧める品"),
-                       ("item", "会員ごとの品の並び"),
                        ("baseline", "人気順"),
                        ("evaluation.metric", "ndcg"),
-                       ("evaluation.link", "上位に買う品が来るほど売上が"
-                        "増える"),
                        ("rank.user", "member"), ("rank.item", "item_id"),
                        ("rank.time", "ts"), ("rank.reaction", "qty"),
                        ("rank.k", 5)]:

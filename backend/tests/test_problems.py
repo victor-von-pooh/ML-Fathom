@@ -165,8 +165,7 @@ def to_version1(path: Path) -> None:
         **(problem.get("evaluation") or {}), **part.pop("evaluation"),
     }
     problem["ml"].update(
-        part, target=target["column"], predict=part.pop("what"),
-        row=part.pop("item")
+        part, target=target["column"], predict=part.pop("what")
     )
     problem["format_version"] = 1
     file.write_text(
