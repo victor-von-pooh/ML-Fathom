@@ -3069,7 +3069,10 @@ def model_hints(
         大きさ. 文だけ), outputs (出力の幅. ML-EDA の model_inputs に従い,
         分類はクラスの数, 回帰と時系列の予測は予測する列の数, 異常の検知は
         学習に使う列の数, 効果を見積もる, 価格の最適化, 需要の予測は 1.
-        目的が無ければ None)
+        目的が無ければ None), inputs (入力ごとの name, shape (1 件の形),
+        dtype と, あれば vocabulary, row (中身の配列の行), tokenizer.
+        既製のモデルの tokenizer の文は input_ids と attention_mask の 2 つ.
+        input_shape, input_dtype, vocabulary は先頭の入力のもの)
     """
     # 入力の形と型と出力の幅は ML-EDA の model_inputs (バッチの次元を除く)
     model = ml_eda.model_inputs(path, parent=parent)
@@ -3083,6 +3086,20 @@ def model_hints(
     # の vocabulary. 文でなければ無い)
     if single.get("vocabulary") is not None:
         hints["vocabulary"] = single["vocabulary"]
+    # 入力ごとの形 (既製のモデルの tokenizer の文は 2 つの入力を中身の配列
+    # の行で分ける)
+    inputs: list[dict[str, Any]] = []
+    for entry in model["inputs"]:
+        one: dict[str, Any] = {
+            "name": str(entry["name"]),
+            "shape": [int(size) for size in entry["shape"][1:]],
+            "dtype": str(entry["dtype"]),
+        }
+        for key in ("vocabulary", "row", "tokenizer"):
+            if entry.get(key) is not None:
+                one[key] = entry[key]
+        inputs.append(one)
+    hints["inputs"] = inputs
 
     return hints
 

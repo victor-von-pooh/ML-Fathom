@@ -1,7 +1,19 @@
 import { useId } from 'react'
 
-import type { ModelHints } from '../../api/types'
+import type { ModelHintInput, ModelHints } from '../../api/types'
 import { STAGE_NAMES } from '../../lib/stage'
+
+/** 入力ごとの説明 (型と, 何の番号か, 中身の配列のどの行か) */
+function inputNote(input: ModelHintInput) {
+  const parts: string[] = []
+  if (input.tokenizer) {
+    parts.push(`既製のモデル ${input.tokenizer.model} の tokenizer で付けたトークンの番号`)
+  } else if (input.name === 'attention_mask') {
+    parts.push('パディングの位置が 0')
+  }
+  if (input.row !== undefined) parts.push(`中身の配列の ${input.row} 行目`)
+  return parts.length ? `${input.dtype} (${parts.join('。')})` : input.dtype
+}
 
 /**
  * 書き出したデータセットに合わせてモデルを組むときの数
@@ -30,13 +42,23 @@ export function ModelHintsView({
   demand?: boolean
 }) {
   const id = useId()
-  const rows: [string, string, string][] = [
-    [
-      '入力の形',
-      `[バッチ, ${hints.input_shape.join(', ')}]`,
-      hints.input_dtype === 'int64' ? 'int64 (語の番号)' : 'float32',
-    ],
-  ]
+  // 入力が 2 つ以上 (既製のモデルの tokenizer の文の input_ids と
+  // attention_mask) なら入力ごとに 1 行
+  const inputs = hints.inputs ?? []
+  const rows: [string, string, string][] =
+    inputs.length > 1
+      ? inputs.map((input) => [
+          `入力 ${input.name} の形`,
+          `[バッチ, ${input.shape.join(', ')}]`,
+          inputNote(input),
+        ])
+      : [
+          [
+            '入力の形',
+            `[バッチ, ${hints.input_shape.join(', ')}]`,
+            hints.input_dtype === 'int64' ? 'int64 (語の番号)' : 'float32',
+          ],
+        ]
   if (hints.vocabulary !== undefined) {
     rows.push([
       '語彙の大きさ',

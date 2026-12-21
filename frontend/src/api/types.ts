@@ -903,6 +903,21 @@ export interface ModelHints {
   outputs: number | null
   /** 文の語彙の大きさ (埋め草と語彙に無い語を含む. 文だけ) */
   vocabulary?: number
+  /** 入力ごとの形 (既製のモデルの tokenizer の文は input_ids と attention_mask の 2 つ. input_shape などは先頭の入力のもの) */
+  inputs?: ModelHintInput[]
+}
+
+/** モデルを組むときの入力の 1 つ (形はバッチの次元を除く) */
+export interface ModelHintInput {
+  name: string
+  shape: number[]
+  dtype: string
+  /** 文の語彙の大きさ (自前の語彙の文だけ) */
+  vocabulary?: number
+  /** 中身の配列 (件数, 2, 長さ) のどの行か (既製のモデルの tokenizer の文だけ) */
+  row?: number
+  /** 番号にした既製のモデルの tokenizer (input_ids だけ) */
+  tokenizer?: { model: string; revision: string | null }
 }
 
 /** モデルの入力の 1 つ (ML-EDA の model_inputs. 形の null はバッチの次元) */
@@ -912,6 +927,10 @@ export interface ModelInput {
   dtype: string
   /** 文の語の番号の入力の語彙の大きさ (埋め込みの数. 文でなければ無い) */
   vocabulary?: number
+  /** 中身の配列のどの行か (既製のモデルの tokenizer の文だけ) */
+  row?: number
+  /** 番号にした既製のモデルの tokenizer (input_ids だけ) */
+  tokenizer?: { model: string; revision: string | null }
 }
 
 /** データセットからモデルに要るもの (ML-EDA の model_inputs) */

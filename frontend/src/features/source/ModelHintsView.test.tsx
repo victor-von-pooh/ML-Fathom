@@ -19,3 +19,35 @@ test('回帰と時系列の予測では, 出力の幅をクラスの数と言わ
   render(<ModelHintsView hints={HINTS} task="forecasting" />)
   expect(screen.queryByText(/クラスの数/)).toBeNull()
 })
+
+test('既製のモデルの tokenizer の文は, 入力ごとに形と中身の配列の行を出す', () => {
+  render(
+    <ModelHintsView
+      hints={{
+        input_shape: [128],
+        input_dtype: 'int64',
+        outputs: 3,
+        inputs: [
+          {
+            name: 'input_ids',
+            shape: [128],
+            dtype: 'int64',
+            row: 0,
+            tokenizer: { model: 'org/bert', revision: null },
+          },
+          { name: 'attention_mask', shape: [128], dtype: 'int64', row: 1 },
+        ],
+      }}
+      task="classification"
+    />,
+  )
+  expect(screen.getByText('入力 input_ids の形')).toBeInTheDocument()
+  expect(screen.getByText('入力 attention_mask の形')).toBeInTheDocument()
+  expect(
+    screen.getByText(
+      'int64 (既製のモデル org/bert の tokenizer で付けたトークンの番号。中身の配列の 0 行目)',
+    ),
+  ).toBeInTheDocument()
+  expect(screen.getByText('int64 (パディングの位置が 0。中身の配列の 1 行目)')).toBeInTheDocument()
+  expect(screen.queryByText('入力の形')).toBeNull()
+})

@@ -586,7 +586,9 @@ def item_view(
     Returns
     ----------
     view: Any
-        画像は PNG の data URL, 文は文字, 番号の並びは [番号, 語] の並び,
+        画像は PNG の data URL, 文は文字, 番号の並びは [番号, 語] の並び
+        (既製のモデルの tokenizer の (2, 長さ) は 0 行目の input_ids の
+        番号で, attention_mask が 0 の位置は <pad>),
         点群は点と色の辞書 (見比べ用に 5000 点まで), 音声は先頭の波形と
         再生用の WAVE の data URL
     """
@@ -607,6 +609,8 @@ def item_view(
         if after:
             return audio_view(np.asarray(item).T, int(rate or 0))
         return audio_view(item["samples"], int(item["sample_rate"]))
+    if after and kind == "text" and np.ndim(item) == 2:
+        return pretrained_view(np.asarray(item))
     if after:
         words = (state or {}).get("vocabulary", [])
         return [
@@ -614,6 +618,33 @@ def item_view(
             for k in np.asarray(item).ravel().tolist()
         ]
     view = str(item)[:2000]
+
+    return view
+
+
+def pretrained_view(pair: np.ndarray) -> list[list[Any]]:
+    """
+    既製のモデルの tokenizer で番号にした 1 件を, [番号, 見せる語] の並びに
+    する関数
+
+    Parameters
+    ----------
+    pair: np.ndarray
+        (2, 長さ) の配列. 0 行目は input_ids, 1 行目は attention_mask
+
+    Returns
+    ----------
+    view: list[list[Any]]
+        input_ids の [番号, 見せる語] の並び. 見せる語は番号の文字で,
+        attention_mask が 0 の位置 (パディング) は <pad>
+    """
+    # 番号からトークンへ戻す関数を ML-EDA が公開していないので, 番号を
+    # そのまま見せる (パディングは文の語の並びと同じく <pad>)
+    ids = [int(k) for k in pair[0].tolist()]
+    mask = [int(k) for k in pair[1].tolist()]
+    view = [
+        [k, str(k) if mask[at] else "<pad>"] for at, k in enumerate(ids)
+    ]
 
     return view
 
