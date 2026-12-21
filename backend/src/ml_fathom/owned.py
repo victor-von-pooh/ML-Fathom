@@ -88,7 +88,7 @@ def problem_places(request: Request, body: ProblemOwned) -> set[Path]:
 
 def owned_view(counts: tuple[int, int, int]) -> dict[str, Any]:
     """
-    数を, 段階をまたいで同じ形の返す値にする関数
+    数を, ほかの段階と同じ形の返す値にする関数
 
     Parameters
     ----------
@@ -205,9 +205,9 @@ def delete_owned(request: Request, body: ProblemOwned) -> dict[str, Any]:
         データセットの書き出しの最中は 409 (何も消さない),
         保存場所のファイルを読めないか書けない場合は 422
     """
-    # 書き出しのロックが取れなければ, 待たずに断る (待つと, 前の段階を
-    # 消した後で断ることになるため). 書き出しは目印とレシピをロックを
-    # 抜けてから書くので, ロックが空いた直後のごく短い間に消すと, 消した
+    # 書き出しのロックが取れなければ, 待たずに断る (待つと, 先に消す段階を
+    # 消した後で断ることになるため). 書き出しは, ロックを抜けてから目印と
+    # レシピを書くので, ロックが空いた直後のごく短い間に消すと, 消した
     # 問題を指す目印とレシピのファイルが残ることがある (画面には出ない)
     if not EXPORT_LOCK.acquire(blocking=False):
         raise HTTPException(409, EXPORT_BUSY)
