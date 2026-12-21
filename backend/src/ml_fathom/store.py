@@ -2,6 +2,7 @@ import json
 import re
 import threading
 import uuid
+from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Optional
@@ -274,6 +275,96 @@ class SourceStore:
         removed = True
 
         return removed
+
+    def owned(
+        self, belongs: Callable[[str], bool], remove: bool = False
+    ) -> tuple[int, int, int]:
+        """
+        1 つの問題につながる登録したデータ, レシピ, 書き出したときの目印を
+        数え, 求められれば消す関数 (元のファイルと書き出したデータセットは
+        消さない)
+
+        Parameters
+        ----------
+        belongs: Callable[[str], bool]
+            記録した問題の場所 (problem) が, その問題を指すか
+        remove: bool = False
+            消すか (False なら数えるだけ)
+
+        Returns
+        ----------
+        counts: tuple[int, int, int]
+            登録したデータ, 保存したレシピ, 書き出したときの目印の数 (消した
+            場合は消した数)
+
+        Raises
+        ----------
+        OSError
+            一覧か目印のファイルを書けない場合と, 目印のファイルがあるのに
+            読めない場合
+        """
+        # 一覧と目印を同じロックの中で 1 回ずつ読み書きする (間に別の要求が
+        # 挟まって, 消した行をその要求が書き戻さないように)
+        with self.lock:
+            sources = self.read()
+            linked = [
+                str(item.get("id")) for item in sources
+                if isinstance(item.get("problem"), str)
+                and belongs(item["problem"])
+            ]
+            recipes = [
+                source_id for source_id in linked
+                if self.recipe_path(source_id).is_file()
+            ]
+            # 消すときは, 壊れた目印のファイルを .bak に退避して空として扱う
+            answers = self.read_answers(repair=remove)
+            marks = {
+                key for key, item in (answers | self.kept_answers).items()
+                if isinstance(item.get("problem"), str)
+                and belongs(str(item["problem"]))
+            }
+            if remove:
+                if linked:
+                    self.write([
+                        item for item in sources
+                        if str(item.get("id")) not in linked
+                    ])
+                if marks:
+                    self.write_answers({
+                        key: item for key, item in answers.items()
+                        if key not in marks
+                    })
+                    for key in marks:
+                        self.kept_answers.pop(key, None)
+                for source_id in recipes:
+                    self.recipe_path(source_id).unlink(missing_ok=True)
+        counts = (len(linked), len(recipes), len(marks))
+
+        return counts
+
+    def write_answers(
+        self, answers: dict[str, dict[str, Optional[str]]]
+    ) -> None:
+        """
+        書き出し先ごとの目印の全体を書く関数 (ロックは呼ぶ側が持つ)
+
+        Parameters
+        ----------
+        answers: dict[str, dict[str, Optional[str]]]
+            書き出し先のパスから目印への辞書
+
+        Returns
+        ----------
+        None
+        """
+        # 書きかけを読まないように一時ファイルから置き換え
+        self.home.mkdir(parents=True, exist_ok=True)
+        temporary = self.answers_path.with_suffix(".tmp")
+        temporary.write_text(
+            json.dumps(answers, ensure_ascii=False, indent=2),
+            encoding="utf-8"
+        )
+        temporary.replace(self.answers_path)
 
     def recipe_path(self, source_id: str) -> Path:
         """
