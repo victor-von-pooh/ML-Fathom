@@ -538,10 +538,9 @@ def image_problem(tmp_path: Path, images: Path) -> Path:
     for key, value in [("role", "generate"), ("unit", "row"),
                        ("output", "image"), ("target.source", "self"),
                        ("target.kind", "image"), ("method", "scratch"),
-                       ("what", "似た見本"), ("item", "1 件"),
+                       ("what", "似た見本"),
                        ("baseline", "手で作る"),
-                       ("evaluation.metric", "loss"),
-                       ("evaluation.link", "見本で確かめる")]:
+                       ("evaluation.metric", "loss")]:
         problem = ml_quest.answer(problem, f"{ml_quest.PART}.{key}", value)
     problem = ml_quest.attach_data(problem, str(images))
     path = tmp_path / "problem"

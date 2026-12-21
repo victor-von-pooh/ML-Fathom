@@ -69,33 +69,10 @@ def generate_problem(kind: str) -> dict[str, Any]:
     for key, value in [("role", "generate"), ("unit", "row"),
                        ("output", kind), ("target.source", "self"),
                        ("target.kind", kind), ("method", "scratch"),
-                       ("what", "似た見本"), ("item", "1 件"),
+                       ("what", "似た見本"),
                        ("baseline", "手で作る"),
-                       ("evaluation.metric", "loss"),
-                       ("evaluation.link", "見本で確かめる")]:
+                       ("evaluation.metric", "loss")]:
         problem = ml_quest.answer(problem, f"{PART}.{key}", value)
-
-    return problem
-
-
-def holdout(problem: dict[str, Any]) -> dict[str, Any]:
-    """
-    効果の確認の方法を, 学習に使わないまとまりで確かめる方法に答え直す
-    関数 (時刻の無いデータは過去の期間でバックテストできないため)
-
-    Parameters
-    ----------
-    problem: dict[str, Any]
-        問題の設定
-
-    Returns
-    ----------
-    problem: dict[str, Any]
-        確認の方法とまとまりを答えた問題の設定
-    """
-    problem = ml_quest.answer(problem, "verification.method", "holdout")
-    problem = ml_quest.answer(problem, "verification.holdout",
-                              "別の日に撮った写真の集まり")
 
     return problem
 
@@ -183,9 +160,6 @@ def saved_problem(
     # 骨組みの書き出しと, その記録 (project.dataset は config の
     # data.dataset)
     problem = ml_quest.attach_data(generate_problem(kind), str(source))
-    # 時刻の無い画像は, 過去の期間でなく学習に使わないまとまりで確かめる
-    if kind == "image":
-        problem = holdout(problem)
     project = tmp_path / "project"
     ml_quest.make_project(problem, project)
     problem = ml_quest.record_project(problem, project)

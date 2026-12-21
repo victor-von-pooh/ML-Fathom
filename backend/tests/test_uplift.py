@@ -547,12 +547,11 @@ def quest_problem(tmp_path: Path, data: Path) -> tuple[Path, Path]:
         ("target.source", "intervention"), ("method", "scratch"),
         ("autonomous", False), ("collect", "log"),
         ("what", "クーポンで買う確率がどれだけ上がるか"),
-        ("item", "顧客ごとの 1 行"), ("baseline", "全員に配る"),
+        ("baseline", "全員に配る"),
         ("uplift.treatment", "coupon"), ("uplift.outcome", "purchased"),
         ("uplift.outcome_kind", "binary"), ("uplift.id", "customer_id"),
         ("uplift.columns", ["age", "visits"]), ("uplift.k", 0.3),
         ("evaluation.metric", "qini"),
-        ("evaluation.link", "効果の順が当たるほど配る費用が実る"),
     ]:
         problem = ml_quest.answer(problem, f"{PART}.{key}", value)
     problem = ml_quest.answer(problem, "action.decision",

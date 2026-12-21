@@ -114,7 +114,7 @@ def part(
     entry: dict[str, Any] = {
         "id": name, "role": "predict", "method": "scratch",
         "target": {"source": "column", "kind": "column", "column": target},
-        "task": task, "item": "日ごとの 1 行", "what": f"{target} の予測",
+        "task": task, "what": f"{target} の予測",
         "baseline": "前の日と同じと答える",
         "information": {"known": known, "unknown": unknown},
     }
@@ -178,13 +178,8 @@ def umbrella_problem(tmp_path: Path, known: list[str]) -> Path:
             "terms": {"action": "に傘を持っていく", "unit": "日"},
             "part": PART,
         },
-        "verification": {
-            "method": "backtest", "backtest": "テスト用と同じ期間",
-            "success": "持っていかない場合より損が小さい",
-        },
-        "operation": {"review": "月に 1 回", "approver": "自分",
-                      "stop": "損が大きければやめる"},
-        "ml": {"use": True, "reason": "過去の観測から予測できそう", "parts": [
+        "verification": {"success": "持っていかない場合より損が小さい"},
+        "ml": {"use": True, "parts": [
             part("1 段目", "temp_mean", "forecasting", ["date"],
                  [n for n in columns if n not in ("date", "temp_mean")]),
             part(PART, "umbrella", "classification", known,

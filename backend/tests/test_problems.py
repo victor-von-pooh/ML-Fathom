@@ -143,7 +143,9 @@ def to_version1(path: Path) -> None:
     """
     保存したバージョン 2 の問題の設定を, バージョン 1 の形に書き直す関数
 
-    バージョン 1 は役割の項目を ml の直下に, 指標を evaluation に持つ
+    バージョン 1 は役割の項目を ml の直下に, 指標を evaluation に持つ.
+    今は消した問いの答え (1 件の単位, 理由, 指標と課題のつながり, 手元に
+    無いデータ, 確かめ方, 運用) も, 古いファイルにあった形で書き足す
 
     Parameters
     ----------
@@ -166,8 +168,20 @@ def to_version1(path: Path) -> None:
     }
     problem["ml"].update(
         part, target=target["column"], predict=part.pop("what"),
-        row=part.pop("item")
+        row="店, 日ごとの 1 行", reason="品と日による売れ方の違いが大きい"
     )
+    problem["evaluation"]["link"] = "誤差が小さいほど損が減る"
+    problem["data"] = {**(problem.get("data") or {}),
+                       "missing": ["天気予報の記録"]}
+    problem["verification"] = {
+        **(problem.get("verification") or {}),
+        "method": "both", "backtest": "過去 3 か月", "trial": "1 店で 4 週間",
+    }
+    problem["operation"] = {
+        "review": "月に 1 回", "approver": "本部",
+        "stop": "損が悪い月が 2 回続いたら止める",
+        "remeasure": "月に 1 回, 前の月の実績で予測誤差を確かめる",
+    }
     problem["format_version"] = 1
     file.write_text(
         yaml.safe_dump(problem, allow_unicode=True, sort_keys=False),
@@ -500,12 +514,14 @@ def test_version1_file(client: TestClient, tmp_path: Path) -> None:
     ----------
     None
     """
-    # バージョン 1 のファイルも, 読んだ後にバージョン 2 に移して始める
+    # バージョン 1 のファイルも, 読んだ後にバージョン 2 に移して始める.
+    # 今は消した問いの答えを持っていても開ける
     path = write_problem(tmp_path)
     to_version1(path)
-    assert yaml.safe_load(
-        (path / "problem.yaml").read_text(encoding="utf-8")
-    )["format_version"] == 1
+    old = yaml.safe_load((path / "problem.yaml").read_text(encoding="utf-8"))
+    assert old["format_version"] == 1
+    assert old["ml"]["row"] and old["operation"]
+    assert old["verification"]["method"] == "both"
     response = client.post("/api/problems/start", json={"path": str(path)})
     assert response.status_code == 201
     source = response.json()["source"]
@@ -527,6 +543,17 @@ def test_version1_file(client: TestClient, tmp_path: Path) -> None:
     raw = yaml.safe_load((path / "problem.yaml").read_text(encoding="utf-8"))
     assert raw["format_version"] == ml_quest.FORMAT_VERSION
     assert raw["ml"]["parts"][0]["target"]["column"] == "sales"
+    # 消した問いの答えは, 保存し直すとファイルから消える
+    part = raw["ml"]["parts"][0]
+    assert "operation" not in raw
+    assert {"row", "reason"}.isdisjoint(raw["ml"])
+    assert "link" not in raw.get("evaluation", {})
+    assert "missing" not in raw.get("data", {})
+    assert {"method", "backtest", "trial"}.isdisjoint(raw["verification"])
+    assert raw["verification"]["success"]
+    assert "item" not in part
+    assert "missing" not in part.get("data", {})
+    assert "link" not in part.get("evaluation", {})
     saved = ml_quest.load_problem(path)
     assert ml_quest.get_value(saved, "ml.target") == "sales"
     assert saved["data"]["recipe"]["target"] == "sales"

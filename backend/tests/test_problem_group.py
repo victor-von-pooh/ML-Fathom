@@ -88,10 +88,9 @@ def group_problem() -> dict[str, Any]:
     for key, value in [("role", "group"), ("unit", "row"),
                        ("output", "cluster"), ("target.source", "none"),
                        ("method", "scratch"),
-                       ("what", "顧客の群"), ("item", "顧客 1 人"),
+                       ("what", "顧客の群"),
                        ("baseline", "今の区分 (地域)"),
                        ("evaluation.metric", "silhouette"),
-                       ("evaluation.link", "群ごとに連絡の仕方を変える"),
                        ("group.columns", ["spend", "visits", "region"]),
                        ("group.id", "customer"), ("group.k", GROUPS),
                        ("group.stability", "sample")]:
