@@ -1,5 +1,4 @@
 import json
-import threading
 from pathlib import Path
 from typing import Any
 
@@ -294,41 +293,33 @@ def test_removes_kept_answers(
     assert key not in app_store.kept_answers
 
 
-def test_waits_for_export(
+def test_count_reports_export_busy(
     client: TestClient, linked: dict[str, Any]
 ) -> None:
     """
-    書き出しの最中は, 終わるまで待ってから消すことを確認
-    """
-    results: list[int] = []
-    api.EXPORT_LOCK.acquire()
-    try:
-        worker = threading.Thread(target=lambda: results.append(
-            client.post(
-                "/api/problems/owned/delete", json=body(linked["problem"])
-            ).status_code
-        ))
-        worker.start()
-        worker.join(0.5)
-        # 書き出しが終わるまでは消さない
-        assert worker.is_alive()
-        assert len(linked["store"].read()) == 4
-    finally:
-        api.EXPORT_LOCK.release()
-    worker.join(10)
-    assert results == [200]
-    assert len(linked["store"].read()) == 2
-
-
-def test_busy_export_refuses(
-    client: TestClient, linked: dict[str, Any],
-    monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """
-    書き出しが待つ秒数の内に終わらなければ, 409 で断って何も消さないことを
+    書き出しの最中は, 数える API が busy に理由を入れて 200 を返すことを
     確認
     """
-    monkeypatch.setattr(owned, "EXPORT_WAIT", 0.05)
+    api.EXPORT_LOCK.acquire()
+    try:
+        response = client.post(
+            "/api/problems/owned", json=body(linked["problem"])
+        )
+    finally:
+        api.EXPORT_LOCK.release()
+    assert response.status_code == 200
+    assert response.json() == EXPECTED | {"busy": owned.EXPORT_BUSY}
+
+
+def test_delete_refuses_during_export(
+    client: TestClient, home: Path, linked: dict[str, Any]
+) -> None:
+    """
+    書き出しの最中は, 消す API が待たずに 409 で断り, 一覧, レシピ, 目印を
+    残すことを確認
+    """
+    sources = (home / "sources.json").read_text(encoding="utf-8")
+    answers = (home / "answer_versions.json").read_text(encoding="utf-8")
     api.EXPORT_LOCK.acquire()
     try:
         response = client.post(
@@ -338,4 +329,9 @@ def test_busy_export_refuses(
         api.EXPORT_LOCK.release()
     assert response.status_code == 409
     assert response.json() == {"detail": owned.EXPORT_BUSY}
-    assert len(linked["store"].read()) == 4
+    assert (home / "sources.json").read_text(encoding="utf-8") == sources
+    assert (
+        home / "answer_versions.json"
+    ).read_text(encoding="utf-8") == answers
+    store: SourceStore = linked["store"]
+    assert store.recipe_path(linked["ours"][0]).is_file()

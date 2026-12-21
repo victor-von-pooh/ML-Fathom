@@ -11,11 +11,8 @@ router = APIRouter()
 # 問題の識別子の形 (ML-Pathfinder の問題のディレクトリの名前. 12 桁の 16 進)
 PROBLEM_ID = r"^[0-9a-f]{12}$"
 
-# 消す前に, データセットの書き出しが終わるのを待つ秒数 (書き出しは止める
-# 仕組みが無く, 数秒から数十秒で終わる)
-EXPORT_WAIT = 120.0
-
-# 書き出しが終わらずに消せないときの理由
+# データセットの書き出しの最中で消せないときの理由 (書き出しは止める仕組みが
+# 無く, 数秒から数十秒で終わる)
 EXPORT_BUSY = "データセットの書き出しが終わってから消してください。"
 
 # 画面に出す物の名前 (登録したデータと, 保存した前処理の手順)
@@ -102,8 +99,8 @@ def owned_view(counts: tuple[int, int, int]) -> dict[str, Any]:
     ----------
     view: dict[str, Any]
         remove (画面に出す物の名前と数. 0 の行は出さない), keep (共有して
-        残す物. このアプリには無い), busy (途中の処理の理由. 数えるときは
-        無い)
+        残す物. このアプリには無い), busy (途中の処理の理由. ここでは
+        None)
     """
     # 書き出したときの目印は画面に出ない記録なので, 数に入れない
     sources, recipes, _ = counts
@@ -172,8 +169,11 @@ def count_owned(request: Request, body: ProblemOwned) -> dict[str, Any]:
     owned: dict[str, Any]
         remove, keep, busy (owned_view と同じ)
     """
-    # 書き出しの最中でも, 消すときに待つので busy にしない
+    # 書き出しの最中は, 消す前の確認でどの段階も消さずに断れるように busy
+    # を入れる (書き出しのロックは問題をまたいで 1 つ)
     owned = owned_view(count_or_remove(request, body, remove=False))
+    if EXPORT_LOCK.locked():
+        owned["busy"] = EXPORT_BUSY
 
     return owned
 
@@ -185,7 +185,7 @@ def delete_owned(request: Request, body: ProblemOwned) -> dict[str, Any]:
     消す関数
 
     元のデータのファイルと, 学習のプロジェクトに書き出したデータセットは
-    消さない. 書き出しの最中なら, 終わるまで待ってから消す
+    消さない. 書き出しの最中なら, 待たずに断る
 
     Parameters
     ----------
@@ -202,11 +202,14 @@ def delete_owned(request: Request, body: ProblemOwned) -> dict[str, Any]:
     Raises
     ----------
     HTTPException
-        書き出しが待つ秒数の内に終わらない場合は 409 (何も消さない),
+        データセットの書き出しの最中は 409 (何も消さない),
         保存場所のファイルを読めないか書けない場合は 422
     """
-    # 書き出しは目印を書くので, 書き出しのロックを取ってから消す
-    if not EXPORT_LOCK.acquire(timeout=EXPORT_WAIT):
+    # 書き出しのロックが取れなければ, 待たずに断る (待つと, 前の段階を
+    # 消した後で断ることになるため). 書き出しは目印とレシピをロックを
+    # 抜けてから書くので, ロックが空いた直後のごく短い間に消すと, 消した
+    # 問題を指す目印とレシピのファイルが残ることがある (画面には出ない)
+    if not EXPORT_LOCK.acquire(blocking=False):
         raise HTTPException(409, EXPORT_BUSY)
     try:
         counts = count_or_remove(request, body, remove=True)
