@@ -160,13 +160,13 @@ function isFeatures(after: ItemPreviewItem['after']): after is FeaturePreviewIte
 
 /** 既製のモデルの特徴の抽出をかけた後の 1 件 (音ではないので鳴らさない) */
 function FeaturesView({ view, name }: { view: FeaturePreviewItem; name: string }) {
-  const { model, revision, sampling_rate: rate } = view.features
+  const { model, revision, sampling_rate: rate, local } = view.features
   const wave = view.waveform
   return (
     <div className="space-y-2">
       <p className="text-xs text-ink-3 [overflow-wrap:anywhere]">
-        既製のモデル <span className="font-mono">{model}</span> で取り出した特徴です (
-        {revisionLabel(revision)}、{formatNumber(rate)} Hz)。 音ではないので再生しません。
+        既製のモデル <span className="font-mono">{model}</span>
+        {` で取り出した特徴です (${revisionLabel(revision, local)}、標本化の周波数 ${formatNumber(rate)} Hz)。音ではないので再生しません。`}
       </p>
       {view.image && (
         <figure>
@@ -176,7 +176,7 @@ function FeaturesView({ view, name }: { view: FeaturePreviewItem; name: string }
             className="h-24 w-full rounded-lg bg-surface-2 object-fill [image-rendering:pixelated]"
           />
           <figcaption className="mt-1 text-xs text-ink-3">
-            縦は特徴の行 (下が 0 行目)、横は時間。明るいほど値が大きい
+            縦は特徴の次元、横は時間。明るいほど値が大きい
           </figcaption>
         </figure>
       )}

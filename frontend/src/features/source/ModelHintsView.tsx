@@ -63,23 +63,27 @@ export function ModelHintsView({
             hints.input_dtype === 'int64' ? 'int64 (語の番号)' : 'float32',
           ],
         ]
-  // 既製のモデルの手順で書き出したなら, 使ったモデルの名前と版 (入力が
-  // 1 つでも出す. 既製の重みを読む部品に同じものを使うため)
+  // 既製のモデルの手順で書き出したなら, 使ったモデルの名前とリビジョン
+  // (入力が 1 つでも出す. モデルの作成・選定の段階が既製の重みを読む部品に
+  // 自動で埋めるものを, ここで確かめられるように)
   const pretrained = pretrainedUse(inputs)
   if (pretrained) {
     const { model, revision } = pretrained.source
+    const { local } = pretrained
     rows.push([
       '既製のモデル',
       model,
       [
-        `${revisionLabel(revision)}。`,
+        `${revisionLabel(revision, local)}。`,
         pretrained.role === 'tokenizer'
           ? '文をトークンの番号にしたモデル。'
           : '音声から特徴を取り出したモデル。',
-        '既製の重みを読む部品の model_name と revision には、この名前とバージョンを使う。',
-        isPinned(revision)
+        local
+          ? `${STAGE_NAMES.model}の段階で、既製の重みを読む部品の model_name にこのディレクトリが自動で入り、保存の前に食い違いを確かめる。`
+          : `${STAGE_NAMES.model}の段階で、既製の重みを読む部品の model_name と revision にこの名前とリビジョンが自動で入り、保存の前に食い違いを確かめる。`,
+        local || isPinned(revision)
           ? ''
-          : 'バージョンがコミットのハッシュではないので、配布元が更新すると学習と推論で前処理が変わることがある。',
+          : 'リビジョンがコミットのハッシュではないので、配布元が更新すると学習と推論で前処理が変わることがある。',
       ].join(''),
     ])
   }

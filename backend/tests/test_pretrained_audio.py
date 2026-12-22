@@ -10,7 +10,12 @@ from fastapi.testclient import TestClient
 from ml_eda import audioprep, textunits
 
 from ml_fathom.app import create_app
-from ml_fathom.items import FEATURE_COLUMNS, features_view
+from ml_fathom.items import (
+    FEATURE_COLUMNS,
+    features_view,
+    is_local_model,
+    mark_local,
+)
 
 # テストで使うトークン
 TOKEN = "test-token"
@@ -219,6 +224,7 @@ def test_extractor_preview_and_hints(
     assert "src" not in after
     assert after["features"] == {
         "model": "org/wave", "revision": "c" * 40, "sampling_rate": RATE,
+        "local": False,
     }
     assert after["waveform"]["channels"] == 1
     assert after["waveform"]["seconds"] == pytest.approx(0.5)
@@ -241,6 +247,7 @@ def test_extractor_preview_and_hints(
         "model": "org/wave", "revision": "c" * 40,
     }
     assert "feature_extractor" not in inputs[1]
+    assert "local" not in inputs[0]
 
     # メルスペクトログラムのような特徴: 画像にし, 入力は 1 つでも名前と版
     hub["extractor"] = FakeExtractor("input_features", mask=False)
@@ -301,3 +308,36 @@ def test_features_view() -> None:
     # 3 次元以上は名前と版だけ
     view = features_view(np.zeros((2, 3, 4), np.float32), state)
     assert set(view) == {"features"}
+
+
+def test_local_model(tmp_path: Path) -> None:
+    """
+    手元のディレクトリのモデルの見分け方 (絶対パス, ./ ../ ~ で始まる
+    パス, 今あるディレクトリ) と, 入力への印を確かめる関数
+
+    Parameters
+    ----------
+    tmp_path: Path
+        pytest が用意する一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # パスの形か, 今あるディレクトリなら手元
+    for model in ("/models/w", "./w", "../w", "~/w", str(tmp_path)):
+        assert is_local_model(model)
+    assert not is_local_model("openai/whisper-tiny")
+    assert not is_local_model(None)
+
+    # 手元のモデルを持つ入力にだけ local
+    inputs = mark_local([
+        {"name": "input_values",
+         "feature_extractor": {"model": "./w", "revision": None}},
+        {"name": "attention_mask"},
+    ])
+    assert inputs[0]["local"] is True and "local" not in inputs[1]
+    hub = mark_local([
+        {"name": "input_ids", "tokenizer": {"model": "org/bert"}}
+    ])
+    assert "local" not in hub[0]

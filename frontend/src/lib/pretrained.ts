@@ -5,27 +5,36 @@ export interface PretrainedUse {
   source: PretrainedSource
   /** tokenizer (文をトークンの番号にした) か feature_extractor (音声から特徴を取り出した) */
   role: 'tokenizer' | 'feature_extractor'
+  /** 手元のディレクトリのモデルか (リビジョンを持たない) */
+  local: boolean
 }
 
-/** 入力の並びから, 既製のモデルの名前と版を探す (model_inputs が最初の入力に返す. 無ければ null) */
+/** 入力の並びから, 既製のモデルの名前とリビジョンを探す (model_inputs が最初の入力に返す. 無ければ null) */
 export function pretrainedUse(
-  inputs: { tokenizer?: PretrainedSource; feature_extractor?: PretrainedSource }[] | undefined,
+  inputs:
+    | { tokenizer?: PretrainedSource; feature_extractor?: PretrainedSource; local?: boolean }[]
+    | undefined,
 ): PretrainedUse | null {
   for (const input of inputs ?? []) {
-    if (input.tokenizer) return { source: input.tokenizer, role: 'tokenizer' }
+    const local = input.local === true
+    if (input.tokenizer) return { source: input.tokenizer, role: 'tokenizer', local }
     if (input.feature_extractor) {
-      return { source: input.feature_extractor, role: 'feature_extractor' }
+      return { source: input.feature_extractor, role: 'feature_extractor', local }
     }
   }
   return null
 }
 
-/** 版がコミットのハッシュ (40 桁の 16 進数) に固定されているか */
+/** リビジョンがコミットのハッシュ (40 桁の 16 進数) に固定されているか */
 export function isPinned(revision: string | null): boolean {
   return revision !== null && /^[0-9a-f]{40}$/.test(revision)
 }
 
-/** 版の書き方 (「バージョン main」. 指定が無ければ「バージョンの指定なし」) */
-export function revisionLabel(revision: string | null): string {
-  return revision === null ? 'バージョンの指定なし' : `バージョン ${revision}`
+/**
+ * リビジョンの書き方. 手元のディレクトリのモデルは「手元のディレクトリのモデル」,
+ * 指定が無ければ「リビジョンの指定なし」, 他は「リビジョン main」
+ */
+export function revisionLabel(revision: string | null, local = false): string {
+  if (local) return '手元のディレクトリのモデル'
+  return revision === null ? 'リビジョンの指定なし' : `リビジョン ${revision}`
 }

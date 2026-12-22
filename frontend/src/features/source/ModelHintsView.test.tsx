@@ -54,7 +54,7 @@ test('既製のモデルの tokenizer の文は, 入力ごとに形と中身の�
   expect(screen.queryByText('入力の形')).toBeNull()
 })
 
-test('既製のモデルの特徴の抽出の音声は, 入力が 1 つでも名前と版を出す', () => {
+test('既製のモデルの特徴の抽出の音声は, 入力が 1 つでも名前とリビジョンを出す', () => {
   render(
     <ModelHintsView
       hints={{
@@ -77,11 +77,14 @@ test('既製のモデルの特徴の抽出の音声は, 入力が 1 つでも名
   expect(screen.getByText('既製のモデル')).toBeInTheDocument()
   expect(screen.getByText('openai/whisper-tiny')).toBeInTheDocument()
   const note = screen.getByText(/音声から特徴を取り出したモデル/)
-  expect(note).toHaveTextContent(`バージョン ${'b'.repeat(40)}。`)
+  expect(note).toHaveTextContent(`リビジョン ${'b'.repeat(40)}。`)
+  expect(note).toHaveTextContent(
+    'モデルの作成・選定の段階で、既製の重みを読む部品の model_name と revision にこの名前とリビジョンが自動で入り',
+  )
   expect(note).not.toHaveTextContent('コミットのハッシュではない')
 })
 
-test('マスクを書いた音声は入力ごとの行を出し, 版がハッシュでなければ注意を添える', () => {
+test('マスクを書いた音声は入力ごとの行を出し, リビジョンがハッシュでなければ注意を添える', () => {
   render(
     <ModelHintsView
       hints={{
@@ -106,6 +109,33 @@ test('マスクを書いた音声は入力ごとの行を出し, 版がハッシ
     screen.getByText('float32 (既製のモデル org/wave で取り出した特徴。中身の配列の 0 行目)'),
   ).toBeInTheDocument()
   expect(screen.getByText(/音声から特徴を取り出したモデル/)).toHaveTextContent(
-    'バージョン main。音声から特徴を取り出したモデル。既製の重みを読む部品の model_name と revision には、この名前とバージョンを使う。バージョンがコミットのハッシュではないので、配布元が更新すると学習と推論で前処理が変わることがある。',
+    'リビジョン main。音声から特徴を取り出したモデル。モデルの作成・選定の段階で、既製の重みを読む部品の model_name と revision にこの名前とリビジョンが自動で入り、保存の前に食い違いを確かめる。リビジョンがコミットのハッシュではないので、配布元が更新すると学習と推論で前処理が変わることがある。',
   )
+})
+
+test('手元のディレクトリのモデルは, そう書き, 配布元の更新の注意を出さない', () => {
+  render(
+    <ModelHintsView
+      hints={{
+        input_shape: [80, 3000],
+        input_dtype: 'float32',
+        outputs: 2,
+        inputs: [
+          {
+            name: 'input_features',
+            shape: [80, 3000],
+            dtype: 'float32',
+            feature_extractor: { model: '/models/whisper', revision: null },
+            local: true,
+          },
+        ],
+      }}
+      task="classification"
+    />,
+  )
+  const note = screen.getByText(/音声から特徴を取り出したモデル/)
+  expect(note).toHaveTextContent('手元のディレクトリのモデル。')
+  expect(note).toHaveTextContent('model_name にこのディレクトリが自動で入り')
+  expect(note).not.toHaveTextContent('リビジョンの指定なし')
+  expect(note).not.toHaveTextContent('配布元が更新すると')
 })

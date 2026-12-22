@@ -31,6 +31,7 @@ from ml_fathom.items import (
     features_view,
     item_response,
     item_view,
+    mark_local,
     png_response,
     points_response,
 )
@@ -3080,9 +3081,10 @@ def model_hints(
         学習に使う列の数, 効果を見積もる, 価格の最適化, 需要の予測は 1.
         目的が無ければ None), inputs (入力ごとの name, shape (1 件の形),
         dtype と, あれば vocabulary, row (中身の配列の行), tokenizer,
-        feature_extractor. 既製のモデルの tokenizer の文と, マスクを書いた
-        既製のモデルの特徴の抽出の音声は, 中身の配列の行で分けた 2 つ.
-        input_shape, input_dtype, vocabulary は先頭の入力のもの)
+        feature_extractor, local (手元のディレクトリのモデルか). 既製の
+        tokenizer で番号にした文と, 注意のマスクも書いた音声は, 中身の
+        配列の行で 2 つの入力に分ける. input_shape, input_dtype, vocabulary
+        は先頭の入力のもの)
     """
     # 入力の形と型と出力の幅は ML-EDA の model_inputs (バッチの次元を除く)
     model = ml_eda.model_inputs(path, parent=parent)
@@ -3099,13 +3101,15 @@ def model_hints(
     # 入力ごとの形 (既製のモデルの tokenizer の文は 2 つの入力を中身の配列
     # の行で分ける)
     inputs: list[dict[str, Any]] = []
-    for entry in model["inputs"]:
+    for entry in mark_local(model["inputs"]):
         one: dict[str, Any] = {
             "name": str(entry["name"]),
             "shape": [int(size) for size in entry["shape"][1:]],
             "dtype": str(entry["dtype"]),
         }
-        for key in ("vocabulary", "row", "tokenizer", "feature_extractor"):
+        for key in (
+            "vocabulary", "row", "tokenizer", "feature_extractor", "local"
+        ):
             if entry.get(key) is not None:
                 one[key] = entry[key]
         inputs.append(one)

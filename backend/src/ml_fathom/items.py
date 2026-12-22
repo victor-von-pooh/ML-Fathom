@@ -1,6 +1,7 @@
 import base64
 import io
 import math
+import os
 import wave
 from pathlib import Path
 from typing import Any, Optional
@@ -653,6 +654,56 @@ def pretrained_view(pair: np.ndarray) -> list[list[Any]]:
     return view
 
 
+def is_local_model(model: Any) -> bool:
+    """
+    既製のモデルの名前が, 手元のディレクトリを指すかを返す関数 (見分け方は
+    ML-Inference と ML-CreateArchitecture と同じ)
+
+    Parameters
+    ----------
+    model: Any
+        モデルの名前 (Hugging Face の名前かディレクトリ)
+
+    Returns
+    ----------
+    local: bool
+        今あるディレクトリか, 絶対パス, ./ や ../ や ~ で始まるパスなら True
+    """
+    # パスの形と, 今あるディレクトリ
+    local = isinstance(model, str) and (
+        model.startswith(("./", "../", "~"))
+        or Path(model).is_absolute()
+        or os.path.isdir(model)
+    )
+
+    return local
+
+
+def mark_local(inputs: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """
+    model_inputs の入力の並びのうち, 手元のディレクトリの既製のモデルを
+    持つ入力に local を付ける関数 (手元のモデルはリビジョンを持たないので,
+    画面で配布元の更新の注意を出さないため)
+
+    Parameters
+    ----------
+    inputs: list[dict[str, Any]]
+        入力の並び (書き換える)
+
+    Returns
+    ----------
+    inputs: list[dict[str, Any]]
+        同じ並び
+    """
+    # tokenizer か feature_extractor の名前で見分ける
+    for entry in inputs:
+        source = entry.get("tokenizer") or entry.get("feature_extractor")
+        if isinstance(source, dict) and is_local_model(source.get("model")):
+            entry["local"] = True
+
+    return inputs
+
+
 def features_view(item: Any, state: dict[str, Any]) -> dict[str, Any]:
     """
     既製のモデルの特徴の抽出をかけた後の 1 件を, 取り出した特徴として
@@ -670,7 +721,8 @@ def features_view(item: Any, state: dict[str, Any]) -> dict[str, Any]:
     Returns
     ----------
     view: dict[str, Any]
-        features (model, revision, sampling_rate) と, 2 次元の特徴は image
+        features (model, revision, sampling_rate, local (手元の
+        ディレクトリのモデルか)) と, 2 次元の特徴は image
         (灰色の PNG の data URL. 長い軸を横に, 0 行目を下に), 波形は
         waveform (振幅の最大を 1 にそろえたもの. sample_rate, channels,
         seconds, waveform). マスクを書いた波形は valid_seconds (マスクが 1
@@ -682,7 +734,7 @@ def features_view(item: Any, state: dict[str, Any]) -> dict[str, Any]:
     view: dict[str, Any] = {
         "features": {
             "model": state.get("model"), "revision": state.get("revision"),
-            "sampling_rate": rate,
+            "sampling_rate": rate, "local": is_local_model(state.get("model")),
         },
     }
 

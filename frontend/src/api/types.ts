@@ -914,15 +914,17 @@ export interface ModelHintInput {
   dtype: string
   /** 文の語彙の大きさ (自前の語彙の文だけ) */
   vocabulary?: number
-  /** 中身の配列 (件数, 2, 長さ) のどの行か (既製のモデルの tokenizer の文と, マスクを書いた既製のモデルの特徴の抽出の音声だけ) */
+  /** 中身の配列 (件数, 2, 長さ) のどの行か (既製の tokenizer で番号にした文と, 注意のマスクも書いた音声だけ) */
   row?: number
   /** 番号にした既製のモデルの tokenizer (input_ids だけ) */
   tokenizer?: PretrainedSource
   /** 特徴を取り出した既製のモデルの feature extractor (最初の入力だけ) */
   feature_extractor?: PretrainedSource
+  /** tokenizer か feature extractor のモデルが手元のディレクトリか (そうなら true. リビジョンを持たない) */
+  local?: boolean
 }
 
-/** 既製のモデルの名前と版 (版はハッシュに固定したもの. 固定できなければ書いた版か null) */
+/** 既製のモデルの名前とリビジョン (リビジョンはハッシュに固定したもの. 固定できなければ書いたリビジョンか null) */
 export interface PretrainedSource {
   model: string
   revision: string | null
@@ -935,12 +937,14 @@ export interface ModelInput {
   dtype: string
   /** 文の語の番号の入力の語彙の大きさ (埋め込みの数. 文でなければ無い) */
   vocabulary?: number
-  /** 中身の配列のどの行か (既製のモデルの tokenizer の文と, マスクを書いた既製のモデルの特徴の抽出の音声だけ) */
+  /** 中身の配列のどの行か (既製の tokenizer で番号にした文と, 注意のマスクも書いた音声だけ) */
   row?: number
   /** 番号にした既製のモデルの tokenizer (input_ids だけ) */
   tokenizer?: PretrainedSource
   /** 特徴を取り出した既製のモデルの feature extractor (最初の入力だけ) */
   feature_extractor?: PretrainedSource
+  /** tokenizer か feature extractor のモデルが手元のディレクトリか (そうなら true. リビジョンを持たない) */
+  local?: boolean
 }
 
 /** データセットからモデルに要るもの (ML-EDA の model_inputs) */
@@ -1195,8 +1199,8 @@ export interface AudioPreviewItem extends AudioItem {
 
 /** 既製のモデルの特徴の抽出をかけた後の 1 件 (音声ではないので鳴らさない) */
 export interface FeaturePreviewItem {
-  /** 使ったモデルの名前, 版, 標本化の周波数 */
-  features: PretrainedSource & { sampling_rate: number }
+  /** 使ったモデルの名前, リビジョン, 標本化の周波数, 手元のディレクトリのモデルか */
+  features: PretrainedSource & { sampling_rate: number; local: boolean }
   /** 2 次元の特徴の灰色の画像 (長い軸が横, 0 行目が下) */
   image?: string
   /** 波形のまま受けるモデルの, 振幅の最大を 1 にそろえた波形 */

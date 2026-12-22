@@ -62,7 +62,7 @@ export function ModelNeeds({ model, error }: { model: ModelInputs | null; error?
       {pretrained && (
         <li className="[overflow-wrap:anywhere]">
           既製のモデル: <span className="font-mono">{pretrained.source.model}</span> (
-          {revisionLabel(pretrained.source.revision)})
+          {revisionLabel(pretrained.source.revision, pretrained.local)})
         </li>
       )}
       <li>出す値: {model.outputs === null ? `- (${outputsReason(model)})` : outputsText(model)}</li>

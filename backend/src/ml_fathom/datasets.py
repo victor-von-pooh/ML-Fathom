@@ -6,6 +6,7 @@ import ml_eda
 import yaml
 from ml_eda import DATASET_FORMAT_VERSION, ITEMS_FORMAT_VERSIONS
 
+from ml_fathom.items import mark_local
 from ml_fathom.jsonable import to_json
 from ml_fathom.unexpected import message_of
 
@@ -14,6 +15,26 @@ from ml_fathom.unexpected import message_of
 ENTRY_FIELDS = (
     "kind", "role", "units", "convention", "shape", "formats", "steps"
 )
+
+
+def with_local(model: dict[str, Any]) -> dict[str, Any]:
+    """
+    model_inputs の結果の入力に, 手元のディレクトリの既製のモデルの印
+    (local) を付ける関数
+
+    Parameters
+    ----------
+    model: dict[str, Any]
+        ML-EDA の model_inputs の結果 (書き換える)
+
+    Returns
+    ----------
+    model: dict[str, Any]
+        同じ辞書
+    """
+    mark_local(model["inputs"])
+
+    return model
 
 
 def points_outside(base: Path, path: Path) -> bool:
@@ -72,7 +93,7 @@ def table_summary(path: Path) -> dict[str, Any]:
             name: split.get("rows") for name, split in info["splits"].items()
         },
         "features": len(info.get("features", [])),
-        "model": ml_eda.model_inputs(path),
+        "model": with_local(ml_eda.model_inputs(path)),
         # 異常の検知 (task: anomaly) の行の id の列, 正解の有る無しと分割
         # ごとの行の数 (他のタスクは None)
         "anomaly": info.get("anomaly"),
@@ -129,7 +150,7 @@ def items_model(
     # 知らない入力と正解の種類の組などは, 一覧を止めずに理由を返す
     try:
         model = {
-            "model": ml_eda.model_inputs(path, parent=parent),
+            "model": with_local(ml_eda.model_inputs(path, parent=parent)),
             "model_error": None,
         }
     except Exception as error:  # noqa: BLE001 (理由を出して続ける)

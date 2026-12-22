@@ -25,7 +25,7 @@ test.each([
   expect(screen.getByText(text)).toBeInTheDocument()
 })
 
-test('既製のモデルの手順で書き出したデータセットは, モデルの名前と版を出す', () => {
+test('既製のモデルの手順で書き出したデータセットは, モデルの名前とリビジョンを出す', () => {
   render(
     <ModelNeeds
       model={{
@@ -45,11 +45,36 @@ test('既製のモデルの手順で書き出したデータセットは, モデ
     />,
   )
   expect(screen.getByText(/既製のモデル:/)).toHaveTextContent(
-    '既製のモデル: openai/whisper-tiny (バージョンの指定なし)',
+    '既製のモデル: openai/whisper-tiny (リビジョンの指定なし)',
   )
 })
 
 test('既製のモデルを使わないデータセットには, モデルの行を出さない', () => {
   render(<ModelNeeds model={model('classification', 3)} />)
   expect(screen.queryByText(/既製のモデル/)).toBeNull()
+})
+
+test('手元のディレクトリのモデルは, リビジョンの代わりにそう書く', () => {
+  render(
+    <ModelNeeds
+      model={{
+        inputs: [
+          {
+            name: 'input_values',
+            shape: [null, 16000],
+            dtype: 'float32',
+            feature_extractor: { model: '~/models/wave', revision: null },
+            local: true,
+          },
+        ],
+        task: 'classification',
+        target: 'label',
+        classes: ['a', 'b'],
+        outputs: 2,
+      }}
+    />,
+  )
+  expect(screen.getByText(/既製のモデル:/)).toHaveTextContent(
+    '既製のモデル: ~/models/wave (手元のディレクトリのモデル)',
+  )
 })
