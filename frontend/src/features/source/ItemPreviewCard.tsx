@@ -4,9 +4,17 @@ import { Eye } from 'lucide-react'
 import { useState } from 'react'
 
 import { useApi } from '../../api/client'
-import type { AudioPreviewItem, ItemPreviewItem, PointsItem, Recipe } from '../../api/types'
+import type {
+  AudioPreviewItem,
+  FeaturePreviewItem,
+  ItemPreviewItem,
+  PointsItem,
+  Recipe,
+} from '../../api/types'
 import { Button, Card, ErrorBox, Spinner } from '../../components/common'
-import { formatCount } from '../../lib/format'
+import { formatCount, formatNumber } from '../../lib/format'
+import { revisionLabel } from '../../lib/pretrained'
+import { formatSeconds, WAVE, waveformPath } from '../../lib/waveform'
 import { AudioPlayer } from './AudioView'
 import { PointCloudView } from './PointCloudView'
 
@@ -145,31 +153,101 @@ function CloudPair({ items }: { items: ItemPreviewItem[] }) {
   )
 }
 
-/** 音声の前と後 (選んだ 1 件の再生と波形) */
+/** 既製のモデルの特徴の抽出の後か (音声ではなく特徴を返す) */
+function isFeatures(after: ItemPreviewItem['after']): after is FeaturePreviewItem {
+  return typeof after === 'object' && 'features' in after
+}
+
+/** 既製のモデルの特徴の抽出をかけた後の 1 件 (音ではないので鳴らさない) */
+function FeaturesView({ view, name }: { view: FeaturePreviewItem; name: string }) {
+  const { model, revision, sampling_rate: rate } = view.features
+  const wave = view.waveform
+  return (
+    <div className="space-y-2">
+      <p className="text-xs text-ink-3 [overflow-wrap:anywhere]">
+        既製のモデル <span className="font-mono">{model}</span> で取り出した特徴です (
+        {revisionLabel(revision)}、{formatNumber(rate)} Hz)。 音ではないので再生しません。
+      </p>
+      {view.image && (
+        <figure>
+          <img
+            src={view.image}
+            alt={`${name}の特徴`}
+            className="h-24 w-full rounded-lg bg-surface-2 object-fill [image-rendering:pixelated]"
+          />
+          <figcaption className="mt-1 text-xs text-ink-3">
+            縦は特徴の行 (下が 0 行目)、横は時間。明るいほど値が大きい
+          </figcaption>
+        </figure>
+      )}
+      {wave && (
+        <figure>
+          <svg
+            role="img"
+            aria-label={`${name}の波形 (${formatSeconds(wave.seconds)})`}
+            viewBox={`0 0 ${WAVE.width} ${WAVE.height}`}
+            preserveAspectRatio="none"
+            className="h-24 w-full rounded-lg bg-surface-2"
+          >
+            <line
+              x1={0}
+              y1={WAVE.height / 2}
+              x2={WAVE.width}
+              y2={WAVE.height / 2}
+              className="stroke-line"
+              vectorEffect="non-scaling-stroke"
+            />
+            <path d={waveformPath(wave.waveform.min, wave.waveform.max)} className="fill-accent" />
+          </svg>
+          <figcaption className="mt-1 text-xs text-ink-3">
+            モデルに渡す波形。縦は振幅の最大を 1 にそろえ、横は 0 から {formatSeconds(wave.seconds)}
+            {view.valid_seconds !== undefined &&
+              `。パディングを除いた長さは ${formatSeconds(view.valid_seconds)}`}
+          </figcaption>
+        </figure>
+      )}
+    </div>
+  )
+}
+
+/** 音声の前と後 (選んだ 1 件の再生と波形. 既製のモデルの特徴の抽出の後は特徴) */
 function AudioPair({ items }: { items: ItemPreviewItem[] }) {
   const [at, setAt] = useState(0)
   const item = items[Math.min(at, items.length - 1)]
   if (!item) return null
+  const features = isFeatures(item.after)
   return (
     <div className="space-y-2">
       <ItemSelect items={items} at={at} onChange={setAt} />
-      <p className="text-xs text-ink-3">前も後も、再生と波形は先頭の 5 秒までです。</p>
+      <p className="text-xs text-ink-3">
+        {features
+          ? '前の再生と波形は先頭の 5 秒までです。'
+          : '前も後も、再生と波形は先頭の 5 秒までです。'}
+      </p>
       <div className="grid grid-cols-[minmax(0,1fr)] gap-3 md:grid-cols-2">
-        {(['before', 'after'] as const).map((side) => (
-          <div key={side}>
-            <p className="mb-1 text-xs font-semibold text-ink-2">
-              {side === 'before' ? '前' : `後 (形 ${shapeText(item.shape)})`}
-            </p>
-            {/* 件を変えたら再生した位置も戻す */}
-            <AudioPlayer
-              key={`${item.index}-${side}`}
-              audio={item[side] as AudioPreviewItem}
-              src={(item[side] as AudioPreviewItem).src}
-              name={`#${item.index} の手順の${side === 'before' ? '前' : '後'}`}
-              height="h-24"
-            />
-          </div>
-        ))}
+        {(['before', 'after'] as const).map((side) => {
+          const view = item[side]
+          const name = `#${item.index} の手順の${side === 'before' ? '前' : '後'}`
+          return (
+            <div key={side}>
+              <p className="mb-1 text-xs font-semibold text-ink-2">
+                {side === 'before' ? '前' : `後 (形 ${shapeText(item.shape)})`}
+              </p>
+              {isFeatures(view) ? (
+                <FeaturesView view={view} name={name} />
+              ) : (
+                // 件を変えたら再生した位置も戻す
+                <AudioPlayer
+                  key={`${item.index}-${side}`}
+                  audio={view as AudioPreviewItem}
+                  src={(view as AudioPreviewItem).src}
+                  name={name}
+                  height="h-24"
+                />
+              )}
+            </div>
+          )
+        })}
       </div>
     </div>
   )

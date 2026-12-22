@@ -53,3 +53,59 @@ test('既製のモデルの tokenizer の文は, 入力ごとに形と中身の�
   ).toBeInTheDocument()
   expect(screen.queryByText('入力の形')).toBeNull()
 })
+
+test('既製のモデルの特徴の抽出の音声は, 入力が 1 つでも名前と版を出す', () => {
+  render(
+    <ModelHintsView
+      hints={{
+        input_shape: [80, 3000],
+        input_dtype: 'float32',
+        outputs: 2,
+        inputs: [
+          {
+            name: 'input_features',
+            shape: [80, 3000],
+            dtype: 'float32',
+            feature_extractor: { model: 'openai/whisper-tiny', revision: 'b'.repeat(40) },
+          },
+        ],
+      }}
+      task="classification"
+    />,
+  )
+  expect(screen.getByText('入力の形')).toBeInTheDocument()
+  expect(screen.getByText('既製のモデル')).toBeInTheDocument()
+  expect(screen.getByText('openai/whisper-tiny')).toBeInTheDocument()
+  const note = screen.getByText(/音声から特徴を取り出したモデル/)
+  expect(note).toHaveTextContent(`バージョン ${'b'.repeat(40)}。`)
+  expect(note).not.toHaveTextContent('コミットのハッシュではない')
+})
+
+test('マスクを書いた音声は入力ごとの行を出し, 版がハッシュでなければ注意を添える', () => {
+  render(
+    <ModelHintsView
+      hints={{
+        input_shape: [16000],
+        input_dtype: 'float32',
+        outputs: 2,
+        inputs: [
+          {
+            name: 'input_values',
+            shape: [16000],
+            dtype: 'float32',
+            row: 0,
+            feature_extractor: { model: 'org/wave', revision: 'main' },
+          },
+          { name: 'attention_mask', shape: [16000], dtype: 'float32', row: 1 },
+        ],
+      }}
+      task="classification"
+    />,
+  )
+  expect(
+    screen.getByText('float32 (既製のモデル org/wave で取り出した特徴。中身の配列の 0 行目)'),
+  ).toBeInTheDocument()
+  expect(screen.getByText(/音声から特徴を取り出したモデル/)).toHaveTextContent(
+    'バージョン main。音声から特徴を取り出したモデル。既製の重みを読む部品の model_name と revision には、この名前とバージョンを使う。バージョンがコミットのハッシュではないので、配布元が更新すると学習と推論で前処理が変わることがある。',
+  )
+})

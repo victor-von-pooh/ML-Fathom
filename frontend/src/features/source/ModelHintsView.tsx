@@ -1,6 +1,7 @@
 import { useId } from 'react'
 
 import type { ModelHintInput, ModelHints } from '../../api/types'
+import { isPinned, pretrainedUse, revisionLabel } from '../../lib/pretrained'
 import { STAGE_NAMES } from '../../lib/stage'
 
 /** 入力ごとの説明 (型と, 何の番号か, 中身の配列のどの行か) */
@@ -8,6 +9,8 @@ function inputNote(input: ModelHintInput) {
   const parts: string[] = []
   if (input.tokenizer) {
     parts.push(`既製のモデル ${input.tokenizer.model} の tokenizer で付けたトークンの番号`)
+  } else if (input.feature_extractor) {
+    parts.push(`既製のモデル ${input.feature_extractor.model} で取り出した特徴`)
   } else if (input.name === 'attention_mask') {
     parts.push('パディングの位置は 0、それ以外は 1')
   }
@@ -43,7 +46,8 @@ export function ModelHintsView({
 }) {
   const id = useId()
   // 入力が 2 つ以上 (既製のモデルの tokenizer の文の input_ids と
-  // attention_mask) なら入力ごとに 1 行
+  // attention_mask, マスクを書いた音声の input_values と attention_mask)
+  // なら入力ごとに 1 行
   const inputs = hints.inputs ?? []
   const rows: [string, string, string][] =
     inputs.length > 1
@@ -59,6 +63,26 @@ export function ModelHintsView({
             hints.input_dtype === 'int64' ? 'int64 (語の番号)' : 'float32',
           ],
         ]
+  // 既製のモデルの手順で書き出したなら, 使ったモデルの名前と版 (入力が
+  // 1 つでも出す. 既製の重みを読む部品に同じものを使うため)
+  const pretrained = pretrainedUse(inputs)
+  if (pretrained) {
+    const { model, revision } = pretrained.source
+    rows.push([
+      '既製のモデル',
+      model,
+      [
+        `${revisionLabel(revision)}。`,
+        pretrained.role === 'tokenizer'
+          ? '文をトークンの番号にしたモデル。'
+          : '音声から特徴を取り出したモデル。',
+        '既製の重みを読む部品の model_name と revision には、この名前とバージョンを使う。',
+        isPinned(revision)
+          ? ''
+          : 'バージョンがコミットのハッシュではないので、配布元が更新すると学習と推論で前処理が変わることがある。',
+      ].join(''),
+    ])
+  }
   if (hints.vocabulary !== undefined) {
     rows.push([
       '語彙の大きさ',
@@ -110,7 +134,7 @@ export function ModelHintsView({
                 {name}
               </th>
               <td className="pr-2 font-mono whitespace-nowrap">{value}</td>
-              <td className="text-ink-3">{note}</td>
+              <td className="text-ink-3 [overflow-wrap:anywhere]">{note}</td>
             </tr>
           ))}
         </tbody>

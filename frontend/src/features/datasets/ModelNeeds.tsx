@@ -1,4 +1,5 @@
 import type { ModelInputs } from '../../api/types'
+import { pretrainedUse, revisionLabel } from '../../lib/pretrained'
 
 /** 出す値の数の説明 (分類はクラスの数, 回帰と時系列の予測は予測する列の数, 領域は背景を含むクラスの数, 点群は点の数, 分からないときは出す値の数) */
 function outputsText(model: ModelInputs): string {
@@ -46,6 +47,7 @@ export function ModelNeeds({ model, error }: { model: ModelInputs | null; error?
   if (model === null) {
     return <p className="text-xs text-ink-2">- ({error ?? '求められません'})</p>
   }
+  const pretrained = pretrainedUse(model.inputs)
   return (
     <ul className="space-y-0.5 text-xs">
       {model.inputs.map((input) => (
@@ -57,6 +59,12 @@ export function ModelNeeds({ model, error }: { model: ModelInputs | null; error?
           {input.vocabulary !== undefined && <>、語彙の大きさ {input.vocabulary}</>}
         </li>
       ))}
+      {pretrained && (
+        <li className="[overflow-wrap:anywhere]">
+          既製のモデル: <span className="font-mono">{pretrained.source.model}</span> (
+          {revisionLabel(pretrained.source.revision)})
+        </li>
+      )}
       <li>出す値: {model.outputs === null ? `- (${outputsReason(model)})` : outputsText(model)}</li>
     </ul>
   )

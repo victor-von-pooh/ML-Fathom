@@ -33,6 +33,10 @@ PREVIEW_SECONDS = 5.0
 # 再生用の WAVE のチャンネルの上限 (多いものは平均して 1 つに)
 PLAY_CHANNELS = 2
 
+# 既製のモデルの特徴を画像にするときの横 (時間) の列の上限 (何件も返すので
+# 間引く)
+FEATURE_COLUMNS = 1024
+
 
 def item_response(
     data: ml_eda.Data, index: int, size: Optional[int] = None
@@ -645,6 +649,68 @@ def pretrained_view(pair: np.ndarray) -> list[list[Any]]:
     view = [
         [k, str(k) if mask[at] else "<pad>"] for at, k in enumerate(ids)
     ]
+
+    return view
+
+
+def features_view(item: Any, state: dict[str, Any]) -> dict[str, Any]:
+    """
+    既製のモデルの特徴の抽出をかけた後の 1 件を, 取り出した特徴として
+    画面で見せる形にする関数 (音声ではないので鳴らさない)
+
+    Parameters
+    ----------
+    item: Any
+        手順の後の配列. 注意のマスクを書いた波形は (2, サンプル数), マスクを
+        書かない波形は (サンプル数,), 特徴は (行, 列) など
+    state: dict[str, Any]
+        当てはめた pretrained_feature_extractor の状態 (model, revision,
+        sampling_rate, attention_mask)
+
+    Returns
+    ----------
+    view: dict[str, Any]
+        features (model, revision, sampling_rate) と, 2 次元の特徴は image
+        (灰色の PNG の data URL. 長い軸を横に, 0 行目を下に), 波形は
+        waveform (振幅の最大を 1 にそろえたもの. sample_rate, channels,
+        seconds, waveform). マスクを書いた波形は valid_seconds (マスクが 1
+        の秒) も
+    """
+    # 使ったモデルと周波数 (どの形でも添える)
+    array = np.nan_to_num(np.asarray(item, dtype=np.float32))
+    rate = int(state.get("sampling_rate") or 0)
+    view: dict[str, Any] = {
+        "features": {
+            "model": state.get("model"), "revision": state.get("revision"),
+            "sampling_rate": rate,
+        },
+    }
+
+    # 波形 (マスクを書いたものは 0 行目). 正規化した値は 1 を超えるので,
+    # 振幅の最大で割って描く
+    mask = bool(state.get("attention_mask")) and array.ndim == 2
+    if mask or array.ndim == 1:
+        wave = array[0] if mask else array
+        peak = float(np.abs(wave).max()) if wave.size else 0.0
+        view["waveform"] = waveform_body(
+            wave / peak if peak > 0 else wave, rate
+        )
+        if mask:
+            valid = float(array[1].sum())
+            view["valid_seconds"] = valid / rate if rate else 0.0
+        return view
+
+    # 2 次元の特徴は, 長い軸 (時間) を横に, 0 行目 (低い周波数) を下にし,
+    # 横を間引いた画像
+    if array.ndim == 2 and array.size:
+        if array.shape[0] > array.shape[1]:
+            array = array.T
+        columns = np.linspace(
+            0, array.shape[1] - 1, min(array.shape[1], FEATURE_COLUMNS)
+        ).round().astype(int)
+        picture = array[::-1, columns]
+        encoded = base64.b64encode(png_bytes(picture)).decode("ascii")
+        view["image"] = f"data:image/png;base64,{encoded}"
 
     return view
 
