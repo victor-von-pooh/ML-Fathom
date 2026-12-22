@@ -77,6 +77,75 @@ test('音声は選んだ 1 件の前と後を, 再生の部品と波形で並べ
   expect(screen.getByText(/44,100 Hz · 1 チャンネル/)).toBeInTheDocument()
 })
 
+test('既製のモデルの特徴の抽出の後は, 鳴らさずに特徴とモデルの名前とリビジョンを出す', async () => {
+  const before = sound(8000, 1, 'data:audio/wav;base64,AAA')
+  const preview: ItemPreview = {
+    fit_rows: 6,
+    items: [
+      {
+        index: 2,
+        label: 'dog',
+        shape: [80, 3000],
+        before,
+        after: {
+          features: {
+            model: 'openai/whisper-tiny',
+            revision: 'a'.repeat(40),
+            sampling_rate: 16000,
+            local: false,
+          },
+          image: 'data:image/png;base64,MEL',
+        },
+      },
+      {
+        index: 5,
+        label: 'cat',
+        shape: [2, 8000],
+        before,
+        after: {
+          features: { model: './wave', revision: null, sampling_rate: 16000, local: true },
+          waveform: {
+            sample_rate: 16000,
+            channels: 1,
+            seconds: 0.5,
+            waveform: { min: [-1, -0.2], max: [1, 0.2] },
+          },
+          valid_seconds: 0.25,
+        },
+      },
+    ],
+  }
+  vi.spyOn(api, 'itemPreview').mockResolvedValue(preview)
+  const client = new QueryClient()
+  const { container } = render(
+    <QueryClientProvider client={client}>
+      <ItemPreviewCard sourceId="s1" kind="audio" recipe={RECIPE} />
+    </QueryClientProvider>,
+  )
+  fireEvent.click(screen.getByRole('button', { name: '数件で試す' }))
+
+  // メルスペクトログラムは画像で, 後は鳴らさない
+  const image = await screen.findByRole('img', { name: '#2 の手順の後の特徴' })
+  expect(image).toHaveAttribute('src', 'data:image/png;base64,MEL')
+  expect(screen.getByText('openai/whisper-tiny')).toBeInTheDocument()
+  expect(screen.getByText(/で取り出した特徴です/)).toHaveTextContent(
+    `既製のモデル openai/whisper-tiny で取り出した特徴です (リビジョン ${'a'.repeat(40)}、標本化の周波数 16,000 Hz)。音ではないので再生しません。`,
+  )
+  expect(screen.getByText('前の再生と波形は先頭の 5 秒までです。')).toBeInTheDocument()
+  const sources = () =>
+    Array.from(container.querySelectorAll('audio')).map((item) => item.getAttribute('src'))
+  expect(sources()).toEqual(['data:audio/wav;base64,AAA'])
+
+  // 波形のまま受けるモデルは波形と, パディングを除いた長さ
+  fireEvent.change(within(container).getByRole('combobox'), { target: { value: '1' } })
+  expect(screen.getByRole('img', { name: /#5 の手順の後の波形/ })).toBeInTheDocument()
+  expect(screen.getByText(/パディングを除いた長さは 0\.25 秒/)).toBeInTheDocument()
+  expect(screen.getByText(/で取り出した特徴です/)).toHaveTextContent(
+    '既製のモデル ./wave で取り出した特徴です (手元のディレクトリのモデル、標本化の周波数 16,000 Hz)。',
+  )
+  expect(sources()).toEqual(['data:audio/wav;base64,AAA'])
+})
+
 test('試せない理由があれば, 数件で試すを押せず理由を読み上げる', () => {
   const call = vi.spyOn(api, 'itemPreview')
   const client = new QueryClient()
