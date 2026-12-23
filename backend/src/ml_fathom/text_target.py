@@ -1,13 +1,14 @@
 """
 正解が文の問題 (役割が予測か生成で, 正解の種類が文) を, 問題から始めて反映
-する決まり (docs/DESIGN.md の 11 の節の「正解が文の問題」)
+するときに, ML-Quest に無い確かめを足す決まり (docs/DESIGN.md の 11 の節の
+「正解が文の問題」)
 
-ML-Quest の recipe_from と apply_recipe はこの役割を受けないので, 同じ形の
-結果をここで作る. 正解の文は ML-EDA のレシピの正解の文の手順 (target_steps)
-で番号の並びにする. 役割は ML-Quest の公開の active_value で見分け, 書き出す
-雛形の型 (skeleton_type) は見ない
+雛形と反映は ML-Quest の recipe_from と apply_recipe が受け持ち, 役割は
+ML-Quest の is_text_target で見分ける. ここでは, データの種類が正解の文の
+手順を書けるものか, 正解の文の手順と 1 件ごとの前処理のモデルが違わないか,
+読み込んだデータからの正解の文の列の推定を受け持つ. 正解の文は ML-EDA の
+レシピの正解の文の手順 (target_steps) で番号の並びにする
 """
-import copy
 import functools
 from pathlib import Path
 from typing import Any, Optional
@@ -21,9 +22,6 @@ from fastapi import HTTPException
 from ml_fathom.items import is_local_model
 from ml_fathom.parts import scoped
 
-# 正解が文の問題の役割 (ML-Quest の正解の種類「文」を選べる役割)
-TEXT_ROLES = ("predict", "generate")
-
 # 正解の文の手順の名前 (ML-EDA の target_steps に書ける唯一の手順)
 TARGET_STEP = "pretrained_tokenizer"
 
@@ -31,49 +29,16 @@ TARGET_STEP = "pretrained_tokenizer"
 # 同じモデルを既定にする相手)
 PRETRAINED_ITEM_STEPS = ("pretrained_tokenizer", "pretrained_feature_extractor")
 
-# 雛形の分割 (ML-Quest の他の役割の雛形と同じ割合)
-DRAFT_SPLIT = {"method": "random", "valid": 0.15, "test": 0.15, "seed": 0}
-
 # 正解の文の列を目的変数にしたときの通知
 TARGET_NOTE = (
-    "正解の文の列を目的変数 {name} にしました。違う列なら、要点の「目的"
-    "変数」で選び直してください。"
+    "正解の文の列は、読み込んだデータの文字の列から {name} を選んで目的"
+    "変数にしました。違う列なら、要点の「目的変数」で選び直してください。"
 )
 # 正解の文の列を決められなかったときの通知
 NO_TARGET_NOTE = (
     "正解の文の列を決められませんでした。要点の「目的変数」で、正解の文の"
     "列を選んでください。"
 )
-# 正解の文の手順を組むよう促す通知
-STEP_NOTE = (
-    "正解の文は、「1 件ごとの前処理」の下の「正解の文の手順」で、既製の"
-    "モデルの tokenizer を使って番号の並びにします。"
-)
-
-
-def is_text_target(problem: dict[str, Any]) -> bool:
-    """
-    役割が正解が文の問題 (予測か生成で, 正解の種類が文) かを返す関数
-
-    Parameters
-    ----------
-    problem: dict[str, Any]
-        問題の設定 (バージョン 2)
-
-    Returns
-    ----------
-    text: bool
-        正解が文の問題か
-    """
-    # 役割と正解の種類の答え (要らない問いの古い答えは除外. 作り方は見ない)
-    part = ml_quest.PART
-    role = ml_quest.active_value(problem, f"{part}.role")
-    kind = ml_quest.active_value(problem, f"{part}.target.kind")
-    text = bool(role in TEXT_ROLES and kind == "text")
-
-    return text
-
-
 def text_target_at(
     problem_path: Optional[str], part: Optional[str]
 ) -> bool:
@@ -129,7 +94,7 @@ def cached_text_target(path: str, part: Optional[str], stamp: int) -> bool:
     """
     try:
         problem = scoped(ml_quest.load_problem(Path(path)), part)
-        text = is_text_target(problem)
+        text = bool(ml_quest.is_text_target(problem))
     except (OSError, ValueError, TypeError, KeyError, yaml.YAMLError,
             HTTPException):
         return False
@@ -208,72 +173,6 @@ def kind_refusal(name: str, kind: str) -> str:
     return message
 
 
-def text_draft() -> dict[str, Any]:
-    """
-    正解が文の問題のレシピの雛形を作る関数
-
-    Parameters
-    ----------
-    None
-
-    Returns
-    ----------
-    recipe: dict[str, Any]
-        タスクを決めない (task: none), 手順の無い, 無作為の分割のレシピ
-        (目的変数は登録するときに決める)
-    """
-    # 正解の文は値をそのまま学ぶタスクでないので task: none (ML-EDA の
-    # target_steps の決まり). 正解の文の手順はモデルの名前が要るので画面で
-    recipe = {"format_version": 1, "task": "none", "steps": [],
-              "split": dict(DRAFT_SPLIT)}
-
-    return recipe
-
-
-def text_start(problem: dict[str, Any]) -> dict[str, Any]:
-    """
-    正解が文の問題から, データの読み方とレシピの雛形を作る関数
-
-    ML-Quest の recipe_from と同じ形を返す. 反映したレシピがあればそれを
-    返す
-
-    Parameters
-    ----------
-    problem: dict[str, Any]
-        問題の設定 (正解が文の問題)
-
-    Returns
-    ----------
-    start: dict[str, Any]
-        load (場所, 読み込みの種類と設定. データを入れていなければ None),
-        recipe (ML-EDA のレシピ), export (None), notes (通知の文の並び)
-
-    Raises
-    ----------
-    ValueError
-        問題を後続の段階に渡せない場合 (ML-Quest の handoff の文)
-    """
-    # 受け渡しのデータの分析の値 (場所と読み込み. 時刻の列は答えから)
-    problem = ml_quest.upgrade_problem(problem)
-    data = ml_quest.handoff(problem)["data"]
-    source = data.get("source")
-    load = None
-    if source:
-        options = dict(source.get("options") or {})
-        if data.get("time_column"):
-            options["time_column"] = data["time_column"]
-        load = {"path": source["source"], "loader": source.get("loader"),
-                "options": options}
-
-    # 反映したレシピがあればそれ. 無ければ雛形
-    saved = ml_quest.get_value(problem, "data.recipe")
-    recipe = copy.deepcopy(saved) if isinstance(saved, dict) else text_draft()
-    start = {"load": load, "recipe": recipe, "export": None,
-             "notes": [] if isinstance(saved, dict) else [STEP_NOTE]}
-
-    return start
-
-
 def target_candidate(data: ml_eda.Data) -> Optional[str]:
     """
     読み込んだデータから, 正解の文の列を 1 つに決められればその名前を返す
@@ -342,7 +241,8 @@ def text_conflicts(
     recipe: dict[str, Any], kind: Optional[str]
 ) -> list[dict[str, str]]:
     """
-    正解が文の問題のレシピの食い違いを返す関数
+    正解が文の問題のレシピの, ML-Quest の apply_recipe が返さない食い違い
+    を返す関数
 
     Parameters
     ----------
@@ -354,12 +254,11 @@ def text_conflicts(
     Returns
     ----------
     conflicts: list[dict[str, str]]
-        level, id, message の並び. 書けないデータの種類, 正解の文の列が
-        無い, タスクを決めている, 正解の文の手順が無いはエラー. 正解の文の
-        手順のモデルが 1 件ごとの前処理のモデルと違う, 検証用の分割が無い
-        は注意
+        level, id, message の並び. 書けないデータの種類はエラー. 正解の
+        文の手順のモデルかリビジョンが 1 件ごとの前処理と違うのは注意
+        (入力と出力を別のモデルで組む場合もあるので止めない)
     """
-    # 書けない種類と, 目的変数とタスク
+    # 書けない種類
     conflicts = []
     if kind is not None and kind not in text_kinds():
         conflicts.append({
@@ -368,33 +267,14 @@ def text_conflicts(
                        f"正解の文の手順を使えるのは、{kinds_text()}のデータ"
                        "だけです。",
         })
-    if not recipe.get("target"):
-        conflicts.append({
-            "level": "error", "id": "data.recipe",
-            "message": "正解の文の列が決まっていません。要点の「目的変数」"
-                       "で、正解の文の列を選んでください。",
-        })
-    if recipe.get("task") not in (None, "none"):
-        conflicts.append({
-            "level": "error", "id": "data.recipe",
-            "message": "正解が文の問題では、タスクを決めません。「目的と分"
-                       "割」のタスクを「決めない」にしてください。",
-        })
 
     # 正解の文の手順と, 1 件ごとの前処理のモデル
     steps = [step for step in recipe.get("target_steps") or []
              if isinstance(step, dict) and step.get("op") == TARGET_STEP]
     item = pretrained_item(recipe)
-    if not steps:
-        conflicts.append({
-            "level": "error", "id": "data.recipe",
-            "message": "正解の文を番号の並びにする手順がありません。「正解の"
-                       "文の手順」で、既製のモデルの tokenizer を選んで"
-                       "ください。",
-        })
-    elif item is not None and item.get("model") and (
-        str(steps[-1].get("model")) != str(item["model"])
-    ):
+    if not steps or item is None or not item.get("model"):
+        return conflicts
+    if str(steps[-1].get("model")) != str(item["model"]):
         conflicts.append({
             "level": "warning", "id": "data.recipe",
             "message": f"正解の文の手順のモデル {steps[-1].get('model')} が、"
@@ -403,10 +283,8 @@ def text_conflicts(
                        "ど) は、モデルの作成・選定の段階で必ず止まるので、"
                        "同じモデルにしてください。",
         })
-    elif item is not None and item.get("model") and (
-        str(steps[-1].get("revision") or "main")
-        != str(item.get("revision") or "main")
-    ):
+    elif (str(steps[-1].get("revision") or "main")
+          != str(item.get("revision") or "main")):
         conflicts.append({
             "level": "warning", "id": "data.recipe",
             "message": f"正解の文の手順のリビジョン "
@@ -417,56 +295,7 @@ def text_conflicts(
                        "リビジョンにしてください。",
         })
 
-    # 検証用の分割が無いと, 学習で最も良いモデルを選べない
-    split = recipe.get("split")
-    split = split if isinstance(split, dict) else {}
-    if split.get("method", "random") == "none" or split.get("valid", 1) == 0:
-        conflicts.append({
-            "level": "warning", "id": "data.recipe",
-            "message": "検証用の分割がありません。学習で最も良いモデルを"
-                       "選べないので、検証用の割合を 0 より大きくして"
-                       "ください。",
-        })
-
     return conflicts
-
-
-def text_apply(
-    problem: dict[str, Any], recipe: dict[str, Any],
-    kind: Optional[str] = None
-) -> dict[str, Any]:
-    """
-    正解が文の問題に, レシピを試しに反映する関数 (保存はしない)
-
-    ML-Quest の apply_recipe と同じ形を返す. 問題の答えは変えず, レシピを
-    data.recipe に持つ (正解の文の列は問題の問いに無いため)
-
-    Parameters
-    ----------
-    problem: dict[str, Any]
-        問題の設定 (正解が文の問題)
-    recipe: dict[str, Any]
-        ML-EDA のレシピ
-    kind: Optional[str] = None
-        登録したデータの種類 (分からなければ種類は確かめない)
-
-    Returns
-    ----------
-    trial: dict[str, Any]
-        problem (レシピを data.recipe に持つ問題の設定. バージョン 2),
-        changes (空), conflicts, choices (空)
-    """
-    # 写しに持つ (元の問題の設定は変えない)
-    updated = copy.deepcopy(ml_quest.upgrade_problem(problem))
-    data = updated.get("data")
-    if not isinstance(data, dict):
-        data = {}
-        updated["data"] = data
-    data["recipe"] = copy.deepcopy(recipe)
-    trial = {"problem": updated, "changes": [],
-             "conflicts": text_conflicts(recipe, kind), "choices": []}
-
-    return trial
 
 
 def target_text(model: dict[str, Any]) -> Optional[dict[str, Any]]:

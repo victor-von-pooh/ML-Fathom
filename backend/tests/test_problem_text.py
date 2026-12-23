@@ -19,7 +19,6 @@ from ml_quest import example_problem
 from ml_quest.problem import set_value
 
 from ml_fathom.app import create_app
-from ml_fathom.text_target import NO_TARGET_NOTE, STEP_NOTE
 
 # テストで使うトークン
 TOKEN = "test-token"
@@ -173,11 +172,16 @@ def text_problem(data: Path, role: str = "predict") -> dict[str, Any]:
     problem: dict[str, Any]
         正解の種類と出力が文の問題の設定
     """
-    # 正解の種類と出力を文に変え, 文の指標にする
+    # 正解の種類と出力を文に変え, 文の指標にする. 予測では目的変数を問う
+    # ので, 正解の文の列を答える (生成では問わず, データから決める)
     problem = ml_quest.attach_data(example_problem(AUDIO_SAMPLE), data)
     for key, value in [("role", role), ("target.kind", "text"),
                        ("output", "text"), ("evaluation.metric", "chrf")]:
         problem = ml_quest.answer(problem, f"{PART}.{key}", value)
+    if role == "predict":
+        problem = ml_quest.answer(
+            problem, f"{PART}.target.column", "transcription"
+        )
 
     return problem
 
@@ -288,11 +292,18 @@ def test_start_text_problem(
     started = response.json()
     source = started["source"]
     assert source["kind"] == "audio" and source["target"] == "transcription"
-    assert STEP_NOTE in started["notes"]
-    assert any("transcription" in note for note in started["notes"])
     recipe = client.get(f"/api/sources/{source['id']}/recipe").json()
     assert recipe["task"] == "none" and recipe["target"] == "transcription"
-    assert not recipe.get("target_steps")
+    if role == "predict":
+        # 音声から文を出す組は, ML-Quest が勧める例と同じ既製のモデルで
+        # 正解の文の手順を下書きに入れる
+        assert recipe["target_steps"][0]["model"] == "openai/whisper-tiny"
+    else:
+        # 生成では手順を足すよう伝え, 正解の文の列はデータから決めて通知
+        assert not recipe.get("target_steps")
+        assert any("pretrained_tokenizer" in note
+                   for note in started["notes"])
+        assert any("transcription" in note for note in started["notes"])
 
     # 問題の一覧でも始められるものとして並ぶ
     default = client.get(
@@ -307,6 +318,33 @@ def test_start_text_problem(
     # 列を分類と推定しないため)
     listed = client.get("/api/sources").json()
     assert [item["problem_text"] for item in listed] == [True]
+
+
+def test_start_with_errors(client: TestClient, tmp_path: Path) -> None:
+    """
+    問題の確認にエラーがあっても, 他の役割と同じく通知にして始められる
+    ことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # 評価の指標を答えていない問題
+    problem = text_problem(write_speech(tmp_path))
+    problem = ml_quest.answer(problem, f"{PART}.evaluation.metric", None)
+    assert any(item["level"] == "error" for item in ml_quest.check(problem))
+    path = tmp_path / "problem"
+    ml_quest.save_problem(problem, path)
+    response = client.post("/api/problems/start", json={"path": str(path)})
+    assert response.status_code == 201, response.text
+    assert any("直すところ" in note for note in response.json()["notes"])
 
 
 def test_start_without_candidate(client: TestClient, tmp_path: Path) -> None:
@@ -331,12 +369,13 @@ def test_start_without_candidate(client: TestClient, tmp_path: Path) -> None:
     table["speaker"] = [f"s{k % 3}" for k in range(len(table))]
     table.to_csv(audio / "metadata.csv", index=False)
     path = tmp_path / "problem"
-    ml_quest.save_problem(text_problem(audio), path)
+    ml_quest.save_problem(text_problem(audio, "generate"), path)
     started = client.post(
         "/api/problems/start", json={"path": str(path)}
     ).json()
     assert started["source"]["target"] is None
-    assert NO_TARGET_NOTE in started["notes"]
+    assert any("正解の文の列が決まっていません" in note
+               for note in started["notes"])
 
     # 確認は正解の文の列が無いエラーを出す
     recipe = client.get(
@@ -372,7 +411,7 @@ def test_table_refused(client: TestClient, tmp_path: Path) -> None:
         "x": range(30), "y": [k * 2 for k in range(30)],
         "summary": [f"row {k}" for k in range(30)],
     }).to_csv(data, index=False)
-    problem = text_problem(data)
+    problem = text_problem(data, "generate")
     path = tmp_path / "problem"
     ml_quest.save_problem(problem, path)
     response = client.post("/api/problems/start", json={"path": str(path)})
@@ -437,7 +476,7 @@ def test_check_and_write(client: TestClient, tmp_path: Path) -> None:
     empty = client.post(f"{url}/check", json={
         "recipe": speech_recipe([])
     }).json()
-    assert any(item["level"] == "error" and "番号の並びにする手順" in
+    assert any(item["level"] == "warning" and "pretrained_tokenizer" in
                item["message"] for item in empty["conflicts"])
     assert empty["target_text"] == {
         "column": "transcription", "planned": None, "exported": None
