@@ -281,9 +281,20 @@ function groupAndDrop(recipe: Recipe, column: string): Recipe {
   return { ...addDrop(recipe, column), split: { ...recipe.split, method, column } }
 }
 
-/** 目的の列の候補 (よくある名前, 無ければ後ろの方の数値かカテゴリの列) */
-function targetCandidates(profile: Profile): string[] {
+/**
+ * 目的の列の候補 (よくある名前, 無ければ後ろの方の数値かカテゴリの列). 正解の文を選ぶ
+ * とき (中身のあるデータでタスクを決めないレシピ) は, 文の列を先に, 次にカテゴリの列
+ * (短い文の少ない件は, 文の列でもカテゴリと推定されるため)
+ */
+function targetCandidates(profile: Profile, sentences = false): string[] {
   const reserved = new Set(Object.values(profile.overview.roles ?? {}))
+  if (sentences) {
+    const pick = (type: string) =>
+      Object.entries(profile.columns)
+        .filter(([name, info]) => !reserved.has(name) && info.type === type)
+        .map(([name]) => name)
+    return [...pick('text'), ...pick('categorical')].slice(0, 3)
+  }
   const usable = Object.entries(profile.columns).filter(
     ([name, info]) =>
       !reserved.has(name) && ['numeric', 'categorical', 'boolean'].includes(info.type),
@@ -352,12 +363,15 @@ export function findDecisions({
 
   // 目的の列
   if (!target) {
-    const candidates = targetCandidates(profile)
+    // 中身のあるデータでタスクを決めないレシピは, 正解の文を選ぶ (正解の文の手順で番号にする)
+    const sentences = ITEM_KINDS.includes(kind) && recipe.task === 'none'
+    const candidates = targetCandidates(profile, sentences)
     found.push({
       id: 'target',
-      title: '目的変数を選んでください',
-      message:
-        '予測する列 (正解) が決まっていません。決めると、列との関係の分析と、分類か回帰かの推定、層別の分割が使えます。候補に無ければ、上の「目的変数」で選びます。',
+      title: sentences ? '正解の文の列を選んでください' : '目的変数を選んでください',
+      message: sentences
+        ? '正解の文の列 (目的変数) が決まっていません。文を出すモデルの正解にする列を選びます。候補に無ければ、上の「目的変数」で選びます。'
+        : '予測する列 (正解) が決まっていません。決めると、列との関係の分析と、分類か回帰かの推定、層別の分割が使えます。候補に無ければ、上の「目的変数」で選びます。',
       choices: [
         ...candidates.map((name, index) => ({
           label: name,

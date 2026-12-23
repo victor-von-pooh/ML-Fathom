@@ -132,6 +132,60 @@ export interface ProblemCheck {
   choices: ProblemChoice[]
   /** 反映すると問題の設定が変わるか (始めたままのレシピと, 反映した後の同じレシピは偽) */
   differs?: boolean
+  /** 正解が文の問題の, 正解の文の様子 (他の役割では無い) */
+  target_text?: TargetTextCard
+}
+
+/** 正解の文の手順の引数 (レシピの target_steps の pretrained_tokenizer) */
+export interface TargetTextPlan {
+  model: string | null
+  revision: string | null
+  length: number | null
+  language: string | null
+  task: string | null
+}
+
+/** 正解の文の手順で書き出したデータセットの, 文の正解の様子 */
+export interface TargetText {
+  /** 正解の文の列 */
+  column: string | null
+  /** 正解の文を番号にした tokenizer の名前とリビジョン (当てはめた値) */
+  model: string | null
+  revision: string | null
+  /** tokenizer のモデルが手元のディレクトリか */
+  local: boolean
+  /** 番号の並びの長さ */
+  length: number | null
+  /** 全ての件の先頭に付く特別な番号 (生成の始まり) */
+  prefix: number[] | null
+  language: string | null
+  task: string | null
+  /** 語彙の数 (文を出すモデルの出力の幅) */
+  vocabulary: number | null
+}
+
+/** 問題のカードの正解の文の様子 */
+export interface TargetTextCard {
+  /** 編集中のレシピの正解の文の列 */
+  column: string | null
+  /** 編集中のレシピの正解の文の手順 (無ければ null) */
+  planned: TargetTextPlan | null
+  /** 学習のプロジェクトに書き出したデータセットの様子 (書き出していなければ null) */
+  exported: TargetText | null
+}
+
+/** 正解の文から勧める並びの長さ (ML-EDA の suggest_target_length) */
+export interface TargetLength {
+  /** 数えた文の数 */
+  count: number
+  /** 最も長い文のトークンの数 */
+  longest: number
+  /** 既製のモデルの上限 (分からなければ null) */
+  limit: number | null
+  /** 上限を超える文の数 */
+  over: number
+  /** 勧める長さ */
+  length: number
 }
 
 /** 問題の設定に反映した結果 */
@@ -170,10 +224,23 @@ export interface PairStepInfo extends ItemStepInfo {
 /** ファイルの組の書き出しの種類から, 項目の名前から選べる中身の手順 */
 export type PairSteps = Record<'image_masks' | 'capture_clouds', Record<string, PairStepInfo[]>>
 
+/** 正解の文の手順 (レシピの target_steps) の一覧の 1 つ */
+export interface TargetStepInfo {
+  op: string
+  /** 書けるデータの種類 */
+  kinds: string[]
+  params: Record<string, string>
+  description: string
+  required: string[]
+  /** 引数の上限 */
+  limits: Record<string, number>
+}
+
 export interface Info {
   loaders: LoaderInfo[]
   steps: StepInfo[]
   item_steps: ItemStepInfo[]
+  target_steps: TargetStepInfo[]
   pair_steps: PairSteps
   kinds: string[]
   version: string
@@ -520,6 +587,8 @@ export interface Recipe {
   interval?: number
   steps: RecipeStep[]
   item_steps?: RecipeStep[]
+  /** 正解の文の手順 (目的変数の文を既製のモデルの tokenizer で番号の並びにする. task: none だけ) */
+  target_steps?: RecipeStep[]
   split: {
     method: string
     valid?: number
@@ -905,6 +974,8 @@ export interface ModelHints {
   vocabulary?: number
   /** 入力ごとの形 (既製のモデルの tokenizer の文は input_ids と attention_mask の 2 つ. input_shape などは先頭の入力のもの) */
   inputs?: ModelHintInput[]
+  /** 正解の文の手順で書き出したものの, 文の正解の様子 */
+  target_text?: TargetText
 }
 
 /** モデルを組むときの入力の 1 つ (形はバッチの次元を除く) */

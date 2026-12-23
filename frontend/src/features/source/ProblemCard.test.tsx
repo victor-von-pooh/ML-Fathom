@@ -190,3 +190,54 @@ test('反映できたら, 変えた項目の数の比べる先 (問題の既定)
     expect(client.getQueryState(['problem_recipe', 's1'])?.isInvalidated).toBe(true),
   )
 })
+
+test('正解が文の問題では, 書き出したデータセットの文の正解を出し, 手順が違えば添える', async () => {
+  vi.spyOn(api, 'checkProblem').mockResolvedValue({
+    ...CHECKED,
+    target_text: {
+      column: 'transcription',
+      planned: {
+        model: 'openai/whisper-tiny',
+        revision: null,
+        length: 64,
+        language: 'japanese',
+        task: 'transcribe',
+      },
+      exported: {
+        column: 'transcription',
+        model: 'openai/whisper-tiny',
+        revision: 'a'.repeat(40),
+        local: false,
+        length: 128,
+        prefix: [1, 2, 3, 4],
+        language: 'japanese',
+        task: 'transcribe',
+        vocabulary: 51865,
+      },
+    },
+  })
+  renderCard()
+  const section = await screen.findByRole('region', { name: '正解の文' })
+  expect(within(section).getByText(/文の正解 \(番号の並び\) を持っています/)).toBeTruthy()
+  expect(within(section).getByText('[1, 2, 3, 4]')).toBeTruthy()
+  expect(within(section).getByText('128')).toBeTruthy()
+  expect(within(section).getByText(/書き出し直すと変わります/)).toBeTruthy()
+})
+
+test('正解が文の問題で書き出す前は, 編集中の手順で書き出すものを出す', async () => {
+  vi.spyOn(api, 'checkProblem').mockResolvedValue({
+    ...CHECKED,
+    target_text: {
+      column: 'transcription',
+      planned: { model: 'org/asr', revision: null, length: null, language: null, task: null },
+      exported: null,
+    },
+  })
+  renderCard()
+  const section = await screen.findByRole('region', { name: '正解の文' })
+  expect(
+    within(section).getByText(
+      '書き出すと、正解の文の列 transcription を、既製のモデル org/asr (リビジョンの指定なし) の tokenizer で長さ 128 の番号の並びにします。全ての件の先頭の番号は、書き出すときに決まります。',
+    ),
+  ).toBeTruthy()
+})

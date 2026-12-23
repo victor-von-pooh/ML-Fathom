@@ -524,6 +524,7 @@ export function SourcePage() {
           steps={info.data.steps}
           kind={source.kind}
           itemSteps={info.data.item_steps}
+          targetSteps={info.data.target_steps}
           loader={source.loader}
           options={source.options}
           problem={source.problem}

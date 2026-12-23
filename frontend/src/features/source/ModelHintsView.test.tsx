@@ -139,3 +139,36 @@ test('手元のディレクトリのモデルは, そう書き, 配布元の更�
   expect(note).not.toHaveTextContent('リビジョンの指定なし')
   expect(note).not.toHaveTextContent('配布元が更新すると')
 })
+
+test('正解の文の手順で書き出したものは, 正解の文の列, tokenizer, 先頭の番号, 長さを出す', () => {
+  render(
+    <ModelHintsView
+      hints={{
+        input_shape: [80, 3000],
+        input_dtype: 'float32',
+        outputs: 51865,
+        target_text: {
+          column: 'transcription',
+          model: 'openai/whisper-tiny',
+          revision: 'main',
+          local: false,
+          length: 128,
+          prefix: [50258, 50266, 50359, 50363],
+          language: 'japanese',
+          task: 'transcribe',
+          vocabulary: 51865,
+        },
+      }}
+    />,
+  )
+  expect(screen.getByText('正解の文の列')).toBeInTheDocument()
+  expect(screen.getByText('transcription')).toBeInTheDocument()
+  expect(screen.getByText('openai/whisper-tiny')).toBeInTheDocument()
+  expect(screen.getByText(/配布元が更新すると正解の番号が変わる/)).toBeInTheDocument()
+  expect(screen.getByText('[50258, 50266, 50359, 50363]')).toBeInTheDocument()
+  expect(screen.getByText(/言語 japanese、課題 transcribe の番号を含む/)).toBeInTheDocument()
+  expect(screen.getByText('128')).toBeInTheDocument()
+  expect(
+    screen.getByText('文を出す層の out_features (正解の tokenizer の語彙の数)'),
+  ).toBeInTheDocument()
+})

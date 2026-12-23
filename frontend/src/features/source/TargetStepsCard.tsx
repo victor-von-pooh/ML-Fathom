@@ -1,0 +1,348 @@
+import { useMutation } from '@tanstack/react-query'
+import { Calculator, Plus, Trash2 } from 'lucide-react'
+import { useId, useLayoutEffect, useRef } from 'react'
+
+import { useApi } from '../../api/client'
+import type { Recipe, RecipeStep, TargetLength, TargetStepInfo } from '../../api/types'
+import { Button, Card, ErrorBox } from '../../components/common'
+import { describedBy } from '../../components/common-utils'
+import { formatNumber } from '../../lib/format'
+import { paramName } from '../../lib/stepNames'
+import {
+  TARGET_LANGUAGES,
+  TARGET_STEP,
+  TARGET_TASKS,
+  pretrainedItem,
+  targetStepOf,
+  withTargetStep,
+} from '../../lib/targetSteps'
+
+/** 欄の入力の見た目 */
+const FIELD = 'h-7 w-full rounded border border-line bg-surface px-2 font-mono text-xs'
+
+/**
+ * 正解の文の手順 (レシピの target_steps) を組む欄
+ *
+ * 目的変数の文を, 既製のモデルの tokenizer で番号の並びにする. 文を出すモデル
+ * (文字起こしなど) の正解になる. 既製のモデルは, 1 件ごとの前処理の既製のモデルと
+ * 同じものを既定にする (1 つのモデルで入力を読み文を出すと, 別のモデルでは後の段階で
+ * 止まるため)
+ */
+export function TargetStepsCard({
+  sourceId,
+  recipe,
+  target,
+  info,
+  onChange,
+}: {
+  sourceId: string
+  recipe: Recipe
+  /** 目的変数 (正解の文の列) */
+  target: string
+  /** 正解の文の手順の説明 (API の info の target_steps) */
+  info: TargetStepInfo
+  /** 正解の文の手順を置き換えたレシピ */
+  onChange: (recipe: Recipe) => void
+}) {
+  const api = useApi()
+  const idBase = useId()
+  // 長さを求め終えたときに, その間の編集を消さないよう最新のレシピに入れる
+  const latest = useRef(recipe)
+  useLayoutEffect(() => {
+    latest.current = recipe
+  }, [recipe])
+  const step = targetStepOf(recipe)
+  const item = pretrainedItem(recipe)
+  const itemModel = typeof item?.model === 'string' ? item.model : null
+  // 正解の文から勧める長さ (押したときと, 手順を足したときに求める)
+  const suggest = useMutation({
+    mutationFn: (asked: RecipeStep) =>
+      api.targetLength(sourceId, {
+        model: String(asked.model ?? ''),
+        revision: typeof asked.revision === 'string' ? asked.revision : null,
+        language: typeof asked.language === 'string' ? asked.language : null,
+        task: typeof asked.task === 'string' ? asked.task : null,
+      }),
+  })
+  const setStep = (next: RecipeStep | null) => {
+    suggest.reset()
+    onChange(withTargetStep(recipe, next))
+  }
+  // 引数を 1 つ変える (空にすると消す)
+  const setParam = (name: string, value: unknown) => {
+    if (!step) return
+    const next: RecipeStep = { ...step }
+    if (value === undefined || value === '') delete next[name]
+    else next[name] = value
+    setStep(next)
+  }
+  // 勧める長さを求め, 長さを書いていなければ入れる (求める間にモデルを変えたか長さを
+  // 書いていれば入れない)
+  const askLength = (asked: RecipeStep, fill: boolean) => {
+    suggest.mutate(asked, {
+      onSuccess: (found) => {
+        const now = targetStepOf(latest.current)
+        if (
+          fill &&
+          found.over === 0 &&
+          now &&
+          now.model === asked.model &&
+          now.length === undefined
+        ) {
+          onChange(withTargetStep(latest.current, { ...now, length: found.length }))
+        }
+      },
+    })
+  }
+  const limit = info.limits.length
+  const length = typeof step?.length === 'number' ? step.length : null
+  const overLimit = length !== null && limit !== undefined && length > limit
+  const ids = {
+    model: `${idBase}-model`,
+    modelNote: `${idBase}-model-note`,
+    revision: `${idBase}-revision`,
+    language: `${idBase}-language`,
+    languages: `${idBase}-languages`,
+    task: `${idBase}-task`,
+    prefixNote: `${idBase}-prefix-note`,
+    length: `${idBase}-length`,
+    lengthNote: `${idBase}-length-note`,
+    lengthError: `${idBase}-length-error`,
+  }
+  const differs = step && itemModel && step.model !== itemModel
+  return (
+    <Card name="正解の文の手順" title="正解の文の手順">
+      <p className="mb-2 text-xs text-ink-3">
+        {`正解の文の列 ${target} を、既製のモデルの tokenizer で番号の並びにします。文を出すモデル (文字起こしなど) の正解になります。推論ではかけません。`}
+      </p>
+      {!step ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            icon={Plus}
+            onClick={() => {
+              // 1 件ごとの前処理の既製のモデルと同じモデルとリビジョンで始める
+              const made: RecipeStep = { op: TARGET_STEP }
+              if (itemModel) made.model = itemModel
+              if (typeof item?.revision === 'string') made.revision = item.revision
+              setStep(made)
+              if (itemModel) askLength(made, true)
+            }}
+          >
+            正解の文の手順を足す
+          </Button>
+          <span className="text-xs text-ink-3">
+            {itemModel
+              ? `1 件ごとの前処理と同じモデル ${itemModel} で始めます。`
+              : '既製のモデルの名前を入れて使います。'}
+          </span>
+        </div>
+      ) : (
+        <>
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-2 sm:grid-cols-[9rem_minmax(0,1fr)]">
+            <label htmlFor={ids.model} className="pt-1 text-xs text-ink-2">
+              {paramName('model', TARGET_STEP)}
+            </label>
+            <div>
+              <input
+                key={`model-${String(step.model ?? '')}`}
+                id={ids.model}
+                aria-describedby={ids.modelNote}
+                aria-invalid={!step.model || undefined}
+                defaultValue={typeof step.model === 'string' ? step.model : ''}
+                onBlur={(event) => {
+                  const value = event.target.value.trim()
+                  if (value !== (step.model ?? '')) setParam('model', value)
+                }}
+                className={FIELD}
+              />
+              <p
+                id={ids.modelNote}
+                className={
+                  differs ? 'mt-0.5 text-[11px] text-warning-text' : 'mt-0.5 text-[11px] text-ink-3'
+                }
+              >
+                {!step.model
+                  ? '既製のモデルの名前 (Hugging Face の名前か、手元のディレクトリ) を入れてください。'
+                  : differs
+                    ? `1 件ごとの前処理のモデル ${itemModel} と違います。1 つのモデルで入力を読み文を出す場合 (Whisper など) は、後の段階で必ず止まります。`
+                    : itemModel
+                      ? '1 件ごとの前処理と同じモデルです。'
+                      : info.params.model}
+              </p>
+              {differs && (
+                <Button
+                  className="mt-1"
+                  onClick={() => {
+                    const next: RecipeStep = { ...step, model: itemModel }
+                    if (typeof item?.revision === 'string') next.revision = item.revision
+                    else delete next.revision
+                    setStep(next)
+                  }}
+                >
+                  {`${itemModel} にそろえる`}
+                </Button>
+              )}
+            </div>
+            <label htmlFor={ids.revision} className="pt-1 text-xs text-ink-2">
+              {paramName('revision', TARGET_STEP)}
+            </label>
+            <div>
+              <input
+                key={`revision-${String(step.revision ?? '')}`}
+                id={ids.revision}
+                defaultValue={typeof step.revision === 'string' ? step.revision : ''}
+                onBlur={(event) => {
+                  const value = event.target.value.trim()
+                  if (value !== (step.revision ?? '')) setParam('revision', value)
+                }}
+                className={FIELD}
+              />
+              <p className="mt-0.5 text-[11px] text-ink-3">{info.params.revision}</p>
+            </div>
+            <label htmlFor={ids.language} className="pt-1 text-xs text-ink-2">
+              {paramName('language', TARGET_STEP)}
+            </label>
+            <div>
+              <input
+                key={`language-${String(step.language ?? '')}`}
+                id={ids.language}
+                list={ids.languages}
+                aria-describedby={ids.prefixNote}
+                placeholder="付けない"
+                defaultValue={typeof step.language === 'string' ? step.language : ''}
+                onBlur={(event) => {
+                  const value = event.target.value.trim()
+                  if (value !== (step.language ?? '')) setParam('language', value)
+                }}
+                className={FIELD}
+              />
+              <datalist id={ids.languages}>
+                {TARGET_LANGUAGES.map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </datalist>
+            </div>
+            <label htmlFor={ids.task} className="pt-1 text-xs text-ink-2">
+              {paramName('task', TARGET_STEP)}
+            </label>
+            <div>
+              <select
+                id={ids.task}
+                aria-describedby={ids.prefixNote}
+                value={typeof step.task === 'string' ? step.task : ''}
+                onChange={(event) => setParam('task', event.target.value)}
+                className="h-7 w-full rounded border border-line bg-surface px-2 text-xs"
+              >
+                <option value="">付けない</option>
+                {TARGET_TASKS.map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+                {typeof step.task === 'string' &&
+                  !TARGET_TASKS.some(([value]) => value === step.task) && (
+                    <option value={step.task}>{step.task}</option>
+                  )}
+              </select>
+              <p id={ids.prefixNote} className="mt-0.5 text-[11px] text-ink-3">
+                言語と課題は、Whisper のように文の先頭に言語と課題の番号を付ける tokenizer
+                で使います。付けられない tokenizer
+                では書き出しで止まります。既製の文字起こしのモデルを微調整するなら、学習したときと同じ形の先頭にするため、言語と課題を選んでください。
+              </p>
+            </div>
+            <label htmlFor={ids.length} className="pt-1 text-xs text-ink-2">
+              {paramName('length', TARGET_STEP)}
+            </label>
+            <div>
+              <div className="flex items-center gap-2">
+                <input
+                  key={`length-${String(step.length ?? '')}`}
+                  id={ids.length}
+                  type="number"
+                  min={1}
+                  aria-invalid={overLimit || undefined}
+                  aria-describedby={describedBy(ids.lengthNote, overLimit && ids.lengthError)}
+                  defaultValue={length ?? ''}
+                  onBlur={(event) => {
+                    const text = event.target.value.trim()
+                    const value = text === '' ? undefined : Number(text)
+                    if (value !== (length ?? undefined)) {
+                      setParam(
+                        'length',
+                        value !== undefined && Number.isFinite(value) ? value : undefined,
+                      )
+                    }
+                  }}
+                  className={`${FIELD} max-w-32`}
+                />
+                <Button
+                  icon={Calculator}
+                  disabled={!step.model || suggest.isPending}
+                  onClick={() => askLength(step, false)}
+                >
+                  正解の文から長さを求める
+                </Button>
+              </div>
+              <p id={ids.lengthNote} className="mt-0.5 text-[11px] text-ink-3">
+                正解の文は切らずに書き出すので、最も長い文が収まる長さにします (空なら 128)。
+              </p>
+              {overLimit && (
+                <p id={ids.lengthError} className="mt-0.5 text-[11px] text-critical-text">
+                  {`並びの長さは ${formatNumber(limit!)} 以下にしてください。`}
+                </p>
+              )}
+              {suggest.error && <ErrorBox error={suggest.error} />}
+              {suggest.data && (
+                <LengthAdvice
+                  found={suggest.data}
+                  current={length}
+                  onUse={(value) => setParam('length', value)}
+                />
+              )}
+            </div>
+          </div>
+          <div className="mt-3">
+            <Button variant="danger" icon={Trash2} onClick={() => setStep(null)}>
+              正解の文の手順を外す
+            </Button>
+          </div>
+        </>
+      )}
+    </Card>
+  )
+}
+
+/** 正解の文から求めた長さの勧め */
+function LengthAdvice({
+  found,
+  current,
+  onUse,
+}: {
+  found: TargetLength
+  current: number | null
+  onUse: (length: number) => void
+}) {
+  if (found.count === 0) {
+    return <p className="mt-1 text-xs text-warning-text">正解の文が 1 件もありません。</p>
+  }
+  return (
+    <div className="mt-1 text-xs" role="status">
+      <p>
+        {`${formatNumber(found.count)} 件の正解の文のうち、最も長い文は ${formatNumber(found.longest)} トークンです (先頭と終わりの特別な番号を含みます)。`}
+        {found.over === 0 && `勧める長さは ${formatNumber(found.length)} です。`}
+      </p>
+      {found.over > 0 && (
+        <p className="text-critical-text">
+          {`既製のモデルの上限 ${formatNumber(found.limit ?? 0)} を超える文が ${formatNumber(found.over)} 件あります。正解の文は切らずに書き出すので、その件を正解の表から除いてください。`}
+        </p>
+      )}
+      {found.over === 0 && current !== found.length && (
+        <Button className="mt-1" onClick={() => onUse(found.length)}>
+          {`長さを ${formatNumber(found.length)} にする`}
+        </Button>
+      )}
+    </div>
+  )
+}

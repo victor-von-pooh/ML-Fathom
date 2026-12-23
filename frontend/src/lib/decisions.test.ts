@@ -68,6 +68,29 @@ describe('決めてほしいこと', () => {
     )
   })
 
+  test('中身のあるデータでタスクを決めないなら, 正解の文の列を文の列から先に候補にする', () => {
+    const profile = profileOf({
+      path: column('categorical'),
+      duration: column('numeric'),
+      speaker: column('categorical'),
+      transcription: column('text'),
+    })
+    profile.overview.roles = { path: 'path' }
+    const [decision] = findDecisions({
+      ...base,
+      kind: 'audio',
+      profile,
+      recipe: { ...recipe, task: 'none' },
+      target: null,
+    })
+    expect(decision!.title).toBe('正解の文の列を選んでください')
+    expect(decision!.choices.map((choice) => choice.label)).toEqual([
+      'transcription',
+      'speaker',
+      '目的なしで進める',
+    ])
+  })
+
   test('表の中の文の列は, 文として読むかを聞く (他の読み方の設定は外す)', () => {
     const profile = profileOf({ review: column('text'), label: column('categorical') })
     const options = { encoding: 'cp932', time_column: 'posted' }
