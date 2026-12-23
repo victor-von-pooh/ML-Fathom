@@ -39,6 +39,7 @@ from ml_fathom.jsonable import to_json
 from ml_fathom.parts import part_index, project_records
 from ml_fathom.samples import sample_target, write_samples
 from ml_fathom.store import SourceStore
+from ml_fathom.text_target import target_text
 from ml_fathom.trajectories import (
     TRAJECTORY_KIND,
     TRAJECTORY_LOADER,
@@ -241,6 +242,14 @@ class PreviewRequest(BaseModel):
 class ItemPreviewRequest(BaseModel):
     recipe: dict[str, Any]
     count: int = Field(8, ge=1, le=24)
+
+
+class TargetLengthRequest(BaseModel):
+    # 正解の文の手順の引数 (並びの長さは求めるので要らない)
+    model: str = Field(min_length=1)
+    revision: Optional[str] = None
+    language: Optional[str] = None
+    task: Optional[str] = None
 
 
 class ExportRequest(BaseModel):
@@ -531,6 +540,34 @@ def item_step_infos() -> list[dict[str, Any]]:
     return steps
 
 
+def target_step_infos() -> list[dict[str, Any]]:
+    """
+    正解の文の手順 (レシピの target_steps) を, 引数の上限を添えて返す関数
+
+    Parameters
+    ----------
+    None
+
+    Returns
+    ----------
+    steps: list[dict[str, Any]]
+        手順 (op, kinds, params, description, required, limits) の並び
+    """
+    # 1 件ごとの前処理と同じ上限
+    steps = [
+        {
+            **item,
+            "limits": {
+                name: STEP_LIMITS[name] for name in item["params"]
+                if name in STEP_LIMITS
+            },
+        }
+        for item in ml_eda.describe_target_steps()
+    ]
+
+    return steps
+
+
 def pair_steps() -> dict[str, dict[str, list[dict[str, Any]]]]:
     """
     ファイルの組の書き出しの項目ごとに, 選べる中身の手順を返す関数
@@ -584,7 +621,9 @@ def entry_name(entry: str) -> str:
     return str(ml_eda.ENTRY_KIND_NAMES.get(kind, entry))
 
 
-def check_step_limits(item_steps: Any) -> None:
+def check_step_limits(
+    item_steps: Any, label: str = "1 件ごとの前処理の"
+) -> None:
     """
     中身の手順の引数が上限 (STEP_LIMITS) を超えていないことを確かめる関数
 
@@ -596,6 +635,9 @@ def check_step_limits(item_steps: Any) -> None:
     item_steps: Any
         項目の名前から中身の手順の並び (ファイルの組の書き出し), 手順の
         並び (バージョン 1 のレシピ), 無ければ None
+    label: str = "1 件ごとの前処理の"
+        手順の並びを渡したときの, エラーの文の頭 (正解の文の手順は
+        「正解の文の」)
 
     Returns
     ----------
@@ -608,16 +650,13 @@ def check_step_limits(item_steps: Any) -> None:
     """
     # 項目ごとの手順の数の引数 (バージョン 1 のレシピの並びは 1 つの項目として)
     if isinstance(item_steps, list):
-        item_steps = {"1 件ごとの前処理の": item_steps}
+        item_steps = {label: item_steps}
     if not isinstance(item_steps, dict):
         return
     for entry, steps in item_steps.items():
         if not isinstance(steps, list):
             continue
-        label = (
-            entry if entry == "1 件ごとの前処理の"
-            else f"{entry_name(entry)}の"
-        )
+        head = entry if entry == label else f"{entry_name(entry)}の"
         for number, spec in enumerate(steps, 1):
             if not isinstance(spec, dict):
                 continue
@@ -631,7 +670,7 @@ def check_step_limits(item_steps: Any) -> None:
                     # 引数の名前は ML-EDA の表から (英字のキーを出さない)
                     op = str(spec.get("op"))
                     raise HTTPException(
-                        422, f"{label}手順 {number} "
+                        422, f"{head}手順 {number} "
                         f"({ml_eda.STEP_NAMES.get(op, op)}) の"
                         f"{ml_eda.param_name(name, op)}は {highest} 以下に"
                         f"してください (入れた値は {value})。"
@@ -660,9 +699,10 @@ def check_recipe_limits(recipe: Any) -> None:
     HTTPException
         上限を超えた引数があれば 422
     """
-    # レシピの item_steps (並び)
+    # レシピの item_steps と target_steps (並び)
     if isinstance(recipe, dict):
         check_step_limits(recipe.get("item_steps"))
+        check_step_limits(recipe.get("target_steps"), "正解の文の")
 
 
 @router.get("/info")
@@ -677,7 +717,8 @@ def get_info() -> dict[str, Any]:
     Returns
     ----------
     info: dict[str, Any]
-        loaders, steps, item_steps (引数の上限付き), pair_steps (ファイルの
+        loaders, steps, item_steps (引数の上限付き), target_steps (正解の
+        文の手順. 引数の上限付き), pair_steps (ファイルの
         組の書き出しの項目ごとの中身の手順), kinds, バージョン, home
         (動かしているユーザーのホーム)
     """
@@ -685,6 +726,7 @@ def get_info() -> dict[str, Any]:
         "loaders": ml_eda.describe_loaders(),
         "steps": ml_eda.describe_steps(),
         "item_steps": item_step_infos(),
+        "target_steps": target_step_infos(),
         "pair_steps": pair_steps(),
         "kinds": list(ml_eda.KINDS),
         "version": ml_eda.__version__,
@@ -3002,6 +3044,66 @@ def item_preview(
     return converted
 
 
+@router.post("/sources/{source_id}/target_length")
+def target_length(
+    request: Request, source_id: str, body: TargetLengthRequest
+) -> dict[str, Any]:
+    """
+    正解の文を既製のモデルの tokenizer で番号にした長さから, 正解の文の
+    手順の並びの長さを勧める関数
+
+    分析した全ての行の目的変数の文で数える (表の手順で除く行も数えるので,
+    勧める長さは書き出しに要る長さ以上になる). 長さを超える文は書き出しで
+    止まるので, 書き出す前に収まる長さを示すため
+
+    Parameters
+    ----------
+    request: Request
+        リクエスト
+    source_id: str
+        データの ID
+    body: TargetLengthRequest
+        モデルの名前, 版, 言語と課題
+
+    Returns
+    ----------
+    suggested: dict[str, Any]
+        ML-EDA の suggest_target_length の結果 (count, longest, limit, over,
+        length)
+
+    Raises
+    ----------
+    HTTPException
+        目的変数が無いか, tokenizer を読めない (transformers が無いなど)
+        場合は 422
+    """
+    # 登録したデータの目的変数の列の文
+    source = find_source(request, source_id)
+    target = source.get("target")
+    data = load_source(source)
+    columns = [str(name) for name in data.frame.columns]
+    if not target or str(target) not in columns:
+        raise HTTPException(
+            422, "正解の文の列が決まっていません。要点の「目的変数」で、"
+            "正解の文の列を選んでください。"
+        )
+    column = data.frame.columns[columns.index(str(target))]
+    params = {
+        key: value for key, value in body.model_dump().items()
+        if value is not None
+    }
+    try:
+        suggested: dict[str, Any] = ml_eda.suggest_target_length(
+            data.frame[column].tolist(), params
+        )
+    except (ValueError, OSError) as error:
+        raise HTTPException(
+            422, message_of(error, "正解の文の長さを数えられませんでした")
+        ) from error
+
+    return suggested
+
+
 @router.post("/sources/{source_id}/export")
 def export(
     request: Request, source_id: str, body: ExportRequest
@@ -3084,7 +3186,8 @@ def model_hints(
         feature_extractor, local (手元のディレクトリのモデルか). 既製の
         tokenizer で番号にした文と, 注意のマスクも書いた音声は, 中身の
         配列の行で 2 つの入力に分ける. input_shape, input_dtype, vocabulary
-        は先頭の入力のもの)
+        は先頭の入力のもの), target_text (正解の文の手順で書き出したもの
+        だけ. text_target.target_text)
     """
     # 入力の形と型と出力の幅は ML-EDA の model_inputs (バッチの次元を除く)
     model = ml_eda.model_inputs(path, parent=parent)
@@ -3114,6 +3217,11 @@ def model_hints(
                 one[key] = entry[key]
         inputs.append(one)
     hints["inputs"] = inputs
+    # 正解の文の手順で書き出したものは, 正解の文の列, tokenizer, 先頭の
+    # 番号, 並びの長さ (文を出すモデルの出力と生成の始まりに使う)
+    text = target_text(model)
+    if text is not None:
+        hints["target_text"] = text
 
     return hints
 

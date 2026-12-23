@@ -506,16 +506,18 @@ def test_other_roles(client: TestClient, tmp_path: Path) -> None:
     assert "作り方の「既製のモデルをそのまま」は選べなくなりました" in detail
     assert "学習しない" not in detail
 
-    # 生成でも正解の種類が文なら断る
-    text = ml_quest.answer(generate_problem("table"), f"{PART}.output", "text")
-    text = ml_quest.answer(text, f"{PART}.target.kind", "text")
-    ml_quest.save_problem(text, tmp_path / "text")
+    # 生成でも正解の種類が決まった構造のファイルなら断る (文は受ける)
+    shaped = ml_quest.answer(
+        generate_problem("table"), f"{PART}.output", "structured"
+    )
+    shaped = ml_quest.answer(shaped, f"{PART}.target.kind", "structured")
+    ml_quest.save_problem(shaped, tmp_path / "structured")
     response = client.post(
-        "/api/problems/start", json={"path": str(tmp_path / "text")}
+        "/api/problems/start", json={"path": str(tmp_path / "structured")}
     )
     assert response.status_code == 422
     detail = response.json()["detail"]
-    assert "「生成する」(generate)" in detail and "「文」(text)" in detail
+    assert "「生成する」(generate)" in detail and "(structured)" in detail
     assert "まだ扱えません" in detail
 
 
@@ -541,11 +543,13 @@ def test_start_refusal_without_role_name(
     """
     names = {k: v for k, v in ml_quest.ROLE_NAMES.items() if k != "effect"}
     monkeypatch.setattr(ml_quest, "ROLE_NAMES", names)
-    text = ml_quest.answer(generate_problem("table"), f"{PART}.output", "text")
-    text = ml_quest.answer(text, f"{PART}.target.kind", "text")
-    ml_quest.save_problem(text, tmp_path / "text")
+    shaped = ml_quest.answer(
+        generate_problem("table"), f"{PART}.output", "structured"
+    )
+    shaped = ml_quest.answer(shaped, f"{PART}.target.kind", "structured")
+    ml_quest.save_problem(shaped, tmp_path / "structured")
     response = client.post(
-        "/api/problems/start", json={"path": str(tmp_path / "text")}
+        "/api/problems/start", json={"path": str(tmp_path / "structured")}
     )
     assert response.status_code == 422
     assert "「effect」の場合" in response.json()["detail"]

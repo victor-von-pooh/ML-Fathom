@@ -576,17 +576,17 @@ def test_not_column_role(client: TestClient, tmp_path: Path) -> None:
     ----------
     None
     """
-    # 列の予測から始めてから, 正解の種類を文に変える
+    # 列の予測から始めてから, 正解の種類を決まった構造のファイルに変える
     path = write_problem(tmp_path)
     source = client.post(
         "/api/problems/start", json={"path": str(path)}
     ).json()["source"]
     problem = ml_quest.answer(
-        ml_quest.load_problem(path), f"{ml_quest.PART}.target.kind", "text"
+        ml_quest.load_problem(path), f"{ml_quest.PART}.target.kind",
+        "structured"
     )
-    problem = ml_quest.answer(problem, f"{ml_quest.PART}.output", "text")
     problem = ml_quest.answer(
-        problem, f"{ml_quest.PART}.evaluation.metric", "cer"
+        problem, f"{ml_quest.PART}.output", "structured"
     )
     ml_quest.save_problem(problem, path)
 
@@ -594,13 +594,13 @@ def test_not_column_role(client: TestClient, tmp_path: Path) -> None:
     response = client.post("/api/problems/start", json={"path": str(path)})
     assert response.status_code == 422
     detail = response.json()["detail"]
-    assert "predict" in detail and "text" in detail
+    assert "predict" in detail and "structured" in detail
     assert "データを登録" in detail
     url = f"/api/sources/{source['id']}/problem"
     recipe = client.get(f"/api/sources/{source['id']}/recipe").json()
     checked = client.post(f"{url}/check", json={"recipe": recipe})
     assert checked.status_code == 422
-    assert "text" in checked.json()["detail"]
+    assert "structured" in checked.json()["detail"]
     assert client.post(f"{url}/write", json={
         "recipe": recipe, "version": current(path)
     }).status_code == 422

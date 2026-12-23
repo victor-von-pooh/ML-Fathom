@@ -69,6 +69,17 @@ from ml_fathom.reactions import (
     read_reactions,
 )
 from ml_fathom.store import SourceStore
+from ml_fathom.text_target import (
+    NO_TARGET_NOTE,
+    TARGET_NOTE,
+    is_text_target,
+    kind_refusal,
+    target_candidate,
+    target_text,
+    text_apply,
+    text_kinds,
+    text_start,
+)
 from ml_fathom.unexpected import message_of
 from ml_fathom.uplift import UPLIFT_KINDS
 from ml_fathom.usage import (
@@ -679,7 +690,7 @@ def require_recipe(problem: dict[str, Any]) -> None:
         )
     # 使えない役割と正解の種類を, 画面の選択肢と同じ言葉で
     if is_column_part(problem) or is_generate(problem) or (
-        is_anomaly(problem) or is_uplift(problem)
+        is_anomaly(problem) or is_uplift(problem) or is_text_target(problem)
     ):
         return
     part = ml_quest.PART
@@ -716,8 +727,8 @@ def require_recipe(problem: dict[str, Any]) -> None:
         f"「問題から始める」と問題の設定への反映には使えません ({why})。"
         "使えるのは次の 4 つの場合です。"
         f"「{roles('predict')}」で、正解の種類が表の列、画像の領域、点群、"
-        "異常、予測期間の需要のどれかの場合。"
-        f"「{roles('generate')}」で、正解の種類が画像か表の場合。"
+        "異常、予測期間の需要、文のどれかの場合。"
+        f"「{roles('generate')}」で、正解の種類が画像、表、文のどれかの場合。"
         f"「{roles('rank')}」か「{roles('group')}」の場合。"
         f"「{roles('effect')}」の場合 (価格の最適化を含む)。"
         "データは「データを登録」から入れて分析できます。"
@@ -749,12 +760,12 @@ def require_items(problem: dict[str, Any]) -> None:
         return
     if is_column_part(problem) or is_generate(problem) or is_rank(problem) or (
         is_group(problem) or is_anomaly(problem) or is_uplift(problem)
-        or is_price(problem) or is_demand(problem)
+        or is_price(problem) or is_demand(problem) or is_text_target(problem)
     ):
         raise HTTPException(
             422, "この問題は列の予測か、画像か表の生成か、異常の検知か、"
             "効果の見積もりか、価格の最適化か、需要の予測と発注か、"
-            "ランキングか、クラスタリングです。"
+            "ランキングか、クラスタリングか、正解が文の問題です。"
             "データの画面の「問題から始める」で始めてください。"
         )
     require_recipe(problem)
@@ -934,8 +945,81 @@ def unchanged(path: Path, version: str) -> None:
         raise HTTPException(409, CHANGED)
 
 
+def start_of(problem: dict[str, Any]) -> dict[str, Any]:
+    """
+    問題の設定から, データの読み方とレシピの雛形を作る関数
+
+    正解が文の問題は ML-Quest の recipe_from が受けないので, 同じ形をこの
+    アプリで作る (text_target.text_start). 他の役割は recipe_from
+
+    Parameters
+    ----------
+    problem: dict[str, Any]
+        問題の設定 (レシピで書き出す役割)
+
+    Returns
+    ----------
+    start: dict[str, Any]
+        load, recipe, export, notes (ML-Quest の recipe_from と同じ形)
+
+    Raises
+    ----------
+    ValueError
+        問題を渡せない場合
+    """
+    # 役割で振り分け
+    start: dict[str, Any]
+    if is_text_target(problem):
+        start = text_start(problem)
+        return start
+    start = ml_quest.recipe_from(problem)
+
+    return start
+
+
+def apply_of(
+    problem: dict[str, Any], recipe: dict[str, Any],
+    kind: Optional[str] = None
+) -> dict[str, Any]:
+    """
+    レシピを問題の設定に試しに反映する関数 (形は確かめない. 保存はしない)
+
+    正解が文の問題は ML-Quest の apply_recipe が受けないので, 同じ形をこの
+    アプリで作る (text_target.text_apply). 他の役割は apply_recipe
+
+    Parameters
+    ----------
+    problem: dict[str, Any]
+        問題の設定 (レシピで書き出す役割)
+    recipe: dict[str, Any]
+        ML-EDA のレシピ (load_recipe で確かめたもの)
+    kind: Optional[str] = None
+        登録したデータの種類 (正解が文の問題で, 書けない種類を食い違いに
+        するため)
+
+    Returns
+    ----------
+    trial: dict[str, Any]
+        problem, changes, conflicts, choices
+
+    Raises
+    ----------
+    ValueError
+        反映できない答えの場合
+    """
+    # 役割で振り分け
+    trial: dict[str, Any]
+    if is_text_target(problem):
+        trial = text_apply(problem, recipe, kind)
+        return trial
+    trial = ml_quest.apply_recipe(problem, recipe)
+
+    return trial
+
+
 def trial_of(
-    problem: dict[str, Any], recipe: dict[str, Any]
+    problem: dict[str, Any], recipe: dict[str, Any],
+    kind: Optional[str] = None
 ) -> dict[str, Any]:
     """
     レシピを問題の設定に試しに反映する関数 (保存はしない)
@@ -946,6 +1030,8 @@ def trial_of(
         問題の設定
     recipe: dict[str, Any]
         ML-EDA のレシピ
+    kind: Optional[str] = None
+        登録したデータの種類 (apply_of に渡す)
 
     Returns
     ----------
@@ -961,7 +1047,7 @@ def trial_of(
     require_recipe(problem)
     try:
         checked = ml_eda.load_recipe(recipe)
-        trial: dict[str, Any] = ml_quest.apply_recipe(problem, checked)
+        trial = apply_of(problem, checked, kind)
     except SHAPE_ERRORS as error:
         raise HTTPException(422, str(error)) from error
 
@@ -1072,7 +1158,7 @@ def checked_trial(
     """
     # 問題の設定で変えた読み方を, 前の読み方のデータで見逃さない (確認と
     # 反映の両方で止める)
-    trial = trial_of(problem, recipe)
+    trial = trial_of(problem, recipe, source.get("kind"))
     if reading_changed(source):
         trial = {**trial, "conflicts": [{
             "level": "error", "id": "data.reading",
@@ -1220,6 +1306,15 @@ def recipe_reading(
         check_price_start(data, data_path, recipe)
     elif is_demand(problem):
         check_demand_start(data, data_path, recipe)
+    elif is_text_target(problem):
+        # 正解の文の手順を書ける種類だけ. 正解の文の列は登録するときに
+        # 決める (問題の問いに無いため)
+        if data.kind not in text_kinds():
+            raise HTTPException(422, kind_refusal(data_path.name, data.kind))
+        if target and target not in [str(n) for n in data.frame.columns]:
+            raise HTTPException(
+                422, f"正解の文の列 {target} がデータにありません。"
+            )
     elif target not in [str(name) for name in data.frame.columns]:
         raise HTTPException(
             422, f"目的変数 {target} がデータにありません。"
@@ -1278,7 +1373,7 @@ def start_from_problem(
         return started
     require_recipe(problem)
     try:
-        start = ml_quest.recipe_from(problem)
+        start = start_of(problem)
         recipe = ml_eda.load_recipe(start["recipe"])
     except SHAPE_ERRORS as error:
         raise HTTPException(
@@ -1293,6 +1388,14 @@ def start_from_problem(
     data_path, loader, options, data = recipe_reading(
         problem, recipe, load, notes
     )
+    # 正解が文の問題は, 正解の文の列を読み込んだデータから決める (決め
+    # られなければ画面で選ぶ)
+    if is_text_target(problem) and not recipe.get("target"):
+        found = target_candidate(data)
+        if found is not None:
+            recipe = {**recipe, "target": found}
+        notes.append(TARGET_NOTE.format(name=found) if found is not None
+                     else NO_TARGET_NOTE)
     target = recipe.get("target")
     store = get_store(request)
     source = store.add(data_path, problem["name"], loader, data.kind, options)
@@ -1416,9 +1519,7 @@ def problem_reading(source: dict[str, Any]) -> Optional[dict[str, Any]]:
         return None
     try:
         require_recipe(problem)
-        load: Optional[dict[str, Any]] = ml_quest.recipe_from(
-            problem
-        )["load"]
+        load: Optional[dict[str, Any]] = start_of(problem)["load"]
     except (HTTPException, *SHAPE_ERRORS):
         return None
 
@@ -1625,7 +1726,7 @@ def get_problem_recipe(
         try:
             _, _, problem = linked_problem(request, source_id)
             require_recipe(problem)
-            start = ml_quest.recipe_from(problem)
+            start = start_of(problem)
             recipe = ml_eda.load_recipe(start["recipe"])
         except (HTTPException, *SHAPE_ERRORS):
             recipe = None
@@ -1667,7 +1768,7 @@ def reread_problem(request: Request, source_id: str) -> dict[str, Any]:
     source, _, problem = linked_problem(request, source_id)
     require_recipe(problem)
     try:
-        start = ml_quest.recipe_from(problem)
+        start = start_of(problem)
         recipe = ml_eda.load_recipe(start["recipe"])
     except SHAPE_ERRORS as error:
         raise HTTPException(
@@ -2461,7 +2562,8 @@ def check_problem(
     result: dict[str, Any]
         name (問題の設定の名前), path, version (反映するときに送り返す
         中身のハッシュ値), changes, conflicts, choices, differs (反映すると
-        問題の設定が変わるか. 画面が反映のボタンを出すかに使う)
+        問題の設定が変わるか. 画面が反映のボタンを出すかに使う),
+        target_text (正解が文の問題だけ. text_card)
     """
     # 保存はしない
     source, path, problem = linked_problem(request, source_id)
@@ -2475,8 +2577,63 @@ def check_problem(
             reflected_base(problem)
         ),
     }
+    # 正解が文の問題では, 正解の文の様子 (組んだ手順と書き出したもの)
+    if is_text_target(problem):
+        result["target_text"] = text_card(problem, body.recipe)
 
     return result
+
+
+def text_card(
+    problem: dict[str, Any], recipe: dict[str, Any]
+) -> dict[str, Any]:
+    """
+    正解が文の問題の, 問題のカードに出す正解の文の様子を返す関数
+
+    書き出したデータセットが文の正解を持つことを, 学習のプロジェクトへ
+    書き出す前と後の両方で確かめられるようにする
+
+    Parameters
+    ----------
+    problem: dict[str, Any]
+        問題の設定 (正解が文の問題)
+    recipe: dict[str, Any]
+        編集中のレシピ
+
+    Returns
+    ----------
+    card: dict[str, Any]
+        column (編集中のレシピの正解の文の列), planned (編集中のレシピの
+        正解の文の手順の model, revision, length, language, task. 無ければ
+        None), exported (学習のプロジェクトの書き出し先のデータセットの
+        text_target.target_text. 書き出していないか, 正解の文の手順で書き
+        出していないか, 読めなければ None)
+    """
+    # 編集中のレシピの最後の正解の文の手順
+    steps = [step for step in recipe.get("target_steps") or []
+             if isinstance(step, dict)]
+    planned = None
+    if steps:
+        planned = {key: steps[-1].get(key) for key in (
+            "model", "revision", "length", "language", "task"
+        )}
+
+    # 書き出し先のデータセット (データセットのあるときだけ読む. 外を指す
+    # リンクは ML-EDA が断る)
+    exported = None
+    record = project_record(problem)
+    try:
+        place = project_place(record)
+        if place.get("state") == "dataset" and record is not None:
+            exported = target_text(
+                ml_eda.model_inputs(Path(record["dataset"]))
+            )
+    except (HTTPException, OSError, RuntimeError, *SHAPE_ERRORS):
+        exported = None
+    card = {"column": recipe.get("target"), "planned": planned,
+            "exported": exported}
+
+    return card
 
 
 def reflected_base(problem: dict[str, Any]) -> dict[str, Any]:
@@ -2502,10 +2659,8 @@ def reflected_base(problem: dict[str, Any]) -> dict[str, Any]:
     if (problem.get("data") or {}).get("recipe") is not None:
         return problem
     try:
-        start = ml_quest.recipe_from(problem)
-        trial = ml_quest.apply_recipe(
-            problem, ml_eda.load_recipe(start["recipe"])
-        )
+        start = start_of(problem)
+        trial = apply_of(problem, ml_eda.load_recipe(start["recipe"]))
     except SHAPE_ERRORS:
         return problem
     base: dict[str, Any] = trial["problem"]
@@ -2950,7 +3105,7 @@ def problem_entry(path: Path) -> dict[str, Any]:
     try:
         if not is_items_part(problem):
             require_recipe(problem)
-        load = ml_quest.recipe_from(problem)["load"]
+        load = start_of(problem)["load"]
     except HTTPException as error:
         entry["reason"] = str(error.detail)
         return entry
@@ -3481,7 +3636,7 @@ def has_no_data(problem: dict[str, Any]) -> bool:
         return data_place(problem) is None
     try:
         require_recipe(problem)
-        empty = ml_quest.recipe_from(problem)["load"] is None
+        empty = start_of(problem)["load"] is None
     except (HTTPException, *SHAPE_ERRORS):
         empty = False
 
