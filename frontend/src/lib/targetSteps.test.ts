@@ -18,6 +18,10 @@ const RECIPE: Recipe = {
 test('1 件ごとの前処理の既製のモデルの手順を探す', () => {
   expect(pretrainedItem(RECIPE)?.model).toBe('openai/whisper-tiny')
   expect(pretrainedItem({ ...RECIPE, item_steps: [] })).toBeNull()
+  // 文の tokenizer と画像の前処理も既製のモデルの手順 (翻訳と画像の説明文)
+  for (const op of ['pretrained_tokenizer', 'pretrained_image_processor']) {
+    expect(pretrainedItem({ ...RECIPE, item_steps: [{ op, model: 'org/m' }] })?.model).toBe('org/m')
+  }
 })
 
 test('正解の文の手順を置き換え, null なら欄ごと消す', () => {

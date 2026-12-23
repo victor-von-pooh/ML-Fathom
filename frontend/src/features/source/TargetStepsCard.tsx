@@ -24,7 +24,7 @@ const FIELD = 'h-7 w-full rounded border border-line bg-surface px-2 font-mono t
  * 正解の文の手順 (レシピの target_steps) を組む欄
  *
  * 目的変数の文を, 既製のモデルの tokenizer で番号の並びにする. 文を出すモデル
- * (文字起こしなど) の正解になる. 既製のモデルは, 1 件ごとの前処理の既製のモデルと
+ * (文字起こし, 翻訳, 画像の説明文など) の正解になる. 既製のモデルは, 1 件ごとの前処理の既製のモデルと
  * 同じものを既定にする (1 つのモデルで入力を読み文を出すと, 別のモデルでは後の段階で
  * 止まるため)
  */
@@ -113,7 +113,7 @@ export function TargetStepsCard({
   return (
     <Card name="正解の文の手順" title="正解の文の手順">
       <p className="mb-2 text-xs text-ink-3">
-        {`正解の文の列 ${target} を、既製のモデルの tokenizer で番号の並びにします。文を出すモデル (文字起こしなど) の正解になります。推論ではかけません。`}
+        {`正解の文の列 ${target} を、既製のモデルの tokenizer で番号の並びにします。文を出すモデル (文字起こし、翻訳、画像の説明文など) の正解になります。推論ではかけません。`}
       </p>
       {!step ? (
         <div className="flex flex-wrap items-center gap-2">
@@ -164,7 +164,7 @@ export function TargetStepsCard({
                 {!step.model
                   ? '既製のモデルの名前 (Hugging Face の名前か、手元のディレクトリ) を入れてください。'
                   : differs
-                    ? `1 件ごとの前処理のモデル ${itemModel} と違います。1 つの既製のモデルで入力を読み文を出すなら (Whisper など)、文を出すモデルと同じ既製のモデルの tokenizer にしてください。`
+                    ? `1 件ごとの前処理のモデル ${itemModel} と違います。1 つの既製のモデルで入力を読み文を出すなら (Whisper、Marian、画像の説明文の VisionEncoderDecoder など)、文を出すモデルと同じ既製のモデルの tokenizer にしてください。`
                     : itemModel
                       ? '1 件ごとの前処理と同じモデルです。'
                       : info.params.model}
@@ -248,8 +248,8 @@ export function TargetStepsCard({
               </select>
               <p id={ids.prefixNote} className="mt-0.5 text-[11px] text-ink-3">
                 言語と課題は、Whisper のように文の先頭に言語と課題の番号を付ける tokenizer
-                で使います。付けられない tokenizer
-                では書き出しで止まります。既製の文字起こしのモデルを微調整するなら、学習したときと同じ形の先頭にするため、言語と課題を選んでください。
+                で使います。付けられない tokenizer (翻訳や画像の説明文の既製のモデルなど)
+                では書き出しで止まるので、空のままにしてください。既製の文字起こしのモデルを微調整するなら、学習したときと同じ形の先頭にするため、言語と課題を選んでください。
               </p>
             </div>
             <label htmlFor={ids.length} className="pt-1 text-xs text-ink-2">

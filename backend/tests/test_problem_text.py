@@ -17,6 +17,7 @@ from fastapi.testclient import TestClient
 from ml_eda import targetprep, textunits
 from ml_quest import example_problem
 from ml_quest.problem import set_value
+from PIL import Image
 
 from ml_fathom.app import create_app
 
@@ -60,14 +61,21 @@ class FakeTokenizer:
 
         return size
 
-    def __call__(self, text: str) -> dict[str, list[int]]:
+    def __call__(
+        self, text: str | None = None, text_target: str | None = None,
+        add_special_tokens: bool = True
+    ) -> dict[str, list[int]]:
         """
         文を, 始まりと終わりの番号を付けた番号の並びにする関数
 
         Parameters
         ----------
-        text: str
+        text: str | None = None
             文
+        text_target: str | None = None
+            正解の側の文 (text の代わりに渡す. 番号の付け方は同じ)
+        add_special_tokens: bool = True
+            始まりと終わりの番号を付けるか
 
         Returns
         ----------
@@ -75,8 +83,11 @@ class FakeTokenizer:
             input_ids
         """
         # 空白で区切り, 知らない語は 3
-        ids = [self.vocab.get(word, 3) for word in text.split()]
-        encoded = {"input_ids": [1, *ids, 2]}
+        words = str(text_target if text is None else text).split()
+        ids = [self.vocab.get(word, 3) for word in words]
+        encoded = {
+            "input_ids": [1, *ids, 2] if add_special_tokens else ids
+        }
 
         return encoded
 
@@ -113,7 +124,7 @@ def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> TestClient:
     monkeypatch.setattr(textunits, "has_pretrained", lambda: True)
     monkeypatch.setattr(textunits, "PRETRAINED_CACHE", {})
     monkeypatch.setattr(targetprep, "PREFIXED_CACHE", {})
-    monkeypatch.setattr(targetprep, "LIMIT_CACHE", {})
+    monkeypatch.setattr(targetprep, "CONFIG_CACHE", {})
     monkeypatch.setattr(
         textunits, "pinned_revision", lambda *args: "a" * 40
     )
@@ -460,6 +471,140 @@ def test_text_pairs(client: TestClient, tmp_path: Path) -> None:
     assert response.status_code == 201, response.text
     source = response.json()["source"]
     assert source["kind"] == "text" and source["target"] == "answer"
+
+
+def write_texts(root: Path, count: int = 12) -> tuple[Path, str]:
+    """
+    1 ファイル 1 文の元の文と, 訳した文を書いた metadata.csv のディレクトリ
+    を作る関数 (翻訳)
+
+    Parameters
+    ----------
+    root: Path
+        作る場所の親
+    count: int = 12
+        文の数
+
+    Returns
+    ----------
+    made: tuple[Path, str]
+        文のディレクトリと, 正解の文の列の名前
+    """
+    # 日本語の文と, 英語の訳
+    folder = root / "ja"
+    folder.mkdir(parents=True)
+    rows = []
+    for number in range(count):
+        (folder / f"t{number}.txt").write_text(
+            f"これは {number} 番目の文です", encoding="utf-8"
+        )
+        rows.append({"file_name": f"t{number}.txt",
+                     "english": f"hello {number % 10}"})
+    pd.DataFrame(rows).to_csv(folder / "metadata.csv", index=False)
+    made = (folder, "english")
+
+    return made
+
+
+def write_images(root: Path, count: int = 12) -> tuple[Path, str]:
+    """
+    小さな画像と, 説明文を書いた metadata.csv のディレクトリを作る関数
+    (画像の説明文)
+
+    Parameters
+    ----------
+    root: Path
+        作る場所の親
+    count: int = 12
+        画像の数
+
+    Returns
+    ----------
+    made: tuple[Path, str]
+        画像のディレクトリと, 正解の文の列の名前
+    """
+    # 明るさの違う 8 画素四方の画像と, 説明文
+    folder = root / "images"
+    folder.mkdir(parents=True)
+    rows = []
+    for number in range(count):
+        Image.fromarray(
+            np.full((8, 8, 3), number * 10, dtype="uint8")
+        ).save(folder / f"i{number}.png")
+        rows.append({"file_name": f"i{number}.png",
+                     "caption": f"hello world {number % 10}"})
+    pd.DataFrame(rows).to_csv(folder / "metadata.csv", index=False)
+    made = (folder, "caption")
+
+    return made
+
+
+@pytest.mark.parametrize(("writer", "kind", "item_op", "model"), [
+    (write_texts, "text", "pretrained_tokenizer",
+     "Helsinki-NLP/opus-mt-ja-en"),
+    (write_images, "image", "pretrained_image_processor",
+     "nlpconnect/vit-gpt2-image-captioning"),
+])
+def test_text_and_image_to_text(
+    client: TestClient, tmp_path: Path, writer: Any, kind: str,
+    item_op: str, model: str
+) -> None:
+    """
+    文のフォルダの翻訳と画像のフォルダの説明文の問題で, 正解の文の列を
+    問い, 始めると ML-Quest が勧める例の既製のモデルで正解の文の手順と
+    1 件ごとの前処理が入ることを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+    writer: Any
+        データを作る関数
+    kind: str
+        読み込んだデータの種類
+    item_op: str
+        勧める例の 1 件ごとの前処理の手順
+    model: str
+        勧める例の既製のモデル
+
+    Returns
+    ----------
+    None
+    """
+    # 予測で正解の種類と出力が文なら, 正解の文の列を問う
+    data, column = writer(tmp_path)
+    problem = ml_quest.attach_data(example_problem(AUDIO_SAMPLE), data)
+    for key, value in [("role", "predict"), ("target.kind", "text"),
+                       ("output", "text"), ("evaluation.metric", "chrf")]:
+        problem = ml_quest.answer(problem, f"{PART}.{key}", value)
+    asked = [question["id"] for question in ml_quest.questions(problem)]
+    assert f"{PART}.target.column" in asked
+    problem = ml_quest.answer(problem, f"{PART}.target.column", column)
+    path = tmp_path / "problem"
+    ml_quest.save_problem(problem, path)
+
+    # 始めると, 正解の文の列を目的変数にし, 勧める例の手順を下書きに入れる
+    response = client.post("/api/problems/start", json={"path": str(path)})
+    assert response.status_code == 201, response.text
+    source = response.json()["source"]
+    assert source["kind"] == kind and source["target"] == column
+    recipe = client.get(f"/api/sources/{source['id']}/recipe").json()
+    assert recipe["task"] == "none" and recipe["target"] == column
+    assert recipe["target_steps"][0]["model"] == model
+    assert recipe["item_steps"][-1] == {"op": item_op, "model": model}
+    url = f"/api/sources/{source['id']}/problem/check"
+    checked = client.post(url, json={"recipe": recipe}).json()
+    assert checked["differs"] is False and checked["conflicts"] == []
+
+    # 正解の文の手順のモデルが 1 件ごとの前処理と違えば注意する
+    differ = {**recipe, "target_steps": [
+        {"op": "pretrained_tokenizer", "model": "org/other", "length": 8}
+    ]}
+    checked = client.post(url, json={"recipe": differ}).json()
+    assert [item["level"] for item in checked["conflicts"]] == ["warning"]
+    assert model in checked["conflicts"][0]["message"]
 
 
 def test_check_and_write(client: TestClient, tmp_path: Path) -> None:

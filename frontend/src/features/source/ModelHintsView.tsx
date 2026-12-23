@@ -1,9 +1,16 @@
 import { useId } from 'react'
 
 import type { ModelHintInput, ModelHints } from '../../api/types'
-import { isPinned, pretrainedUse, revisionLabel } from '../../lib/pretrained'
+import { type PretrainedUse, isPinned, pretrainedUse, revisionLabel } from '../../lib/pretrained'
 import { STAGE_NAMES } from '../../lib/stage'
 import { targetTextRows } from '../../lib/targetSteps'
+
+/** 既製のモデルの使い方ごとの説明 (「既製のモデル」の行) */
+const PRETRAINED_ROLES: Record<PretrainedUse['role'], string> = {
+  tokenizer: '文をトークンの番号にしたモデル。',
+  feature_extractor: '音声から特徴を取り出したモデル。',
+  image_processor: '画像を前処理したモデル。',
+}
 
 /** 入力ごとの説明 (型と, 何の番号か, 中身の配列のどの行か) */
 function inputNote(input: ModelHintInput) {
@@ -12,6 +19,8 @@ function inputNote(input: ModelHintInput) {
     parts.push(`既製のモデル ${input.tokenizer.model} の tokenizer で付けたトークンの番号`)
   } else if (input.feature_extractor) {
     parts.push(`既製のモデル ${input.feature_extractor.model} で取り出した特徴`)
+  } else if (input.image_processor) {
+    parts.push(`既製のモデル ${input.image_processor.model} で前処理した画像`)
   } else if (input.name === 'attention_mask') {
     parts.push('パディングの位置は 0、それ以外は 1')
   }
@@ -76,9 +85,7 @@ export function ModelHintsView({
       model,
       [
         `${revisionLabel(revision, local)}。`,
-        pretrained.role === 'tokenizer'
-          ? '文をトークンの番号にしたモデル。'
-          : '音声から特徴を取り出したモデル。',
+        PRETRAINED_ROLES[pretrained.role],
         local
           ? `${STAGE_NAMES.model}の段階で、既製の重みを読む部品の model_name にこのディレクトリが自動で入り、保存の前に食い違いを確かめる。`
           : `${STAGE_NAMES.model}の段階で、既製の重みを読む部品の model_name と revision にこの名前とリビジョンが自動で入り、保存の前に食い違いを確かめる。`,

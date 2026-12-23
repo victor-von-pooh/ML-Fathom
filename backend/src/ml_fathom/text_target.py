@@ -27,8 +27,12 @@ from ml_fathom.parts import scoped
 TARGET_STEP = "pretrained_tokenizer"
 
 # 1 件ごとの前処理のうち, 既製のモデルを読む手順 (正解の文の tokenizer と
-# 同じモデルを既定にする相手)
-PRETRAINED_ITEM_STEPS = ("pretrained_tokenizer", "pretrained_feature_extractor")
+# 同じモデルを既定にする相手. 文の tokenizer, 音声の特徴の抽出, 画像の
+# 前処理)
+PRETRAINED_ITEM_STEPS = (
+    "pretrained_tokenizer", "pretrained_feature_extractor",
+    "pretrained_image_processor",
+)
 
 # 正解の文の列を目的変数にしたときの通知
 TARGET_NOTE = (
@@ -288,8 +292,8 @@ def pretrained_item(recipe: dict[str, Any]) -> Optional[dict[str, Any]]:
     Returns
     ----------
     step: Optional[dict[str, Any]]
-        pretrained_tokenizer か pretrained_feature_extractor の手順 (無ければ
-        None)
+        pretrained_tokenizer, pretrained_feature_extractor,
+        pretrained_image_processor のどれかの手順 (無ければ None)
     """
     # 最後の手順がモデルの入力を決める
     steps = [step for step in recipe.get("item_steps") or []

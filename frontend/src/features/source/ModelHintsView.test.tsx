@@ -84,6 +84,34 @@ test('既製のモデルの特徴の抽出の音声は, 入力が 1 つでも名
   expect(note).not.toHaveTextContent('コミットのハッシュではない')
 })
 
+test('既製のモデルの画像の前処理で書き出したデータセットは, 画像を前処理したモデルを出す', () => {
+  render(
+    <ModelHintsView
+      hints={{
+        input_shape: [3, 224, 224],
+        input_dtype: 'float32',
+        outputs: null,
+        inputs: [
+          {
+            name: 'pixel_values',
+            shape: [3, 224, 224],
+            dtype: 'float32',
+            image_processor: {
+              model: 'nlpconnect/vit-gpt2-image-captioning',
+              revision: 'c'.repeat(40),
+            },
+          },
+        ],
+      }}
+      task="none"
+    />,
+  )
+  expect(screen.getByText('nlpconnect/vit-gpt2-image-captioning')).toBeInTheDocument()
+  expect(screen.getByText(/画像を前処理したモデル/)).toHaveTextContent(
+    `リビジョン ${'c'.repeat(40)}。画像を前処理したモデル。`,
+  )
+})
+
 test('マスクを書いた音声は入力ごとの行を出し, リビジョンがハッシュでなければ注意を添える', () => {
   render(
     <ModelHintsView

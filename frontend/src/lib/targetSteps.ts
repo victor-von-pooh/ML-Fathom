@@ -5,8 +5,15 @@ import { STAGE_NAMES } from './stage'
 /** 正解の文の手順の名前 (ML-EDA の target_steps に書ける唯一の手順) */
 export const TARGET_STEP = 'pretrained_tokenizer'
 
-/** 1 件ごとの前処理のうち, 既製のモデルを読む手順 (正解の文の tokenizer の既定のモデルにする) */
-const PRETRAINED_ITEM_STEPS = ['pretrained_tokenizer', 'pretrained_feature_extractor']
+/**
+ * 1 件ごとの前処理のうち, 既製のモデルを読む手順 (正解の文の tokenizer の既定のモデルにする.
+ * 文の tokenizer, 音声の特徴の抽出, 画像の前処理)
+ */
+const PRETRAINED_ITEM_STEPS = [
+  'pretrained_tokenizer',
+  'pretrained_feature_extractor',
+  'pretrained_image_processor',
+]
 
 /**
  * 正解の文の先頭に付ける言語の候補 (Whisper の言語の名前. 値と画面の名前).
@@ -25,7 +32,7 @@ export const TARGET_LANGUAGES: [string, string][] = [
 /** 正解の文の先頭に付ける課題 (Whisper の課題. 値と画面の名前) */
 export const TARGET_TASKS: [string, string][] = [
   ['transcribe', 'transcribe (書き起こし)'],
-  ['translate', 'translate (英語への翻訳)'],
+  ['translate', 'translate (音声から英語への翻訳)'],
 ]
 
 /** レシピの正解の文の手順 (最後のもの. 無ければ null) */

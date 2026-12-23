@@ -3,8 +3,11 @@ import type { PretrainedSource } from '../api/types'
 /** 既製のモデルの手順で書き出したデータセットの, 使ったモデルとその使い方 */
 export interface PretrainedUse {
   source: PretrainedSource
-  /** tokenizer (文をトークンの番号にした) か feature_extractor (音声から特徴を取り出した) */
-  role: 'tokenizer' | 'feature_extractor'
+  /**
+   * tokenizer (文をトークンの番号にした), feature_extractor (音声から特徴を取り出した),
+   * image_processor (画像を前処理した) のどれか
+   */
+  role: 'tokenizer' | 'feature_extractor' | 'image_processor'
   /** 手元のディレクトリのモデルか (リビジョンを持たない) */
   local: boolean
 }
@@ -12,7 +15,12 @@ export interface PretrainedUse {
 /** 入力の並びから, 既製のモデルの名前とリビジョンを探す (model_inputs が最初の入力に返す. 無ければ null) */
 export function pretrainedUse(
   inputs:
-    | { tokenizer?: PretrainedSource; feature_extractor?: PretrainedSource; local?: boolean }[]
+    | {
+        tokenizer?: PretrainedSource
+        feature_extractor?: PretrainedSource
+        image_processor?: PretrainedSource
+        local?: boolean
+      }[]
     | undefined,
 ): PretrainedUse | null {
   for (const input of inputs ?? []) {
@@ -20,6 +28,9 @@ export function pretrainedUse(
     if (input.tokenizer) return { source: input.tokenizer, role: 'tokenizer', local }
     if (input.feature_extractor) {
       return { source: input.feature_extractor, role: 'feature_extractor', local }
+    }
+    if (input.image_processor) {
+      return { source: input.image_processor, role: 'image_processor', local }
     }
   }
   return null
