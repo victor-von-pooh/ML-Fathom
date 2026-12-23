@@ -4,11 +4,19 @@ import { Check, ClipboardList } from 'lucide-react'
 import { useEffect, useId, useState } from 'react'
 
 import { ApiError, useApi } from '../../api/client'
-import type { ProblemChoice, ProblemFinding, Profile, Recipe } from '../../api/types'
+import type {
+  ProblemChoice,
+  ProblemFinding,
+  Profile,
+  Recipe,
+  TargetTextCard,
+} from '../../api/types'
 import { Button, Card, ErrorBox, Spinner } from '../../components/common'
 import { PlaceDetails } from '../../components/PlaceDetails'
 import { autoLag, removeDrop } from '../../lib/decisions'
+import { revisionLabel } from '../../lib/pretrained'
 import { STAGE_NAMES, useStage } from '../../lib/stage'
+import { targetTextRows } from '../../lib/targetSteps'
 
 /** 食い違いの重大度の名前と色 */
 const LEVELS: Record<ProblemFinding['level'], { label: string; className: string }> = {
@@ -258,6 +266,7 @@ export function ProblemCard({
                 </span>
               </div>
             )}
+            {data.target_text && <TargetTextSection card={data.target_text} />}
             <PlaceDetails path={data.path} label="問題の設定の場所" />
           </div>
         )}
@@ -278,5 +287,79 @@ export function ProblemCard({
         </div>
       </div>
     </Card>
+  )
+}
+
+/**
+ * 正解が文の問題の, 正解の文の様子. 学習のプロジェクトに書き出したデータセットが
+ * 文の正解を持てば, 正解の文の列, tokenizer, 先頭の番号, 長さを出す. 書き出す前は
+ * 編集中の手順で書き出すものを出す
+ */
+function TargetTextSection({ card }: { card: TargetTextCard }) {
+  const id = useId()
+  const { planned, exported } = card
+  // 編集中の手順が書き出したものと違えば, 書き出し直すと変わることを添える
+  // (リビジョンはハッシュに固定して残るので比べない)
+  const changed =
+    exported &&
+    planned &&
+    (planned.model !== exported.model ||
+      (planned.length ?? 128) !== exported.length ||
+      (planned.language ?? null) !== exported.language ||
+      (planned.task ?? null) !== exported.task ||
+      card.column !== exported.column)
+  return (
+    <section aria-labelledby={id}>
+      <h3 id={id} className="text-xs font-semibold text-ink-2">
+        正解の文
+      </h3>
+      {exported ? (
+        <>
+          <p className="mt-1 text-xs text-ink-2">
+            学習のプロジェクトに書き出したデータセットは、文の正解 (番号の並び) を持っています。
+          </p>
+          <table aria-labelledby={id} className="mt-1 w-full text-xs">
+            <thead className="sr-only">
+              <tr>
+                <th scope="col">項目</th>
+                <th scope="col">値</th>
+                <th scope="col">説明</th>
+              </tr>
+            </thead>
+            <tbody>
+              {targetTextRows(exported).map(([name, value, note]) => (
+                <tr key={name} className="border-t border-line first:border-t-0">
+                  <th
+                    scope="row"
+                    className="py-1 pr-2 text-left font-normal whitespace-nowrap text-ink-3"
+                  >
+                    {name}
+                  </th>
+                  <td className="pr-2 font-mono [overflow-wrap:anywhere]">{value}</td>
+                  <td className="text-ink-3 [overflow-wrap:anywhere]">{note}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {changed && (
+            <p className="mt-1 text-xs text-warning-text">
+              編集中の正解の文の手順は、書き出したものと違います。書き出し直すと変わります。
+            </p>
+          )}
+        </>
+      ) : planned?.model ? (
+        <p className="mt-1 text-xs text-ink-2">
+          {`書き出すと、正解の文の列 ${card.column ?? '-'} を、既製のモデル ${planned.model} (${revisionLabel(planned.revision, planned.local)}) の tokenizer で長さ ${planned.length ?? 128} の番号の並びにします${
+            planned.language || planned.task
+              ? ` (先頭に${[planned.language && `言語 ${planned.language}`, planned.task && `課題 ${planned.task}`].filter(Boolean).join(' と')} の番号を付けます)`
+              : ''
+          }。全ての件の先頭の番号は、書き出すときに決まります。`}
+        </p>
+      ) : (
+        <p className="mt-1 text-xs text-ink-3">
+          {`正解の文の列は ${card.column ?? '-'} です。正解の文の手順を組むと、書き出すものがここに出ます。`}
+        </p>
+      )}
+    </section>
   )
 }

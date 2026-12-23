@@ -524,10 +524,12 @@ export function SourcePage() {
           steps={info.data.steps}
           kind={source.kind}
           itemSteps={info.data.item_steps}
+          targetSteps={info.data.target_steps}
           loader={source.loader}
           options={source.options}
           problem={source.problem}
           problemNotes={source.problem_notes ?? []}
+          textTarget={source.problem_text ?? false}
           stale={profile.isPlaceholderData}
           onDecisive={(columns) =>
             setDecisive((prev) =>

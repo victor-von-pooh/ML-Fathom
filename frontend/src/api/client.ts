@@ -29,6 +29,8 @@ import type {
   Rows,
   ShapeResult,
   Source,
+  TargetLength,
+  TargetTextPlan,
   ItemPreview,
   PointsItem,
   ProblemCheck,
@@ -220,6 +222,8 @@ export function createApi(base: string, part: string | null = null) {
       ),
     preview: (id: string, recipe: Recipe, upto: number) =>
       call<PreviewResult>(`${base}/sources/${id}/preview`, json('POST', { recipe, upto })),
+    targetLength: (id: string, params: Omit<TargetTextPlan, 'length'>) =>
+      call<TargetLength>(`${base}/sources/${id}/target_length`, json('POST', params)),
     itemPreview: (id: string, recipe: Recipe, count = 8) =>
       call<ItemPreview>(`${base}/sources/${id}/item_preview`, json('POST', { recipe, count })),
     exportDataset: (id: string, recipe: Recipe, name: string, overwrite: boolean) =>
