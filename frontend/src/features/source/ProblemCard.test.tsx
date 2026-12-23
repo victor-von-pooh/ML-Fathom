@@ -241,3 +241,28 @@ test('正解が文の問題で書き出す前は, 編集中の手順で書き出
     ),
   ).toBeTruthy()
 })
+
+test('書き出す前の文は, 先頭の言語の値と「と」の間を空け, 手元のモデルはリビジョンを書かない', async () => {
+  vi.spyOn(api, 'checkProblem').mockResolvedValue({
+    ...CHECKED,
+    target_text: {
+      column: 'transcription',
+      planned: {
+        model: './asr',
+        revision: null,
+        length: 64,
+        language: 'japanese',
+        task: 'transcribe',
+        local: true,
+      },
+      exported: null,
+    },
+  })
+  renderCard()
+  const section = await screen.findByRole('region', { name: '正解の文' })
+  expect(
+    within(section).getByText(
+      '書き出すと、正解の文の列 transcription を、既製のモデル ./asr (手元のディレクトリのモデル) の tokenizer で長さ 64 の番号の並びにします (先頭に言語 japanese と課題 transcribe の番号を付けます)。全ての件の先頭の番号は、書き出すときに決まります。',
+    ),
+  ).toBeTruthy()
+})

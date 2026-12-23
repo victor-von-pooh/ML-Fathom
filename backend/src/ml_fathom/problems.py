@@ -71,13 +71,11 @@ from ml_fathom.reactions import (
 )
 from ml_fathom.store import SourceStore
 from ml_fathom.text_target import (
-    NO_TARGET_NOTE,
-    TARGET_NOTE,
     kind_refusal,
-    target_candidate,
     target_text,
     text_conflicts,
     text_kinds,
+    text_start,
 )
 from ml_fathom.unexpected import message_of
 from ml_fathom.uplift import UPLIFT_KINDS
@@ -1356,15 +1354,13 @@ def start_from_problem(
         problem, recipe, load, notes
     )
     # 正解が文の問題は, 正解の文の列を読み込んだデータから決める (決め
-    # られなければ画面で選ぶ. 雛形なら選ぶよう ML-Quest が通知を出すので,
-    # 反映したレシピのときだけ通知を足す)
-    if ml_quest.is_text_target(problem) and not recipe.get("target"):
-        found = target_candidate(data)
-        if found is not None:
-            recipe = {**recipe, "target": found}
-            notes.append(TARGET_NOTE.format(name=found))
-        elif isinstance(ml_quest.get_value(problem, "data.recipe"), dict):
-            notes.append(NO_TARGET_NOTE)
+    # られなければ画面で選ぶ). ML-Quest の通知を, 決めた後のものに替える
+    filled = text_start(problem, start, data)
+    if filled is not start:
+        notes = [str(note) for note in filled["notes"]] + notes[
+            len(start["notes"]):
+        ]
+        recipe = ml_eda.load_recipe(filled["recipe"])
     target = recipe.get("target")
     store = get_store(request)
     source = store.add(data_path, problem["name"], loader, data.kind, options)
@@ -1695,14 +1691,10 @@ def get_problem_recipe(
         try:
             _, _, problem = linked_problem(request, source_id)
             require_recipe(problem)
-            start = ml_quest.recipe_from(problem)
-            recipe = ml_eda.load_recipe(start["recipe"])
             # 正解が文の問題は, 始めたときと同じく正解の文の列を読み込んだ
             # データから決める (始めた直後に変えた項目と数えないため)
-            if ml_quest.is_text_target(problem) and not recipe.get("target"):
-                found = target_candidate(load_source(source))
-                if found is not None:
-                    recipe = {**recipe, "target": found}
+            start = start_recipe(problem, source)
+            recipe = ml_eda.load_recipe(start["recipe"])
         except (HTTPException, OSError, *SHAPE_ERRORS):
             recipe = None
     default = {"recipe": recipe}
@@ -2549,7 +2541,7 @@ def check_problem(
         "changes": trial["changes"], "conflicts": trial["conflicts"],
         "choices": trial["choices"],
         "differs": same_json(trial["problem"]) != same_json(
-            reflected_base(problem)
+            reflected_base(problem, source)
         ),
     }
     # 正解が文の問題では, 正解の文の様子 (組んだ手順と書き出したもの)
@@ -2615,18 +2607,58 @@ def text_card(
     return card
 
 
-def reflected_base(problem: dict[str, Any]) -> dict[str, Any]:
+def start_recipe(
+    problem: dict[str, Any], source: Optional[dict[str, Any]] = None
+) -> dict[str, Any]:
     """
-    反映する差を比べる元の問題の設定を返す関数
+    始めたときのデータの読み方とレシピを作り直す関数
 
-    まだ反映していない問題の設定はレシピ (data.recipe) を持たない. その
-    ときは, 始めたときのレシピ (ML-Quest の recipe_from) を反映した形を
-    元にする. 始めたままのレシピを, 反映する差と見ないため
+    ML-Quest の recipe_from に, 正解が文の問題では登録したデータから決めた
+    正解の文の列を入れる (text_start). 既定のレシピと, 反映する差を比べる
+    元を, 始めたときと同じレシピにするため
 
     Parameters
     ----------
     problem: dict[str, Any]
         問題の設定
+    source: Optional[dict[str, Any]] = None
+        登録したデータ (無ければ正解の文の列は決めない)
+
+    Returns
+    ----------
+    start: dict[str, Any]
+        recipe_from と同じ形
+
+    Raises
+    ----------
+    ValueError
+        問題を渡せない場合
+    OSError
+        登録したデータを読めない場合
+    """
+    start: dict[str, Any] = ml_quest.recipe_from(problem)
+    if source is not None and ml_quest.is_text_target(problem):
+        start = text_start(problem, start, load_source(source))
+
+    return start
+
+
+def reflected_base(
+    problem: dict[str, Any], source: Optional[dict[str, Any]] = None
+) -> dict[str, Any]:
+    """
+    反映する差を比べる元の問題の設定を返す関数
+
+    まだ反映していない問題の設定はレシピ (data.recipe) を持たない. その
+    ときは, 始めたときのレシピ (start_recipe. 既定のレシピと同じ) を反映
+    した形を元にする. 始めたままのレシピを, 反映する差と見ないため
+
+    Parameters
+    ----------
+    problem: dict[str, Any]
+        問題の設定
+    source: Optional[dict[str, Any]] = None
+        登録したデータ (正解が文の問題で, 正解の文の列を決めるため)
 
     Returns
     ----------
@@ -2638,9 +2670,9 @@ def reflected_base(problem: dict[str, Any]) -> dict[str, Any]:
     if (problem.get("data") or {}).get("recipe") is not None:
         return problem
     try:
-        start = ml_quest.recipe_from(problem)
+        start = start_recipe(problem, source)
         trial = apply_of(problem, ml_eda.load_recipe(start["recipe"]))
-    except SHAPE_ERRORS:
+    except (HTTPException, OSError, *SHAPE_ERRORS):
         return problem
     base: dict[str, Any] = trial["problem"]
 

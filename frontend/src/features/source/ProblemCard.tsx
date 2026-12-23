@@ -351,7 +351,7 @@ function TargetTextSection({ card }: { card: TargetTextCard }) {
         <p className="mt-1 text-xs text-ink-2">
           {`書き出すと、正解の文の列 ${card.column ?? '-'} を、既製のモデル ${planned.model} (${revisionLabel(planned.revision, planned.local)}) の tokenizer で長さ ${planned.length ?? 128} の番号の並びにします${
             planned.language || planned.task
-              ? ` (先頭に${[planned.language && `言語 ${planned.language}`, planned.task && `課題 ${planned.task}`].filter(Boolean).join('と')} の番号を付けます)`
+              ? ` (先頭に${[planned.language && `言語 ${planned.language}`, planned.task && `課題 ${planned.task}`].filter(Boolean).join(' と')} の番号を付けます)`
               : ''
           }。全ての件の先頭の番号は、書き出すときに決まります。`}
         </p>

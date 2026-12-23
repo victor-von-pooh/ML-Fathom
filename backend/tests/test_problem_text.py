@@ -301,9 +301,17 @@ def test_start_text_problem(
     else:
         # 生成では手順を足すよう伝え, 正解の文の列はデータから決めて通知
         assert not recipe.get("target_steps")
-        assert any("pretrained_tokenizer" in note
-                   for note in started["notes"])
+        # 雛形の「決まっていません」の通知は残さない
+        assert any("正解の文の手順" in note for note in started["notes"])
         assert any("transcription" in note for note in started["notes"])
+        assert not any("決まっていません" in note
+                       for note in started["notes"])
+
+    # 始めた直後のレシピは, 反映する差が無い (反映のボタンを出さない)
+    checked = client.post(
+        f"/api/sources/{source['id']}/problem/check", json={"recipe": recipe}
+    ).json()
+    assert checked["differs"] is False
 
     # 問題の一覧でも始められるものとして並ぶ
     default = client.get(
@@ -493,14 +501,17 @@ def test_check_and_write(client: TestClient, tmp_path: Path) -> None:
     assert levels == {"warning"}
     assert "org/other" in checked["conflicts"][0]["message"]
 
-    # 同じモデルでもリビジョンが違えば注意する
-    pinned = speech_recipe([{**step, "revision": "v2"}])
-    pinned["item_steps"].append(
-        {"op": "pretrained_feature_extractor", "model": "org/fake"}
-    )
+    # 同じモデルでリビジョンがどちらもハッシュで違えば注意する (ブランチ
+    # やタグとは比べられないので注意しない)
+    pinned = speech_recipe([{**step, "revision": "b" * 40}])
+    pinned["item_steps"].append({"op": "pretrained_feature_extractor",
+                                 "model": "org/fake", "revision": "c" * 40})
     checked = client.post(f"{url}/check", json={"recipe": pinned}).json()
     assert [item["level"] for item in checked["conflicts"]] == ["warning"]
-    assert "リビジョン v2" in checked["conflicts"][0]["message"]
+    assert f"リビジョン {'b' * 40}" in checked["conflicts"][0]["message"]
+    pinned["item_steps"][-1]["revision"] = "main"
+    checked = client.post(f"{url}/check", json={"recipe": pinned}).json()
+    assert checked["conflicts"] == []
 
     # タスクを決めたレシピはエラー (正解の文の手順と一緒なら ML-EDA が
     # レシピの形のエラーにする)

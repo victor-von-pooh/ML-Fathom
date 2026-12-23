@@ -164,7 +164,7 @@ export function TargetStepsCard({
                 {!step.model
                   ? '既製のモデルの名前 (Hugging Face の名前か、手元のディレクトリ) を入れてください。'
                   : differs
-                    ? `1 件ごとの前処理のモデル ${itemModel} と違います。1 つのモデルで入力を読み文を出す場合 (Whisper など) は、後の段階で必ず止まります。`
+                    ? `1 件ごとの前処理のモデル ${itemModel} と違います。1 つの既製のモデルで入力を読み文を出すなら (Whisper など)、文を出すモデルと同じ既製のモデルの tokenizer にしてください。`
                     : itemModel
                       ? '1 件ごとの前処理と同じモデルです。'
                       : info.params.model}

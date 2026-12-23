@@ -9,6 +9,7 @@ ML-Quest の is_text_target で見分ける. ここでは, データの種類が
 読み込んだデータからの正解の文の列の推定を受け持つ. 正解の文は ML-EDA の
 レシピの正解の文の手順 (target_steps) で番号の並びにする
 """
+import copy
 import functools
 from pathlib import Path
 from typing import Any, Optional
@@ -33,6 +34,12 @@ PRETRAINED_ITEM_STEPS = ("pretrained_tokenizer", "pretrained_feature_extractor")
 TARGET_NOTE = (
     "正解の文の列は、読み込んだデータの文字の列から {name} を選んで目的"
     "変数にしました。違う列なら、要点の「目的変数」で選び直してください。"
+)
+# 正解の文の列を決めた雛形で, 正解の文の手順を組むよう促す通知 (ML-Quest
+# の雛形の通知の代わり)
+STEP_NOTE = (
+    "正解の文は、「1 件ごとの前処理」の下の「正解の文の手順」で、既製の"
+    "モデルの tokenizer を使って番号の並びにします。"
 )
 # 正解の文の列を決められなかったときの通知
 NO_TARGET_NOTE = (
@@ -213,6 +220,62 @@ def target_candidate(data: ml_eda.Data) -> Optional[str]:
     return name
 
 
+def text_start(
+    problem: dict[str, Any], start: dict[str, Any], data: ml_eda.Data
+) -> dict[str, Any]:
+    """
+    ML-Quest の recipe_from の結果に, 読み込んだデータから決めた正解の文の
+    列を入れる関数
+
+    正解の文の列を決められたときは, その列を入れたレシピを反映した形で
+    ML-Quest の recipe_from を作り直す. 雛形の「正解の文の列が決まって
+    いません」の通知を残さないため (問題の確認の通知はそのまま残る). 始める
+    とき, 既定のレシピ, 反映する差を比べる元のどれも同じ形にするため,
+    ここにまとめる
+
+    Parameters
+    ----------
+    problem: dict[str, Any]
+        問題の設定
+    start: dict[str, Any]
+        ML-Quest の recipe_from の結果
+    data: ml_eda.Data
+        読み込んだデータ
+
+    Returns
+    ----------
+    filled: dict[str, Any]
+        recipe_from と同じ形. 正解が文の問題でないか, 目的変数が決まって
+        いれば start のまま
+    """
+    recipe = start.get("recipe")
+    if (not ml_quest.is_text_target(problem) or not isinstance(recipe, dict)
+            or recipe.get("target")):
+        return start
+    saved = isinstance(ml_quest.get_value(problem, "data.recipe"), dict)
+    found = target_candidate(data)
+    if found is None:
+        # 雛形なら ML-Quest が選ぶよう通知を出すので, 反映したレシピだけ
+        notes = [*start["notes"], *([NO_TARGET_NOTE] if saved else [])]
+        filled = {**start, "notes": notes}
+        return filled
+
+    # 列を入れたレシピを反映した形で作り直す (反映したレシピなら通知は
+    # 問題の確認のものだけなので, そのまま)
+    chosen = {**recipe, "target": found}
+    notes = list(start["notes"])
+    if not saved:
+        staged = copy.deepcopy(problem)
+        staged.setdefault("data", {})["recipe"] = chosen
+        notes = list(ml_quest.recipe_from(staged)["notes"])
+        if not chosen.get("target_steps"):
+            notes.append(STEP_NOTE)
+    notes.append(TARGET_NOTE.format(name=found))
+    filled = {**start, "recipe": chosen, "notes": notes}
+
+    return filled
+
+
 def pretrained_item(recipe: dict[str, Any]) -> Optional[dict[str, Any]]:
     """
     1 件ごとの前処理のうち, 最後の既製のモデルの手順を返す関数
@@ -237,6 +300,59 @@ def pretrained_item(recipe: dict[str, Any]) -> Optional[dict[str, Any]]:
     return step
 
 
+def same_model(left: str, right: str) -> bool:
+    """
+    既製のモデルの名前が同じかを返す関数
+
+    モデルの作成・選定の段階 (ML-Quest の部品の組の雛形) が, 正解の文の
+    tokenizer と文を出すノードのモデルを比べる決まりと同じにする. どちらも
+    手元のディレクトリなら, ~ を展開して実の場所で比べる
+
+    Parameters
+    ----------
+    left: str
+        名前か手元のディレクトリ
+    right: str
+        名前か手元のディレクトリ
+
+    Returns
+    ----------
+    same: bool
+        同じ名前か同じディレクトリなら True
+    """
+    folders = [Path(name).expanduser() for name in (left, right)]
+    if all(folder.is_dir() for folder in folders):
+        same = folders[0].resolve() == folders[1].resolve()
+        return same
+    same = left == right
+
+    return same
+
+
+def is_commit(revision: str) -> bool:
+    """
+    リビジョンがコミットのハッシュ (16 進の 40 文字) かを返す関数
+
+    リビジョンは, どちらもハッシュのときだけ比べられる (ブランチやタグは
+    同じ名前でも中身が変わりうるため. ML-Quest の部品の組の雛形と同じ決まり)
+
+    Parameters
+    ----------
+    revision: str
+        リビジョン
+
+    Returns
+    ----------
+    commit: bool
+        コミットのハッシュか
+    """
+    commit = len(revision) == 40 and all(
+        char in "0123456789abcdef" for char in revision
+    )
+
+    return commit
+
+
 def text_conflicts(
     recipe: dict[str, Any], kind: Optional[str]
 ) -> list[dict[str, str]]:
@@ -255,8 +371,10 @@ def text_conflicts(
     ----------
     conflicts: list[dict[str, str]]
         level, id, message の並び. 書けないデータの種類はエラー. 正解の
-        文の手順のモデルかリビジョンが 1 件ごとの前処理と違うのは注意
-        (入力と出力を別のモデルで組む場合もあるので止めない)
+        文の手順のモデルが 1 件ごとの前処理と違うか, リビジョンがどちらも
+        コミットのハッシュで違うのは注意 (文を出すモデルはモデルの作成・
+        選定の段階で決まり, 入力と出力を別のモデルで組む場合もあるので
+        止めない)
     """
     # 書けない種類
     conflicts = []
@@ -274,25 +392,25 @@ def text_conflicts(
     item = pretrained_item(recipe)
     if not steps or item is None or not item.get("model"):
         return conflicts
-    if str(steps[-1].get("model")) != str(item["model"]):
+    step = steps[-1]
+    if not same_model(str(step.get("model")), str(item["model"])):
         conflicts.append({
             "level": "warning", "id": "data.recipe",
-            "message": f"正解の文の手順のモデル {steps[-1].get('model')} が、"
+            "message": f"正解の文の手順のモデル {step.get('model')} が、"
                        f"1 件ごとの前処理のモデル {item['model']} と違います。"
-                       "1 つの既製のモデルで入力を読み文を出す場合 (Whisper な"
-                       "ど) は、モデルの作成・選定の段階で必ず止まるので、"
-                       "同じモデルにしてください。",
+                       "1 つの既製のモデルで入力を読み文を出すなら、文を出す"
+                       "モデルと同じ既製のモデルの tokenizer にしてください。",
         })
-    elif (str(steps[-1].get("revision") or "main")
-          != str(item.get("revision") or "main")):
+    elif all(is_commit(value) for value in (
+        str(step.get("revision") or "main"), str(item.get("revision") or "main")
+    )) and step.get("revision") != item.get("revision"):
         conflicts.append({
             "level": "warning", "id": "data.recipe",
-            "message": f"正解の文の手順のリビジョン "
-                       f"{steps[-1].get('revision') or 'main'} が、1 件ごとの"
-                       f"前処理のリビジョン {item.get('revision') or 'main'} "
-                       "と違います。1 つの既製のモデルで入力を読み文を出す"
-                       "場合は、モデルの作成・選定の段階で止まるので、同じ"
-                       "リビジョンにしてください。",
+            "message": f"正解の文の手順のリビジョン {step.get('revision')} が、"
+                       "1 件ごとの前処理のリビジョン "
+                       f"{item.get('revision')} と違います。1 つの既製のモデル"
+                       "で入力を読み文を出すなら、文を出すモデルと同じ"
+                       "リビジョンの tokenizer にしてください。",
         })
 
     return conflicts
