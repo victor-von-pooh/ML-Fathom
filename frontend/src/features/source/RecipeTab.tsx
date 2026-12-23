@@ -490,6 +490,7 @@ export function RecipeTab({
   options,
   problem,
   problemNotes = [],
+  textTarget = false,
   stale = false,
   onDecisive,
   slots,
@@ -515,6 +516,8 @@ export function RecipeTab({
   problem?: string | null
   /** 問題の設定から始めたときの通知 */
   problemNotes?: string[]
+  /** 始めた問題が正解が文の問題か (正解の文の列を分類と推定せず, 正解の文の手順を求める) */
+  textTarget?: boolean
   /**
    * 分析を求め直している間 (タスクか目的の列を変えた直後で, 前の分析を出したまま) か.
    * その間は前の気付きで手順を組まないように, 手順を作る押しボタンを止める
@@ -596,7 +599,8 @@ export function RecipeTab({
     ['time', 'group_time'].includes(base.split.method)
       ? base.split.time
       : null
-  // タスクを決めていない場合は, 分析で推定したタスク (分類か回帰) にする.
+  // タスクを決めていない場合は, 分析で推定したタスク (分類か回帰) にする. 正解が文の
+  // 問題と, 正解の文の手順を書いたレシピでは推定しない (正解の文の列を分類と推定するため).
   // 目的の列が無ければ, 上で消すまでの間も正解の欠けた行を残す指定を外して試す.
   // 処置の列か, 価格の最適化か需要の予測と発注の列が目的の列と同じになれば, その指定を
   // 外して試す (ML-EDA がエラーにする)
@@ -611,7 +615,10 @@ export function RecipeTab({
                   {
                     ...base,
                     target,
-                    task: base.task === 'none' && target && !draft ? guessed : base.task,
+                    task:
+                      base.task === 'none' && target && !draft && !textTarget && !targetStepOf(base)
+                        ? guessed
+                        : base.task,
                     split: staleTime ? withoutTime(base.split) : base.split,
                   },
                   target,
@@ -623,7 +630,7 @@ export function RecipeTab({
             target,
           )
         : null,
-    [base, target, guessed, draft, staleTime],
+    [base, target, guessed, draft, staleTime, textTarget],
   )
   // 保存の応答が届いたときの今のレシピ (保存の間に編集した下書きを消さないため)
   const latest = useRef(recipe)
@@ -761,12 +768,25 @@ export function RecipeTab({
             decided,
             decisive,
             problemGroup,
+            textTarget,
           }).filter(
             // クラスタリングの問題は目的変数を使わないので, 目的変数を選ぶカードは無し
             (item) => !(grouping && item.id === 'target'),
           )
         : [],
-    [profile, recipe, kind, target, loader, options, decided, decisive, problemGroup, grouping],
+    [
+      profile,
+      recipe,
+      kind,
+      target,
+      loader,
+      options,
+      decided,
+      decisive,
+      problemGroup,
+      textTarget,
+      grouping,
+    ],
   )
   // 決めてほしいことが残るときの, 書き出す前に決めてほしい旨の文
   const undecided = undecidedNote(decisions.length)
@@ -830,7 +850,7 @@ export function RecipeTab({
   // 正解の文の手順 (中身のあるデータで目的変数があり, タスクを決めないとき. 手順が
   // 残っていれば外せるように出す)
   const targetInfo = targetSteps.find((item) => item.kinds.includes(kind))
-  const targetFits = targetStepsFit(recipe, target, kind, targetInfo?.kinds ?? [])
+  const targetFits = targetStepsFit(recipe, target, kind, targetInfo?.kinds ?? [], profile)
   // 中身の手順の引数が上限を超えていれば, 送る前に理由を出して試すと書き出すを止める
   // (ファイルの組の書き出しの欄と同じ. API も 422 で止める)
   const limitErrors = media ? itemLimitErrors(items, kindSteps) : []
@@ -1008,7 +1028,8 @@ export function RecipeTab({
       media,
       autoItems: media ? autoItemSteps(kind, profile).length : 0,
       targetMissing:
-        targetStepsFit(subject, target, kind, targetInfo?.kinds ?? []) &&
+        textTarget &&
+        targetStepsFit(subject, target, kind, targetInfo?.kinds ?? [], profile) &&
         targetStepOf(subject) === null,
     })
   if (saved.data) {

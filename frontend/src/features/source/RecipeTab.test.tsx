@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import type { ComponentProps } from 'react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
@@ -94,6 +95,7 @@ function renderTab(
   target: string | null = null,
   onDecisive?: (columns: string[]) => void,
   profile: Profile = PROFILE,
+  extra: Partial<ComponentProps<typeof RecipeTab>> = {},
 ) {
   vi.spyOn(api, 'recipe').mockResolvedValue(recipe)
   vi.spyOn(api, 'preview').mockReturnValue(
@@ -127,6 +129,7 @@ function renderTab(
             options={{}}
             problem={problem ?? undefined}
             onDecisive={onDecisive}
+            {...extra}
           />
         </Shell>
       </MemoryRouter>
@@ -532,6 +535,82 @@ test('音声で分析から手順を作れないときは, 手で足す逃げ道
   fireEvent.click(screen.getByRole('button', { name: '学習用の配列にする手順を作る' }))
   expect(project).toBeDisabled()
   expect(screen.getByRole('combobox', { name: /追加する 1 件ごとの前処理/ })).toBeInTheDocument()
+})
+
+/** 正解の文の手順の説明 (API の info の target_steps) */
+const TARGET_INFO = {
+  op: 'pretrained_tokenizer',
+  kinds: ['image', 'text', 'pointcloud', 'audio'],
+  params: { model: '既製のモデルの名前' },
+  description: '正解の文を番号の並びにする',
+  required: ['model'],
+  limits: { length: 65536 },
+}
+
+/** 正解の文の列のある音声の分析 (分析は文の列を分類と推定する) */
+const SPEECH_PROFILE = {
+  ...PROFILE,
+  summary: { kind: 'audio', rows: 10, roles: {}, has_items: true },
+  overview: { roles: { path: 'path' } },
+  columns: {
+    path: { dtype: 'object', type: 'categorical' } as unknown as ColumnInfo,
+    transcription: { dtype: 'object', type: 'text' } as unknown as ColumnInfo,
+  },
+  target: { column: 'transcription', task: 'classification' },
+} as unknown as Profile
+
+test('正解が文の問題では, 正解の文の列を分類と推定せず, 正解の文の手順を求める', async () => {
+  vi.spyOn(api, 'groupProblem').mockResolvedValue(linked(null))
+  const recipe: Recipe = {
+    ...RECIPE,
+    target: 'transcription',
+    item_steps: [{ op: 'resample', rate: 16000 }],
+  }
+  const check = renderTab(
+    {},
+    PLACE,
+    '/work/problem/problem.yaml',
+    'audio',
+    recipe,
+    undefined,
+    [],
+    'transcription',
+    undefined,
+    SPEECH_PROFILE,
+    { targetSteps: [TARGET_INFO], textTarget: true },
+  )
+  expect(await screen.findByRole('button', { name: '正解の文の手順を足す' })).toBeTruthy()
+  // 確かめるレシピもタスクを決めないまま
+  await waitFor(() => expect(check).toHaveBeenCalled())
+  expect(check.mock.calls.at(-1)![1].task).toBe('none')
+  expect(
+    (await screen.findAllByText(/正解の文を番号の並びにする手順がありません/)).length,
+  ).toBeGreaterThan(0)
+})
+
+test('正解が文の問題でなければ, 中身のあるデータでもタスクを決めないレシピは推定したタスクにする', async () => {
+  vi.spyOn(api, 'groupProblem').mockResolvedValue(linked(null))
+  const recipe: Recipe = {
+    ...RECIPE,
+    target: 'transcription',
+    item_steps: [{ op: 'resample', rate: 16000 }],
+  }
+  const check = renderTab(
+    {},
+    PLACE,
+    '/work/problem/problem.yaml',
+    'audio',
+    recipe,
+    undefined,
+    [],
+    'transcription',
+    undefined,
+    SPEECH_PROFILE,
+    { targetSteps: [TARGET_INFO] },
+  )
+  await waitFor(() => expect(check).toHaveBeenCalled())
+  expect(check.mock.calls.at(-1)![1].task).toBe('classification')
+  expect(screen.queryByRole('button', { name: '正解の文の手順を足す' })).toBeNull()
 })
 
 test('表なら, 1 件ごとの前処理の理由を出さず書き出せる', async () => {

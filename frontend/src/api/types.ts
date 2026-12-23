@@ -16,6 +16,8 @@ export interface Source {
   problem_part?: string | null
   /** 始めた問題の設定での段の順 (0 から. 分からなければ null) */
   problem_part_index?: number | null
+  /** 始めた問題 (段に分けた問題なら, その段) が正解が文の問題か */
+  problem_text?: boolean
   /** 問題の設定から始めたときの ML-Quest の通知 (作るものの落とす列, 画像の大きさなど) */
   problem_notes?: string[]
   /** プロジェクトへ書き出した場所 */
@@ -143,6 +145,8 @@ export interface TargetTextPlan {
   length: number | null
   language: string | null
   task: string | null
+  /** モデルが手元のディレクトリか (リビジョンを持たない) */
+  local?: boolean
 }
 
 /** 正解の文の手順で書き出したデータセットの, 文の正解の様子 */

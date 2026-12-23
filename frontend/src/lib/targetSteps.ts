@@ -1,4 +1,4 @@
-import type { Recipe, RecipeStep, TargetText } from '../api/types'
+import type { Profile, Recipe, RecipeStep, TargetText } from '../api/types'
 import { isPinned, revisionLabel } from './pretrained'
 import { STAGE_NAMES } from './stage'
 
@@ -48,17 +48,27 @@ export function withTargetStep(recipe: Recipe, step: RecipeStep | null): Recipe 
   return next
 }
 
+/** 文字の列の分析の型 (正解の文の列になれる列) */
+const TEXT_TYPES = ['text', 'categorical', 'id']
+
 /**
  * 正解の文の手順を組めるレシピか. 中身のあるデータ (ML-EDA の手順の書ける種類) で,
- * 目的変数があり, タスクを決めないもの (ML-EDA の target_steps の決まり)
+ * 目的変数が文字の列で, タスクを決めないもの (ML-EDA の target_steps の決まり)
  */
 export function targetStepsFit(
   recipe: Recipe,
   target: string | null,
   kind: string,
   kinds: string[],
+  profile: Pick<Profile, 'columns'>,
 ): boolean {
-  return kinds.includes(kind) && Boolean(target) && recipe.task === 'none'
+  const type = target ? profile.columns[target]?.type : undefined
+  return (
+    kinds.includes(kind) &&
+    type !== undefined &&
+    TEXT_TYPES.includes(type) &&
+    recipe.task === 'none'
+  )
 }
 
 /**

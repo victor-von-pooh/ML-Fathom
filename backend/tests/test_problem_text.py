@@ -299,6 +299,14 @@ def test_start_text_problem(
         f"/api/sources/{source['id']}/problem/recipe"
     ).json()["recipe"]
     assert default["task"] == "none"
+    # 既定のレシピも正解の文の列を目的変数にする (始めた直後に変えた項目と
+    # 数えない)
+    assert default["target"] == "transcription"
+
+    # 一覧のデータに, 正解が文の問題から始めたことが付く (画面が正解の文の
+    # 列を分類と推定しないため)
+    listed = client.get("/api/sources").json()
+    assert [item["problem_text"] for item in listed] == [True]
 
 
 def test_start_without_candidate(client: TestClient, tmp_path: Path) -> None:
@@ -446,6 +454,15 @@ def test_check_and_write(client: TestClient, tmp_path: Path) -> None:
     assert levels == {"warning"}
     assert "org/other" in checked["conflicts"][0]["message"]
 
+    # 同じモデルでもリビジョンが違えば注意する
+    pinned = speech_recipe([{**step, "revision": "v2"}])
+    pinned["item_steps"].append(
+        {"op": "pretrained_feature_extractor", "model": "org/fake"}
+    )
+    checked = client.post(f"{url}/check", json={"recipe": pinned}).json()
+    assert [item["level"] for item in checked["conflicts"]] == ["warning"]
+    assert "リビジョン v2" in checked["conflicts"][0]["message"]
+
     # タスクを決めたレシピはエラー (正解の文の手順と一緒なら ML-EDA が
     # レシピの形のエラーにする)
     tasked = {**speech_recipe([]), "task": "classification"}
@@ -455,7 +472,7 @@ def test_check_and_write(client: TestClient, tmp_path: Path) -> None:
     refused = client.post(f"{url}/check", json={
         "recipe": {**speech_recipe([step]), "task": "classification"}
     })
-    assert refused.status_code == 422
+    assert refused.status_code == 422, refused.text
     assert "task: none" in refused.json()["detail"]
 
     # 組んだレシピは食い違いが無く, 反映できる
@@ -514,7 +531,7 @@ def test_info_and_length(client: TestClient, tmp_path: Path) -> None:
     # 言語を受け付けない tokenizer と, モデルの名前の無いときは 422
     refused = client.post(url, json={"model": "org/fake",
                                      "language": "japanese"})
-    assert refused.status_code == 422
+    assert refused.status_code == 422, refused.text
     assert "付けられません" in refused.json()["detail"]
     assert client.post(url, json={"model": ""}).status_code == 422
 
@@ -563,3 +580,56 @@ def test_export_target_text(client: TestClient, tmp_path: Path) -> None:
     )
     assert response.status_code == 422
     assert "正解の文の手順 1" in response.json()["detail"]
+
+
+def test_card_exported(
+    client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    学習のプロジェクトへ書き出した後は, 問題のカードの正解の文に書き出した
+    ものが出て, 壊れた dataset.yaml では出さずに確認を続けることを確かめる
+    関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+    monkeypatch: pytest.MonkeyPatch
+        学習のプロジェクトの記録を差し替える
+
+    Returns
+    ----------
+    None
+    """
+    # 書き出したデータセットを, 学習のプロジェクトの書き出し先とする
+    from ml_fathom import problems
+
+    started, _ = start(client, tmp_path)
+    source_id = started["source"]["id"]
+    recipe = speech_recipe(
+        [{"op": "pretrained_tokenizer", "model": "org/fake", "length": 8}]
+    )
+    exported = client.post(
+        f"/api/sources/{source_id}/export",
+        json={"recipe": recipe, "name": "speech"},
+    ).json()["path"]
+    monkeypatch.setattr(
+        problems, "project_record",
+        lambda problem: {"path": str(tmp_path), "dataset": exported},
+    )
+    monkeypatch.setattr(
+        problems, "project_place", lambda record: {"state": "dataset"}
+    )
+    url = f"/api/sources/{source_id}/problem/check"
+    card = client.post(url, json={"recipe": recipe}).json()["target_text"]
+    assert card["exported"]["model"] == "org/fake"
+    assert card["exported"]["length"] == 8
+    assert card["planned"]["local"] is False
+
+    # 壊れた dataset.yaml では書き出したものを出さない (確認は止めない)
+    (Path(exported) / "dataset.yaml").write_text("a: [", "utf-8")
+    response = client.post(url, json={"recipe": recipe})
+    assert response.status_code == 200, response.text
+    assert response.json()["target_text"]["exported"] is None

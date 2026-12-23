@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 
-import type { Recipe } from '../api/types'
+import type { Profile, Recipe } from '../api/types'
 import { pretrainedItem, targetStepOf, targetStepsFit, withTargetStep } from './targetSteps'
 
 const RECIPE: Recipe = {
@@ -26,12 +26,19 @@ test('正解の文の手順を置き換え, null なら欄ごと消す', () => {
   expect('target_steps' in withTargetStep(added, null)).toBe(false)
 })
 
-test('正解の文の手順は, 中身のあるデータで目的変数があり, タスクを決めないときだけ組める', () => {
+test('正解の文の手順は, 中身のあるデータで目的変数が文字の列で, タスクを決めないときだけ組める', () => {
   const kinds = ['image', 'text', 'pointcloud', 'audio']
-  expect(targetStepsFit(RECIPE, 'transcription', 'audio', kinds)).toBe(true)
-  expect(targetStepsFit(RECIPE, null, 'audio', kinds)).toBe(false)
-  expect(targetStepsFit(RECIPE, 'transcription', 'table', kinds)).toBe(false)
+  const profile = {
+    columns: {
+      transcription: { type: 'text' },
+      score: { type: 'numeric' },
+    },
+  } as unknown as Pick<Profile, 'columns'>
+  expect(targetStepsFit(RECIPE, 'transcription', 'audio', kinds, profile)).toBe(true)
+  expect(targetStepsFit(RECIPE, null, 'audio', kinds, profile)).toBe(false)
+  expect(targetStepsFit(RECIPE, 'score', 'audio', kinds, profile)).toBe(false)
+  expect(targetStepsFit(RECIPE, 'transcription', 'table', kinds, profile)).toBe(false)
   expect(
-    targetStepsFit({ ...RECIPE, task: 'classification' }, 'transcription', 'audio', kinds),
+    targetStepsFit({ ...RECIPE, task: 'classification' }, 'transcription', 'audio', kinds, profile),
   ).toBe(false)
 })

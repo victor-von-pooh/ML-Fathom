@@ -322,6 +322,7 @@ export function findDecisions({
   decided,
   decisive = [],
   problemGroup,
+  textTarget = false,
 }: {
   profile: Profile
   recipe: Recipe
@@ -334,6 +335,8 @@ export function findDecisions({
   decisive?: DecisiveColumn[]
   /** 問題の相手をまとめる列 (問題から始めていなければ undefined, 決めていなければ null) */
   problemGroup?: string | null
+  /** 始めた問題が正解が文の問題か (目的変数のカードで正解の文の列を選ぶ) */
+  textTarget?: boolean
 }): Decision[] {
   const found: Decision[] = []
   const codes = (code: string) => profile.findings.filter((item) => item.code === code)
@@ -363,8 +366,8 @@ export function findDecisions({
 
   // 目的の列
   if (!target) {
-    // 中身のあるデータでタスクを決めないレシピは, 正解の文を選ぶ (正解の文の手順で番号にする)
-    const sentences = ITEM_KINDS.includes(kind) && recipe.task === 'none'
+    // 正解が文の問題では, 正解の文の列を選ぶ (正解の文の手順で番号にする)
+    const sentences = textTarget
     const candidates = targetCandidates(profile, sentences)
     found.push({
       id: 'target',

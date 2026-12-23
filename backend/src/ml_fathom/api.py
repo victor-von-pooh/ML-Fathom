@@ -39,7 +39,7 @@ from ml_fathom.jsonable import to_json
 from ml_fathom.parts import part_index, project_records
 from ml_fathom.samples import sample_target, write_samples
 from ml_fathom.store import SourceStore
-from ml_fathom.text_target import target_text
+from ml_fathom.text_target import target_text, text_target_at
 from ml_fathom.trajectories import (
     TRAJECTORY_KIND,
     TRAJECTORY_LOADER,
@@ -497,11 +497,15 @@ def source_view(source: dict[str, Any]) -> dict[str, Any]:
     Returns
     ----------
     view: dict[str, Any]
-        登録したデータと, ファイルがあるかと, 始めた問題での段の順
+        登録したデータと, ファイルがあるかと, 始めた問題での段の順と,
+        始めた問題が正解が文の問題か
     """
     view = {
         **source, "exists": Path(source["path"]).exists(),
         "problem_part_index": part_index(
+            source.get("problem"), source.get("problem_part")
+        ),
+        "problem_text": text_target_at(
             source.get("problem"), source.get("problem_part")
         ),
     }
@@ -3088,15 +3092,22 @@ def target_length(
             "正解の文の列を選んでください。"
         )
     column = data.frame.columns[columns.index(str(target))]
+    # 文でない値 (数など) は tokenizer に渡せない (欠損は数えないので除く)
+    values = data.frame[column].dropna().tolist()
+    if not all(isinstance(value, str) for value in values):
+        raise HTTPException(
+            422, f"目的変数 {target} は文の列ではありません。要点の"
+            "「目的変数」で、正解の文の列を選んでください。"
+        )
     params = {
         key: value for key, value in body.model_dump().items()
         if value is not None
     }
     try:
         suggested: dict[str, Any] = ml_eda.suggest_target_length(
-            data.frame[column].tolist(), params
+            values, params
         )
-    except (ValueError, OSError) as error:
+    except (ValueError, TypeError, OSError) as error:
         raise HTTPException(
             422, message_of(error, "正解の文の長さを数えられませんでした")
         ) from error

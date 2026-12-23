@@ -68,7 +68,7 @@ describe('決めてほしいこと', () => {
     )
   })
 
-  test('中身のあるデータでタスクを決めないなら, 正解の文の列を文の列から先に候補にする', () => {
+  test('正解が文の問題なら, 正解の文の列を文の列から先に候補にする', () => {
     const profile = profileOf({
       path: column('categorical'),
       duration: column('numeric'),
@@ -82,6 +82,7 @@ describe('決めてほしいこと', () => {
       profile,
       recipe: { ...recipe, task: 'none' },
       target: null,
+      textTarget: true,
     })
     expect(decision!.title).toBe('正解の文の列を選んでください')
     expect(decision!.choices.map((choice) => choice.label)).toEqual([
@@ -89,6 +90,15 @@ describe('決めてほしいこと', () => {
       'speaker',
       '目的なしで進める',
     ])
+    // 正解が文の問題でなければ (画像の生成やラベルの無い画像など), いつもの目的変数のカード
+    const [other] = findDecisions({
+      ...base,
+      kind: 'audio',
+      profile,
+      recipe: { ...recipe, task: 'none' },
+      target: null,
+    })
+    expect(other!.title).toBe('目的変数を選んでください')
   })
 
   test('表の中の文の列は, 文として読むかを聞く (他の読み方の設定は外す)', () => {

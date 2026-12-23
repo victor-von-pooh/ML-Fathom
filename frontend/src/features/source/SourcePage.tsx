@@ -529,6 +529,7 @@ export function SourcePage() {
           options={source.options}
           problem={source.problem}
           problemNotes={source.problem_notes ?? []}
+          textTarget={source.problem_text ?? false}
           stale={profile.isPlaceholderData}
           onDecisive={(columns) =>
             setDecisive((prev) =>

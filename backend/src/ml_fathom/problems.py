@@ -49,6 +49,7 @@ from ml_fathom.groups import (
     group_answers,
     is_group,
 )
+from ml_fathom.items import is_local_model
 from ml_fathom.jsonable import to_json
 from ml_fathom.parts import CURRENT_PART, part_names, save_scoped, scoped
 from ml_fathom.places import (
@@ -1728,7 +1729,13 @@ def get_problem_recipe(
             require_recipe(problem)
             start = start_of(problem)
             recipe = ml_eda.load_recipe(start["recipe"])
-        except (HTTPException, *SHAPE_ERRORS):
+            # 正解が文の問題は, 始めたときと同じく正解の文の列を読み込んだ
+            # データから決める (始めた直後に変えた項目と数えないため)
+            if is_text_target(problem) and not recipe.get("target"):
+                found = target_candidate(load_source(source))
+                if found is not None:
+                    recipe = {**recipe, "target": found}
+        except (HTTPException, OSError, *SHAPE_ERRORS):
             recipe = None
     default = {"recipe": recipe}
 
@@ -2617,6 +2624,9 @@ def text_card(
         planned = {key: steps[-1].get(key) for key in (
             "model", "revision", "length", "language", "task"
         )}
+        # 手元のディレクトリのモデルはリビジョンを持たない
+        model = planned.get("model")
+        planned["local"] = bool(model) and is_local_model(str(model))
 
     # 書き出し先のデータセット (データセットのあるときだけ読む. 外を指す
     # リンクは ML-EDA が断る)
@@ -2628,7 +2638,8 @@ def text_card(
             exported = target_text(
                 ml_eda.model_inputs(Path(record["dataset"]))
             )
-    except (HTTPException, OSError, RuntimeError, *SHAPE_ERRORS):
+    except (HTTPException, OSError, RuntimeError, yaml.YAMLError,
+            *SHAPE_ERRORS):
         exported = None
     card = {"column": recipe.get("target"), "planned": planned,
             "exported": exported}
