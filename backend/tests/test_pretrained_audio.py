@@ -9,6 +9,7 @@ import pytest
 from fastapi.testclient import TestClient
 from ml_eda import audioprep, textunits
 
+from ml_fathom import api
 from ml_fathom.app import create_app
 from ml_fathom.items import (
     FEATURE_COLUMNS,
@@ -343,6 +344,40 @@ def test_local_model(tmp_path: Path) -> None:
          "image_processor": {"model": "./vit", "revision": None}},
     ])
     assert images[0]["local"] is True
+
+
+def test_hints_image_processor(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    既製のモデルの画像の前処理で書き出したデータセットの, モデルを組む
+    ときの数が image_processor の名前と版を入力に渡すことを確かめる関数
+
+    Parameters
+    ----------
+    tmp_path: Path
+        pytest が用意する一時ディレクトリ
+    monkeypatch: pytest.MonkeyPatch
+        pytest が用意する差し替え
+
+    Returns
+    ----------
+    None
+    """
+    # ML-EDA の model_inputs が画像の前処理のデータセットに返す形
+    source = {"model": "nlpconnect/vit-gpt2-image-captioning",
+              "revision": "c" * 40}
+    model = {
+        "inputs": [{"name": "pixel_values", "shape": [None, 3, 224, 224],
+                    "dtype": "float32", "image_processor": source}],
+        "outputs": None,
+    }
+    monkeypatch.setattr(api.ml_eda, "model_inputs", lambda *a, **k: model)
+    hints = api.model_hints(tmp_path, {})
+    assert hints["inputs"] == [{
+        "name": "pixel_values", "shape": [3, 224, 224], "dtype": "float32",
+        "image_processor": source,
+    }]
     hub = mark_local([
         {"name": "input_ids", "tokenizer": {"model": "org/bert"}}
     ])
