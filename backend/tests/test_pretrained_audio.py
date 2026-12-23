@@ -337,6 +337,12 @@ def test_local_model(tmp_path: Path) -> None:
         {"name": "attention_mask"},
     ])
     assert inputs[0]["local"] is True and "local" not in inputs[1]
+    # 既製のモデルの画像の前処理 (画像の説明文) も同じ
+    images = mark_local([
+        {"name": "pixel_values",
+         "image_processor": {"model": "./vit", "revision": None}},
+    ])
+    assert images[0]["local"] is True
     hub = mark_local([
         {"name": "input_ids", "tokenizer": {"model": "org/bert"}}
     ])

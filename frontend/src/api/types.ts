@@ -995,7 +995,9 @@ export interface ModelHintInput {
   tokenizer?: PretrainedSource
   /** 特徴を取り出した既製のモデルの feature extractor (最初の入力だけ) */
   feature_extractor?: PretrainedSource
-  /** tokenizer か feature extractor のモデルが手元のディレクトリか (そうなら true. リビジョンを持たない) */
+  /** 画像を前処理した既製のモデルの image processor (最初の入力だけ) */
+  image_processor?: PretrainedSource
+  /** tokenizer, feature extractor, image processor のモデルが手元のディレクトリか (そうなら true. リビジョンを持たない) */
   local?: boolean
 }
 
@@ -1018,7 +1020,9 @@ export interface ModelInput {
   tokenizer?: PretrainedSource
   /** 特徴を取り出した既製のモデルの feature extractor (最初の入力だけ) */
   feature_extractor?: PretrainedSource
-  /** tokenizer か feature extractor のモデルが手元のディレクトリか (そうなら true. リビジョンを持たない) */
+  /** 画像を前処理した既製のモデルの image processor (最初の入力だけ) */
+  image_processor?: PretrainedSource
+  /** tokenizer, feature extractor, image processor のモデルが手元のディレクトリか (そうなら true. リビジョンを持たない) */
   local?: boolean
 }
 

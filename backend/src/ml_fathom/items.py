@@ -695,9 +695,10 @@ def mark_local(inputs: list[dict[str, Any]]) -> list[dict[str, Any]]:
     inputs: list[dict[str, Any]]
         同じ並び
     """
-    # tokenizer か feature_extractor の名前で見分ける
+    # tokenizer, feature_extractor, image_processor の名前で見分ける
     for entry in inputs:
-        source = entry.get("tokenizer") or entry.get("feature_extractor")
+        source = (entry.get("tokenizer") or entry.get("feature_extractor")
+                  or entry.get("image_processor"))
         if isinstance(source, dict) and is_local_model(source.get("model")):
             entry["local"] = True
 

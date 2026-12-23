@@ -3194,11 +3194,11 @@ def model_hints(
         学習に使う列の数, 効果を見積もる, 価格の最適化, 需要の予測は 1.
         目的が無ければ None), inputs (入力ごとの name, shape (1 件の形),
         dtype と, あれば vocabulary, row (中身の配列の行), tokenizer,
-        feature_extractor, local (手元のディレクトリのモデルか). 既製の
-        tokenizer で番号にした文と, 注意のマスクも書いた音声は, 中身の
-        配列の行で 2 つの入力に分ける. input_shape, input_dtype, vocabulary
-        は先頭の入力のもの), target_text (正解の文の手順で書き出したもの
-        だけ. text_target.target_text)
+        feature_extractor, image_processor, local (手元のディレクトリの
+        モデルか). 既製の tokenizer で番号にした文と, 注意のマスクも
+        書いた音声は, 中身の配列の行で 2 つの入力に分ける. input_shape,
+        input_dtype, vocabulary は先頭の入力のもの), target_text (正解の
+        文の手順で書き出したものだけ. text_target.target_text)
     """
     # 入力の形と型と出力の幅は ML-EDA の model_inputs (バッチの次元を除く)
     model = ml_eda.model_inputs(path, parent=parent)
@@ -3222,7 +3222,8 @@ def model_hints(
             "dtype": str(entry["dtype"]),
         }
         for key in (
-            "vocabulary", "row", "tokenizer", "feature_extractor", "local"
+            "vocabulary", "row", "tokenizer", "feature_extractor",
+            "image_processor", "local",
         ):
             if entry.get(key) is not None:
                 one[key] = entry[key]
