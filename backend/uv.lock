@@ -565,6 +565,7 @@ requires-dist = [
     { name = "pyarrow", marker = "extra == 'parquet'", specifier = ">=14" },
     { name = "pytest", marker = "extra == 'dev'" },
     { name = "pyyaml" },
+    { name = "sentencepiece", marker = "extra == 'huggingface'", specifier = ">=0.2" },
     { name = "soundfile", marker = "extra == 'audio'", specifier = ">=0.12" },
     { name = "tokenizers", marker = "extra == 'text'", specifier = ">=0.20,<1" },
     { name = "transformers", marker = "extra == 'huggingface'", specifier = ">=4.40" },
@@ -625,7 +626,7 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
-    { name = "ml-eda", extras = ["image", "audio"], marker = "extra == 'data'", git = "https://github.com/victor-von-pooh/ML-EDA.git?rev=e360f0e" },
+    { name = "ml-eda", extras = ["image", "audio"], marker = "extra == 'data'", git = "https://github.com/victor-von-pooh/ML-EDA.git?rev=dc458eb" },
     { name = "pandas", specifier = ">=2.0" },
     { name = "pytest", marker = "extra == 'dev'" },
     { name = "pyyaml" },
