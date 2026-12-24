@@ -507,6 +507,46 @@ problem = ml_quest.record_project(problem, project)
 ml_quest.save_problem(problem, work / "pathfinder" / "problems" / "demand")
 PY
 
+# ML-Pathfinder の保存場所に, 正解が時間の区間の問題の設定 (2 秒の音声 12 個と
+# 区間の表 segments.csv を置いたフォルダを入れ, 区間の列 segments を目的変数に
+# 答えた. 既製の重みを元に学ぶ問題なので, レシピの下書きは既製のモデルの特徴の
+# 抽出で 10 秒にそろえる)
+uv run python - "$WORK" <<'PY'
+import sys
+import wave
+from pathlib import Path
+
+import ml_quest
+import numpy as np
+from ml_quest import example_problem
+
+work = Path(sys.argv[1])
+talks = work / "talks"
+talks.mkdir()
+rate = 8000
+times = np.arange(2 * rate) / rate
+tone = (0.5 * np.sin(2 * np.pi * 440 * times) * 32767).astype("<i2")
+rows = ["file_name,start,end,label"]
+for number in range(12):
+    with wave.open(str(talks / f"t{number}.wav"), "wb") as stream:
+        stream.setnchannels(1)
+        stream.setsampwidth(2)
+        stream.setframerate(rate)
+        stream.writeframes(tone.tobytes())
+    rows.append(f"t{number}.wav,0.2,0.9,{'talk' if number % 2 else 'music'}")
+(talks / "segments.csv").write_text("\n".join(rows) + "\n")
+problem = ml_quest.attach_data(
+    example_problem("話した数字の聞き分け (既製の重みを元に学ぶ)"), talks
+)
+answers = [("target.kind", "segments"), ("output", "segments"),
+           ("target.column", "segments"),
+           ("evaluation.metric", "segment_error")]
+for key, value in answers:
+    problem = ml_quest.answer(problem, f"ml.parts.0.{key}", value)
+problem["name"] = "話す区間の問題"
+ml_quest.save_problem(problem, work / "pathfinder" / "problems" / "talks")
+PY
+
 # 記録した軌跡の見本 (ML-EDA のテストの見本を写す. ガードの付いた Discrete の
 # 行動の軌跡, Box の行動の軌跡と, 行動を選んだ確率の列を持つ軌跡. どれも表と
 # 説明の JSON)
