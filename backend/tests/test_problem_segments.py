@@ -186,8 +186,9 @@ def test_start_segments_problem(client: TestClient, tmp_path: Path) -> None:
     last = recipe["item_steps"][-1]
     assert last["op"] == "pretrained_feature_extractor"
     assert last["seconds"] == 10
-    # そろえる秒を音声の長さに合わせて変えるよう, 始めたときの通知に出る
-    assert any("pretrained_feature_extractor の seconds" in note
+    # そろえる秒を音声の長さに合わせて変えるよう, 始めたときの通知に出る.
+    # 手順と引数は, 英字でなく画面の名前で呼ぶ
+    assert any("「既製のモデルの特徴の抽出」の「長さの秒数」" in note
                for note in started["notes"])
 
     # 始めた直後のレシピは, 食い違いも反映する差も無い. 問題のカードに
