@@ -1802,10 +1802,10 @@ test('時間の区間の問題から始めると, 問題の設定から来たレ
   await page.getByRole('button', { name: 'この問題から始める' }).click()
   await expect(page.getByRole('heading', { name: '話す区間の問題', exact: true })).toBeVisible()
   await openRecipe(page)
-  // そろえる秒を音声の長さに合わせて変えるよう, 始めたときの通知に出る
+  // そろえる秒を音声の長さに合わせて変えるよう, 始めたときの通知に出る. 手順と引数は画面の名前で呼ぶ
   const notes = page.getByRole('region', { name: '始めたときの通知' })
   await expect(
-    notes.getByText(/pretrained_feature_extractor の seconds を変えてください/),
+    notes.getByText(/手順「既製のモデルの特徴の抽出」の「長さの秒数」を変えてください/),
   ).toBeVisible({ timeout: 20_000 })
   // 1 件ごとの前処理は下書きのまま (最後が 10 秒にそろえる既製のモデルの特徴の抽出)
   const steps = page.getByRole('region', { name: '1 件ごとの前処理', exact: true })
