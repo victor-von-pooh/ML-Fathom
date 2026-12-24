@@ -7,7 +7,7 @@ import { Chart } from '../../lib/chart'
 import { cssVar } from '../../lib/chartTheme'
 import { taskName } from '../../lib/names'
 import { countsOption } from '../../lib/charts'
-import { isSegmentTarget } from '../../lib/targetSteps'
+import { isAudioTarget, isSegmentTarget } from '../../lib/targetSteps'
 import { Link2 } from 'lucide-react'
 
 import { POINT_KINDS, ProjectionCard, ScatterCard } from './PointsCards'
@@ -82,6 +82,7 @@ export function RelationsTab({ profile, source }: { profile: Profile; source: So
   const [method, setMethod] = useState<'pearson' | 'spearman'>('spearman')
   const target = profile.target
   const segmentTarget = isSegmentTarget(profile.summary.segments_column, target?.column ?? null)
+  const audioTarget = isAudioTarget(profile.summary.target_audio_columns, target?.column ?? null)
   const correlations = profile.correlations
   const associations = profile.associations
   const size = (count: number) => Math.min(640, Math.max(240, count * 26 + 120))
@@ -94,13 +95,19 @@ export function RelationsTab({ profile, source }: { profile: Profile; source: So
             title={
               segmentTarget
                 ? `目的変数 ${target.column} (区間)`
-                : `目的変数 ${target.column} (${taskName(target.task)})`
+                : audioTarget
+                  ? `目的変数 ${target.column} (正解の音声)`
+                  : `目的変数 ${target.column} (${taskName(target.task)})`
             }
           >
             {/* 区間の列は音声ごとの区間の JSON で, 分析が分類と推定しても値はクラスではない */}
             {segmentTarget ? (
               <p className="text-sm text-ink-3">
                 音声ごとの区間の列です。区間のクラスと刻みの数は、「区間の正解の手順」で書き出すと決まります。
+              </p>
+            ) : audioTarget ? (
+              <p className="text-sm text-ink-3">
+                正解の音声の場所の列です。正解の音声は「正解の音声の手順」で、入力と同じ形の波形にして書き出します。
               </p>
             ) : target.classes ? (
               <Chart

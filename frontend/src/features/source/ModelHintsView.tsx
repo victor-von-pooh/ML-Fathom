@@ -3,7 +3,7 @@ import { useId } from 'react'
 import type { ModelHintInput, ModelHints } from '../../api/types'
 import { type PretrainedUse, isPinned, pretrainedUse, revisionLabel } from '../../lib/pretrained'
 import { STAGE_NAMES } from '../../lib/stage'
-import { targetSegmentRows, targetTextRows } from '../../lib/targetSteps'
+import { targetAudioRows, targetSegmentRows, targetTextRows } from '../../lib/targetSteps'
 
 /** 既製のモデルの使い方ごとの説明 (「既製のモデル」の行) */
 const PRETRAINED_ROLES: Record<PretrainedUse['role'], string> = {
@@ -104,6 +104,7 @@ export function ModelHintsView({
   }
   if (hints.target_text) rows.push(...targetTextRows(hints.target_text))
   if (hints.target_segments) rows.push(...targetSegmentRows(hints.target_segments))
+  if (hints.target_audio) rows.push(...targetAudioRows(hints.target_audio))
   if (hints.outputs !== null) {
     rows.push([
       '出力の幅',
@@ -112,21 +113,23 @@ export function ModelHintsView({
         ? '文を出す層の out_features (正解の tokenizer の語彙の数)'
         : hints.target_segments
           ? '刻みごとにクラスの値を出す層の out_features (区間のクラスの数。既製の音声のモデルでは num_labels)'
-          : anomaly
-            ? '最後の全結合の out_features (オートエンコーダーのモデルが入力を作り直す値の数。学習に使う列の数と同じ)'
-            : uplift
-              ? '最後の全結合の out_features (処置したときの予測と、しないときの予測で、それぞれ 1 つの値を出す)'
-              : price
-                ? '最後の全結合の out_features (販売数の予測を 1 つ。値段の列は入力の最後)'
-                : demand
-                  ? `分位点の水準 1 つあたりの値の数。最後の全結合の out_features はこれに学ぶ水準の数 (${STAGE_NAMES.problem}の段階で決める) をかけた数`
-                  : hints.outputs === 1
-                    ? '最後の全結合の out_features (値を 1 つ)'
-                    : task === 'classification'
-                      ? '最後の全結合の out_features (クラスの数)'
-                      : task === 'regression' || task === 'forecasting'
-                        ? '最後の全結合の out_features (予測する列の数。列ごとに値を 1 つ出す)'
-                        : '最後の全結合の out_features (出す値の数)',
+          : hints.target_audio
+            ? '波形を出す層の出力のチャンネル数 (入力と同じチャンネル数)'
+            : anomaly
+              ? '最後の全結合の out_features (オートエンコーダーのモデルが入力を作り直す値の数。学習に使う列の数と同じ)'
+              : uplift
+                ? '最後の全結合の out_features (処置したときの予測と、しないときの予測で、それぞれ 1 つの値を出す)'
+                : price
+                  ? '最後の全結合の out_features (販売数の予測を 1 つ。値段の列は入力の最後)'
+                  : demand
+                    ? `分位点の水準 1 つあたりの値の数。最後の全結合の out_features はこれに学ぶ水準の数 (${STAGE_NAMES.problem}の段階で決める) をかけた数`
+                    : hints.outputs === 1
+                      ? '最後の全結合の out_features (値を 1 つ)'
+                      : task === 'classification'
+                        ? '最後の全結合の out_features (クラスの数)'
+                        : task === 'regression' || task === 'forecasting'
+                          ? '最後の全結合の out_features (予測する列の数。列ごとに値を 1 つ出す)'
+                          : '最後の全結合の out_features (出す値の数)',
     ])
   }
   return (

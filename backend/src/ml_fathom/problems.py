@@ -40,6 +40,11 @@ from ml_fathom.api import (
     undecided_of,
     unreadable_message,
 )
+from ml_fathom.audio_target import (
+    audio_counts,
+    check_audio_start,
+    target_audio,
+)
 from ml_fathom.datasets import items_model
 from ml_fathom.demand import DEMAND_KINDS
 from ml_fathom.groups import (
@@ -644,13 +649,13 @@ def require_recipe(problem: dict[str, Any]) -> None:
     """
     役割が, 登録したデータとレシピで書き出すもの (列の予測, 画像か
     表の生成, 異常の検知, 効果の見積もり, 価格の最適化, 需要の予測と
-    発注, 正解が文か時間の区間の予測) でなければ止める関数
+    発注, 正解が文, 時間の区間, 音声のどれかの予測) でなければ止める関数
 
     ML-Quest のバージョン 2 の問題の設定は, 役割 (作る, 並べるなど) と正解の
     種類 (領域, 点群など) を持つ. 登録したデータのレシピの下書きと反映
     は列の予測, 画像か表の生成, 異常の検知, 効果の見積もり, 価格の最適化,
-    需要の予測と発注, 正解が文か時間の区間の予測だけ (ファイルの組の役割
-    は require_items)
+    需要の予測と発注, 正解が文, 時間の区間, 音声のどれかの予測だけ
+    (ファイルの組の役割は require_items)
 
     Parameters
     ----------
@@ -691,6 +696,7 @@ def require_recipe(problem: dict[str, Any]) -> None:
     if is_column_part(problem) or is_generate(problem) or (
         is_anomaly(problem) or is_uplift(problem) or ml_quest.is_text_target(problem)
         or ml_quest.is_segments_target(problem)
+        or ml_quest.is_audio_target(problem)
     ):
         return
     part = ml_quest.PART
@@ -727,7 +733,7 @@ def require_recipe(problem: dict[str, Any]) -> None:
         f"「問題から始める」と問題の設定への反映には使えません ({why})。"
         "使えるのは次の 4 つの場合です。"
         f"「{roles('predict')}」で、正解の種類が表の列、画像の領域、点群、"
-        "異常、予測期間の需要、文、時間の区間のどれかの場合。"
+        "異常、予測期間の需要、文、時間の区間、音声のどれかの場合。"
         f"「{roles('generate')}」で、正解の種類が画像、表、文のどれかの場合。"
         f"「{roles('rank')}」か「{roles('group')}」の場合。"
         f"「{roles('effect')}」の場合 (価格の最適化を含む)。"
@@ -762,11 +768,13 @@ def require_items(problem: dict[str, Any]) -> None:
         is_group(problem) or is_anomaly(problem) or is_uplift(problem)
         or is_price(problem) or is_demand(problem) or ml_quest.is_text_target(problem)
         or ml_quest.is_segments_target(problem)
+        or ml_quest.is_audio_target(problem)
     ):
         raise HTTPException(
             422, "この問題は列の予測か、画像か表の生成か、異常の検知か、"
             "効果の見積もりか、価格の最適化か、需要の予測と発注か、"
-            "ランキングか、クラスタリングか、正解が文か時間の区間の問題です。"
+            "ランキングか、クラスタリングか、正解が文、時間の区間、音声の"
+            "どれかの問題です。"
             "データの画面の「問題から始める」で始めてください。"
         )
     require_recipe(problem)
@@ -1233,7 +1241,8 @@ def recipe_reading(
     # あることと, 答えた売れた数, 値段, 原価, 商品の id, 行の id の列がある
     # こと. 需要の予測と発注は表であることと, 答えた日ごとの売れた数,
     # 商品の id, 日付, 在庫の数, 行の id の列があること. 正解が時間の区間の
-    # 問題は音声であることと, 区間の表を読んだ区間の列があること)
+    # 問題は音声であることと, 区間の表を読んだ区間の列があること. 正解が
+    # 音声の問題は音声であることと, 目的の列が正解の音声を指す列であること)
     data_path = Path(load["path"])
     if not data_path.exists():
         raise HTTPException(404, f"データ {data_path} が見つかりません。")
@@ -1287,6 +1296,8 @@ def recipe_reading(
             )
     elif ml_quest.is_segments_target(problem):
         check_segments_start(data, data_path, target)
+    elif ml_quest.is_audio_target(problem):
+        check_audio_start(data, data_path, target)
     elif target not in [str(name) for name in data.frame.columns]:
         raise HTTPException(
             422, f"目的変数 {target} がデータにありません。"
@@ -2538,7 +2549,8 @@ def check_problem(
         中身のハッシュ値), changes, conflicts, choices, differs (反映すると
         問題の設定が変わるか. 画面が反映のボタンを出すかに使う),
         target_text (正解が文の問題だけ. text_card), target_segments
-        (正解が時間の区間の問題だけ. segments_card)
+        (正解が時間の区間の問題だけ. segments_card), target_audio (正解が
+        音声の問題だけ. audio_card)
     """
     # 保存はしない
     source, path, problem = linked_problem(request, source_id)
@@ -2553,11 +2565,14 @@ def check_problem(
         ),
     }
     # 正解が文の問題では正解の文の様子, 正解が時間の区間の問題では区間の
-    # 正解の様子 (組んだ手順と書き出したもの)
+    # 正解の様子, 正解が音声の問題では正解の音声の様子 (組んだ手順と書き
+    # 出したもの)
     if ml_quest.is_text_target(problem):
         result["target_text"] = text_card(problem, body.recipe)
     elif ml_quest.is_segments_target(problem):
         result["target_segments"] = segments_card(problem, body.recipe)
+    elif ml_quest.is_audio_target(problem):
+        result["target_audio"] = audio_card(problem, body.recipe, source)
 
     return result
 
@@ -2667,6 +2682,48 @@ def segments_card(
     model = exported_inputs(problem)
     exported = None if model is None else target_segments(model)
     card = {"column": recipe.get("target"), "exported": exported}
+
+    return card
+
+
+def audio_card(
+    problem: dict[str, Any], recipe: dict[str, Any], source: dict[str, Any]
+) -> dict[str, Any]:
+    """
+    正解が音声の問題の, 問題のカードに出す正解の音声の様子を返す関数
+
+    書き出したデータセットが正解の音声を持つことを, 学習のプロジェクトへ
+    書き出す前と後の両方で確かめられるようにする. 編集中のレシピで
+    書き出すもの (そろえる秒とチャンネル数) は, 正解の手順の欄と同じく
+    画面がレシピから数える
+
+    Parameters
+    ----------
+    problem: dict[str, Any]
+        問題の設定 (正解が音声の問題)
+    recipe: dict[str, Any]
+        編集中のレシピ
+    source: dict[str, Any]
+        登録したデータ
+
+    Returns
+    ----------
+    card: dict[str, Any]
+        column (編集中のレシピの目的の列), files (入力の件から外した正解の
+        音声の数), missing (見つからない音声を指す行の数. どちらも読めな
+        ければ None), exported (学習のプロジェクトの書き出し先のデータ
+        セットの audio_target.target_audio. 書き出していないか, 正解の
+        音声の手順で書き出していないか, 読めなければ None)
+    """
+    # 正解の音声の数は登録したデータの読み込みの記録から (読めなければ数を
+    # 出さず, 確認は止めない)
+    try:
+        counts = audio_counts(load_source(source))
+    except HTTPException:
+        counts = {"files": None, "missing": None}
+    model = exported_inputs(problem)
+    exported = None if model is None else target_audio(model)
+    card = {"column": recipe.get("target"), **counts, "exported": exported}
 
     return card
 

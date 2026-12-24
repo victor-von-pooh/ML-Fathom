@@ -9,6 +9,8 @@ import type {
   ProblemFinding,
   Profile,
   Recipe,
+  TargetAudio,
+  TargetAudioCard,
   TargetSegments,
   TargetSegmentsCard,
   TargetTextCard,
@@ -20,10 +22,14 @@ import { formatNumber } from '../../lib/format'
 import { revisionLabel } from '../../lib/pretrained'
 import { STAGE_NAMES, useStage } from '../../lib/stage'
 import {
+  AUDIO_STEP,
   DEFAULT_SEGMENT_STEP,
   SEGMENT_STEP,
+  audioAlignIssue,
+  audioAlignValues,
   frameCount,
   segmentSeconds,
+  targetAudioRows,
   targetSegmentRows,
   targetStepOf,
   targetTextRows,
@@ -278,6 +284,9 @@ export function ProblemCard({
               </div>
             )}
             {data.target_text && <TargetTextSection card={data.target_text} />}
+            {data.target_audio && recipe && (
+              <TargetAudioSection card={data.target_audio} recipe={recipe} />
+            )}
             {data.target_segments && recipe && (
               <TargetSegmentsSection card={data.target_segments} recipe={recipe} />
             )}
@@ -382,6 +391,78 @@ function TargetSegmentsSection({ card, recipe }: { card: TargetSegmentsCard; rec
         </p>
       )}
     </section>
+  )
+}
+
+/**
+ * 正解が音声の問題の, 音声の正解の様子. 正解の音声の列と数 (入力の件から外した正解の音声の数と,
+ * 見つからない音声を指す行の数) を出す. 学習のプロジェクトに書き出したデータセットが正解の音声を
+ * 持てば, 正解の音声の列, チャンネル数, 1 件の正解の形を出す. 書き出す前は編集中のレシピで書き出す
+ * もの (1 件ごとの前処理でそろえる値) を出す
+ */
+function TargetAudioSection({ card, recipe }: { card: TargetAudioCard; recipe: Recipe }) {
+  const id = useId()
+  const { exported } = card
+  const planned = targetStepOf(recipe)?.op === AUDIO_STEP
+  const issue = audioAlignIssue(recipe)
+  const { rate, channels, seconds } = audioAlignValues(recipe)
+  // 編集中の目的の列やチャンネル数が書き出したものと違えば, 書き出し直すと変わることを添える
+  const changed = exported && planned && audioChanged(exported, card.column, channels)
+  return (
+    <section aria-labelledby={id}>
+      <h3 id={id} className="text-xs font-semibold text-ink-2">
+        音声の正解
+      </h3>
+      <p className="mt-1 text-xs text-ink-2">
+        {`正解の音声の列は ${card.column ?? '-'} です。`}
+        {card.files !== null &&
+          `この列が指す ${formatNumber(card.files)} 件の音声を正解として読み、入力の件にしていません。`}
+      </p>
+      {card.missing !== null && card.missing > 0 && (
+        <p className="mt-1 text-xs text-warning-text">
+          {`見つからない音声を指す行が ${formatNumber(card.missing)} 行あります。その件は正解の無い件になります。`}
+        </p>
+      )}
+      {exported ? (
+        <>
+          <p className="mt-1 text-xs text-ink-2">
+            学習のプロジェクトに書き出したデータセットは、音声の正解 (入力と同じ形の波形)
+            を持っています。
+          </p>
+          <RowsTable labelledBy={id} rows={targetAudioRows(exported)} />
+          {changed && (
+            <p className="mt-1 text-xs text-warning-text">
+              編集中の正解の音声の手順は、書き出したものと違います。書き出し直すと変わります。
+            </p>
+          )}
+        </>
+      ) : planned && issue ? (
+        <p className="mt-1 text-xs text-warning-text">
+          正解の音声の手順のままでは書き出せません。「正解の音声の手順」の欄の理由を見て、1
+          件ごとの前処理を直してください。
+        </p>
+      ) : planned ? (
+        <p className="mt-1 text-xs text-ink-2">
+          {`書き出すと、正解の音声を入力と同じく ${rate !== null ? `${formatNumber(rate)} Hz、` : ''}${channels !== null ? `${formatNumber(channels)} チャンネル、` : ''}${seconds !== null ? `${formatNumber(seconds)} 秒` : '同じ長さ'}にそろえた波形にします。1 件の正解は入力と同じ形です。`}
+        </p>
+      ) : (
+        <p className="mt-1 text-xs text-ink-3">
+          正解の音声の手順を組むと、書き出すものがここに出ます。
+        </p>
+      )}
+    </section>
+  )
+}
+
+/** 編集中の正解の音声の手順が, 書き出したものと違うか (読めない値は比べない) */
+function audioChanged(
+  exported: TargetAudio,
+  column: string | null,
+  channels: number | null,
+): boolean {
+  return (
+    column !== exported.column ||
+    (exported.channels !== null && channels !== null && channels !== exported.channels)
   )
 }
 

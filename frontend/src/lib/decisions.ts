@@ -367,13 +367,19 @@ export function findDecisions({
   // 目的の列
   if (!target) {
     // 正解が文の問題では, 正解の文の列を選ぶ (正解の文の手順で番号にする). 区間の表のある音声の
-    // フォルダでは, 区間の列を先に挙げる (区間の正解の手順で刻みごとのクラスにする)
+    // フォルダでは, 区間の列を先に挙げる (区間の正解の手順で刻みごとのクラスにする). 正解の表に
+    // 正解の音声の列のある音声のフォルダでは, その列を先に挙げる (正解の音声の手順でそろえる)
     const sentences = textTarget
     const segmentsColumn = profile.summary.segments_column
     const segments =
       !sentences && !!segmentsColumn && segmentsColumn in profile.columns ? segmentsColumn : null
-    const candidates = segments
-      ? [segments, ...targetCandidates(profile).filter((name) => name !== segments)].slice(0, 3)
+    const sounds =
+      !sentences && !segments
+        ? (profile.summary.target_audio_columns ?? []).filter((name) => name in profile.columns)
+        : []
+    const first = segments ?? sounds[0] ?? null
+    const candidates = first
+      ? [first, ...targetCandidates(profile).filter((name) => name !== first)].slice(0, 3)
       : targetCandidates(profile, sentences)
     found.push({
       id: 'target',
@@ -382,7 +388,9 @@ export function findDecisions({
         ? '正解の文の列 (目的変数) が決まっていません。文を出すモデルの正解にする列を選びます。候補に無ければ、上の「目的変数」で選びます。'
         : segments
           ? `予測する列 (正解) が決まっていません。区間の表から読んだ列 ${segments} を選ぶと、時間の区間を出すモデルの正解にできます。候補に無ければ、上の「目的変数」で選びます。`
-          : '予測する列 (正解) が決まっていません。決めると、列との関係の分析と、分類か回帰かの推定、層別の分割が使えます。候補に無ければ、上の「目的変数」で選びます。',
+          : sounds.length > 0
+            ? `予測する列 (正解) が決まっていません。正解の音声を指す列 ${sounds[0]} を選ぶと、雑音を除くように音声を出すモデルの正解にできます。候補に無ければ、上の「目的変数」で選びます。`
+            : '予測する列 (正解) が決まっていません。決めると、列との関係の分析と、分類か回帰かの推定、層別の分割が使えます。候補に無ければ、上の「目的変数」で選びます。',
       choices: [
         ...candidates.map((name, index) => ({
           label: name,

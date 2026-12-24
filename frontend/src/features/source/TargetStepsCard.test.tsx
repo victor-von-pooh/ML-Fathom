@@ -283,3 +283,97 @@ test('既製のモデルの特徴の抽出の秒数でも刻みの数を出す',
     screen.getByText(/音声を 10 秒にそろえるので、1 件の正解は 500 個の刻みになります。/),
   ).toBeTruthy()
 })
+
+/** 正解の音声の手順の説明 (API の info の target_steps) */
+const AUDIO_INFO: TargetStepInfo = {
+  op: 'align_audio',
+  kinds: ['audio'],
+  params: {},
+  description: '正解の音声を、1 件ごとの前処理と同じ値で入力と同じ形にそろえる',
+  required: [],
+  limits: {},
+}
+
+/** 正解の音声の列を目的変数にし, 音声を 16 kHz, 1 チャンネル, 4 秒にそろえるレシピ */
+const AUDIO_RECIPE: Recipe = {
+  format_version: 1,
+  target: 'clean',
+  task: 'none',
+  steps: [],
+  item_steps: [
+    { op: 'resample', rate: 16000 },
+    { op: 'mix_channels', channels: 1 },
+    { op: 'fix_length', seconds: 4 },
+  ],
+  split: { method: 'group', column: 'clean' },
+}
+
+/** 正解の音声の手順の欄を描く (最後のレシピを返す) */
+function renderAudioCard(start: Recipe = AUDIO_RECIPE) {
+  const latest: { recipe: Recipe } = { recipe: start }
+  function Holder() {
+    const [recipe, setRecipe] = useState(start)
+    return (
+      <TargetStepsCard
+        sourceId="s1"
+        recipe={recipe}
+        target="clean"
+        info={AUDIO_INFO}
+        onChange={(next) => {
+          latest.recipe = next
+          setRecipe(next)
+        }}
+      />
+    )
+  }
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <Holder />
+    </QueryClientProvider>,
+  )
+  return latest
+}
+
+test('正解の音声の列では正解の音声の手順を組み, そろえる値を出す', () => {
+  const latest = renderAudioCard()
+  expect(screen.getByRole('heading', { name: '正解の音声の手順' })).toBeTruthy()
+  // 正解の文の手順の欄 (tokenizer のモデル) と刻みの秒は出さない
+  expect(screen.queryByLabelText('既製のモデルの名前')).toBeNull()
+  expect(screen.queryByLabelText('刻みの秒')).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: '正解の音声の手順を足す' }))
+  expect(latest.recipe.target_steps).toEqual([{ op: 'align_audio' }])
+  expect(
+    screen.getByText('入力と同じく、正解の音声を 16,000 Hz、1 チャンネル、4 秒にそろえます。'),
+  ).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: '正解の音声の手順を外す' }))
+  expect(latest.recipe.target_steps).toBeUndefined()
+})
+
+test('正解の音声の手順は, 値を読む手順が無いか一緒に使えない手順があれば直し方を出す', () => {
+  // 長さの統一が無い
+  renderAudioCard({
+    ...AUDIO_RECIPE,
+    item_steps: [
+      { op: 'resample', rate: 16000 },
+      { op: 'mix_channels', channels: 1 },
+    ],
+    target_steps: [{ op: 'align_audio' }],
+  })
+  expect(
+    screen.getByText(
+      '正解の音声も 1 件ごとの前処理と同じ値でそろえるので、1 件ごとの前処理に「長さの統一」を置いてください。',
+    ),
+  ).toBeTruthy()
+})
+
+test('正解の音声の手順は, 既製のモデルの特徴の抽出とは一緒に使えないと伝える', () => {
+  renderAudioCard({
+    ...AUDIO_RECIPE,
+    item_steps: [
+      ...(AUDIO_RECIPE.item_steps ?? []),
+      { op: 'pretrained_feature_extractor', model: 'openai/whisper-tiny' },
+    ],
+    target_steps: [{ op: 'align_audio' }],
+  })
+  expect(screen.getByText(/「既製のモデルの特徴の抽出」とは一緒に使えません/)).toBeTruthy()
+})

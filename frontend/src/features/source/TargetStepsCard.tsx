@@ -9,11 +9,14 @@ import { describedBy } from '../../components/common-utils'
 import { formatNumber } from '../../lib/format'
 import { paramName, stepName } from '../../lib/stepNames'
 import {
+  AUDIO_STEP,
   DEFAULT_SEGMENT_STEP,
   SEGMENT_STEP,
   TARGET_LANGUAGES,
   TARGET_STEP,
   TARGET_TASKS,
+  audioAlignIssue,
+  audioAlignValues,
   frameCount,
   pretrainedItem,
   segmentSeconds,
@@ -28,7 +31,7 @@ const FIELD = 'h-7 w-full rounded border border-line bg-surface px-2 font-mono t
 interface TargetStepsProps {
   sourceId: string
   recipe: Recipe
-  /** 目的変数 (正解の文の列か区間の列) */
+  /** 目的変数 (正解の文の列, 区間の列, 正解の音声の列のどれか) */
   target: string
   /** 組む正解の手順の説明 (API の info の target_steps の 1 つ) */
   info: TargetStepInfo
@@ -38,14 +41,13 @@ interface TargetStepsProps {
 
 /**
  * 正解の手順 (レシピの target_steps) を組む欄. 区間の列を目的変数にしたときは区間の正解の手順,
- * 他は正解の文の手順を組む (どちらも 1 件ごとの前処理の欄の下の同じ場所に出す)
+ * 正解の音声の列を目的変数にしたときは正解の音声の手順, 他は正解の文の手順を組む (どれも
+ * 1 件ごとの前処理の欄の下の同じ場所に出す)
  */
 export function TargetStepsCard(props: TargetStepsProps) {
-  return props.info.op === SEGMENT_STEP ? (
-    <SegmentStepCard {...props} />
-  ) : (
-    <TextStepCard {...props} />
-  )
+  if (props.info.op === SEGMENT_STEP) return <SegmentStepCard {...props} />
+  if (props.info.op === AUDIO_STEP) return <AudioStepCard {...props} />
+  return <TextStepCard {...props} />
 }
 
 /**
@@ -427,6 +429,48 @@ function SegmentStepCard({ recipe, target, info, onChange }: TargetStepsProps) {
           <div className="mt-3">
             <Button variant="danger" icon={Trash2} onClick={() => setStep(null)}>
               区間の正解の手順を外す
+            </Button>
+          </div>
+        </>
+      )}
+    </Card>
+  )
+}
+
+/**
+ * 正解の音声の手順 (レシピの target_steps の align_audio) を組む欄
+ *
+ * 正解の表の列が指す正解の音声を, 1 件ごとの前処理と同じ周波数, チャンネル数, 秒数で処理し,
+ * 入力と同じ形の波形にする. 手順は引数を持たないので, そろえる値と, 書き出しで止まる理由
+ * (値を読む手順が無い, 一緒に使えない手順がある) を欄に出す (書き出すと ML-EDA が同じ理由で止めるため)
+ */
+function AudioStepCard({ recipe, target, onChange }: TargetStepsProps) {
+  const step = targetStepOf(recipe)
+  const setStep = (next: RecipeStep | null) => onChange(withTargetStep(recipe, next))
+  const issue = audioAlignIssue(recipe)
+  const { rate, channels, seconds } = audioAlignValues(recipe)
+  const quoted = (ops: string[]) => ops.map((op) => `「${stepName(op)}」`).join('')
+  return (
+    <Card name="正解の音声の手順" title="正解の音声の手順">
+      <p className="mb-2 text-xs text-ink-3">
+        {`正解の音声の列 ${target} が指す音声を、1 件ごとの前処理と同じ周波数、チャンネル数、秒数で処理し、入力と同じ形の波形にします。雑音を除くように音声を出すモデルの正解になります。推論ではかけません。`}
+      </p>
+      {!step ? (
+        <Button icon={Plus} onClick={() => setStep({ op: AUDIO_STEP })}>
+          正解の音声の手順を足す
+        </Button>
+      ) : (
+        <>
+          <p className={issue ? 'text-xs text-warning-text' : 'text-xs text-ink-2'}>
+            {issue?.conflict
+              ? `1 件ごとの前処理の「${stepName(issue.conflict)}」とは一緒に使えません (入力が波形でなくなり、正解の音声と同じ形にならないため)。1 件ごとの前処理から除いてください。`
+              : issue
+                ? `正解の音声も 1 件ごとの前処理と同じ値でそろえるので、1 件ごとの前処理に${quoted(issue.absent)}を置いてください。`
+                : `入力と同じく、正解の音声を ${rate !== null ? `${formatNumber(rate)} Hz、` : ''}${channels !== null ? `${formatNumber(channels)} チャンネル、` : ''}${seconds !== null ? `${formatNumber(seconds)} 秒` : '同じ長さ'}にそろえます。`}
+          </p>
+          <div className="mt-3">
+            <Button variant="danger" icon={Trash2} onClick={() => setStep(null)}>
+              正解の音声の手順を外す
             </Button>
           </div>
         </>

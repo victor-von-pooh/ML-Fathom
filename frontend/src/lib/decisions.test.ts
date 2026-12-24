@@ -102,6 +102,25 @@ describe('決めてほしいこと', () => {
     expect(other!.title).toBe('目的変数を選んでください')
   })
 
+  test('正解の表に正解の音声の列のある音声のフォルダなら, その列を先に候補にする', () => {
+    const profile = profileOf({
+      path: column('categorical'),
+      label: column('categorical'),
+      clean: column('categorical'),
+    })
+    profile.overview.roles = { path: 'path' }
+    profile.summary.target_audio_columns = ['clean']
+    const [decision] = findDecisions({
+      ...base,
+      kind: 'audio',
+      profile,
+      recipe: { ...recipe, task: 'none' },
+      target: null,
+    })
+    expect(decision!.message).toContain('正解の音声を指す列 clean を選ぶと')
+    expect(decision!.choices[0]!.label).toBe('clean')
+  })
+
   test('区間の表のある音声のフォルダなら, 区間の列を先に候補にする', () => {
     const profile = profileOf({
       path: column('categorical'),

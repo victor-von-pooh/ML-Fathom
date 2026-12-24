@@ -23,6 +23,7 @@ from ml_eda import ITEM_STEPS, frame_view
 from pydantic import BaseModel, Field
 
 from ml_fathom import finder
+from ml_fathom.audio_target import target_audio, target_audio_columns
 from ml_fathom.datasets import dataset_summary, items_model
 from ml_fathom.items import (
     audio_rate,
@@ -2023,7 +2024,8 @@ def get_profile(
     ----------
     result: dict[str, Any]
         概要 (summary. ML-EDA の Data.summary に, 区間の列の名前
-        segments_column を足したもの) と ml_eda.profile の結果
+        segments_column と正解の音声の列の名前 target_audio_columns を
+        足したもの) と ml_eda.profile の結果
 
     Raises
     ----------
@@ -2051,6 +2053,7 @@ def get_profile(
         )) from error
     summary = to_json(data.summary())
     summary["segments_column"] = segments_column(data)
+    summary["target_audio_columns"] = target_audio_columns(data)
     result = {"summary": summary, **analysis}
     PROFILE_CACHE.put(key, result)
 
@@ -3238,7 +3241,8 @@ def model_hints(
         input_dtype, vocabulary は先頭の入力のもの), target_text (正解の
         文の手順で書き出したものだけ. text_target.target_text),
         target_segments (区間の正解の手順で書き出したものだけ.
-        segment_target.target_segments)
+        segment_target.target_segments), target_audio (正解の音声の手順で
+        書き出したものだけ. audio_target.target_audio)
     """
     # 入力の形と型と出力の幅は ML-EDA の model_inputs (バッチの次元を除く)
     model = ml_eda.model_inputs(path, parent=parent)
@@ -3279,6 +3283,11 @@ def model_hints(
     segments = target_segments(model)
     if segments is not None:
         hints["target_segments"] = segments
+    # 正解の音声の手順で書き出したものは, 正解の音声の列, チャンネル数, 1 件
+    # の標本の数 (入力にそろう波形を出すモデルの出力に使う)
+    audio = target_audio(model)
+    if audio is not None:
+        hints["target_audio"] = audio
 
     return hints
 

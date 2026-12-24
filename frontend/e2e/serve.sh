@@ -547,6 +547,62 @@ problem["name"] = "話す区間の問題"
 ml_quest.save_problem(problem, work / "pathfinder" / "problems" / "talks")
 PY
 
+# ML-Pathfinder の保存場所に, 正解が音声の問題の設定 (雑音の入った 0.5 秒の音声 12 個を
+# noisy/ に, 雑音の無い正解の音声を clean/ に置き, 正解の表 metadata.csv の列 clean で
+# 正解の音声を指したフォルダを入れ, 列 clean を目的変数に答えた. 一から学ぶ雑音の除去の
+# 問題で, 学習のプロジェクトも書き出しておく)
+uv run python - "$WORK" <<'PY'
+import sys
+import wave
+from pathlib import Path
+
+import ml_eda
+import ml_quest
+import numpy as np
+from ml_quest import example_problem
+
+work = Path(sys.argv[1])
+sounds = work / "denoise"
+for name in ("noisy", "clean"):
+    (sounds / name).mkdir(parents=True)
+rate = 16000
+times = np.arange(rate // 2) / rate
+generator = np.random.default_rng(0)
+rows = ["file_name,clean"]
+for number in range(12):
+    clean = 0.3 * np.sin(2 * np.pi * (200 + 40 * number) * times)
+    noisy = clean + 0.1 * generator.standard_normal(times.size)
+    for name, values in (("noisy", noisy), ("clean", clean)):
+        with wave.open(str(sounds / name / f"{number}.wav"), "wb") as stream:
+            stream.setnchannels(1)
+            stream.setsampwidth(2)
+            stream.setframerate(rate)
+            stream.writeframes(
+                (np.clip(values, -1, 1) * 32767).astype("<i2").tobytes()
+            )
+    rows.append(f"noisy/{number}.wav,clean/{number}.wav")
+(sounds / "metadata.csv").write_text("\n".join(rows) + "\n")
+columns = [str(name) for name in ml_eda.load_data(sounds).frame.columns]
+problem = example_problem("解約の引き止め")
+for key, value in [("information.columns", columns),
+                   ("ml.parts.0.target.kind", "audio"),
+                   ("ml.parts.0.output", "audio")]:
+    problem = ml_quest.answer(problem, key, value)
+problem = ml_quest.attach_data(problem, sounds)
+for key, value in [("ml.parts.0.target.column", "clean"),
+                   ("information.known",
+                    [name for name in columns if name != "clean"]),
+                   ("information.forbidden", []),
+                   ("ml.parts.0.method", "scratch"),
+                   ("ml.parts.0.evaluation.metric", "si_sdr")]:
+    problem = ml_quest.answer(problem, key, value)
+problem["name"] = "雑音を除く問題"
+project = work / "denoise_project"
+ml_quest.make_project(problem, project)
+problem = ml_quest.record_project(problem, project)
+ml_quest.save_problem(problem, work / "pathfinder" / "problems" / "denoise")
+PY
+
 # 記録した軌跡の見本 (ML-EDA のテストの見本を写す. ガードの付いた Discrete の
 # 行動の軌跡, Box の行動の軌跡と, 行動を選んだ確率の列を持つ軌跡. どれも表と
 # 説明の JSON)
