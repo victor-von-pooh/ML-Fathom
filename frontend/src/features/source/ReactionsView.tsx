@@ -460,7 +460,7 @@ export function ReactionsView({ source }: { source: Source }) {
                   {tab !== 'data' && result.error && <ErrorBox error={result.error} />}
                   {data && tab === 'overview' && <OverviewPanel result={data} />}
                   {data && tab === 'bias' && <BiasPanel summary={data.summary} />}
-                  {tab === 'data' && <DataTab sourceId={source.id} kind={source.kind} />}
+                  {tab === 'data' && <DataTab sourceId={source.id} segmentsColumn={null} />}
                 </div>
               </div>
             </div>

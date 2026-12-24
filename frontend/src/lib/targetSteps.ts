@@ -9,9 +9,6 @@ export const TARGET_STEP = 'pretrained_tokenizer'
 /** 区間の正解の手順の名前 (ML-EDA の target_steps の 1 つ. 音声の区間を刻みごとのクラスにする) */
 export const SEGMENT_STEP = 'segment_frames'
 
-/** ML-EDA が音声のフォルダの区間の表 (segments.csv) から作る, 音声ごとの区間の列 */
-export const SEGMENTS_COLUMN = 'segments'
-
 /** 刻みの秒の既定 (ML-EDA の segment_frames の既定と同じ. 多くの既製の音声のモデルの出力の 1 刻み) */
 export const DEFAULT_SEGMENT_STEP = 0.02
 
@@ -53,14 +50,23 @@ export function targetStepOf(recipe: Recipe): RecipeStep | null {
   return steps.at(-1) ?? null
 }
 
-/** 目的変数が, 区間の表から読んだ区間の列か (音声のデータの列 segments) */
-export function isSegmentTarget(kind: string, target: string | null): boolean {
-  return kind === 'audio' && target === SEGMENTS_COLUMN
+/**
+ * 目的変数が, 区間の表から読んだ区間の列か. segmentsColumn は分析の結果の概要の
+ * segments_column (ML-EDA の SEGMENTS_COLUMN. 区間の表の無いデータは null)
+ */
+export function isSegmentTarget(
+  segmentsColumn: string | null | undefined,
+  target: string | null,
+): boolean {
+  return !!segmentsColumn && target === segmentsColumn
 }
 
 /** 目的変数に合う正解の手順の名前 (区間の列なら区間の正解の手順, 他は正解の文の手順) */
-export function targetOpFor(kind: string, target: string | null): string {
-  return isSegmentTarget(kind, target) ? SEGMENT_STEP : TARGET_STEP
+export function targetOpFor(
+  segmentsColumn: string | null | undefined,
+  target: string | null,
+): string {
+  return isSegmentTarget(segmentsColumn, target) ? SEGMENT_STEP : TARGET_STEP
 }
 
 /** 1 件ごとの前処理のうち, 最後の既製のモデルの手順 (無ければ null) */
@@ -83,18 +89,18 @@ const TEXT_TYPES = ['text', 'categorical', 'id']
 /**
  * 正解の手順を組めるレシピか. 手順の書けるデータの種類で, タスクを決めないもの (ML-EDA の
  * target_steps の決まり). 正解の文の手順は目的変数が文字の列のとき, 区間の正解の手順は
- * 目的変数が区間の列のとき
+ * 目的変数が区間の列 (分析の結果の概要の segments_column) のとき
  */
 export function targetStepsFit(
   recipe: Recipe,
   target: string | null,
   kind: string,
   kinds: string[],
-  profile: Pick<Profile, 'columns'>,
+  profile: Pick<Profile, 'columns'> & { summary?: Pick<Profile['summary'], 'segments_column'> },
   op: string = TARGET_STEP,
 ): boolean {
   if (!kinds.includes(kind) || recipe.task !== 'none') return false
-  if (op === SEGMENT_STEP) return isSegmentTarget(kind, target)
+  if (op === SEGMENT_STEP) return isSegmentTarget(profile.summary?.segments_column, target)
   const type = target ? profile.columns[target]?.type : undefined
   return type !== undefined && TEXT_TYPES.includes(type)
 }

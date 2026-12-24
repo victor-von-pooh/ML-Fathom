@@ -2,7 +2,6 @@ import type { ColumnInfo, DecisiveColumn, Finding, Profile, Recipe, RecipeStep }
 import { looksLikeDatetime } from './recipe'
 import { autoItemSteps, autoRecipe, ITEM_KINDS, unreadableFilter } from './suggest'
 import { STAGE_NAMES } from './stage'
-import { isSegmentTarget, SEGMENTS_COLUMN } from './targetSteps'
 
 /** 選んだときにすること (レシピを置き換える, データの設定を変える, このままにする) */
 export type DecisionAction =
@@ -370,13 +369,11 @@ export function findDecisions({
     // 正解が文の問題では, 正解の文の列を選ぶ (正解の文の手順で番号にする). 区間の表のある音声の
     // フォルダでは, 区間の列を先に挙げる (区間の正解の手順で刻みごとのクラスにする)
     const sentences = textTarget
+    const segmentsColumn = profile.summary.segments_column
     const segments =
-      !sentences && isSegmentTarget(kind, SEGMENTS_COLUMN) && SEGMENTS_COLUMN in profile.columns
+      !sentences && !!segmentsColumn && segmentsColumn in profile.columns ? segmentsColumn : null
     const candidates = segments
-      ? [
-          SEGMENTS_COLUMN,
-          ...targetCandidates(profile).filter((name) => name !== SEGMENTS_COLUMN),
-        ].slice(0, 3)
+      ? [segments, ...targetCandidates(profile).filter((name) => name !== segments)].slice(0, 3)
       : targetCandidates(profile, sentences)
     found.push({
       id: 'target',
@@ -384,7 +381,7 @@ export function findDecisions({
       message: sentences
         ? '正解の文の列 (目的変数) が決まっていません。文を出すモデルの正解にする列を選びます。候補に無ければ、上の「目的変数」で選びます。'
         : segments
-          ? `予測する列 (正解) が決まっていません。区間の表から読んだ列 ${SEGMENTS_COLUMN} を選ぶと、時間の区間を出すモデルの正解にできます。候補に無ければ、上の「目的変数」で選びます。`
+          ? `予測する列 (正解) が決まっていません。区間の表から読んだ列 ${segments} を選ぶと、時間の区間を出すモデルの正解にできます。候補に無ければ、上の「目的変数」で選びます。`
           : '予測する列 (正解) が決まっていません。決めると、列との関係の分析と、分類か回帰かの推定、層別の分割が使えます。候補に無ければ、上の「目的変数」で選びます。',
       choices: [
         ...candidates.map((name, index) => ({

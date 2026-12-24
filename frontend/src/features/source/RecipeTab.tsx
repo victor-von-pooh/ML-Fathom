@@ -606,7 +606,8 @@ export function RecipeTab({
   // 処置の列か, 価格の最適化か需要の予測と発注の列が目的の列と同じになれば, その指定を
   // 外して試す (ML-EDA がエラーにする)
   const guessed = profile.target?.task ?? 'none'
-  const segmentTarget = isSegmentTarget(kind, target)
+  const segmentsColumn = profile.summary.segments_column
+  const segmentTarget = isSegmentTarget(segmentsColumn, target)
   const recipe = useMemo(
     () =>
       base
@@ -857,7 +858,7 @@ export function RecipeTab({
   // 正解の手順 (中身のあるデータで目的変数があり, タスクを決めないとき. 手順が残っていれば
   // 外せるように出す). 組む手順は, 書いた手順か, 目的変数に合う手順 (区間の列なら区間の正解の
   // 手順, 他は正解の文の手順)
-  const targetOp = targetStepOf(recipe)?.op ?? targetOpFor(kind, target)
+  const targetOp = targetStepOf(recipe)?.op ?? targetOpFor(segmentsColumn, target)
   const targetInfo = targetSteps.find((item) => item.op === targetOp)
   const targetFits = targetStepsFit(
     recipe,
@@ -1051,9 +1052,9 @@ export function RecipeTab({
           subject,
           target,
           kind,
-          targetSteps.find((item) => item.op === targetOpFor(kind, target))?.kinds ?? [],
+          targetSteps.find((item) => item.op === targetOpFor(segmentsColumn, target))?.kinds ?? [],
           profile,
-          targetOpFor(kind, target),
+          targetOpFor(segmentsColumn, target),
         )
           ? segmentTarget
             ? 'segments'

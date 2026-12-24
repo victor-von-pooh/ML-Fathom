@@ -13,10 +13,13 @@ afterEach(() => {
 const REASON =
   'link.png は読み込んだディレクトリの外を指すリンクなので読みません (読むには読み込みの設定 follow_links を trueにしてください)'
 
-function renderTab(kind: string, rows: Rows) {
+function renderTab(kind: string, rows: Rows, segmentsColumn: string | null = null) {
   vi.spyOn(api, 'rows').mockResolvedValue(rows)
   const source = { id: 's1', kind, options: {} } as unknown as Source
-  const profile = { items: { kind, count: rows.total, unreadable: 1 } } as unknown as Profile
+  const profile = {
+    summary: { kind, segments_column: segmentsColumn },
+    items: { kind, count: rows.total, unreadable: 1 },
+  } as unknown as Profile
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
     <QueryClientProvider client={client}>
@@ -61,26 +64,30 @@ test('音声の一覧で, 読めない件に理由を出す', async () => {
 
 test('区間の表のある音声の一覧に区間の数を出し, 選んだ音声の区間を始まりの順に出す', async () => {
   vi.spyOn(api, 'item').mockReturnValue(new Promise(() => undefined))
-  renderTab('audio', {
-    total: 2,
-    offset: 0,
-    columns: ['path', 'sample_rate', 'channels', 'duration', 'error', 'segments'].map((name) => ({
-      name,
-      dtype: 'object',
-    })),
-    rows: [
-      [
-        'c0.wav',
-        16000,
-        1,
-        2,
-        null,
-        '[{"start": 0.5, "end": 1.2, "label": "music"}, {"start": 0.1, "end": 0.8, "label": "speech"}]',
+  renderTab(
+    'audio',
+    {
+      total: 2,
+      offset: 0,
+      columns: ['path', 'sample_rate', 'channels', 'duration', 'error', 'segments'].map((name) => ({
+        name,
+        dtype: 'object',
+      })),
+      rows: [
+        [
+          'c0.wav',
+          16000,
+          1,
+          2,
+          null,
+          '[{"start": 0.5, "end": 1.2, "label": "music"}, {"start": 0.1, "end": 0.8, "label": "speech"}]',
+        ],
+        ['c1.wav', 16000, 1, 2, null, '[]'],
       ],
-      ['c1.wav', 16000, 1, 2, null, '[]'],
-    ],
-    index: [0, 1],
-  })
+      index: [0, 1],
+    },
+    'segments',
+  )
   const list = await screen.findByRole('list', { name: '音声' })
   const [first, second] = within(list).getAllByRole('button')
   expect(first).toHaveTextContent('2 区間 · 16,000 Hz')

@@ -81,7 +81,7 @@ function heatmapOption(
 export function RelationsTab({ profile, source }: { profile: Profile; source: Source }) {
   const [method, setMethod] = useState<'pearson' | 'spearman'>('spearman')
   const target = profile.target
-  const segmentTarget = isSegmentTarget(profile.summary.kind, target?.column ?? null)
+  const segmentTarget = isSegmentTarget(profile.summary.segments_column, target?.column ?? null)
   const correlations = profile.correlations
   const associations = profile.associations
   const size = (count: number) => Math.min(640, Math.max(240, count * 26 + 120))

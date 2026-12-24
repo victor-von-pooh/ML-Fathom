@@ -1,14 +1,13 @@
-import os
 import wave
 from pathlib import Path
 
+import ml_eda
 import numpy as np
 import pytest
-import yaml
 from fastapi.testclient import TestClient
 
 from ml_fathom.app import create_app
-from ml_fathom.segment_target import fitted_segment_state, target_segments
+from ml_fathom.segment_target import target_segments
 
 # テストで使うトークン
 TOKEN = "test-token"
@@ -125,8 +124,9 @@ def segment_recipe(item_steps: list[dict]) -> dict:
 
 def test_segments_findings(client: TestClient, tmp_path: Path) -> None:
     """
-    区間の表のある音声のフォルダを入れると, 列 segments ができ, 長さを
-    超える区間と音声の無い行が気付きに出ることを確かめる関数
+    区間の表のある音声のフォルダを入れると, 列 segments ができ, 分析の
+    結果の概要に区間の列の名前が出ることと, 長さを超える区間と音声の無い
+    行が気付きに出ることを確かめる関数
 
     Parameters
     ----------
@@ -146,11 +146,31 @@ def test_segments_findings(client: TestClient, tmp_path: Path) -> None:
     sid = source.json()["id"]
     profile = client.get(f"/api/sources/{sid}/profile").json()
     assert "segments" in profile["columns"]
+    assert profile["summary"]["segments_column"] == ml_eda.SEGMENTS_COLUMN
     found = {item["code"]: item for item in profile["findings"]}
     assert found["segments_over_length"]["severity"] == "info"
     assert "c3.wav" in found["segments_over_length"]["message"]
     assert found["missing_segment_audio"]["severity"] == "warning"
     assert "gone.wav" in found["missing_segment_audio"]["message"]
+
+    # 区間の表の無いフォルダは, 区間の列の名前を出さない
+    other = tmp_path / "plain"
+    for number in range(2):
+        write_wave(other / f"p{number}.wav", 1.0)
+    plain = client.post("/api/sources", json={"path": str(other)}).json()
+    profile = client.get(f"/api/sources/{plain['id']}/profile").json()
+    assert profile["summary"]["segments_column"] is None
+
+    # 刻みの秒の欄に出す下限は ML-EDA の下限
+    steps = {
+        item["op"]: item for item in client.get("/api/info").json()[
+            "target_steps"
+        ]
+    }
+    assert steps["segment_frames"]["minimums"] == {
+        "step": ml_eda.SEGMENT_MIN_STEP
+    }
+    assert steps["pretrained_tokenizer"]["minimums"] == {}
 
 
 @pytest.mark.parametrize(("table", "words"), [
@@ -218,6 +238,18 @@ def test_export_segments(client: TestClient, tmp_path: Path) -> None:
     assert response.status_code == 422
     assert "長さの統一" in response.json()["detail"]
 
+    # 刻みの秒が下限より細かいと, ML-EDA の直し方の文で止まる
+    fine = segment_recipe([
+        {"op": "resample", "rate": RATE},
+        {"op": "fix_length", "seconds": 2.0},
+    ])
+    fine["target_steps"] = [{"op": "segment_frames", "step": 0.001}]
+    response = client.post(f"/api/sources/{sid}/export", json={
+        "recipe": fine, "name": "fine",
+    })
+    assert response.status_code == 422
+    assert f"{ml_eda.SEGMENT_MIN_STEP} 秒以上" in response.json()["detail"]
+
     # 2 秒にそろえて 0.1 秒で刻むと 20 刻み. クラスは名前の順
     response = client.post(f"/api/sources/{sid}/export", json={
         "recipe": segment_recipe([
@@ -236,52 +268,37 @@ def test_export_segments(client: TestClient, tmp_path: Path) -> None:
     assert "target_text" not in hints
 
 
-def test_fitted_state_through_parent(tmp_path: Path) -> None:
+def test_target_segments_from_model_inputs() -> None:
     """
-    開いた親を通して書き出したレシピの state を読むことと, データセットの
-    外を指すリンクのレシピと, 区間でない正解の手順は読まないことを確かめる
-    関数
+    区間の正解の様子を ML-EDA の model_inputs の値だけで作ることと, 区間の
+    正解の手順で書き出していないものは None にすることを確かめる関数
 
     Parameters
     ----------
-    tmp_path: Path
-        一時ディレクトリ
+    None
 
     Returns
     ----------
     None
     """
-    # 区間の正解の手順の state を書いたレシピ
-    folder = tmp_path / "out" / "calls"
-    folder.mkdir(parents=True)
-    state = {"classes": ["speech"], "step": 0.02, "seconds": 3.0}
-    recipe = {"target_steps": [{"op": "segment_frames", "state": state}]}
-    (folder / "recipe.yaml").write_text(yaml.safe_dump(recipe))
-    info = {
-        "recipe": "recipe.yaml",
-        "splits": {"train": {"target_shape": [4, 150, 1]}},
+    # 刻みの秒, そろえた秒数, 刻みの数は model_inputs の target_segments
+    model = {
+        "target_kind": "segments", "target": ml_eda.SEGMENTS_COLUMN,
+        "classes": ["speech"],
+        "target_segments": {"step": 0.02, "seconds": 3.0, "frames": 150},
     }
-    model = {"target_kind": "segments", "target": "segments",
-             "classes": ["speech"]}
-    parent = os.open(tmp_path / "out", os.O_RDONLY | os.O_DIRECTORY)
-    try:
-        assert fitted_segment_state(folder, info, parent) == state
-        assert target_segments(model, folder, info, parent) == {
-            "column": "segments", "classes": ["speech"], "step": 0.02,
-            "seconds": 3.0, "frames": 150,
-        }
-    finally:
-        os.close(parent)
+    assert target_segments(model) == {
+        "column": "segments", "classes": ["speech"], "step": 0.02,
+        "seconds": 3.0, "frames": 150,
+    }
 
-    # 外を指すリンクと, 外を指す名前は読まない (値は空にして数だけを出す)
-    outside = tmp_path / "outside.yaml"
-    outside.write_text(yaml.safe_dump(recipe))
-    (folder / "linked.yaml").symlink_to(outside)
-    assert fitted_segment_state(folder, {"recipe": "linked.yaml"}) == {}
-    assert fitted_segment_state(folder, {"recipe": "../outside.yaml"}) == {}
+    # 刻みの値が無ければ値を空にしてクラスだけを出す
+    bare = {key: value for key, value in model.items()
+            if key != "target_segments"}
+    assert target_segments(bare) == {
+        "column": "segments", "classes": ["speech"], "step": None,
+        "seconds": None, "frames": None,
+    }
 
-    # 正解の文の手順と, 区間の正解の手順で書き出していないモデル
-    text = {"target_steps": [{"op": "pretrained_tokenizer", "state": {}}]}
-    (folder / "recipe.yaml").write_text(yaml.safe_dump(text))
-    assert fitted_segment_state(folder, info) == {}
-    assert target_segments({"target_kind": "text"}, folder, info) is None
+    # 正解の文の手順で書き出したもの
+    assert target_segments({"target_kind": "text"}) is None

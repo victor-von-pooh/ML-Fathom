@@ -252,6 +252,8 @@ export interface TargetStepInfo {
   required: string[]
   /** 引数の上限 */
   limits: Record<string, number>
+  /** 引数の下限 (区間の正解の手順の刻みの秒. ML-EDA の SEGMENT_MIN_STEP. 下限の無い引数は無い) */
+  minimums?: Record<string, number>
 }
 
 export interface Info {
@@ -438,7 +440,17 @@ export interface TimeSeriesInfo {
 }
 
 export interface Profile {
-  summary: { kind: string; rows: number; roles: Record<string, string>; has_items: boolean }
+  summary: {
+    kind: string
+    rows: number
+    roles: Record<string, string>
+    has_items: boolean
+    /**
+     * 音声のフォルダの区間の表 (segments.csv) から読んだ区間の列の名前 (ML-EDA の
+     * SEGMENTS_COLUMN). 区間の表の無いデータは null. 画面は列の名前を文字で書かずにこれで見分ける
+     */
+    segments_column?: string | null
+  }
   overview: Overview
   columns: Record<string, ColumnInfo>
   correlations: { columns: string[]; pearson: (number | null)[][]; spearman: (number | null)[][] }

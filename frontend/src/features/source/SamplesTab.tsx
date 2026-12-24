@@ -7,7 +7,6 @@ import type { PointsItem, Profile, Source } from '../../api/types'
 import { Button, Card, ErrorBox, Spinner, StatTile } from '../../components/common'
 import { formatCount, formatNumber } from '../../lib/format'
 import { parseSegments, segmentText } from '../../lib/segments'
-import { SEGMENTS_COLUMN } from '../../lib/targetSteps'
 import { useDebounced } from '../../lib/useDebounced'
 import { formatSeconds } from '../../lib/waveform'
 import { AudioView } from './AudioView'
@@ -143,6 +142,8 @@ export function SamplesTab({ source, profile }: { source: Source; profile: Profi
   })
   const data = rows.data
   const items = profile.items
+  // 区間の表から読んだ区間の列 (区間の表の無いフォルダは null)
+  const segmentsColumn = profile.summary.segments_column ?? null
   // 列の位置 (行の値を名前で取り出すため)
   const position = (name: string) => data?.columns.findIndex((column) => column.name === name) ?? -1
   const valueOf = (row: unknown[], name: string) => {
@@ -362,7 +363,7 @@ export function SamplesTab({ source, profile }: { source: Source; profile: Profi
               const duration = valueOf(row, 'duration')
               const reason = reasonOf(valueOf(row, 'error'))
               // 区間の表から読んだ区間の数 (区間の表の無いフォルダは列が無い)
-              const segments = parseSegments(valueOf(row, SEGMENTS_COLUMN))
+              const segments = segmentsColumn ? parseSegments(valueOf(row, segmentsColumn)) : null
               return (
                 <li key={index}>
                   <button
@@ -404,7 +405,9 @@ export function SamplesTab({ source, profile }: { source: Source; profile: Profi
                 <SelectedSegments
                   value={(() => {
                     const at = data.index.indexOf(selected)
-                    return at >= 0 ? valueOf(data.rows[at]!, SEGMENTS_COLUMN) : undefined
+                    return at >= 0 && segmentsColumn
+                      ? valueOf(data.rows[at]!, segmentsColumn)
+                      : undefined
                   })()}
                 />
               </>

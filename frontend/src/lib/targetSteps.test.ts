@@ -75,26 +75,35 @@ test('CTC で文を出すモデルの正解の文は, 先頭の番号の行を�
   expect(names([1])).toContain('先頭の番号')
 })
 
-test('区間の列は音声のデータの列 segments で, 区間の正解の手順を組む', () => {
-  expect(isSegmentTarget('audio', 'segments')).toBe(true)
-  expect(isSegmentTarget('table', 'segments')).toBe(false)
-  expect(isSegmentTarget('audio', 'transcription')).toBe(false)
-  expect(targetOpFor('audio', 'segments')).toBe('segment_frames')
-  expect(targetOpFor('audio', 'transcription')).toBe('pretrained_tokenizer')
+test('区間の列は分析の結果が区間の列とした列で, 区間の正解の手順を組む', () => {
+  expect(isSegmentTarget('segments', 'segments')).toBe(true)
+  expect(isSegmentTarget(null, 'segments')).toBe(false)
+  expect(isSegmentTarget(undefined, 'segments')).toBe(false)
+  expect(isSegmentTarget('segments', 'transcription')).toBe(false)
+  expect(isSegmentTarget('segments', null)).toBe(false)
+  expect(targetOpFor('segments', 'segments')).toBe('segment_frames')
+  expect(targetOpFor(null, 'segments')).toBe('pretrained_tokenizer')
+  expect(targetOpFor('segments', 'transcription')).toBe('pretrained_tokenizer')
   // 区間の正解の手順も正解の手順として探す
   const added = withTargetStep(RECIPE, { op: 'segment_frames', step: 0.1 })
   expect(targetStepOf(added)?.op).toBe('segment_frames')
 })
 
 test('区間の正解の手順は, 音声のデータで目的変数が区間の列で, タスクを決めないときだけ組める', () => {
-  const profile = { columns: { segments: { type: 'text' } } } as unknown as Pick<Profile, 'columns'>
+  const profile = {
+    columns: { segments: { type: 'text' } },
+    summary: { segments_column: 'segments' },
+  } as unknown as Pick<Profile, 'columns' | 'summary'>
   const recipe = { ...RECIPE, target: 'segments' }
-  const fit = (target: string | null, kind: string, task = 'none') =>
-    targetStepsFit({ ...recipe, task }, target, kind, ['audio'], profile, 'segment_frames')
+  const fit = (target: string | null, kind: string, task = 'none', of = profile) =>
+    targetStepsFit({ ...recipe, task }, target, kind, ['audio'], of, 'segment_frames')
   expect(fit('segments', 'audio')).toBe(true)
   expect(fit('transcription', 'audio')).toBe(false)
   expect(fit('segments', 'image')).toBe(false)
   expect(fit('segments', 'audio', 'classification')).toBe(false)
+  // 区間の表を読んでいないデータの同じ名前の列は区間の列でない
+  const plain = { ...profile, summary: { ...profile.summary, segments_column: null } }
+  expect(fit('segments', 'audio', 'none', plain)).toBe(false)
 })
 
 test('音声をそろえる秒数は, 最後に長さをそろえる手順の秒数', () => {

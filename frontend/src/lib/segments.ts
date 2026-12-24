@@ -1,5 +1,4 @@
 import { formatNumber } from './format'
-import { SEGMENTS_COLUMN } from './targetSteps'
 
 /** 区間の列の 1 つの区間 (音声の先頭からの秒と種類) */
 export interface Segment {
@@ -53,16 +52,16 @@ export function segmentsSummary(segments: Segment[]): string {
 }
 
 /**
- * 表の 1 つの値を, 区間の列なら読める形にする (音声のデータの列 segments で, 区間の並びとして
- * 読めるときだけ). text は表に出す要約, title は全ての区間を 1 行ずつ並べたもの. 区間の列で
- * なければ null
+ * 表の 1 つの値を, 区間の列なら読める形にする (分析の結果の概要の segments_column の列で, 区間の
+ * 並びとして読めるときだけ). text は表に出す要約, title は全ての区間を 1 行ずつ並べたもの. 区間の
+ * 列でなければ null
  */
 export function segmentsCell(
-  kind: string,
+  segmentsColumn: string | null | undefined,
   column: string,
   value: unknown,
 ): { text: string; title: string } | null {
-  if (kind !== 'audio' || column !== SEGMENTS_COLUMN) return null
+  if (!segmentsColumn || column !== segmentsColumn) return null
   const segments = parseSegments(value)
   if (!segments) return null
   return {

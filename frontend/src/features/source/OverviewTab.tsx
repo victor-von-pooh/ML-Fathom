@@ -133,7 +133,7 @@ export function OverviewTab({
       {profile.target?.task === 'classification' &&
         profile.target.classes &&
         profile.target.classes.length > 0 &&
-        !isSegmentTarget(profile.summary.kind, profile.target.column) && (
+        !isSegmentTarget(profile.summary.segments_column, profile.target.column) && (
           <Card title="目的変数のクラスの割合">
             <TargetClasses
               target={{ ...profile.target, classes: profile.target.classes }}

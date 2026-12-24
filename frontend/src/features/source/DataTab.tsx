@@ -13,9 +13,16 @@ const PAGE = 50
 
 /**
  * 表の中身 (並べ替え, 絞り込み, ページ送り). 音声の区間の列 (JSON の文字) は, 区間の数と
- * 先頭の区間の要約にし, 全ての区間を title に出す
+ * 先頭の区間の要約にし, 全ての区間を title に出す. segmentsColumn は分析の結果の概要の
+ * segments_column (区間の表の無いデータと, 分析を読む前は null)
  */
-export function DataTab({ sourceId, kind }: { sourceId: string; kind: string }) {
+export function DataTab({
+  sourceId,
+  segmentsColumn,
+}: {
+  sourceId: string
+  segmentsColumn: string | null
+}) {
   const api = useApi()
   const [offset, setOffset] = useState(0)
   const [sort, setSort] = useState<{ column: string; descending: boolean } | null>(null)
@@ -121,7 +128,11 @@ export function DataTab({ sourceId, kind }: { sourceId: string; kind: string }) 
                     {data.index[index]}
                   </td>
                   {row.map((value, column) => {
-                    const segments = segmentsCell(kind, data.columns[column]?.name ?? '', value)
+                    const segments = segmentsCell(
+                      segmentsColumn,
+                      data.columns[column]?.name ?? '',
+                      value,
+                    )
                     return (
                       <td
                         key={column}

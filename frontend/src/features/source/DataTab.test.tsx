@@ -28,25 +28,25 @@ const ROWS: Rows = {
   index: [0, 1],
 }
 
-function renderTab(kind: string) {
+function renderTab(segmentsColumn: string | null) {
   vi.spyOn(api, 'rows').mockResolvedValue(ROWS)
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
     <QueryClientProvider client={client}>
-      <DataTab sourceId="s1" kind={kind} />
+      <DataTab sourceId="s1" segmentsColumn={segmentsColumn} />
     </QueryClientProvider>,
   )
 }
 
 test('音声の区間の列は, JSON の文字でなく区間の数と区間の要約で出し, 全ての区間を title に出す', async () => {
-  renderTab('audio')
+  renderTab('segments')
   const cell = await screen.findByText('2 区間: speech 0.1–0.8 秒、music 0.5–1.2 秒')
   expect(cell).toHaveAttribute('title', 'speech 0.1–0.8 秒\nmusic 0.5–1.2 秒')
   expect(screen.getByText('区間なし')).toBeInTheDocument()
   expect(screen.queryByText(/"start"/)).toBeNull()
 })
 
-test('音声でなければ, 同じ名前の列も文字のまま出す', async () => {
-  renderTab('table')
+test('区間の表を読んでいなければ, 同じ名前の列も文字のまま出す', async () => {
+  renderTab(null)
   expect(await screen.findByText('[]')).toBeInTheDocument()
 })

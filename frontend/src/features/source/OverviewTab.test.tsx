@@ -96,7 +96,10 @@ test('音声の区間の列は, 分析が分類と推定してもクラスの割
   })
   render(
     <OverviewTab
-      profile={{ ...profile, summary: { ...profile.summary, kind: 'audio' } }}
+      profile={{
+        ...profile,
+        summary: { ...profile.summary, kind: 'audio', segments_column: 'segments' },
+      }}
       onColumn={() => undefined}
     />,
   )

@@ -164,11 +164,12 @@ test('上限を超える長さは理由を出す', () => {
 const SEGMENT_INFO: TargetStepInfo = {
   op: 'segment_frames',
   kinds: ['audio'],
-  params: { step: '刻みの秒 (既定 0.02)' },
+  params: { step: '刻みの秒 (0.005 以上。既定 0.02)' },
   description:
     '区間の表 (segments.csv) から読んだ区間を、決まった秒の刻みごとのクラスの 0 と 1 の並びにする',
   required: [],
   limits: {},
+  minimums: { step: 0.005 },
 }
 
 /** 区間の列を目的変数にし, 音声を 3 秒にそろえるレシピ */
@@ -226,11 +227,16 @@ test('区間の列では区間の正解の手順を組み, 刻みの秒と刻み
   fireEvent.blur(field)
   expect(latest.recipe.target_steps).toEqual([{ op: 'segment_frames', step: 0.1 }])
   expect(screen.getByText(/1 件の正解は 30 個の刻みになります。/)).toBeTruthy()
-  // 0 以下は理由を出す (書き出すと ML-EDA も止める)
+  // ML-EDA の下限より細かい刻みは理由を出す (書き出すと ML-EDA も止める)
   const again = screen.getByLabelText('刻みの秒')
-  fireEvent.change(again, { target: { value: '0' } })
+  expect(again).toHaveAttribute('min', '0.005')
+  fireEvent.change(again, { target: { value: '0.001' } })
   fireEvent.blur(again)
-  expect(screen.getByText('刻みの秒は 0 より大きい数にしてください。')).toBeTruthy()
+  expect(
+    screen.getByText(
+      '刻みの秒は 0.005 以上にしてください。モデルが出す刻みは多くが 0.02 秒で、それより細かい正解は学べません。',
+    ),
+  ).toBeTruthy()
   expect(screen.getByLabelText('刻みの秒')).toHaveAttribute('aria-invalid', 'true')
   // 空にすると引数を消す (ML-EDA の既定の 0.02)
   const empty = screen.getByLabelText('刻みの秒')

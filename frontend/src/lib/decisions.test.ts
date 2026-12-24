@@ -25,6 +25,7 @@ function profileOf(
   extra: Partial<Profile> = {},
 ): Profile {
   return {
+    summary: { kind: 'table', rows: 10, roles: {}, has_items: false, segments_column: null },
     columns,
     findings,
     overview: { roles: {} },
@@ -108,6 +109,7 @@ describe('決めてほしいこと', () => {
       segments: column('text'),
     })
     profile.overview.roles = { path: 'path' }
+    profile.summary.segments_column = 'segments'
     const [decision] = findDecisions({
       ...base,
       kind: 'audio',

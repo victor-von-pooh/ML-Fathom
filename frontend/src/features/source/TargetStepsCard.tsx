@@ -336,12 +336,14 @@ function TextStepCard({ sourceId, recipe, target, info, onChange }: TargetStepsP
  * 刻みの数は 1 件ごとの前処理で音声をそろえる秒数から決まるので, その秒数と刻みの数を欄に出し,
  * 秒数が決まらないときは置く手順を案内する (書き出すと ML-EDA が同じ理由で止めるため)
  */
-function SegmentStepCard({ recipe, target, onChange }: TargetStepsProps) {
+function SegmentStepCard({ recipe, target, info, onChange }: TargetStepsProps) {
   const idBase = useId()
   const step = targetStepOf(recipe)
   const setStep = (next: RecipeStep | null) => onChange(withTargetStep(recipe, next))
   const value = typeof step?.step === 'number' ? step.step : null
-  const invalid = value !== null && !(value > 0)
+  // 刻みの秒の下限は ML-EDA の決まり (書き出しも同じ値で止める)
+  const minimum = info.minimums?.step ?? 0
+  const invalid = value !== null && !(value > 0 && value >= minimum)
   const { seconds, center } = segmentSeconds(recipe)
   const ids = {
     step: `${idBase}-step`,
@@ -377,7 +379,7 @@ function SegmentStepCard({ recipe, target, onChange }: TargetStepsProps) {
                 key={`step-${String(step.step ?? '')}`}
                 id={ids.step}
                 type="number"
-                min={0}
+                min={minimum}
                 step="any"
                 placeholder={String(DEFAULT_SEGMENT_STEP)}
                 aria-invalid={invalid || undefined}
@@ -399,7 +401,9 @@ function SegmentStepCard({ recipe, target, onChange }: TargetStepsProps) {
               </p>
               {invalid && (
                 <p id={ids.stepError} className="mt-0.5 text-[11px] text-critical-text">
-                  刻みの秒は 0 より大きい数にしてください。
+                  {minimum > 0
+                    ? `刻みの秒は ${minimum} 以上にしてください。モデルが出す刻みは多くが ${DEFAULT_SEGMENT_STEP} 秒で、それより細かい正解は学べません。`
+                    : '刻みの秒は 0 より大きい数にしてください。'}
                 </p>
               )}
               <p

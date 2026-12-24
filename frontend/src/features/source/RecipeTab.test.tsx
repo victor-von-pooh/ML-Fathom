@@ -626,6 +626,7 @@ const SEGMENT_INFO = {
 /** 区間の表から読んだ区間の列のある音声の分析 (分析は区間の列を分類と推定する) */
 const SEGMENT_PROFILE = {
   ...SPEECH_PROFILE,
+  summary: { ...SPEECH_PROFILE.summary, segments_column: 'segments' },
   columns: {
     path: { dtype: 'object', type: 'categorical' } as unknown as ColumnInfo,
     segments: { dtype: 'object', type: 'text' } as unknown as ColumnInfo,
