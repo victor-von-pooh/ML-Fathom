@@ -140,7 +140,8 @@
     "text": "文",
     "value": "数の値",
     "class": "種類の値",
-    "id": "ID"
+    "id": "ID",
+    "segments": "時間の区間"
   },
   "dataset_forms": {
     "table": "表",
