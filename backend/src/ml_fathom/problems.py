@@ -69,11 +69,7 @@ from ml_fathom.reactions import (
     rank_answers,
     read_reactions,
 )
-from ml_fathom.segment_target import (
-    check_segments_start,
-    is_segments_problem,
-    target_segments,
-)
+from ml_fathom.segment_target import check_segments_start, target_segments
 from ml_fathom.store import SourceStore
 from ml_fathom.text_target import (
     kind_refusal,
@@ -694,7 +690,7 @@ def require_recipe(problem: dict[str, Any]) -> None:
     # 使えない役割と正解の種類を, 画面の選択肢と同じ言葉で
     if is_column_part(problem) or is_generate(problem) or (
         is_anomaly(problem) or is_uplift(problem) or ml_quest.is_text_target(problem)
-        or is_segments_problem(problem)
+        or ml_quest.is_segments_target(problem)
     ):
         return
     part = ml_quest.PART
@@ -765,7 +761,7 @@ def require_items(problem: dict[str, Any]) -> None:
     if is_column_part(problem) or is_generate(problem) or is_rank(problem) or (
         is_group(problem) or is_anomaly(problem) or is_uplift(problem)
         or is_price(problem) or is_demand(problem) or ml_quest.is_text_target(problem)
-        or is_segments_problem(problem)
+        or ml_quest.is_segments_target(problem)
     ):
         raise HTTPException(
             422, "この問題は列の予測か、画像か表の生成か、異常の検知か、"
@@ -1289,7 +1285,7 @@ def recipe_reading(
             raise HTTPException(
                 422, f"正解の文の列 {target} がデータにありません。"
             )
-    elif is_segments_problem(problem):
+    elif ml_quest.is_segments_target(problem):
         check_segments_start(data, data_path, target)
     elif target not in [str(name) for name in data.frame.columns]:
         raise HTTPException(
@@ -2560,7 +2556,7 @@ def check_problem(
     # 正解の様子 (組んだ手順と書き出したもの)
     if ml_quest.is_text_target(problem):
         result["target_text"] = text_card(problem, body.recipe)
-    elif is_segments_problem(problem):
+    elif ml_quest.is_segments_target(problem):
         result["target_segments"] = segments_card(problem, body.recipe)
 
     return result
