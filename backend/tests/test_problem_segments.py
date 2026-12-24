@@ -14,11 +14,10 @@ import pytest
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
 from ml_quest import example_problem
-from ml_quest.bridge import is_segments_target
 from ml_quest.problem import set_value
 
 from ml_fathom.app import create_app
-from ml_fathom.segment_target import check_segments_start, is_segments_problem
+from ml_fathom.segment_target import check_segments_start
 
 # テストで使うトークン
 TOKEN = "test-token"
@@ -151,29 +150,6 @@ def start(client: TestClient, tmp_path: Path) -> dict[str, Any]:
     return started
 
 
-def test_same_rule_as_ml_quest(tmp_path: Path) -> None:
-    """
-    正解が時間の区間の問題の見分け方が, ML-Quest の is_segments_target と
-    同じ答えになることを確かめる関数
-
-    Parameters
-    ----------
-    tmp_path: Path
-        一時ディレクトリ
-
-    Returns
-    ----------
-    None
-    """
-    # 区間の問題, 正解の種類を文にした問題, 役割を生成にした問題, 見本のまま
-    segments = segments_problem(write_talks(tmp_path / "talks"))
-    text = ml_quest.answer(segments, f"{PART}.target.kind", "text")
-    generate = ml_quest.answer(segments, f"{PART}.role", "generate")
-    for problem in (segments, text, generate, example_problem(AUDIO_SAMPLE)):
-        assert is_segments_problem(problem) == is_segments_target(problem)
-    assert is_segments_problem(segments)
-
-
 def test_start_segments_problem(client: TestClient, tmp_path: Path) -> None:
     """
     正解が時間の区間の問題を始めると, ML-Quest のレシピの下書き (区間を
@@ -261,7 +237,7 @@ def test_segments_refused(client: TestClient, tmp_path: Path) -> None:
     folder = write_talks(tmp_path / "plain", table=False)
     path = tmp_path / "problem"
     problem = segments_problem(folder, table=False)
-    assert is_segments_problem(problem)
+    assert ml_quest.is_segments_target(problem)
     ml_quest.save_problem(problem, path)
     response = client.post("/api/problems/start", json={"path": str(path)})
     assert response.status_code == 422

@@ -2,7 +2,8 @@
 区間の正解の手順 (レシピの target_steps の segment_frames) で書き出した
 データセットの, 区間の正解の様子を返す (docs/DESIGN.md の 10 の節の
 「区間の正解の手順」). 正解が時間の区間の問題を, 問題から始めるときの
-確かめも受け持つ (docs/DESIGN.md の 11 の節の「正解が時間の区間の問題」)
+確かめも受け持つ (docs/DESIGN.md の 11 の節の「正解が時間の区間の問題」.
+区間の問題かの見分けは ML-Quest の is_segments_target)
 
 区間は, 音声のフォルダの区間の表 (segments.csv) を ML-EDA が読んだ列
 segments にあり, 正解の手順が決まった秒の刻みごとのクラスの並びにする.
@@ -14,42 +15,10 @@ from pathlib import Path
 from typing import Any, Optional
 
 import ml_eda
-import ml_quest
 from fastapi import HTTPException
 
 # 区間の正解の手順の名前 (ML-EDA の target_steps の 1 つ)
 SEGMENT_STEP = "segment_frames"
-
-# 正解の種類が時間の区間の問題の, 正解の種類の値 (ML-Quest の問いの値)
-SEGMENTS_KIND = "segments"
-
-
-def is_segments_problem(problem: dict[str, Any]) -> bool:
-    """
-    正解が時間の区間の問題 (役割が予測で, 正解の種類が時間の区間) かを
-    返す関数
-
-    ML-Quest の is_segments_target と同じ決まり (公開の名前でないので, 公開の
-    active_value で見分ける)
-
-    Parameters
-    ----------
-    problem: dict[str, Any]
-        問題の設定
-
-    Returns
-    ----------
-    segments: bool
-        正解が時間の区間の問題なら True
-    """
-    # 役割と正解の種類の答え (要らない問いの古い答えは除外. 作り方は見ない)
-    part = ml_quest.PART
-    role = ml_quest.active_value(problem, f"{part}.role")
-    kind = ml_quest.active_value(problem, f"{part}.target.kind")
-    segments = bool(role == "predict" and kind == SEGMENTS_KIND)
-
-    return segments
-
 
 def segment_kinds() -> tuple[str, ...]:
     """
