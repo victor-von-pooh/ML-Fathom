@@ -44,7 +44,8 @@
     "mix_channels": "チャンネル数の統一",
     "fix_length": "長さの統一",
     "pretrained_feature_extractor": "既製のモデルの特徴の抽出",
-    "pretrained_image_processor": "既製のモデルの画像の前処理"
+    "pretrained_image_processor": "既製のモデルの画像の前処理",
+    "segment_frames": "区間を刻みごとのクラスに変換"
   },
   "params": {
     "columns": "列",
@@ -89,7 +90,8 @@
     "model": "既製のモデルの名前",
     "revision": "モデルのリビジョン",
     "language": "言語",
-    "task": "課題"
+    "task": "課題",
+    "step": "刻みの秒"
   },
   "step_params": {
     "impute": {

@@ -2,7 +2,12 @@ import { expect, test } from 'vitest'
 
 import type { Profile, Recipe } from '../api/types'
 import {
+  frameCount,
+  isSegmentTarget,
   pretrainedItem,
+  segmentSeconds,
+  targetOpFor,
+  targetSegmentRows,
   targetStepOf,
   targetStepsFit,
   targetTextRows,
@@ -68,4 +73,82 @@ test('CTC で文を出すモデルの正解の文は, 先頭の番号の行を�
   const names = (prefix: number[]) => targetTextRows({ ...text, prefix }).map(([name]) => name)
   expect(names([])).toEqual(['正解の文の列', '正解の tokenizer', '正解の並びの長さ'])
   expect(names([1])).toContain('先頭の番号')
+})
+
+test('区間の列は音声のデータの列 segments で, 区間の正解の手順を組む', () => {
+  expect(isSegmentTarget('audio', 'segments')).toBe(true)
+  expect(isSegmentTarget('table', 'segments')).toBe(false)
+  expect(isSegmentTarget('audio', 'transcription')).toBe(false)
+  expect(targetOpFor('audio', 'segments')).toBe('segment_frames')
+  expect(targetOpFor('audio', 'transcription')).toBe('pretrained_tokenizer')
+  // 区間の正解の手順も正解の手順として探す
+  const added = withTargetStep(RECIPE, { op: 'segment_frames', step: 0.1 })
+  expect(targetStepOf(added)?.op).toBe('segment_frames')
+})
+
+test('区間の正解の手順は, 音声のデータで目的変数が区間の列で, タスクを決めないときだけ組める', () => {
+  const profile = { columns: { segments: { type: 'text' } } } as unknown as Pick<Profile, 'columns'>
+  const recipe = { ...RECIPE, target: 'segments' }
+  const fit = (target: string | null, kind: string, task = 'none') =>
+    targetStepsFit({ ...recipe, task }, target, kind, ['audio'], profile, 'segment_frames')
+  expect(fit('segments', 'audio')).toBe(true)
+  expect(fit('transcription', 'audio')).toBe(false)
+  expect(fit('segments', 'image')).toBe(false)
+  expect(fit('segments', 'audio', 'classification')).toBe(false)
+})
+
+test('音声をそろえる秒数は, 最後に長さをそろえる手順の秒数', () => {
+  const seconds = (item_steps: Recipe['item_steps']) => segmentSeconds({ ...RECIPE, item_steps })
+  expect(seconds([{ op: 'fix_length', seconds: 3 }])).toEqual({ seconds: 3, center: false })
+  expect(seconds([{ op: 'fix_length', seconds: 3, align: 'center' }])).toEqual({
+    seconds: 3,
+    center: true,
+  })
+  // 秒数を書いていない既製のモデルの特徴の抽出は, 長さをそろえない
+  expect(
+    seconds([
+      { op: 'fix_length', seconds: 3 },
+      { op: 'pretrained_feature_extractor', model: 'm' },
+    ]),
+  ).toEqual({ seconds: 3, center: false })
+  expect(
+    seconds([
+      { op: 'fix_length', seconds: 3, align: 'center' },
+      { op: 'pretrained_feature_extractor', model: 'm', seconds: 10 },
+    ]),
+  ).toEqual({ seconds: 10, center: false })
+  expect(seconds([{ op: 'resample', rate: 16000 }])).toEqual({ seconds: null, center: false })
+  expect(seconds(undefined)).toEqual({ seconds: null, center: false })
+})
+
+test('刻みの数は割り切れなければ切り上げ, 丸めの誤差は割り切れたとみなす', () => {
+  expect(frameCount(3, 0.02)).toBe(150)
+  expect(frameCount(1, 0.3)).toBe(4)
+  expect(frameCount(0.01, 0.02)).toBe(1)
+})
+
+test('区間の正解の行に, クラス, 刻みの秒, 1 件の正解の形を出す', () => {
+  const rows = targetSegmentRows({
+    column: 'segments',
+    classes: ['music', 'speech'],
+    step: 0.02,
+    seconds: 3,
+    frames: 150,
+  })
+  expect(rows.map(([name, value]) => [name, value])).toEqual([
+    ['区間の列', 'segments'],
+    ['区間のクラス', 'music, speech'],
+    ['刻みの秒', '0.02'],
+    ['1 件の正解', '[150, 2]'],
+  ])
+  expect(rows[2]![2]).toContain('3 秒にそろえた音声を 150 個の刻みに分けた。')
+  // 読めなかった値の行は出さない
+  const names = targetSegmentRows({
+    column: 'segments',
+    classes: ['speech'],
+    step: null,
+    seconds: null,
+    frames: null,
+  }).map(([name]) => name)
+  expect(names).toEqual(['区間の列', '区間のクラス'])
 })

@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
 
 import { api } from '../../api/client'
@@ -57,4 +57,40 @@ test('音声の一覧で, 読めない件に理由を出す', async () => {
   })
   expect(await screen.findByTitle(REASON)).toHaveTextContent('follow_links')
   expect(screen.queryByText(/Hz/)).not.toBeInTheDocument()
+})
+
+test('区間の表のある音声の一覧に区間の数を出し, 選んだ音声の区間を始まりの順に出す', async () => {
+  vi.spyOn(api, 'item').mockReturnValue(new Promise(() => undefined))
+  renderTab('audio', {
+    total: 2,
+    offset: 0,
+    columns: ['path', 'sample_rate', 'channels', 'duration', 'error', 'segments'].map((name) => ({
+      name,
+      dtype: 'object',
+    })),
+    rows: [
+      [
+        'c0.wav',
+        16000,
+        1,
+        2,
+        null,
+        '[{"start": 0.5, "end": 1.2, "label": "music"}, {"start": 0.1, "end": 0.8, "label": "speech"}]',
+      ],
+      ['c1.wav', 16000, 1, 2, null, '[]'],
+    ],
+    index: [0, 1],
+  })
+  const list = await screen.findByRole('list', { name: '音声' })
+  const [first, second] = within(list).getAllByRole('button')
+  expect(first).toHaveTextContent('2 区間 · 16,000 Hz')
+  expect(second).toHaveTextContent('区間なし · 16,000 Hz')
+  fireEvent.click(first!)
+  const segments = within(screen.getByRole('list', { name: '区間' })).getAllByRole('listitem')
+  expect(segments.map((item) => item.textContent)).toEqual([
+    'speech 0.1–0.8 秒',
+    'music 0.5–1.2 秒',
+  ])
+  fireEvent.click(second!)
+  expect(screen.getByText('区間の表に、この音声の区間はありません。')).toBeInTheDocument()
 })

@@ -7,12 +7,16 @@ import type { Recipe, RecipeStep, TargetLength, TargetStepInfo } from '../../api
 import { Button, Card, ErrorBox } from '../../components/common'
 import { describedBy } from '../../components/common-utils'
 import { formatNumber } from '../../lib/format'
-import { paramName } from '../../lib/stepNames'
+import { paramName, stepName } from '../../lib/stepNames'
 import {
+  DEFAULT_SEGMENT_STEP,
+  SEGMENT_STEP,
   TARGET_LANGUAGES,
   TARGET_STEP,
   TARGET_TASKS,
+  frameCount,
   pretrainedItem,
+  segmentSeconds,
   targetStepOf,
   withTargetStep,
 } from '../../lib/targetSteps'
@@ -20,30 +24,39 @@ import {
 /** 欄の入力の見た目 */
 const FIELD = 'h-7 w-full rounded border border-line bg-surface px-2 font-mono text-xs'
 
+/** 正解の手順の欄の引数 */
+interface TargetStepsProps {
+  sourceId: string
+  recipe: Recipe
+  /** 目的変数 (正解の文の列か区間の列) */
+  target: string
+  /** 組む正解の手順の説明 (API の info の target_steps の 1 つ) */
+  info: TargetStepInfo
+  /** 正解の手順を置き換えたレシピ */
+  onChange: (recipe: Recipe) => void
+}
+
 /**
- * 正解の文の手順 (レシピの target_steps) を組む欄
+ * 正解の手順 (レシピの target_steps) を組む欄. 区間の列を目的変数にしたときは区間の正解の手順,
+ * 他は正解の文の手順を組む (どちらも 1 件ごとの前処理の欄の下の同じ場所に出す)
+ */
+export function TargetStepsCard(props: TargetStepsProps) {
+  return props.info.op === SEGMENT_STEP ? (
+    <SegmentStepCard {...props} />
+  ) : (
+    <TextStepCard {...props} />
+  )
+}
+
+/**
+ * 正解の文の手順 (レシピの target_steps の pretrained_tokenizer) を組む欄
  *
  * 目的変数の文を, 既製のモデルの tokenizer で番号の並びにする. 文を出すモデル
  * (文字起こし, 翻訳, 画像の説明文など) の正解になる. 既製のモデルは, 1 件ごとの前処理の既製のモデルと
  * 同じものを既定にする (1 つのモデルで入力を読み文を出すと, 別のモデルでは後の段階で
  * 止まるため)
  */
-export function TargetStepsCard({
-  sourceId,
-  recipe,
-  target,
-  info,
-  onChange,
-}: {
-  sourceId: string
-  recipe: Recipe
-  /** 目的変数 (正解の文の列) */
-  target: string
-  /** 正解の文の手順の説明 (API の info の target_steps) */
-  info: TargetStepInfo
-  /** 正解の文の手順を置き換えたレシピ */
-  onChange: (recipe: Recipe) => void
-}) {
+function TextStepCard({ sourceId, recipe, target, info, onChange }: TargetStepsProps) {
   const api = useApi()
   const idBase = useId()
   // 長さを求め終えたときに, その間の編集を消さないよう最新のレシピに入れる
@@ -308,6 +321,108 @@ export function TargetStepsCard({
           <div className="mt-3">
             <Button variant="danger" icon={Trash2} onClick={() => setStep(null)}>
               正解の文の手順を外す
+            </Button>
+          </div>
+        </>
+      )}
+    </Card>
+  )
+}
+
+/**
+ * 区間の正解の手順 (レシピの target_steps の segment_frames) を組む欄
+ *
+ * 区間の表から読んだ音声ごとの区間を, 決まった秒の刻みごとのクラスの 0 と 1 の並びにする.
+ * 刻みの数は 1 件ごとの前処理で音声をそろえる秒数から決まるので, その秒数と刻みの数を欄に出し,
+ * 秒数が決まらないときは置く手順を案内する (書き出すと ML-EDA が同じ理由で止めるため)
+ */
+function SegmentStepCard({ recipe, target, onChange }: TargetStepsProps) {
+  const idBase = useId()
+  const step = targetStepOf(recipe)
+  const setStep = (next: RecipeStep | null) => onChange(withTargetStep(recipe, next))
+  const value = typeof step?.step === 'number' ? step.step : null
+  const invalid = value !== null && !(value > 0)
+  const { seconds, center } = segmentSeconds(recipe)
+  const ids = {
+    step: `${idBase}-step`,
+    stepNote: `${idBase}-step-note`,
+    stepError: `${idBase}-step-error`,
+    frames: `${idBase}-frames`,
+  }
+  return (
+    <Card name="区間の正解の手順" title="区間の正解の手順">
+      <p className="mb-2 text-xs text-ink-3">
+        {`区間の列 ${target} の区間を、決まった秒の刻みごとに、どのクラスの区間に入るかの 0 と 1 の並びにします。刻みの時間の半分以上が区間に入るクラスを 1 にします。時間の区間を出すモデルの正解になります。推論ではかけません。`}
+      </p>
+      {!step ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            icon={Plus}
+            onClick={() => setStep({ op: SEGMENT_STEP, step: DEFAULT_SEGMENT_STEP })}
+          >
+            区間の正解の手順を足す
+          </Button>
+          <span className="text-xs text-ink-3">
+            {`刻みの秒 ${DEFAULT_SEGMENT_STEP} で始めます。`}
+          </span>
+        </div>
+      ) : (
+        <>
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-2 sm:grid-cols-[9rem_minmax(0,1fr)]">
+            <label htmlFor={ids.step} className="pt-1 text-xs text-ink-2">
+              {paramName('step', SEGMENT_STEP)}
+            </label>
+            <div>
+              <input
+                key={`step-${String(step.step ?? '')}`}
+                id={ids.step}
+                type="number"
+                min={0}
+                step="any"
+                placeholder={String(DEFAULT_SEGMENT_STEP)}
+                aria-invalid={invalid || undefined}
+                aria-describedby={describedBy(ids.stepNote, ids.frames, invalid && ids.stepError)}
+                defaultValue={value ?? ''}
+                onBlur={(event) => {
+                  const text = event.target.value.trim()
+                  const next = text === '' ? undefined : Number(text)
+                  if (next === (value ?? undefined)) return
+                  const made: RecipeStep = { ...step }
+                  if (next !== undefined && Number.isFinite(next)) made.step = next
+                  else delete made.step
+                  setStep(made)
+                }}
+                className={`${FIELD} max-w-32`}
+              />
+              <p id={ids.stepNote} className="mt-0.5 text-[11px] text-ink-3">
+                {`区間の正解の細かさです (空なら ${DEFAULT_SEGMENT_STEP} 秒)。モデルが出す刻みの細かさとは別で、学習するときに合わせます。`}
+              </p>
+              {invalid && (
+                <p id={ids.stepError} className="mt-0.5 text-[11px] text-critical-text">
+                  刻みの秒は 0 より大きい数にしてください。
+                </p>
+              )}
+              <p
+                id={ids.frames}
+                className={
+                  center || seconds === null
+                    ? 'mt-1 text-xs text-warning-text'
+                    : 'mt-1 text-xs text-ink-2'
+                }
+              >
+                {center
+                  ? `${stepName('fix_length')}が音声の真ん中を残す設定です。区間は音声の先頭から数えるので、残す位置を start にしてください。`
+                  : seconds === null
+                    ? `音声の長さをそろえる秒数がありません。刻みの数はこの秒数から決まるので、1 件ごとの前処理に「${stepName('fix_length')}」を置くか、「${stepName('pretrained_feature_extractor')}」に長さの秒数を書いてください。`
+                    : invalid
+                      ? `1 件ごとの前処理で音声を ${formatNumber(seconds)} 秒にそろえます。`
+                      : `1 件ごとの前処理で音声を ${formatNumber(seconds)} 秒にそろえるので、1 件の正解は ${formatNumber(frameCount(seconds, value ?? DEFAULT_SEGMENT_STEP))} 個の刻みになります。`}
+              </p>
+            </div>
+          </div>
+          <div className="mt-3">
+            <Button variant="danger" icon={Trash2} onClick={() => setStep(null)}>
+              区間の正解の手順を外す
             </Button>
           </div>
         </>

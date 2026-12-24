@@ -38,6 +38,7 @@ from ml_fathom.items import (
 from ml_fathom.jsonable import to_json
 from ml_fathom.parts import part_index, project_records
 from ml_fathom.samples import sample_target, write_samples
+from ml_fathom.segment_target import target_segments
 from ml_fathom.store import SourceStore
 from ml_fathom.text_target import target_text, text_target_at
 from ml_fathom.trajectories import (
@@ -546,7 +547,8 @@ def item_step_infos() -> list[dict[str, Any]]:
 
 def target_step_infos() -> list[dict[str, Any]]:
     """
-    正解の文の手順 (レシピの target_steps) を, 引数の上限を添えて返す関数
+    正解の手順 (レシピの target_steps. 正解の文の手順と区間の正解の手順) を,
+    引数の上限を添えて返す関数
 
     Parameters
     ----------
@@ -722,7 +724,7 @@ def get_info() -> dict[str, Any]:
     ----------
     info: dict[str, Any]
         loaders, steps, item_steps (引数の上限付き), target_steps (正解の
-        文の手順. 引数の上限付き), pair_steps (ファイルの
+        手順. 引数の上限付き), pair_steps (ファイルの
         組の書き出しの項目ごとの中身の手順), kinds, バージョン, home
         (動かしているユーザーのホーム)
     """
@@ -3198,7 +3200,9 @@ def model_hints(
         モデルか). 既製の tokenizer で番号にした文と, 注意のマスクも
         書いた音声は, 中身の配列の行で 2 つの入力に分ける. input_shape,
         input_dtype, vocabulary は先頭の入力のもの), target_text (正解の
-        文の手順で書き出したものだけ. text_target.target_text)
+        文の手順で書き出したものだけ. text_target.target_text),
+        target_segments (区間の正解の手順で書き出したものだけ.
+        segment_target.target_segments)
     """
     # 入力の形と型と出力の幅は ML-EDA の model_inputs (バッチの次元を除く)
     model = ml_eda.model_inputs(path, parent=parent)
@@ -3234,6 +3238,11 @@ def model_hints(
     text = target_text(model)
     if text is not None:
         hints["target_text"] = text
+    # 区間の正解の手順で書き出したものは, 区間の列, クラス, 刻みの秒, そろえた
+    # 秒数, 刻みの数 (刻みごとにクラスを出すモデルの出力に使う)
+    segments = target_segments(model, path, info, parent)
+    if segments is not None:
+        hints["target_segments"] = segments
 
     return hints
 

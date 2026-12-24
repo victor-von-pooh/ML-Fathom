@@ -200,3 +200,34 @@ test('正解の文の手順で書き出したものは, 正解の文の列, toke
     screen.getByText('文を出す層の out_features (正解の tokenizer の語彙の数)'),
   ).toBeInTheDocument()
 })
+
+test('区間の正解の手順で書き出したものは, 区間のクラスと刻みの秒と 1 件の正解の形を出す', () => {
+  render(
+    <ModelHintsView
+      hints={{
+        input_shape: [1, 48000],
+        input_dtype: 'float32',
+        outputs: 2,
+        inputs: [{ name: 'x', shape: [1, 48000], dtype: 'float32' }],
+        target_segments: {
+          column: 'segments',
+          classes: ['music', 'speech'],
+          step: 0.02,
+          seconds: 3,
+          frames: 150,
+        },
+      }}
+      task="none"
+    />,
+  )
+  expect(screen.getByRole('row', { name: /区間のクラス music, speech/ })).toBeInTheDocument()
+  expect(
+    screen.getByRole('row', { name: /刻みの秒 0.02 3 秒にそろえた音声を 150 個の刻みに分けた。/ }),
+  ).toBeInTheDocument()
+  expect(screen.getByRole('row', { name: /1 件の正解 \[150, 2\]/ })).toBeInTheDocument()
+  expect(
+    screen.getByText(
+      '刻みごとにクラスの値を出す層の out_features (区間のクラスの数。既製の音声のモデルでは num_labels)',
+    ),
+  ).toBeInTheDocument()
+})
