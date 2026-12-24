@@ -777,6 +777,123 @@ def test_export_target_text(client: TestClient, tmp_path: Path) -> None:
     assert "正解の文の手順 1" in response.json()["detail"]
 
 
+class CtcTokenizer(FakeTokenizer):
+    def __call__(
+        self, text: str | None = None, text_target: str | None = None,
+        add_special_tokens: bool = True
+    ) -> dict[str, list[int]]:
+        """
+        文を, 特別な番号を付けずに番号の並びにする関数 (CTC の tokenizer
+        は始まりと終わりの番号を付けない)
+
+        Parameters
+        ----------
+        text: str | None = None
+            文
+        text_target: str | None = None
+            正解の側の文
+        add_special_tokens: bool = True
+            使わない (付ける番号が無い)
+
+        Returns
+        ----------
+        encoded: dict[str, list[int]]
+            input_ids
+        """
+        # 始まりと終わりの番号を除いた並び
+        encoded = super().__call__(text, text_target, False)
+
+        return encoded
+
+
+def test_export_ctc_target(
+    client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    設定の architectures が ForCTC で終わる既製のモデルで正解の文を
+    書き出すと, レシピに戻し方 ctc と空白の番号が残り, 先頭の番号が空に
+    なることを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+    monkeypatch: pytest.MonkeyPatch
+        transformers の tokenizer と設定を CTC のものにする
+
+    Returns
+    ----------
+    None
+    """
+    # CTC の tokenizer と, CTC の頭を持つモデルの設定
+    module = sys.modules["transformers"]
+    monkeypatch.setattr(module, "AutoTokenizer", types.SimpleNamespace(
+        from_pretrained=lambda model, **kwargs: CtcTokenizer()
+    ), raising=False)
+    monkeypatch.setattr(module, "AutoConfig", types.SimpleNamespace(
+        from_pretrained=lambda model, **kwargs: types.SimpleNamespace(
+            architectures=["Wav2Vec2ForCTC"]
+        )
+    ), raising=False)
+    started, _ = start(client, tmp_path)
+    recipe = speech_recipe(
+        [{"op": "pretrained_tokenizer", "model": "org/ctc", "length": 8}]
+    )
+    response = client.post(
+        f"/api/sources/{started['source']['id']}/export",
+        json={"recipe": recipe, "name": "ctc"},
+    )
+    assert response.status_code == 200, response.text
+    assert response.json()["hints"]["target_text"]["prefix"] == []
+    fitted = yaml.safe_load(
+        (Path(response.json()["path"]) / "recipe.yaml").read_text("utf-8")
+    )
+    state = fitted["target_steps"][-1]["state"]
+    assert state["decoding"] == "ctc" and state["blank"] == 0
+    assert state["eos"] is None
+
+
+def test_export_unknown_tokens(client: TestClient, tmp_path: Path) -> None:
+    """
+    正解の文の多くが既製のモデルの語彙に無い文字になると, ML-EDA の直し方
+    の文をそのまま 422 で返すことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # 偽の tokenizer の語彙に無い語だけの正解の文
+    audio = write_speech(tmp_path)
+    table = pd.read_csv(audio / "metadata.csv")
+    table["transcription"] = [f"good morning {k}" for k in range(len(table))]
+    table.to_csv(audio / "metadata.csv", index=False)
+    path = tmp_path / "problem"
+    ml_quest.save_problem(text_problem(audio), path)
+    started = client.post(
+        "/api/problems/start", json={"path": str(path)}
+    ).json()
+    recipe = speech_recipe(
+        [{"op": "pretrained_tokenizer", "model": "org/fake", "length": 8}]
+    )
+    response = client.post(
+        f"/api/sources/{started['source']['id']}/export",
+        json={"recipe": recipe, "name": "unknown"},
+    )
+    assert response.status_code == 422, response.text
+    detail = response.json()["detail"]
+    assert "既製のモデル org/fake の語彙に無い文字" in detail
+    assert "正解の表の文を大文字にそろえてください" in detail
+
+
 def test_card_exported(
     client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

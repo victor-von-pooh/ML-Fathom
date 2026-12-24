@@ -270,6 +270,46 @@ def test_extractor_preview_and_hints(
     assert inputs[0]["feature_extractor"]["model"] == "org/whisper"
 
 
+def test_wave_needs_seconds(hub: dict[str, Any], tmp_path: Path) -> None:
+    """
+    波形をそのまま受ける既製のモデル (wav2vec 2.0 など) で秒数を書かない
+    と, 1 件ごとの前処理を試したときに, 「そろえる長さ (秒)」を決める
+    よう ML-EDA の文で 422 を返すことを確かめる関数
+
+    Parameters
+    ----------
+    hub: dict[str, Any]
+        クライアントと偽の feature extractor
+    tmp_path: Path
+        pytest が用意する一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # マスクを使わない波形のモデル (wav2vec2-base と同じ)
+    client: TestClient = hub["client"]
+    hub["extractor"] = FakeExtractor(mask=False)
+    write_sounds(tmp_path / "sounds")
+    sid = client.post(
+        "/api/sources", json={"path": str(tmp_path / "sounds")}
+    ).json()["id"]
+    step = {"op": "pretrained_feature_extractor", "model": "org/wave"}
+    shown = client.post(f"/api/sources/{sid}/item_preview", json={
+        "recipe": recipe_of(step), "count": 2,
+    })
+    assert shown.status_code == 422, shown.text
+    detail = shown.json()["detail"]
+    assert "波形をそのまま受けるので" in detail
+    assert "「そろえる長さ (秒)」" in detail
+
+    # 画面が引数の欄の下に出す説明も, 波形のモデルに秒数が要ることを書く
+    info = client.get("/api/info").json()
+    extractor = next(item for item in info["item_steps"]
+                     if item["op"] == "pretrained_feature_extractor")
+    assert "波形をそのまま受けるモデルだけ" in extractor["params"]["seconds"]
+
+
 def test_features_view() -> None:
     """
     特徴の 1 件の見せ方 (マスクの無い波形, 長い特徴の向きと間引き) を

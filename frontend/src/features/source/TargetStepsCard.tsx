@@ -164,7 +164,7 @@ export function TargetStepsCard({
                 {!step.model
                   ? '既製のモデルの名前 (Hugging Face の名前か、手元のディレクトリ) を入れてください。'
                   : differs
-                    ? `1 件ごとの前処理のモデル ${itemModel} と違います。1 つの既製のモデルで入力を読み文を出すなら (Whisper、Marian、画像の説明文の VisionEncoderDecoder など)、文を出すモデルと同じ既製のモデルの tokenizer にしてください。`
+                    ? `1 件ごとの前処理のモデル ${itemModel} と違います。1 つの既製のモデルで入力を読み文を出すなら (Whisper、wav2vec 2.0 などの CTC のモデル、Marian、画像の説明文の VisionEncoderDecoder など)、文を出すモデルと同じ既製のモデルの tokenizer にしてください。`
                     : itemModel
                       ? '1 件ごとの前処理と同じモデルです。'
                       : info.params.model}
@@ -248,8 +248,10 @@ export function TargetStepsCard({
               </select>
               <p id={ids.prefixNote} className="mt-0.5 text-[11px] text-ink-3">
                 言語と課題は、Whisper のように文の先頭に言語と課題の番号を付ける tokenizer
-                で使います。付けられない tokenizer (翻訳や画像の説明文の既製のモデルなど)
-                では書き出しで止まるので、空のままにしてください。既製の文字起こしのモデルを微調整するなら、学習したときと同じ形の先頭にするため、言語と課題を選んでください。
+                で使います。付けられない tokenizer (翻訳や画像の説明文の既製のモデル、wav2vec 2.0
+                などの CTC で文を出すモデルなど)
+                では書き出しで止まるので、空のままにしてください。Whisper のように 1
+                語ずつ文を出す文字起こしのモデルを微調整するなら、学習したときと同じ形の先頭にするため、言語と課題を選んでください。
               </p>
             </div>
             <label htmlFor={ids.length} className="pt-1 text-xs text-ink-2">
@@ -330,7 +332,7 @@ function LengthAdvice({
   return (
     <div className="mt-1 text-xs" role="status">
       <p>
-        {`${formatNumber(found.count)} 件の正解の文のうち、最も長い文は ${formatNumber(found.longest)} トークンです (先頭と終わりの特別な番号を含みます)。`}
+        {`${formatNumber(found.count)} 件の正解の文のうち、最も長い文は ${formatNumber(found.longest)} トークンです (モデルが先頭と終わりに付ける特別な番号があれば、それも含みます)。`}
         {found.over === 0 && `勧める長さは ${formatNumber(found.length)} です。`}
       </p>
       {found.over > 0 && (

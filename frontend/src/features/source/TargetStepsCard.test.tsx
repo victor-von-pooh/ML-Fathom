@@ -94,6 +94,10 @@ test('足すと 1 件ごとの前処理と同じモデルで始め, 勧める長
   )
   expect(screen.getByText('1 件ごとの前処理と同じモデルです。')).toBeTruthy()
   expect(screen.getByText(/最も長い文は 21 トークンです/)).toBeTruthy()
+  // CTC で文を出すモデルには先頭と終わりの番号が無いので, 含むとは言い切らない
+  expect(screen.getByText(/特別な番号があれば、それも含みます/)).toBeTruthy()
+  // 言語と課題の欄は, CTC のモデルでは空のままにするよう書く
+  expect(screen.getByText(/CTC で文を出すモデルなど\) では書き出しで止まる/)).toBeTruthy()
 })
 
 test('言語と課題を選べ, 外すと欄ごと消える', () => {

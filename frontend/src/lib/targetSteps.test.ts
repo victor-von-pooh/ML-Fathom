@@ -1,7 +1,13 @@
 import { expect, test } from 'vitest'
 
 import type { Profile, Recipe } from '../api/types'
-import { pretrainedItem, targetStepOf, targetStepsFit, withTargetStep } from './targetSteps'
+import {
+  pretrainedItem,
+  targetStepOf,
+  targetStepsFit,
+  targetTextRows,
+  withTargetStep,
+} from './targetSteps'
 
 const RECIPE: Recipe = {
   format_version: 1,
@@ -45,4 +51,21 @@ test('正解の文の手順は, 中身のあるデータで目的変数が文字
   expect(
     targetStepsFit({ ...RECIPE, task: 'classification' }, 'transcription', 'audio', kinds, profile),
   ).toBe(false)
+})
+
+test('CTC で文を出すモデルの正解の文は, 先頭の番号の行を出さない', () => {
+  const text = {
+    column: 'transcription',
+    model: 'facebook/wav2vec2-base-960h',
+    revision: 'a'.repeat(40),
+    local: false,
+    length: 64,
+    prefix: [],
+    language: null,
+    task: null,
+    vocabulary: 32,
+  }
+  const names = (prefix: number[]) => targetTextRows({ ...text, prefix }).map(([name]) => name)
+  expect(names([])).toEqual(['正解の文の列', '正解の tokenizer', '正解の並びの長さ'])
+  expect(names([1])).toContain('先頭の番号')
 })
