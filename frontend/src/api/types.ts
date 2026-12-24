@@ -138,6 +138,8 @@ export interface ProblemCheck {
   target_text?: TargetTextCard
   /** 正解が時間の区間の問題の, 区間の正解の様子 (他の役割では無い) */
   target_segments?: TargetSegmentsCard
+  /** 正解が音声の問題の, 正解の音声の様子 (他の役割では無い) */
+  target_audio?: TargetAudioCard
 }
 
 /** 正解の文の手順の引数 (レシピの target_steps の pretrained_tokenizer) */
@@ -184,6 +186,16 @@ export interface TargetSegments {
   frames: number | null
 }
 
+/** 正解の音声の手順で書き出したデータセットの, 正解の音声の様子 (正解は入力と同じ形) */
+export interface TargetAudio {
+  /** 正解の音声の列 (正解の音声のフォルダからの場所) */
+  column: string | null
+  /** チャンネル数 (入力にそろう波形を出すモデルの出力の幅. 読めなければ null) */
+  channels: number | null
+  /** 1 件の標本の数 (読めなければ null) */
+  samples: number | null
+}
+
 /** 問題のカードの正解の文の様子 */
 export interface TargetTextCard {
   /** 編集中のレシピの正解の文の列 */
@@ -203,6 +215,21 @@ export interface TargetSegmentsCard {
   column: string | null
   /** 学習のプロジェクトに書き出したデータセットの様子 (書き出していなければ null) */
   exported: TargetSegments | null
+}
+
+/**
+ * 問題のカードの正解の音声の様子. 編集中のレシピで書き出すもの (そろえる秒とチャンネル数) は,
+ * 正解の音声の手順の欄と同じく画面がレシピから数える
+ */
+export interface TargetAudioCard {
+  /** 編集中のレシピの目的の列 (正解の音声の列) */
+  column: string | null
+  /** 入力の件から外した正解の音声の数 (読めなければ null) */
+  files: number | null
+  /** 見つからない音声を指す行の数 (読めなければ null) */
+  missing: number | null
+  /** 学習のプロジェクトに書き出したデータセットの様子 (書き出していなければ null) */
+  exported: TargetAudio | null
 }
 
 /** 正解の文から勧める並びの長さ (ML-EDA の suggest_target_length) */
@@ -463,6 +490,11 @@ export interface Profile {
      * SEGMENTS_COLUMN). 区間の表の無いデータは null. 画面は列の名前を文字で書かずにこれで見分ける
      */
     segments_column?: string | null
+    /**
+     * 音声のフォルダの正解の表 (metadata.csv) のうち, 正解の音声を指す列の名前 (ML-EDA が値で
+     * 見分けたもの). 正解の音声の無いデータは空. 画面は列の名前を文字で書かずにこれで見分ける
+     */
+    target_audio_columns?: string[]
   }
   overview: Overview
   columns: Record<string, ColumnInfo>
@@ -1024,6 +1056,8 @@ export interface ModelHints {
   target_text?: TargetText
   /** 区間の正解の手順で書き出したものの, 区間の正解の様子 */
   target_segments?: TargetSegments
+  /** 正解の音声の手順で書き出したものの, 正解の音声の様子 */
+  target_audio?: TargetAudio
 }
 
 /** モデルを組むときの入力の 1 つ (形はバッチの次元を除く) */

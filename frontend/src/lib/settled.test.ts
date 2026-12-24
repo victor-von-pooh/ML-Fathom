@@ -143,5 +143,8 @@ test('正解の手順を組めるのに無ければ, 1 件ごとの前処理の�
   ).toBe(
     '区間を刻みごとのクラスにする手順がありません。「区間の正解の手順」で手順を足してください。',
   )
+  expect(
+    unsettledParts({ recipe, ...args, media: true, autoItems: 2, targetMissing: 'audio' }).items,
+  ).toBe('正解の音声を入力にそろえる手順がありません。「正解の音声の手順」で手順を足してください。')
   expect(unsettledParts({ recipe, ...args, media: true, autoItems: 2 }).items).toBeNull()
 })

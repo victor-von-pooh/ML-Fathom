@@ -94,7 +94,13 @@ import { PriceRows } from './PriceRows'
 import { PriceSummaryCard } from './PriceSummaryCard'
 import { TargetStepsCard } from './TargetStepsCard'
 import { TokenizerTable } from './TokenizerTable'
-import { isSegmentTarget, targetOpFor, targetStepOf, targetStepsFit } from '../../lib/targetSteps'
+import {
+  isAudioTarget,
+  isSegmentTarget,
+  targetOpFor,
+  targetStepOf,
+  targetStepsFit,
+} from '../../lib/targetSteps'
 import { UpliftRows } from './UpliftRows'
 import { UpliftSummaryCard } from './UpliftSummaryCard'
 import { useUpliftSummary } from './useUpliftSummary'
@@ -600,14 +606,16 @@ export function RecipeTab({
       ? base.split.time
       : null
   // タスクを決めていない場合は, 分析で推定したタスク (分類か回帰) にする. 正解が文の
-  // 問題, 正解の手順を書いたレシピ, 区間の列を目的変数にしたレシピでは推定しない (正解の文の列と
-  // 区間の列を分類と推定するため).
+  // 問題, 正解の手順を書いたレシピ, 区間の列か正解の音声の列を目的変数にしたレシピでは推定しない
+  // (正解の文の列, 区間の列, 正解の音声の列を分類と推定するため).
   // 目的の列が無ければ, 上で消すまでの間も正解の欠けた行を残す指定を外して試す.
   // 処置の列か, 価格の最適化か需要の予測と発注の列が目的の列と同じになれば, その指定を
   // 外して試す (ML-EDA がエラーにする)
   const guessed = profile.target?.task ?? 'none'
   const segmentsColumn = profile.summary.segments_column
   const segmentTarget = isSegmentTarget(segmentsColumn, target)
+  const audioColumns = profile.summary.target_audio_columns
+  const audioTarget = isAudioTarget(audioColumns, target)
   const recipe = useMemo(
     () =>
       base
@@ -624,6 +632,7 @@ export function RecipeTab({
                       !draft &&
                       !textTarget &&
                       !segmentTarget &&
+                      !audioTarget &&
                       !targetStepOf(base)
                         ? guessed
                         : base.task,
@@ -638,7 +647,7 @@ export function RecipeTab({
             target,
           )
         : null,
-    [base, target, guessed, draft, staleTime, textTarget, segmentTarget],
+    [base, target, guessed, draft, staleTime, textTarget, segmentTarget, audioTarget],
   )
   // 保存の応答が届いたときの今のレシピ (保存の間に編集した下書きを消さないため)
   const latest = useRef(recipe)
@@ -857,8 +866,8 @@ export function RecipeTab({
   const kindSteps = itemSteps.filter((item) => item.kind === kind)
   // 正解の手順 (中身のあるデータで目的変数があり, タスクを決めないとき. 手順が残っていれば
   // 外せるように出す). 組む手順は, 書いた手順か, 目的変数に合う手順 (区間の列なら区間の正解の
-  // 手順, 他は正解の文の手順)
-  const targetOp = targetStepOf(recipe)?.op ?? targetOpFor(segmentsColumn, target)
+  // 手順, 正解の音声の列なら正解の音声の手順, 他は正解の文の手順)
+  const targetOp = targetStepOf(recipe)?.op ?? targetOpFor(segmentsColumn, target, audioColumns)
   const targetInfo = targetSteps.find((item) => item.op === targetOp)
   const targetFits = targetStepsFit(
     recipe,
@@ -1044,21 +1053,24 @@ export function RecipeTab({
       autoStuck,
       media,
       autoItems: media ? autoItemSteps(kind, profile).length : 0,
-      // 正解が文の問題か区間の列を目的変数にしたレシピで, 手順を組めるのに無いとき
+      // 正解が文の問題か, 区間の列か正解の音声の列を目的変数にしたレシピで, 手順を組めるのに無いとき
       targetMissing:
-        (textTarget || segmentTarget) &&
+        (textTarget || segmentTarget || audioTarget) &&
         targetStepOf(subject) === null &&
         targetStepsFit(
           subject,
           target,
           kind,
-          targetSteps.find((item) => item.op === targetOpFor(segmentsColumn, target))?.kinds ?? [],
+          targetSteps.find((item) => item.op === targetOpFor(segmentsColumn, target, audioColumns))
+            ?.kinds ?? [],
           profile,
-          targetOpFor(segmentsColumn, target),
+          targetOpFor(segmentsColumn, target, audioColumns),
         )
           ? segmentTarget
             ? 'segments'
-            : 'text'
+            : audioTarget
+              ? 'audio'
+              : 'text'
           : null,
     })
   if (saved.data) {

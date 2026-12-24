@@ -377,3 +377,110 @@ test('書き出した後にそろえる秒を変えると, 区間の正解は書
   const section = await screen.findByRole('region', { name: '区間の正解' })
   expect(within(section).getByText(/書き出し直すと変わります/)).toBeTruthy()
 })
+
+/** 正解が音声の問題の設定から始めたレシピ (ML-Quest の下書きのまま) */
+const AUDIO_RECIPE: Recipe = {
+  format_version: 1,
+  target: 'clean',
+  task: 'none',
+  steps: [],
+  split: { method: 'group', valid: 0.15, test: 0.15, seed: 0, column: 'clean' },
+  target_steps: [{ op: 'align_audio' }],
+  item_steps: [
+    { op: 'resample', rate: 16000 },
+    { op: 'mix_channels', channels: 1 },
+    { op: 'fix_length', seconds: 4 },
+  ],
+}
+
+test('正解が音声の問題で書き出す前は, 正解の音声の列と数と, そろえる値を出す', async () => {
+  vi.spyOn(api, 'checkProblem').mockResolvedValue({
+    ...CHECKED,
+    target_audio: { column: 'clean', files: 12, missing: 0, exported: null },
+  })
+  renderCard(undefined, undefined, AUDIO_RECIPE)
+  const section = await screen.findByRole('region', { name: '音声の正解' })
+  expect(
+    within(section).getByText(
+      '正解の音声の列は clean です。この列が指す 12 件の音声を正解として読み、入力の件にしていません。',
+    ),
+  ).toBeTruthy()
+  expect(
+    within(section).getByText(
+      '書き出すと、正解の音声を入力と同じく 16,000 Hz、1 チャンネル、4 秒にそろえた波形にします。1 件の正解は入力と同じ形です。',
+    ),
+  ).toBeTruthy()
+  // 見つからない音声が無ければ, その行は出さない
+  expect(within(section).queryByText(/見つからない音声/)).toBeNull()
+})
+
+test('正解が音声の問題で見つからない音声があれば行の数を出し, 書き出せない前処理なら直し方を伝える', async () => {
+  vi.spyOn(api, 'checkProblem').mockResolvedValue({
+    ...CHECKED,
+    target_audio: { column: 'clean', files: 10, missing: 2, exported: null },
+  })
+  renderCard(undefined, undefined, {
+    ...AUDIO_RECIPE,
+    item_steps: [{ op: 'resample', rate: 16000 }],
+  })
+  const section = await screen.findByRole('region', { name: '音声の正解' })
+  expect(
+    within(section).getByText(
+      '見つからない音声を指す行が 2 行あります。その件は正解の無い件になります。',
+    ),
+  ).toBeTruthy()
+  expect(within(section).getByText(/正解の音声の手順のままでは書き出せません/)).toBeTruthy()
+})
+
+test('正解が音声の問題で手順が無ければ, 手順を組むと書き出すものが出ると伝える', async () => {
+  vi.spyOn(api, 'checkProblem').mockResolvedValue({
+    ...CHECKED,
+    target_audio: { column: 'clean', files: null, missing: null, exported: null },
+  })
+  const { target_steps: _, ...recipe } = AUDIO_RECIPE
+  renderCard(undefined, undefined, recipe)
+  const section = await screen.findByRole('region', { name: '音声の正解' })
+  expect(within(section).getByText('正解の音声の列は clean です。')).toBeTruthy()
+  expect(
+    within(section).getByText('正解の音声の手順を組むと、書き出すものがここに出ます。'),
+  ).toBeTruthy()
+})
+
+test('正解が音声の問題では, 書き出したデータセットの正解の音声を出し, 列が違えば添える', async () => {
+  vi.spyOn(api, 'checkProblem').mockResolvedValue({
+    ...CHECKED,
+    target_audio: {
+      column: 'clean',
+      files: 12,
+      missing: 0,
+      exported: { column: 'clean', channels: 1, samples: 64000 },
+    },
+  })
+  renderCard(undefined, undefined, AUDIO_RECIPE)
+  const section = await screen.findByRole('region', { name: '音声の正解' })
+  expect(within(section).getByText(/音声の正解 \(入力と同じ形の波形\) を持っています/)).toBeTruthy()
+  expect(within(section).getByText('[1, 64000]')).toBeTruthy()
+  expect(within(section).queryByText(/書き出し直すと変わります/)).toBeNull()
+})
+
+test('書き出した後にチャンネル数を変えると, 正解の音声は書き出し直すと変わると添える', async () => {
+  vi.spyOn(api, 'checkProblem').mockResolvedValue({
+    ...CHECKED,
+    target_audio: {
+      column: 'clean',
+      files: 12,
+      missing: 0,
+      exported: { column: 'clean', channels: 1, samples: 64000 },
+    },
+  })
+  renderCard(undefined, undefined, {
+    ...AUDIO_RECIPE,
+    item_steps: [
+      { op: 'resample', rate: 16000 },
+      { op: 'mix_channels', channels: 2 },
+      { op: 'fix_length', seconds: 4 },
+    ],
+  })
+  const section = await screen.findByRole('region', { name: '音声の正解' })
+  expect(within(section).getByText(/書き出し直すと変わります/)).toBeTruthy()
+})

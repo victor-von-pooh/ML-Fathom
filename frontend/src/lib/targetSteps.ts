@@ -1,4 +1,11 @@
-import type { Profile, Recipe, RecipeStep, TargetSegments, TargetText } from '../api/types'
+import type {
+  Profile,
+  Recipe,
+  RecipeStep,
+  TargetAudio,
+  TargetSegments,
+  TargetText,
+} from '../api/types'
 import { formatNumber } from './format'
 import { paramName } from './names'
 import { isPinned, revisionLabel } from './pretrained'
@@ -9,6 +16,18 @@ export const TARGET_STEP = 'pretrained_tokenizer'
 
 /** 区間の正解の手順の名前 (ML-EDA の target_steps の 1 つ. 音声の区間を刻みごとのクラスにする) */
 export const SEGMENT_STEP = 'segment_frames'
+
+/**
+ * 正解の音声の手順の名前 (ML-EDA の target_steps の 1 つ. 正解の音声を 1 件ごとの前処理と同じ値で
+ * 処理し, 入力と同じ形にそろえる. 引数は無い)
+ */
+export const AUDIO_STEP = 'align_audio'
+
+/** 正解の音声の手順が値を読む 1 件ごとの前処理 (ML-EDA の決まり. どれかが無いと書き出しで止まる) */
+export const AUDIO_ALIGN_OPS = ['resample', 'mix_channels', 'fix_length']
+
+/** 正解の音声の手順と一緒に使えない 1 件ごとの前処理 (入力が波形でなくなるため) */
+export const AUDIO_ALIGN_CONFLICTS = ['pretrained_feature_extractor']
 
 /** 刻みの秒の既定 (ML-EDA の segment_frames の既定と同じ. 多くの既製の音声のモデルの出力の 1 刻み) */
 export const DEFAULT_SEGMENT_STEP = 0.02
@@ -43,10 +62,13 @@ export const TARGET_TASKS: [string, string][] = [
   ['translate', 'translate (音声から英語への翻訳)'],
 ]
 
-/** レシピの正解の手順 (最後のもの. 正解の文の手順か区間の正解の手順. 無ければ null) */
+/**
+ * レシピの正解の手順 (最後のもの. 正解の文の手順, 区間の正解の手順, 正解の音声の手順のどれか.
+ * 無ければ null)
+ */
 export function targetStepOf(recipe: Recipe): RecipeStep | null {
   const steps = (recipe.target_steps ?? []).filter(
-    (step) => step.op === TARGET_STEP || step.op === SEGMENT_STEP,
+    (step) => step.op === TARGET_STEP || step.op === SEGMENT_STEP || step.op === AUDIO_STEP,
   )
   return steps.at(-1) ?? null
 }
@@ -62,12 +84,28 @@ export function isSegmentTarget(
   return !!segmentsColumn && target === segmentsColumn
 }
 
-/** 目的変数に合う正解の手順の名前 (区間の列なら区間の正解の手順, 他は正解の文の手順) */
+/**
+ * 目的変数が, 正解の表の正解の音声を指す列か. audioColumns は分析の結果の概要の
+ * target_audio_columns (ML-EDA が値で見分けた列. 正解の音声の無いデータは空)
+ */
+export function isAudioTarget(
+  audioColumns: string[] | null | undefined,
+  target: string | null,
+): boolean {
+  return !!target && (audioColumns ?? []).includes(target)
+}
+
+/**
+ * 目的変数に合う正解の手順の名前 (区間の列なら区間の正解の手順, 正解の音声の列なら正解の音声の
+ * 手順, 他は正解の文の手順)
+ */
 export function targetOpFor(
   segmentsColumn: string | null | undefined,
   target: string | null,
+  audioColumns?: string[] | null,
 ): string {
-  return isSegmentTarget(segmentsColumn, target) ? SEGMENT_STEP : TARGET_STEP
+  if (isSegmentTarget(segmentsColumn, target)) return SEGMENT_STEP
+  return isAudioTarget(audioColumns, target) ? AUDIO_STEP : TARGET_STEP
 }
 
 /** 1 件ごとの前処理のうち, 最後の既製のモデルの手順 (無ければ null) */
@@ -90,18 +128,22 @@ const TEXT_TYPES = ['text', 'categorical', 'id']
 /**
  * 正解の手順を組めるレシピか. 手順の書けるデータの種類で, タスクを決めないもの (ML-EDA の
  * target_steps の決まり). 正解の文の手順は目的変数が文字の列のとき, 区間の正解の手順は
- * 目的変数が区間の列 (分析の結果の概要の segments_column) のとき
+ * 目的変数が区間の列 (分析の結果の概要の segments_column) のとき, 正解の音声の手順は目的変数が
+ * 正解の音声の列 (分析の結果の概要の target_audio_columns) のとき
  */
 export function targetStepsFit(
   recipe: Recipe,
   target: string | null,
   kind: string,
   kinds: string[],
-  profile: Pick<Profile, 'columns'> & { summary?: Pick<Profile['summary'], 'segments_column'> },
+  profile: Pick<Profile, 'columns'> & {
+    summary?: Pick<Profile['summary'], 'segments_column' | 'target_audio_columns'>
+  },
   op: string = TARGET_STEP,
 ): boolean {
   if (!kinds.includes(kind) || recipe.task !== 'none') return false
   if (op === SEGMENT_STEP) return isSegmentTarget(profile.summary?.segments_column, target)
+  if (op === AUDIO_STEP) return isAudioTarget(profile.summary?.target_audio_columns, target)
   const type = target ? profile.columns[target]?.type : undefined
   return type !== undefined && TEXT_TYPES.includes(type)
 }
@@ -124,6 +166,70 @@ export function segmentSeconds(recipe: Recipe): { seconds: number | null; center
     }
   }
   return { seconds, center }
+}
+
+/**
+ * 正解の音声の手順で書き出せない理由 (1 件ごとの前処理に, 値を読む 3 つの手順のどれかが無いか,
+ * 一緒に使えない手順がある). 書き出せるなら null. absent は無い手順, conflict は一緒に使えない
+ * 手順 (ML-EDA が書き出しで同じ理由で止める)
+ */
+export function audioAlignIssue(
+  recipe: Recipe,
+): { absent: string[]; conflict: string | null } | null {
+  const ops = (recipe.item_steps ?? []).map((step) => step.op)
+  const absent = AUDIO_ALIGN_OPS.filter((op) => !ops.includes(op))
+  const conflict = AUDIO_ALIGN_CONFLICTS.find((op) => ops.includes(op)) ?? null
+  return absent.length > 0 || conflict ? { absent, conflict } : null
+}
+
+/**
+ * 1 件ごとの前処理で正解の音声もそろえる値 (周波数, チャンネル数, 秒数). 正解の音声の手順は
+ * この値で正解の音声を処理する (ML-EDA の決まり). 読めない値は null
+ */
+export function audioAlignValues(recipe: Recipe): {
+  rate: number | null
+  channels: number | null
+  seconds: number | null
+} {
+  const positive = (value: unknown) => (typeof value === 'number' && value > 0 ? value : null)
+  let rate: number | null = null
+  let channels: number | null = null
+  let seconds: number | null = null
+  for (const step of recipe.item_steps ?? []) {
+    if (step.op === 'resample') rate = positive(step.rate)
+    else if (step.op === 'mix_channels') channels = positive(step.channels)
+    else if (step.op === 'fix_length') seconds = positive(step.seconds)
+  }
+  return { rate, channels, seconds }
+}
+
+/**
+ * 正解の音声の手順で書き出したデータセットの, 正解の音声の行 (正解の音声の列, チャンネル数,
+ * 1 件の正解の形)
+ */
+export function targetAudioRows(audio: TargetAudio): [string, string, string][] {
+  const rows: [string, string, string][] = [
+    [
+      '正解の音声の列',
+      audio.column ?? '-',
+      '正解の音声のフォルダからの場所。正解の音声は入力の件にしない。',
+    ],
+  ]
+  if (audio.channels !== null) {
+    rows.push([
+      'チャンネル数',
+      String(audio.channels),
+      '入力と同じ形の波形を出すモデルの、出力のチャンネル数。',
+    ])
+  }
+  if (audio.channels !== null && audio.samples !== null) {
+    rows.push([
+      '1 件の正解',
+      `[${audio.channels}, ${audio.samples}]`,
+      'float32。正解の音声を 1 件ごとの前処理と同じ値でそろえた波形で、入力と同じ形。',
+    ])
+  }
+  return rows
 }
 
 /**

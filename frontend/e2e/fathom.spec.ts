@@ -1830,3 +1830,56 @@ test('時間の区間の問題から始めると, 問題の設定から来たレ
     ),
   ).toBeVisible()
 })
+
+test('雑音を除く問題から始めると, 正解の音声の手順と音声の正解が出て, 学習のプロジェクトへ書き出せる', async ({
+  page,
+}) => {
+  // ブラウザの確認は既定で受け入れる (学習のプロジェクトへの書き出しの確認は画面のダイアログで答える)
+  page.on('dialog', (dialog) => void dialog.accept())
+
+  await page.goto('/')
+  await openProblemDialog(page)
+  const stored = page.getByRole('list', { name: '保存した問題' })
+  await stored.getByRole('button', { name: /雑音を除く問題/ }).click()
+  await page.getByRole('button', { name: 'この問題から始める' }).click()
+  await expect(page.getByRole('heading', { name: '雑音を除く問題', exact: true })).toBeVisible()
+  await openRecipe(page)
+  // 正解の音声ごとに分けることが, 始めたときの通知に出る
+  const notes = page.getByRole('region', { name: '始めたときの通知' })
+  await expect(notes.getByText(/正解の音声ごとに分けます/)).toBeVisible({ timeout: 20_000 })
+  // 1 件ごとの前処理は下書きのまま (最後が 4 秒にそろえる長さの統一)
+  const steps = page.getByRole('region', { name: '1 件ごとの前処理', exact: true })
+  await expect(steps.getByRole('heading', { level: 2 })).toHaveText('1 件ごとの前処理 (3)')
+  await expect(steps.locator('ol > li button > span[title]').last()).toHaveAttribute(
+    'title',
+    /^fix_length: /,
+  )
+  // 正解の音声の手順も下書きのまま入り, 正解の音声をそろえる値が出る
+  const target = page.getByRole('region', { name: '正解の音声の手順' })
+  await expect(
+    target.getByText('入力と同じく、正解の音声を 16,000 Hz、1 チャンネル、4 秒にそろえます。'),
+  ).toBeVisible()
+  // 問題のカードは食い違いが無く, 正解の音声の列と数を出す
+  await expect(page.getByText('問題との食い違いはありません。')).toBeVisible()
+  const card = page.getByRole('region', { name: '音声の正解', exact: true })
+  await expect(
+    card.getByText(
+      '正解の音声の列は clean です。この列が指す 12 件の音声を正解として読み、入力の件にしていません。',
+    ),
+  ).toBeVisible()
+
+  // 入力の件から外した正解の音声の数が, ML-EDA の文のまま気付きに出る
+  await expect(
+    page
+      .getByRole('region', { name: '気付き' })
+      .getByText(/列 clean が指す 12 件の音声は、正解の音声として読み、入力の件にしていません/),
+  ).toBeVisible()
+
+  // 骨組みの読む場所 (outputs/dataset) へ書き出すと, 結果に正解の音声の形が出る
+  await expect(page.getByText('書き出し先: outputs/dataset', { exact: true })).toBeVisible()
+  await exportToProject(page)
+  await expect(page.getByText(/学習のプロジェクトへ書き出しました/)).toBeVisible({
+    timeout: 30_000,
+  })
+  await expect(page.getByText('[1, 64000]').first()).toBeVisible()
+})

@@ -2,10 +2,14 @@ import { expect, test } from 'vitest'
 
 import type { Profile, Recipe } from '../api/types'
 import {
+  audioAlignIssue,
+  audioAlignValues,
   frameCount,
+  isAudioTarget,
   isSegmentTarget,
   pretrainedItem,
   segmentSeconds,
+  targetAudioRows,
   targetOpFor,
   targetSegmentRows,
   targetStepOf,
@@ -160,4 +164,50 @@ test('区間の正解の行に, クラス, 刻みの秒, 1 件の正解の形を
     frames: null,
   }).map(([name]) => name)
   expect(names).toEqual(['区間の列', '区間のクラス'])
+})
+
+test('正解の音声の列を目的変数にすると, 正解の音声の手順を組める', () => {
+  const recipe: Recipe = {
+    format_version: 1,
+    target: 'clean',
+    task: 'none',
+    steps: [],
+    item_steps: [
+      { op: 'resample', rate: 16000 },
+      { op: 'mix_channels', channels: 1 },
+      { op: 'fix_length', seconds: 4 },
+    ],
+    target_steps: [{ op: 'align_audio' }],
+    split: { method: 'group', column: 'clean' },
+  }
+  const profile = {
+    columns: {},
+    summary: { segments_column: null, target_audio_columns: ['clean'] },
+  }
+  expect(isAudioTarget(['clean'], 'clean')).toBe(true)
+  expect(isAudioTarget(['clean'], 'path')).toBe(false)
+  expect(isAudioTarget(undefined, 'clean')).toBe(false)
+  expect(targetOpFor(null, 'clean', ['clean'])).toBe('align_audio')
+  expect(targetOpFor(null, 'clean')).toBe('pretrained_tokenizer')
+  expect(targetStepOf(recipe)).toEqual({ op: 'align_audio' })
+  expect(targetStepsFit(recipe, 'clean', 'audio', ['audio'], profile, 'align_audio')).toBe(true)
+  expect(targetStepsFit(recipe, 'path', 'audio', ['audio'], profile, 'align_audio')).toBe(false)
+  // そろえる値と, 書き出せない理由
+  expect(audioAlignValues(recipe)).toEqual({ rate: 16000, channels: 1, seconds: 4 })
+  expect(audioAlignIssue(recipe)).toBeNull()
+  expect(audioAlignIssue({ ...recipe, item_steps: [{ op: 'resample', rate: 16000 }] })).toEqual({
+    absent: ['mix_channels', 'fix_length'],
+    conflict: null,
+  })
+  expect(
+    audioAlignIssue({
+      ...recipe,
+      item_steps: [...(recipe.item_steps ?? []), { op: 'pretrained_feature_extractor' }],
+    }),
+  ).toEqual({ absent: [], conflict: 'pretrained_feature_extractor' })
+  // 書き出した正解の音声の行
+  expect(
+    targetAudioRows({ column: 'clean', channels: 1, samples: 64000 }).map((row) => row[1]),
+  ).toEqual(['clean', '1', '[1, 64000]'])
+  expect(targetAudioRows({ column: 'clean', channels: null, samples: null })).toHaveLength(1)
 })
