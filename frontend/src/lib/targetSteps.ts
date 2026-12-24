@@ -1,5 +1,6 @@
 import type { Profile, Recipe, RecipeStep, TargetSegments, TargetText } from '../api/types'
 import { formatNumber } from './format'
+import { paramName } from './names'
 import { isPinned, revisionLabel } from './pretrained'
 import { STAGE_NAMES } from './stage'
 
@@ -155,7 +156,8 @@ export function targetSegmentRows(segments: TargetSegments): [string, string, st
   ]
   if (step !== null) {
     rows.push([
-      '刻みの秒',
+      // 項目の名前は ML-EDA の手順の引数の名前 (正解の手順の欄と同じ語)
+      paramName('step', SEGMENT_STEP),
       String(step),
       [
         seconds !== null && frames !== null
