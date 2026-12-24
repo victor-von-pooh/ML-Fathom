@@ -29,16 +29,35 @@ const CHECKED: ProblemCheck = {
   choices: [],
 }
 
+/** 正解が時間の区間の問題の設定から始めたレシピ (ML-Quest の下書きのまま) */
+const SEGMENTS_RECIPE: Recipe = {
+  format_version: 1,
+  target: 'segments',
+  task: 'none',
+  steps: [],
+  split: { method: 'random', valid: 0.15, test: 0.15, seed: 0 },
+  target_steps: [{ op: 'segment_frames' }],
+  item_steps: [
+    { op: 'resample', rate: 16000 },
+    { op: 'mix_channels', channels: 1 },
+    { op: 'pretrained_feature_extractor', model: 'facebook/wav2vec2-base', seconds: 10 },
+  ],
+}
+
 /** カードを描く */
-function renderCard(notes?: string[], onRecipe: (recipe: Recipe) => void = () => undefined) {
+function renderCard(
+  notes?: string[],
+  onRecipe: (recipe: Recipe) => void = () => undefined,
+  recipe: Recipe = RECIPE,
+) {
   const client = new QueryClient()
   render(
     <QueryClientProvider client={client}>
       <ProblemCard
         sourceId="s1"
         notes={notes}
-        recipe={RECIPE}
-        latest={RECIPE}
+        recipe={recipe}
+        latest={recipe}
         onRecipe={onRecipe}
         onWritten={() => undefined}
       />
@@ -265,4 +284,96 @@ test('書き出す前の文は, 先頭の言語の値と「と」の間を空け
       '書き出すと、正解の文の列 transcription を、既製のモデル ./asr (手元のディレクトリのモデル) の tokenizer で長さ 64 の番号の並びにします (先頭に言語 japanese と課題 transcribe の番号を付けます)。先頭と終わりに付く特別な番号は、書き出すときに既製のモデルから決まります (CTC で文を出すモデルでは付けません)。',
     ),
   ).toBeTruthy()
+})
+
+test('正解が時間の区間の問題で書き出す前は, 問題の設定から来たそろえる秒と刻みで書き出すものを出す', async () => {
+  vi.spyOn(api, 'checkProblem').mockResolvedValue({
+    ...CHECKED,
+    target_segments: { column: 'segments', exported: null },
+  })
+  renderCard(undefined, undefined, SEGMENTS_RECIPE)
+  const section = await screen.findByRole('region', { name: '区間の正解' })
+  // 刻みの秒を書いていない手順は, ML-EDA の既定の 0.02 秒で数える
+  expect(
+    within(section).getByText(
+      /書き出すと、音声を 10 秒にそろえ、区間の列 segments を 0\.02 秒の刻みごとのクラスにします。1 件の正解は 500 個の刻みです。/,
+    ),
+  ).toBeTruthy()
+  expect(within(section).getByText(/学習用の分割に出た区間の種類を名前の順に/)).toBeTruthy()
+})
+
+test('正解が時間の区間の問題で長さをそろえる秒が無ければ, 刻みの数は秒から決まると伝える', async () => {
+  vi.spyOn(api, 'checkProblem').mockResolvedValue({
+    ...CHECKED,
+    target_segments: { column: 'segments', exported: null },
+  })
+  renderCard(undefined, undefined, {
+    ...SEGMENTS_RECIPE,
+    target_steps: [{ op: 'segment_frames', step: 0.05 }],
+    item_steps: [{ op: 'resample', rate: 16000 }],
+  })
+  const section = await screen.findByRole('region', { name: '区間の正解' })
+  expect(
+    within(section).getByText(
+      /区間の列 segments を 0\.05 秒の刻みごとのクラスにします。刻みの数は、1 件ごとの前処理で音声をそろえる秒から決まります。/,
+    ),
+  ).toBeTruthy()
+})
+
+test('正解が時間の区間の問題で手順が無ければ, 手順を組むと書き出すものが出ると伝える', async () => {
+  vi.spyOn(api, 'checkProblem').mockResolvedValue({
+    ...CHECKED,
+    target_segments: { column: 'segments', exported: null },
+  })
+  const { target_steps: _, ...recipe } = SEGMENTS_RECIPE
+  renderCard(undefined, undefined, recipe)
+  const section = await screen.findByRole('region', { name: '区間の正解' })
+  expect(
+    within(section).getByText(
+      '区間の列は segments です。区間の正解の手順を組むと、書き出すものがここに出ます。',
+    ),
+  ).toBeTruthy()
+})
+
+test('正解が時間の区間の問題では, 書き出したデータセットの区間の正解を出し, 手順が違えば添える', async () => {
+  const exported = {
+    column: 'segments',
+    classes: ['music', 'talk'],
+    step: 0.02,
+    seconds: 10,
+    frames: 500,
+  }
+  const call = vi.spyOn(api, 'checkProblem').mockResolvedValue({
+    ...CHECKED,
+    target_segments: { column: 'segments', exported },
+  })
+  renderCard(undefined, undefined, SEGMENTS_RECIPE)
+  const section = await screen.findByRole('region', { name: '区間の正解' })
+  expect(
+    within(section).getByText(/区間の正解 \(刻みごとのクラスの並び\) を持っています/),
+  ).toBeTruthy()
+  expect(within(section).getByText('music, talk')).toBeTruthy()
+  expect(within(section).getByText('[500, 2]')).toBeTruthy()
+  // 書き出したときと同じ手順なら, 違うとは言わない
+  expect(within(section).queryByText(/書き出し直すと変わります/)).toBeNull()
+  expect(call).toHaveBeenCalledWith('s1', SEGMENTS_RECIPE)
+})
+
+test('書き出した後にそろえる秒を変えると, 区間の正解は書き出し直すと変わると添える', async () => {
+  vi.spyOn(api, 'checkProblem').mockResolvedValue({
+    ...CHECKED,
+    target_segments: {
+      column: 'segments',
+      exported: { column: 'segments', classes: ['talk'], step: 0.02, seconds: 10, frames: 500 },
+    },
+  })
+  renderCard(undefined, undefined, {
+    ...SEGMENTS_RECIPE,
+    item_steps: [
+      { op: 'resample', rate: 16000 },
+      { op: 'pretrained_feature_extractor', model: 'facebook/wav2vec2-base', seconds: 5 },
+    ],
+  })
+  const section = await screen.findByRole('region', { name: '区間の正解' })
+  expect(within(section).getByText(/書き出し直すと変わります/)).toBeTruthy()
 })

@@ -9,14 +9,25 @@ import type {
   ProblemFinding,
   Profile,
   Recipe,
+  TargetSegments,
+  TargetSegmentsCard,
   TargetTextCard,
 } from '../../api/types'
 import { Button, Card, ErrorBox, Spinner } from '../../components/common'
 import { PlaceDetails } from '../../components/PlaceDetails'
 import { autoLag, removeDrop } from '../../lib/decisions'
+import { formatNumber } from '../../lib/format'
 import { revisionLabel } from '../../lib/pretrained'
 import { STAGE_NAMES, useStage } from '../../lib/stage'
-import { targetTextRows } from '../../lib/targetSteps'
+import {
+  DEFAULT_SEGMENT_STEP,
+  SEGMENT_STEP,
+  frameCount,
+  segmentSeconds,
+  targetSegmentRows,
+  targetStepOf,
+  targetTextRows,
+} from '../../lib/targetSteps'
 
 /** 食い違いの重大度の名前と色 */
 const LEVELS: Record<ProblemFinding['level'], { label: string; className: string }> = {
@@ -267,6 +278,9 @@ export function ProblemCard({
               </div>
             )}
             {data.target_text && <TargetTextSection card={data.target_text} />}
+            {data.target_segments && recipe && (
+              <TargetSegmentsSection card={data.target_segments} recipe={recipe} />
+            )}
             <PlaceDetails path={data.path} label="問題の設定の場所" />
           </div>
         )}
@@ -287,6 +301,101 @@ export function ProblemCard({
         </div>
       </div>
     </Card>
+  )
+}
+
+/** 項目, 値, 説明の 3 列の表 (正解の文と区間の正解の様子で同じ形) */
+function RowsTable({ labelledBy, rows }: { labelledBy: string; rows: [string, string, string][] }) {
+  return (
+    <table aria-labelledby={labelledBy} className="mt-1 w-full text-xs">
+      <thead className="sr-only">
+        <tr>
+          <th scope="col">項目</th>
+          <th scope="col">値</th>
+          <th scope="col">説明</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map(([name, value, note]) => (
+          <tr key={name} className="border-t border-line first:border-t-0">
+            <th
+              scope="row"
+              className="py-1 pr-2 text-left font-normal whitespace-nowrap text-ink-3"
+            >
+              {name}
+            </th>
+            <td className="pr-2 font-mono [overflow-wrap:anywhere]">{value}</td>
+            <td className="text-ink-3 [overflow-wrap:anywhere]">{note}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  )
+}
+
+/**
+ * 正解が時間の区間の問題の, 区間の正解の様子. 学習のプロジェクトに書き出したデータセットが
+ * 区間の正解を持てば, 区間の列, クラス, 刻みの秒, 1 件の正解の形を出す. 書き出す前は
+ * 編集中のレシピで書き出すもの (問題の設定から来た刻みの秒とそろえる秒) を出す
+ */
+function TargetSegmentsSection({ card, recipe }: { card: TargetSegmentsCard; recipe: Recipe }) {
+  const id = useId()
+  const { exported } = card
+  const planned = targetStepOf(recipe)
+  const step =
+    planned?.op === SEGMENT_STEP
+      ? typeof planned.step === 'number'
+        ? planned.step
+        : DEFAULT_SEGMENT_STEP
+      : null
+  const { seconds, center } = segmentSeconds(recipe)
+  // 編集中の手順が書き出したものと違えば, 書き出し直すと変わることを添える
+  const changed = exported && step !== null && segmentsChanged(exported, card.column, step, seconds)
+  return (
+    <section aria-labelledby={id}>
+      <h3 id={id} className="text-xs font-semibold text-ink-2">
+        区間の正解
+      </h3>
+      {exported ? (
+        <>
+          <p className="mt-1 text-xs text-ink-2">
+            学習のプロジェクトに書き出したデータセットは、区間の正解 (刻みごとのクラスの並び)
+            を持っています。
+          </p>
+          <RowsTable labelledBy={id} rows={targetSegmentRows(exported)} />
+          {changed && (
+            <p className="mt-1 text-xs text-warning-text">
+              編集中の区間の正解の手順は、書き出したものと違います。書き出し直すと変わります。
+            </p>
+          )}
+        </>
+      ) : step !== null ? (
+        <p className="mt-1 text-xs text-ink-2">
+          {seconds !== null && !center
+            ? `書き出すと、音声を ${formatNumber(seconds)} 秒にそろえ、区間の列 ${card.column ?? '-'} を ${String(step)} 秒の刻みごとのクラスにします。1 件の正解は ${formatNumber(frameCount(seconds, step))} 個の刻みです。`
+            : `書き出すと、区間の列 ${card.column ?? '-'} を ${String(step)} 秒の刻みごとのクラスにします。刻みの数は、1 件ごとの前処理で音声をそろえる秒から決まります。`}
+          クラスは、学習用の分割に出た区間の種類を名前の順に並べたものです。
+        </p>
+      ) : (
+        <p className="mt-1 text-xs text-ink-3">
+          {`区間の列は ${card.column ?? '-'} です。区間の正解の手順を組むと、書き出すものがここに出ます。`}
+        </p>
+      )}
+    </section>
+  )
+}
+
+/** 編集中の区間の正解の手順が, 書き出したものと違うか (読めない値は比べない) */
+function segmentsChanged(
+  exported: TargetSegments,
+  column: string | null,
+  step: number,
+  seconds: number | null,
+): boolean {
+  return (
+    column !== exported.column ||
+    (exported.step !== null && Math.abs(step - exported.step) > 1e-9) ||
+    (exported.seconds !== null && seconds !== null && Math.abs(seconds - exported.seconds) > 1e-9)
   )
 }
 
@@ -318,29 +427,7 @@ function TargetTextSection({ card }: { card: TargetTextCard }) {
           <p className="mt-1 text-xs text-ink-2">
             学習のプロジェクトに書き出したデータセットは、文の正解 (番号の並び) を持っています。
           </p>
-          <table aria-labelledby={id} className="mt-1 w-full text-xs">
-            <thead className="sr-only">
-              <tr>
-                <th scope="col">項目</th>
-                <th scope="col">値</th>
-                <th scope="col">説明</th>
-              </tr>
-            </thead>
-            <tbody>
-              {targetTextRows(exported).map(([name, value, note]) => (
-                <tr key={name} className="border-t border-line first:border-t-0">
-                  <th
-                    scope="row"
-                    className="py-1 pr-2 text-left font-normal whitespace-nowrap text-ink-3"
-                  >
-                    {name}
-                  </th>
-                  <td className="pr-2 font-mono [overflow-wrap:anywhere]">{value}</td>
-                  <td className="text-ink-3 [overflow-wrap:anywhere]">{note}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <RowsTable labelledBy={id} rows={targetTextRows(exported)} />
           {changed && (
             <p className="mt-1 text-xs text-warning-text">
               編集中の正解の文の手順は、書き出したものと違います。書き出し直すと変わります。

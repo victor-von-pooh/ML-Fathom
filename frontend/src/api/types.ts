@@ -136,6 +136,8 @@ export interface ProblemCheck {
   differs?: boolean
   /** 正解が文の問題の, 正解の文の様子 (他の役割では無い) */
   target_text?: TargetTextCard
+  /** 正解が時間の区間の問題の, 区間の正解の様子 (他の役割では無い) */
+  target_segments?: TargetSegmentsCard
 }
 
 /** 正解の文の手順の引数 (レシピの target_steps の pretrained_tokenizer) */
@@ -190,6 +192,17 @@ export interface TargetTextCard {
   planned: TargetTextPlan | null
   /** 学習のプロジェクトに書き出したデータセットの様子 (書き出していなければ null) */
   exported: TargetText | null
+}
+
+/**
+ * 問題のカードの区間の正解の様子. 編集中のレシピで書き出すもの (刻みの秒と刻みの数) は,
+ * 区間の正解の手順の欄と同じく画面がレシピから数える
+ */
+export interface TargetSegmentsCard {
+  /** 編集中のレシピの区間の列 */
+  column: string | null
+  /** 学習のプロジェクトに書き出したデータセットの様子 (書き出していなければ null) */
+  exported: TargetSegments | null
 }
 
 /** 正解の文から勧める並びの長さ (ML-EDA の suggest_target_length) */

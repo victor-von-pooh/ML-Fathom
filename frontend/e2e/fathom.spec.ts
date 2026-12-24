@@ -1791,3 +1791,42 @@ test('需要の予測と発注の問題から始め, 反映して学習のプロ
   // 結果にも発注を決める日と期間の合計の説明が出る
   await expect(page.getByText(/正解の列 demand はその日から 7 日/).last()).toBeVisible()
 })
+
+test('時間の区間の問題から始めると, 問題の設定から来たレシピの下書きがそのまま入る', async ({
+  page,
+}) => {
+  await page.goto('/')
+  await openProblemDialog(page)
+  const stored = page.getByRole('list', { name: '保存した問題' })
+  await stored.getByRole('button', { name: /話す区間の問題/ }).click()
+  await page.getByRole('button', { name: 'この問題から始める' }).click()
+  await expect(page.getByRole('heading', { name: '話す区間の問題', exact: true })).toBeVisible()
+  await openRecipe(page)
+  // そろえる秒を音声の長さに合わせて変えるよう, 始めたときの通知に出る
+  const notes = page.getByRole('region', { name: '始めたときの通知' })
+  await expect(
+    notes.getByText(/pretrained_feature_extractor の seconds を変えてください/),
+  ).toBeVisible({ timeout: 20_000 })
+  // 1 件ごとの前処理は下書きのまま (最後が 10 秒にそろえる既製のモデルの特徴の抽出)
+  const steps = page.getByRole('region', { name: '1 件ごとの前処理', exact: true })
+  await expect(steps.getByRole('heading', { level: 2 })).toHaveText('1 件ごとの前処理 (3)')
+  await expect(steps.locator('ol > li button > span[title]').last()).toHaveAttribute(
+    'title',
+    /^pretrained_feature_extractor: /,
+  )
+  // 区間の正解の手順も下書きのまま入り, 10 秒を既定の 0.02 秒で刻んだ数が出る
+  const target = page.getByRole('region', { name: '区間の正解の手順' })
+  await expect(
+    target.getByText(
+      '1 件ごとの前処理で音声を 10 秒にそろえるので、1 件の正解は 500 個の刻みになります。',
+    ),
+  ).toBeVisible()
+  // 問題のカードは食い違いが無く, 書き出すものを出す
+  await expect(page.getByText('問題との食い違いはありません。')).toBeVisible()
+  const card = page.getByRole('region', { name: '区間の正解', exact: true })
+  await expect(
+    card.getByText(
+      /書き出すと、音声を 10 秒にそろえ、区間の列 segments を 0\.02 秒の刻みごとのクラスにします。1 件の正解は 500 個の刻みです。/,
+    ),
+  ).toBeVisible()
+})
