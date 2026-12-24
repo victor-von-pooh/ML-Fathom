@@ -7,6 +7,7 @@ import { Chart } from '../../lib/chart'
 import { cssVar } from '../../lib/chartTheme'
 import { taskName } from '../../lib/names'
 import { countsOption } from '../../lib/charts'
+import { isSegmentTarget } from '../../lib/targetSteps'
 import { Link2 } from 'lucide-react'
 
 import { POINT_KINDS, ProjectionCard, ScatterCard } from './PointsCards'
@@ -80,6 +81,7 @@ function heatmapOption(
 export function RelationsTab({ profile, source }: { profile: Profile; source: Source }) {
   const [method, setMethod] = useState<'pearson' | 'spearman'>('spearman')
   const target = profile.target
+  const segmentTarget = isSegmentTarget(profile.summary.segments_column, target?.column ?? null)
   const correlations = profile.correlations
   const associations = profile.associations
   const size = (count: number) => Math.min(640, Math.max(240, count * 26 + 120))
@@ -87,8 +89,20 @@ export function RelationsTab({ profile, source }: { profile: Profile; source: So
     <div className="space-y-4">
       {target ? (
         <div className="grid grid-cols-[minmax(0,1fr)] gap-4 xl:grid-cols-2">
-          <Card name="目的変数" title={`目的変数 ${target.column} (${taskName(target.task)})`}>
-            {target.classes ? (
+          <Card
+            name="目的変数"
+            title={
+              segmentTarget
+                ? `目的変数 ${target.column} (区間)`
+                : `目的変数 ${target.column} (${taskName(target.task)})`
+            }
+          >
+            {/* 区間の列は音声ごとの区間の JSON で, 分析が分類と推定しても値はクラスではない */}
+            {segmentTarget ? (
+              <p className="text-sm text-ink-3">
+                音声ごとの区間の列です。区間のクラスと刻みの数は、「区間の正解の手順」で書き出すと決まります。
+              </p>
+            ) : target.classes ? (
               <Chart
                 label="クラスの件数"
                 height={Math.max(160, target.classes.length * 24)}

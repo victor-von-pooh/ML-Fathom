@@ -2,6 +2,7 @@ import type { AnomalyProfile, Profile, TargetInfo } from '../../api/types'
 import { Card, StatTile } from '../../components/common'
 import { formatCount, formatNumber, formatPercent } from '../../lib/format'
 import { typeName, unlabeledName } from '../../lib/names'
+import { isSegmentTarget } from '../../lib/targetSteps'
 import { Findings } from './Findings'
 
 /** 異常の検知の正解の付いた行, 異常の行の数と割合 (全ての行で数えたもの) */
@@ -128,9 +129,11 @@ export function OverviewTab({
           行が多いので、無作為に選んだ {formatCount(overview.sample_rows)} 行で分析しています。
         </p>
       )}
+      {/* 区間の列は音声ごとの区間の JSON で, 分析が分類と推定しても値はクラスではないので出さない */}
       {profile.target?.task === 'classification' &&
         profile.target.classes &&
-        profile.target.classes.length > 0 && (
+        profile.target.classes.length > 0 &&
+        !isSegmentTarget(profile.summary.segments_column, profile.target.column) && (
           <Card title="目的変数のクラスの割合">
             <TargetClasses
               target={{ ...profile.target, classes: profile.target.classes }}

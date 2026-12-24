@@ -131,12 +131,17 @@ test('済まない理由ごとに, 何を決めるかの文を返す', () => {
   )
 })
 
-test('正解の文の手順を組めるのに無ければ, 1 件ごとの前処理の欄は済まない', () => {
+test('正解の手順を組めるのに無ければ, 1 件ごとの前処理の欄は済まない', () => {
   const recipe: Recipe = { ...BASE, item_steps: [{ op: 'resample' }] }
   expect(
-    unsettledParts({ recipe, ...args, media: true, autoItems: 2, targetMissing: true }).items,
+    unsettledParts({ recipe, ...args, media: true, autoItems: 2, targetMissing: 'text' }).items,
   ).toBe(
     '正解の文を番号の並びにする手順がありません。「正解の文の手順」で、既製のモデルの tokenizer を選んでください。',
+  )
+  expect(
+    unsettledParts({ recipe, ...args, media: true, autoItems: 2, targetMissing: 'segments' }).items,
+  ).toBe(
+    '区間を刻みごとのクラスにする手順がありません。「区間の正解の手順」で手順を足してください。',
   )
   expect(unsettledParts({ recipe, ...args, media: true, autoItems: 2 }).items).toBeNull()
 })

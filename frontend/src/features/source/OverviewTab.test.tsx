@@ -85,3 +85,23 @@ test('回帰の目的変数と目的変数が無いときは, クラスの割合
   render(<OverviewTab profile={profileOf(null)} onColumn={() => undefined} />)
   expect(screen.queryByRole('region', { name: '目的変数のクラスの割合' })).toBeNull()
 })
+
+test('音声の区間の列は, 分析が分類と推定してもクラスの割合を出さない', () => {
+  const profile = profileOf({
+    column: 'segments',
+    task: 'classification',
+    type: 'text',
+    classes: [{ value: '[{"start": 0.1, "end": 0.8, "label": "speech"}]', count: 10 }],
+    associations: [],
+  })
+  render(
+    <OverviewTab
+      profile={{
+        ...profile,
+        summary: { ...profile.summary, kind: 'audio', segments_column: 'segments' },
+      }}
+      onColumn={() => undefined}
+    />,
+  )
+  expect(screen.queryByRole('region', { name: '目的変数のクラスの割合' })).toBeNull()
+})

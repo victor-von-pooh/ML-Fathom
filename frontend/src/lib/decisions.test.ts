@@ -25,6 +25,7 @@ function profileOf(
   extra: Partial<Profile> = {},
 ): Profile {
   return {
+    summary: { kind: 'table', rows: 10, roles: {}, has_items: false, segments_column: null },
     columns,
     findings,
     overview: { roles: {} },
@@ -99,6 +100,39 @@ describe('決めてほしいこと', () => {
       target: null,
     })
     expect(other!.title).toBe('目的変数を選んでください')
+  })
+
+  test('区間の表のある音声のフォルダなら, 区間の列を先に候補にする', () => {
+    const profile = profileOf({
+      path: column('categorical'),
+      label: column('categorical'),
+      segments: column('text'),
+    })
+    profile.overview.roles = { path: 'path' }
+    profile.summary.segments_column = 'segments'
+    const [decision] = findDecisions({
+      ...base,
+      kind: 'audio',
+      profile,
+      recipe: { ...recipe, task: 'none' },
+      target: null,
+    })
+    expect(decision!.title).toBe('目的変数を選んでください')
+    expect(decision!.message).toContain('区間の表から読んだ列 segments を選ぶと')
+    expect(decision!.choices.map((choice) => choice.label)).toEqual([
+      'segments',
+      'label',
+      '目的なしで進める',
+    ])
+    // 区間の表の無いフォルダは, いつもの候補
+    const [plain] = findDecisions({
+      ...base,
+      kind: 'audio',
+      profile: profileOf({ path: column('categorical'), label: column('categorical') }),
+      recipe: { ...recipe, task: 'none' },
+      target: null,
+    })
+    expect(plain!.message).not.toContain('区間')
   })
 
   test('表の中の文の列は, 文として読むかを聞く (他の読み方の設定は外す)', () => {

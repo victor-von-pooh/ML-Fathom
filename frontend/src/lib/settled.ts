@@ -61,8 +61,9 @@ export function splitUnsettled(recipe: Recipe, timeRole: string | null | undefin
  * - autoStuck: 列の型から作った手順のままでも, 数値でない列または欠損が残るか (手で直すしかない)
  * - media: 1 件ごとの中身を持つデータか
  * - autoItems: 分析から作れる 1 件ごとの前処理の数
- * - targetMissing: 正解の文の手順を組めるのに無いか (目的変数の文を番号にしないと, 文を出す
- *   モデルの正解にならない)
+ * - targetMissing: 正解の手順を組めるのに無いときの, 組む手順 (text は正解の文の手順. 目的変数の
+ *   文を番号にしないと, 文を出すモデルの正解にならない. segments は区間の正解の手順. 区間の列を
+ *   刻みごとのクラスにしないと, 区間を出すモデルの正解にならない). 無いものが無ければ null
  */
 export function unsettledParts({
   recipe,
@@ -71,7 +72,7 @@ export function unsettledParts({
   autoStuck,
   media,
   autoItems,
-  targetMissing = false,
+  targetMissing = null,
 }: {
   recipe: Recipe
   timeRole: string | null | undefined
@@ -79,7 +80,7 @@ export function unsettledParts({
   autoStuck: boolean
   media: boolean
   autoItems: number
-  targetMissing?: boolean
+  targetMissing?: 'text' | 'segments' | null
 }): Unsettled {
   const steps = autoStuck
     ? '列の型から作った手順では、数値でない列または欠損が残ります。手順を直してください。'
@@ -94,8 +95,10 @@ export function unsettledParts({
     items:
       media && (recipe.item_steps ?? []).length === 0 && autoItems === 0
         ? '分析から 1 件ごとの前処理を作れませんでした。「追加する 1 件ごとの前処理を選ぶ」から手で足してください。'
-        : targetMissing
+        : targetMissing === 'text'
           ? '正解の文を番号の並びにする手順がありません。「正解の文の手順」で、既製のモデルの tokenizer を選んでください。'
-          : null,
+          : targetMissing === 'segments'
+            ? '区間を刻みごとのクラスにする手順がありません。「区間の正解の手順」で手順を足してください。'
+            : null,
   }
 }

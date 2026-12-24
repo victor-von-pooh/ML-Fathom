@@ -613,6 +613,62 @@ test('正解が文の問題でなければ, 中身のあるデータでもタス
   expect(screen.queryByRole('button', { name: '正解の文の手順を足す' })).toBeNull()
 })
 
+/** 区間の正解の手順の説明 (API の info の target_steps) */
+const SEGMENT_INFO = {
+  op: 'segment_frames',
+  kinds: ['audio'],
+  params: { step: '刻みの秒 (既定 0.02)' },
+  description: '区間を刻みごとのクラスの並びにする',
+  required: [],
+  limits: {},
+}
+
+/** 区間の表から読んだ区間の列のある音声の分析 (分析は区間の列を分類と推定する) */
+const SEGMENT_PROFILE = {
+  ...SPEECH_PROFILE,
+  summary: { ...SPEECH_PROFILE.summary, segments_column: 'segments' },
+  columns: {
+    path: { dtype: 'object', type: 'categorical' } as unknown as ColumnInfo,
+    segments: { dtype: 'object', type: 'text' } as unknown as ColumnInfo,
+  },
+  target: { column: 'segments', task: 'classification' },
+} as unknown as Profile
+
+test('区間の列を目的変数にすると, 分類と推定せず, 区間の正解の手順を求める', async () => {
+  const recipe: Recipe = {
+    ...RECIPE,
+    target: 'segments',
+    item_steps: [{ op: 'fix_length', seconds: 2 }],
+  }
+  renderTab(
+    {},
+    PLACE,
+    null,
+    'audio',
+    recipe,
+    undefined,
+    [],
+    'segments',
+    undefined,
+    SEGMENT_PROFILE,
+    { targetSteps: [TARGET_INFO, SEGMENT_INFO] },
+  )
+  const add = await screen.findByRole('button', { name: '区間の正解の手順を足す' })
+  expect(screen.queryByRole('button', { name: '正解の文の手順を足す' })).toBeNull()
+  expect(screen.getByLabelText('タスク')).toHaveValue('none')
+  expect(
+    (await screen.findAllByText(/区間を刻みごとのクラスにする手順がありません/)).length,
+  ).toBeGreaterThan(0)
+  // 足すと刻みの秒の欄と刻みの数を出し, 理由は消える
+  fireEvent.click(add)
+  expect(await screen.findByLabelText('刻みの秒')).toHaveValue(0.02)
+  expect(screen.getByText(/1 件の正解は 100 個の刻みになります。/)).toBeTruthy()
+  await waitFor(() =>
+    expect(screen.queryByText(/区間を刻みごとのクラスにする手順がありません/)).toBeNull(),
+  )
+  expect(screen.getByLabelText('タスク')).toHaveValue('none')
+})
+
 test('表なら, 1 件ごとの前処理の理由を出さず書き出せる', async () => {
   vi.spyOn(api, 'groupProblem').mockResolvedValue(linked(null))
   renderTab()

@@ -505,7 +505,9 @@ export function SourcePage() {
                       profile={data}
                     />
                   )}
-                  {analysisTab === 'data' && <DataTab sourceId={id} />}
+                  {analysisTab === 'data' && (
+                    <DataTab sourceId={id} segmentsColumn={data?.summary.segments_column ?? null} />
+                  )}
                 </div>
               </div>
               <div ref={setDetailEl} className="flex flex-col gap-4 empty:hidden" />

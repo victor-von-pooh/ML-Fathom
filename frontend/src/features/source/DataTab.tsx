@@ -6,12 +6,23 @@ import { useApi } from '../../api/client'
 import { useDebounced } from '../../lib/useDebounced'
 import { Button, ErrorBox, Spinner } from '../../components/common'
 import { formatNumber } from '../../lib/format'
+import { segmentsCell } from '../../lib/segments'
 
 // 1 ページの行の数
 const PAGE = 50
 
-/** 表の中身 (並べ替え, 絞り込み, ページ送り) */
-export function DataTab({ sourceId }: { sourceId: string }) {
+/**
+ * 表の中身 (並べ替え, 絞り込み, ページ送り). 音声の区間の列 (JSON の文字) は, 区間の数と
+ * 先頭の区間の要約にし, 全ての区間を title に出す. segmentsColumn は分析の結果の概要の
+ * segments_column (区間の表の無いデータと, 分析を読む前は null)
+ */
+export function DataTab({
+  sourceId,
+  segmentsColumn,
+}: {
+  sourceId: string
+  segmentsColumn: string | null
+}) {
   const api = useApi()
   const [offset, setOffset] = useState(0)
   const [sort, setSort] = useState<{ column: string; descending: boolean } | null>(null)
@@ -116,19 +127,32 @@ export function DataTab({ sourceId }: { sourceId: string }) {
                   <td className="tabular-nums px-2 py-1 text-right text-xs text-ink-3">
                     {data.index[index]}
                   </td>
-                  {row.map((value, column) => (
-                    <td
-                      key={column}
-                      className="max-w-xs truncate px-2 py-1 font-mono text-xs"
-                      title={value === null ? '' : String(value)}
-                    >
-                      {value === null ? (
-                        <span className="text-ink-3 italic">欠損</span>
-                      ) : (
-                        formatNumber(value)
-                      )}
-                    </td>
-                  ))}
+                  {row.map((value, column) => {
+                    const segments = segmentsCell(
+                      segmentsColumn,
+                      data.columns[column]?.name ?? '',
+                      value,
+                    )
+                    return (
+                      <td
+                        key={column}
+                        className={
+                          segments
+                            ? 'max-w-xs truncate px-2 py-1 text-xs'
+                            : 'max-w-xs truncate px-2 py-1 font-mono text-xs'
+                        }
+                        title={segments ? segments.title : value === null ? '' : String(value)}
+                      >
+                        {value === null ? (
+                          <span className="text-ink-3 italic">欠損</span>
+                        ) : segments ? (
+                          segments.text
+                        ) : (
+                          formatNumber(value)
+                        )}
+                      </td>
+                    )
+                  })}
                 </tr>
               ))}
             </tbody>

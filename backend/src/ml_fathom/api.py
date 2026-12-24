@@ -38,6 +38,7 @@ from ml_fathom.items import (
 from ml_fathom.jsonable import to_json
 from ml_fathom.parts import part_index, project_records
 from ml_fathom.samples import sample_target, write_samples
+from ml_fathom.segment_target import target_segments
 from ml_fathom.store import SourceStore
 from ml_fathom.text_target import target_text, text_target_at
 from ml_fathom.trajectories import (
@@ -546,7 +547,8 @@ def item_step_infos() -> list[dict[str, Any]]:
 
 def target_step_infos() -> list[dict[str, Any]]:
     """
-    正解の文の手順 (レシピの target_steps) を, 引数の上限を添えて返す関数
+    正解の手順 (レシピの target_steps. 正解の文の手順と区間の正解の手順) を,
+    引数の上限を添えて返す関数
 
     Parameters
     ----------
@@ -555,9 +557,11 @@ def target_step_infos() -> list[dict[str, Any]]:
     Returns
     ----------
     steps: list[dict[str, Any]]
-        手順 (op, kinds, params, description, required, limits) の並び
+        手順 (op, kinds, params, description, required, limits (引数の
+        上限), minimums (引数の下限)) の並び
     """
-    # 1 件ごとの前処理と同じ上限
+    # 1 件ごとの前処理と同じ上限. 区間の正解の手順の刻みの秒は, ML-EDA の
+    # 下限も添える (欄で書き出しと同じ決まりを先に示すため)
     steps = [
         {
             **item,
@@ -565,6 +569,10 @@ def target_step_infos() -> list[dict[str, Any]]:
                 name: STEP_LIMITS[name] for name in item["params"]
                 if name in STEP_LIMITS
             },
+            "minimums": (
+                {"step": ml_eda.SEGMENT_MIN_STEP}
+                if item["op"] == "segment_frames" else {}
+            ),
         }
         for item in ml_eda.describe_target_steps()
     ]
@@ -722,7 +730,7 @@ def get_info() -> dict[str, Any]:
     ----------
     info: dict[str, Any]
         loaders, steps, item_steps (引数の上限付き), target_steps (正解の
-        文の手順. 引数の上限付き), pair_steps (ファイルの
+        手順. 引数の上限と下限付き), pair_steps (ファイルの
         組の書き出しの項目ごとの中身の手順), kinds, バージョン, home
         (動かしているユーザーのホーム)
     """
@@ -1966,6 +1974,33 @@ def delete_source(request: Request, source_id: str) -> Response:
     return response
 
 
+def segments_column(data: ml_eda.Data) -> Optional[str]:
+    """
+    音声のフォルダの区間の表から読んだ区間の列の名前を返す関数
+
+    Parameters
+    ----------
+    data: ml_eda.Data
+        読み込んだデータ
+
+    Returns
+    ----------
+    column: Optional[str]
+        ML-EDA が区間の表 (segments.csv) を読んで足した列の名前 (ML-EDA の
+        SEGMENTS_COLUMN). 区間の表の無いデータは None
+    """
+    # 画面は列の名前を文字で書かずに, ここで受け取った名前で区間の列を
+    # 見分ける. 区間の表を読んだ記録は source の segments
+    source = data.source if isinstance(data.source, dict) else {}
+    column = (
+        ml_eda.SEGMENTS_COLUMN
+        if data.kind == "audio" and source.get("segments") is not None
+        and ml_eda.SEGMENTS_COLUMN in data.frame.columns else None
+    )
+
+    return column
+
+
 @router.get("/sources/{source_id}/profile")
 def get_profile(
     request: Request, source_id: str,
@@ -1987,7 +2022,8 @@ def get_profile(
     Returns
     ----------
     result: dict[str, Any]
-        概要 (summary) と ml_eda.profile の結果
+        概要 (summary. ML-EDA の Data.summary に, 区間の列の名前
+        segments_column を足したもの) と ml_eda.profile の結果
 
     Raises
     ----------
@@ -2013,7 +2049,9 @@ def get_profile(
         raise HTTPException(422, message_of(
             error, "分析に失敗しました", f"分析できませんでした: {error}"
         )) from error
-    result = {"summary": to_json(data.summary()), **analysis}
+    summary = to_json(data.summary())
+    summary["segments_column"] = segments_column(data)
+    result = {"summary": summary, **analysis}
     PROFILE_CACHE.put(key, result)
 
     return result
@@ -3198,7 +3236,9 @@ def model_hints(
         モデルか). 既製の tokenizer で番号にした文と, 注意のマスクも
         書いた音声は, 中身の配列の行で 2 つの入力に分ける. input_shape,
         input_dtype, vocabulary は先頭の入力のもの), target_text (正解の
-        文の手順で書き出したものだけ. text_target.target_text)
+        文の手順で書き出したものだけ. text_target.target_text),
+        target_segments (区間の正解の手順で書き出したものだけ.
+        segment_target.target_segments)
     """
     # 入力の形と型と出力の幅は ML-EDA の model_inputs (バッチの次元を除く)
     model = ml_eda.model_inputs(path, parent=parent)
@@ -3234,6 +3274,11 @@ def model_hints(
     text = target_text(model)
     if text is not None:
         hints["target_text"] = text
+    # 区間の正解の手順で書き出したものは, 区間の列, クラス, 刻みの秒, そろえた
+    # 秒数, 刻みの数 (刻みごとにクラスを出すモデルの出力に使う)
+    segments = target_segments(model)
+    if segments is not None:
+        hints["target_segments"] = segments
 
     return hints
 

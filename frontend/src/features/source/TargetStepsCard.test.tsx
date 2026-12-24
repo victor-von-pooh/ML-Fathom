@@ -159,3 +159,127 @@ test('上限を超える長さは理由を出す', () => {
   expect(screen.getByText('並びの長さは 65,536 以下にしてください。')).toBeTruthy()
   expect(screen.getByLabelText('並びの長さ').getAttribute('aria-invalid')).toBe('true')
 })
+
+/** 区間の正解の手順の説明 (API の info の target_steps) */
+const SEGMENT_INFO: TargetStepInfo = {
+  op: 'segment_frames',
+  kinds: ['audio'],
+  params: { step: '刻みの秒 (0.005 以上。既定 0.02)' },
+  description:
+    '区間の表 (segments.csv) から読んだ区間を、決まった秒の刻みごとのクラスの 0 と 1 の並びにする',
+  required: [],
+  limits: {},
+  minimums: { step: 0.005 },
+}
+
+/** 区間の列を目的変数にし, 音声を 3 秒にそろえるレシピ */
+const SEGMENT_RECIPE: Recipe = {
+  format_version: 1,
+  target: 'segments',
+  task: 'none',
+  steps: [],
+  item_steps: [
+    { op: 'resample', rate: 16000 },
+    { op: 'fix_length', seconds: 3 },
+  ],
+  split: { method: 'random' },
+}
+
+/** 区間の正解の手順の欄を描く (最後のレシピを返す) */
+function renderSegmentCard(start: Recipe = SEGMENT_RECIPE) {
+  const latest: { recipe: Recipe } = { recipe: start }
+  function Holder() {
+    const [recipe, setRecipe] = useState(start)
+    return (
+      <TargetStepsCard
+        sourceId="s1"
+        recipe={recipe}
+        target="segments"
+        info={SEGMENT_INFO}
+        onChange={(next) => {
+          latest.recipe = next
+          setRecipe(next)
+        }}
+      />
+    )
+  }
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <Holder />
+    </QueryClientProvider>,
+  )
+  return latest
+}
+
+test('区間の列では区間の正解の手順を組み, 刻みの秒と刻みの数を出す', () => {
+  const latest = renderSegmentCard()
+  expect(screen.getByRole('heading', { name: '区間の正解の手順' })).toBeTruthy()
+  // 正解の文の手順の欄 (tokenizer のモデル) は出さない
+  expect(screen.queryByLabelText('既製のモデルの名前')).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: '区間の正解の手順を足す' }))
+  expect(latest.recipe.target_steps).toEqual([{ op: 'segment_frames', step: 0.02 }])
+  // 3 秒を 0.02 秒で刻むと 150 個 (3 ÷ 0.02 の丸めの誤差は割り切れたとみなす)
+  const field = screen.getByLabelText('刻みの秒')
+  expect(field).toHaveAccessibleDescription(
+    expect.stringContaining('1 件の正解は 150 個の刻みになります。'),
+  )
+  fireEvent.change(field, { target: { value: '0.1' } })
+  fireEvent.blur(field)
+  expect(latest.recipe.target_steps).toEqual([{ op: 'segment_frames', step: 0.1 }])
+  expect(screen.getByText(/1 件の正解は 30 個の刻みになります。/)).toBeTruthy()
+  // ML-EDA の下限より細かい刻みは理由を出す (書き出すと ML-EDA も止める)
+  const again = screen.getByLabelText('刻みの秒')
+  expect(again).toHaveAttribute('min', '0.005')
+  fireEvent.change(again, { target: { value: '0.001' } })
+  fireEvent.blur(again)
+  expect(
+    screen.getByText(
+      '刻みの秒は 0.005 以上にしてください。モデルが出す刻みは多くが 0.02 秒で、それより細かい正解は学べません。',
+    ),
+  ).toBeTruthy()
+  expect(screen.getByLabelText('刻みの秒')).toHaveAttribute('aria-invalid', 'true')
+  // 空にすると引数を消す (ML-EDA の既定の 0.02)
+  const empty = screen.getByLabelText('刻みの秒')
+  fireEvent.change(empty, { target: { value: '' } })
+  fireEvent.blur(empty)
+  expect(latest.recipe.target_steps).toEqual([{ op: 'segment_frames' }])
+  fireEvent.click(screen.getByRole('button', { name: '区間の正解の手順を外す' }))
+  expect('target_steps' in latest.recipe).toBe(false)
+})
+
+test('音声の長さをそろえる秒数が無いか, 真ん中を残すなら, 直し方を出す', () => {
+  const step = [{ op: 'segment_frames', step: 0.02 }]
+  renderSegmentCard({
+    ...SEGMENT_RECIPE,
+    item_steps: [{ op: 'resample', rate: 16000 }],
+    target_steps: step,
+  })
+  expect(
+    screen.getByText(
+      '音声の長さをそろえる秒数がありません。刻みの数はこの秒数から決まるので、1 件ごとの前処理に「長さの統一」を置くか、「既製のモデルの特徴の抽出」に長さの秒数を書いてください。',
+    ),
+  ).toBeTruthy()
+})
+
+test('真ん中を残す長さの統一には, 残す位置を start にするよう出す', () => {
+  renderSegmentCard({
+    ...SEGMENT_RECIPE,
+    item_steps: [{ op: 'fix_length', seconds: 3, align: 'center' }],
+    target_steps: [{ op: 'segment_frames' }],
+  })
+  expect(screen.getByText(/残す位置を start にしてください。/)).toBeTruthy()
+})
+
+test('既製のモデルの特徴の抽出の秒数でも刻みの数を出す', () => {
+  renderSegmentCard({
+    ...SEGMENT_RECIPE,
+    item_steps: [
+      { op: 'fix_length', seconds: 3 },
+      { op: 'pretrained_feature_extractor', model: 'facebook/wav2vec2-base', seconds: 10 },
+    ],
+    target_steps: [{ op: 'segment_frames', step: 0.02 }],
+  })
+  expect(
+    screen.getByText(/音声を 10 秒にそろえるので、1 件の正解は 500 個の刻みになります。/),
+  ).toBeTruthy()
+})

@@ -168,6 +168,20 @@ export interface TargetText {
   vocabulary: number | null
 }
 
+/** 区間の正解の手順で書き出したデータセットの, 区間の正解の様子 */
+export interface TargetSegments {
+  /** 区間の列 (音声ごとの区間の JSON) */
+  column: string | null
+  /** 区間のクラス (番号の順) */
+  classes: string[]
+  /** 刻みの秒 (当てはめた値. 読めなければ null) */
+  step: number | null
+  /** 音声をそろえた秒数 (読めなければ null) */
+  seconds: number | null
+  /** 1 件の刻みの数 (読めなければ null) */
+  frames: number | null
+}
+
 /** 問題のカードの正解の文の様子 */
 export interface TargetTextCard {
   /** 編集中のレシピの正解の文の列 */
@@ -228,7 +242,7 @@ export interface PairStepInfo extends ItemStepInfo {
 /** ファイルの組の書き出しの種類から, 項目の名前から選べる中身の手順 */
 export type PairSteps = Record<'image_masks' | 'capture_clouds', Record<string, PairStepInfo[]>>
 
-/** 正解の文の手順 (レシピの target_steps) の一覧の 1 つ */
+/** 正解の手順 (レシピの target_steps. 正解の文の手順と区間の正解の手順) の一覧の 1 つ */
 export interface TargetStepInfo {
   op: string
   /** 書けるデータの種類 */
@@ -238,6 +252,8 @@ export interface TargetStepInfo {
   required: string[]
   /** 引数の上限 */
   limits: Record<string, number>
+  /** 引数の下限 (区間の正解の手順の刻みの秒. ML-EDA の SEGMENT_MIN_STEP. 下限の無い引数は無い) */
+  minimums?: Record<string, number>
 }
 
 export interface Info {
@@ -424,7 +440,17 @@ export interface TimeSeriesInfo {
 }
 
 export interface Profile {
-  summary: { kind: string; rows: number; roles: Record<string, string>; has_items: boolean }
+  summary: {
+    kind: string
+    rows: number
+    roles: Record<string, string>
+    has_items: boolean
+    /**
+     * 音声のフォルダの区間の表 (segments.csv) から読んだ区間の列の名前 (ML-EDA の
+     * SEGMENTS_COLUMN). 区間の表の無いデータは null. 画面は列の名前を文字で書かずにこれで見分ける
+     */
+    segments_column?: string | null
+  }
   overview: Overview
   columns: Record<string, ColumnInfo>
   correlations: { columns: string[]; pearson: (number | null)[][]; spearman: (number | null)[][] }
@@ -591,7 +617,10 @@ export interface Recipe {
   interval?: number
   steps: RecipeStep[]
   item_steps?: RecipeStep[]
-  /** 正解の文の手順 (目的変数の文を既製のモデルの tokenizer で番号の並びにする. task: none だけ) */
+  /**
+   * 正解の手順 (task: none だけ). 正解の文の手順は目的変数の文を既製のモデルの tokenizer で番号の
+   * 並びに, 区間の正解の手順は音声ごとの区間を刻みごとのクラスの並びにする
+   */
   target_steps?: RecipeStep[]
   split: {
     method: string
@@ -980,6 +1009,8 @@ export interface ModelHints {
   inputs?: ModelHintInput[]
   /** 正解の文の手順で書き出したものの, 文の正解の様子 */
   target_text?: TargetText
+  /** 区間の正解の手順で書き出したものの, 区間の正解の様子 */
+  target_segments?: TargetSegments
 }
 
 /** モデルを組むときの入力の 1 つ (形はバッチの次元を除く) */

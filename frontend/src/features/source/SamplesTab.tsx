@@ -6,6 +6,7 @@ import { useApi } from '../../api/client'
 import type { PointsItem, Profile, Source } from '../../api/types'
 import { Button, Card, ErrorBox, Spinner, StatTile } from '../../components/common'
 import { formatCount, formatNumber } from '../../lib/format'
+import { parseSegments, segmentText } from '../../lib/segments'
 import { useDebounced } from '../../lib/useDebounced'
 import { formatSeconds } from '../../lib/waveform'
 import { AudioView } from './AudioView'
@@ -100,6 +101,31 @@ function breakdown(counts: Record<string, number>, unit: string): string {
     .join('、')
 }
 
+/**
+ * 選んだ音声の, 区間の表から読んだ区間 (始まりの順). 波形と聞き比べて区間の秒を確かめられるように.
+ * 区間の列が無いか, 選んだ音声が今のページに無ければ出さない
+ */
+function SelectedSegments({ value }: { value: unknown }) {
+  const segments = parseSegments(value)
+  if (!segments) return null
+  if (segments.length === 0) {
+    return <p className="mt-3 text-sm text-ink-3">区間の表に、この音声の区間はありません。</p>
+  }
+  const ordered = [...segments].sort((a, b) => a.start - b.start || a.end - b.end)
+  return (
+    <div className="mt-3">
+      <p className="text-xs text-ink-3">{`区間の表の区間 (${ordered.length} 区間)`}</p>
+      <ul aria-label="区間" className="mt-1 space-y-0.5 text-sm">
+        {ordered.map((segment, at) => (
+          <li key={at} className="tabular-nums">
+            {segmentText(segment)}
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
 /** 画像, 文, 点群, 多視点の撮影, 音声の中身を 1 件ずつ見る */
 export function SamplesTab({ source, profile }: { source: Source; profile: Profile }) {
   const api = useApi()
@@ -116,6 +142,8 @@ export function SamplesTab({ source, profile }: { source: Source; profile: Profi
   })
   const data = rows.data
   const items = profile.items
+  // 区間の表から読んだ区間の列 (区間の表の無いフォルダは null)
+  const segmentsColumn = profile.summary.segments_column ?? null
   // 列の位置 (行の値を名前で取り出すため)
   const position = (name: string) => data?.columns.findIndex((column) => column.name === name) ?? -1
   const valueOf = (row: unknown[], name: string) => {
@@ -334,6 +362,8 @@ export function SamplesTab({ source, profile }: { source: Source; profile: Profi
               const label = valueOf(row, 'label')
               const duration = valueOf(row, 'duration')
               const reason = reasonOf(valueOf(row, 'error'))
+              // 区間の表から読んだ区間の数 (区間の表の無いフォルダは列が無い)
+              const segments = segmentsColumn ? parseSegments(valueOf(row, segmentsColumn)) : null
               return (
                 <li key={index}>
                   <button
@@ -348,6 +378,8 @@ export function SamplesTab({ source, profile }: { source: Source; profile: Profi
                     <span className="truncate font-mono">{String(valueOf(row, 'path'))}</span>
                     <span className="text-xs text-ink-3">
                       {label !== undefined && label !== null && `${String(label)} · `}
+                      {segments &&
+                        `${segments.length === 0 ? '区間なし' : `${segments.length} 区間`} · `}
                       {!reason &&
                         `${formatNumber(valueOf(row, 'sample_rate'))} Hz · ${formatNumber(
                           valueOf(row, 'channels'),
@@ -368,7 +400,17 @@ export function SamplesTab({ source, profile }: { source: Source; profile: Profi
                 左の一覧から選ぶと、再生できるようにし、波形を表示します。
               </p>
             ) : (
-              <AudioView key={selected} sourceId={source.id} index={selected} />
+              <>
+                <AudioView key={selected} sourceId={source.id} index={selected} />
+                <SelectedSegments
+                  value={(() => {
+                    const at = data.index.indexOf(selected)
+                    return at >= 0 && segmentsColumn
+                      ? valueOf(data.rows[at]!, segmentsColumn)
+                      : undefined
+                  })()}
+                />
+              </>
             )}
           </Card>
         </div>
