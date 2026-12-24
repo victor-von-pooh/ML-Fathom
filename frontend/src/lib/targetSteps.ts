@@ -99,7 +99,8 @@ export function targetTextRows(text: TargetText): [string, string, string][] {
       ].join(''),
     ])
   }
-  if (text.prefix) {
+  // CTC で文を出すモデルは先頭の番号を付けない (空の並び) ので, 行を出さない
+  if (text.prefix && text.prefix.length > 0) {
     const added = [
       text.language && `言語 ${text.language}`,
       text.task && `課題 ${text.task}`,

@@ -237,7 +237,7 @@ test('正解が文の問題で書き出す前は, 編集中の手順で書き出
   const section = await screen.findByRole('region', { name: '正解の文' })
   expect(
     within(section).getByText(
-      '書き出すと、正解の文の列 transcription を、既製のモデル org/asr (リビジョンの指定なし) の tokenizer で長さ 128 の番号の並びにします。全ての件の先頭の番号は、書き出すときに決まります。',
+      '書き出すと、正解の文の列 transcription を、既製のモデル org/asr (リビジョンの指定なし) の tokenizer で長さ 128 の番号の並びにします。先頭と終わりに付く特別な番号は、書き出すときに既製のモデルから決まります (CTC で文を出すモデルでは付けません)。',
     ),
   ).toBeTruthy()
 })
@@ -262,7 +262,7 @@ test('書き出す前の文は, 先頭の言語の値と「と」の間を空け
   const section = await screen.findByRole('region', { name: '正解の文' })
   expect(
     within(section).getByText(
-      '書き出すと、正解の文の列 transcription を、既製のモデル ./asr (手元のディレクトリのモデル) の tokenizer で長さ 64 の番号の並びにします (先頭に言語 japanese と課題 transcribe の番号を付けます)。全ての件の先頭の番号は、書き出すときに決まります。',
+      '書き出すと、正解の文の列 transcription を、既製のモデル ./asr (手元のディレクトリのモデル) の tokenizer で長さ 64 の番号の並びにします (先頭に言語 japanese と課題 transcribe の番号を付けます)。先頭と終わりに付く特別な番号は、書き出すときに既製のモデルから決まります (CTC で文を出すモデルでは付けません)。',
     ),
   ).toBeTruthy()
 })

@@ -353,7 +353,7 @@ function TargetTextSection({ card }: { card: TargetTextCard }) {
             planned.language || planned.task
               ? ` (先頭に${[planned.language && `言語 ${planned.language}`, planned.task && `課題 ${planned.task}`].filter(Boolean).join(' と')} の番号を付けます)`
               : ''
-          }。全ての件の先頭の番号は、書き出すときに決まります。`}
+          }。先頭と終わりに付く特別な番号は、書き出すときに既製のモデルから決まります (CTC で文を出すモデルでは付けません)。`}
         </p>
       ) : (
         <p className="mt-1 text-xs text-ink-3">
