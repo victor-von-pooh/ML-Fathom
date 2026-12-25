@@ -526,8 +526,6 @@ write_shape_captures("~/shapes")          # ~/shapes/captures/<名前>/ と ~/sh
 - ML-Found が評価のときに, 実験のフォルダの `trajectories/` に書くもの. ML-Found は既定では軌跡を書かない (`save_trajectory` などで書くように指定したときだけ書く)
 - 同じ列がある手元の表. 必要な列は `episode`, `step`, `obs` (か `obs_0` から), `action` (か `action_0` から), `reward`, `terminated`, `truncated`. 安全上の制約を付けたなら `guard` と `guard_reasons`, 記録した方策が行動を選んだ確率を書いたなら `action_prob` も持つ
 
-列の決まりは, ML-EDA の設計の「記録した軌跡」にある.
-
 ### やってみる 15: 軌跡を登録して見る (3 分)
 
 1. 「データを登録」で, 軌跡の表 (か説明の json) を選ぶ. 読み込みの候補の先頭に `trajectory` (記録した軌跡) が出る (表の `csv` も候補に出るが, 選ばない). 「登録」を押す

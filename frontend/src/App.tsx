@@ -50,7 +50,7 @@ export function App() {
   const { theme, toggle } = useTheme()
   const { embedded } = useStage()
   return (
-    // キーの操作と portal の出し先を, この範囲の中に限る (ML-Studio の R9)
+    // キーの操作と portal の出し先を, この範囲の中に限る
     <div data-stage-root className="flex h-full flex-col md:flex-row">
       <a
         href="#main"

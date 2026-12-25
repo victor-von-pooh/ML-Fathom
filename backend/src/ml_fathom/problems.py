@@ -4727,7 +4727,7 @@ def recipe_changed(
     OSError
         保存場所の場所を解決できない
     """
-    # 比べる値が無ければ古いと言い切らない (ML-Studio の R13)
+    # 比べる値が無ければ古いと言い切らない
     if marked is None:
         return False
     source = compared_source(request, problem, path, exported)
@@ -4772,7 +4772,7 @@ def load_changed(
     OSError
         保存場所の場所を解決できない
     """
-    # 比べる値が無ければ古いと言い切らない (ML-Studio の R13)
+    # 比べる値が無ければ古いと言い切らない
     if marked is None:
         return False
     source = compared_source(request, problem, path, exported)

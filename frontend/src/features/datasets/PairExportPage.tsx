@@ -485,7 +485,7 @@ function pairDraft(
 }
 
 /**
- * 手で始めた書き出しの欄を, 変えるたびにブラウザに残す (ML-Studio の要求 R10).
+ * 手で始めた書き出しの欄を, 変えるたびにブラウザに残す.
  * 全ての欄が初めの値なら消す. 問題から始めた場合は残さない (開くたびに問題の値で埋めるため)
  */
 function usePairDraft(form: FormId, enabled: boolean, draft: PairDraft): string {

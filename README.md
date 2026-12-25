@@ -157,7 +157,6 @@ train_loader = DataLoader(TensorDataset(*dataset.tensors("train")), batch_size=6
 ## 文書
 
 - [操作ガイド](docs/GUIDE.md): 画面の順に沿った操作の説明. 見本のデータで試せる「やってみる」が付く. 最後の章は「困ったとき」
-- [設計](docs/DESIGN.md): 今の設計と決まり (ML-EDA と ML-Quest との約束, 画面, API, 用語, 保存場所, 安全)
 
 ## 開発
 
@@ -178,7 +177,7 @@ README の画面の例は, 画面の E2E テストの見本で起動したアプ
 | `frontend/` | 画面 (TypeScript, React, Vite, ECharts) |
 | `ML-EDA/` | submodule (データの分析のライブラリ) |
 | `ML-Quest/` | submodule (問題から始めるときに使う) |
-| `docs/` | 操作ガイド, 設計, README の画面の例 (`images/`) |
+| `docs/` | 操作ガイド, README の画面の例 (`images/`) |
 
 ## ライセンス
 

@@ -662,7 +662,7 @@ describe('StageApp', () => {
     stubApi()
     const { container } = renderStage()
     expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('データの分析')
-    // キーの操作と portal の出し先の範囲 (ML-Studio の R9)
+    // キーの操作と portal の出し先の範囲
     expect(container.querySelector('[data-stage-root]')).not.toBeNull()
     cleanup()
 

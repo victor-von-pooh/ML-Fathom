@@ -85,7 +85,7 @@ export function SourcePage() {
     id,
     columns: [],
   })
-  // 3 つの欄 (R32) の中でレシピの部品を描く先 (たたんだまま一度も開いていない欄は null)
+  // 3 つの欄の中でレシピの部品を描く先 (たたんだまま一度も開いていない欄は null)
   const [decideEl, setDecideEl] = useState<HTMLElement | null>(null)
   const [adjustEl, setAdjustEl] = useState<HTMLElement | null>(null)
   const [detailEl, setDetailEl] = useState<HTMLElement | null>(null)
@@ -183,7 +183,7 @@ export function SourcePage() {
   })
 
   const requested = (search.get('tab') as TabId | null) ?? 'overview'
-  // URL の ?tab= が欄の中を指すときは, その欄を開いて始める (R32). recipe (前処理の手順) は
+  // URL の ?tab= が欄の中を指すときは, その欄を開いて始める. recipe (前処理の手順) は
   // ② を指し, 分析のタブは ③ を指す. export (クラスタリングの書き出し) は ① を指し, 開く欄は無し.
   // 開いた画面のまま recipe に替わったら ② を作り直して開く. export に替わったら ① の書き出しの
   // 欄へ移る (替わった数を数え, 描画した後に動かす). ③ で選んでいた分析のタブは, 欄を指す行き先に
@@ -398,7 +398,7 @@ export function SourcePage() {
                       <span id="warning-count" className="text-[13px] text-ink-2">
                         注意 {warnings} 件
                       </span>
-                      {/* 注意の中身はたたんだ ③ にあるので, そこへ移るボタンを出す (R32) */}
+                      {/* 注意の中身はたたんだ ③ にあるので, そこへ移るボタンを出す */}
                       <Button aria-describedby="warning-count" onClick={goFindings}>
                         気付きを開く
                       </Button>

@@ -90,7 +90,7 @@ async function openProblemDialog(page: Page) {
   await others.getByRole('button', { name: '問題から始める', exact: true }).click()
 }
 
-// ML-Studio の共通の部品 (R12): 見出し, ダイアログの閉じ方と focus, 知らないパスと開けないデータ
+// ML-Studio の共通の部品: 見出し, ダイアログの閉じ方と focus, 知らないパスと開けないデータ
 test('画面の頭の見出しは段階の名前で, ダイアログは Esc と外で閉じ, 知らないパスは一覧へ戻せる', async ({
   page,
 }) => {
