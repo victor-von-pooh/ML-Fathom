@@ -465,7 +465,7 @@ function AutoTrainable({
   )
 }
 
-/** レシピの画面を 3 つの欄 (R32) に分けて描く先 */
+/** レシピの画面を 3 つの欄に分けて描く先 */
 export interface RecipeSlots {
   /** ① 決める欄 (問題との確認, 決めてほしいこと, 保存と書き出し) */
   decide: HTMLElement | null
@@ -532,7 +532,7 @@ export function RecipeTab({
   /** 学習に使う列のうち, 目的変数を決める列が分かるたびに呼ぶ (要点の気付きに出すため) */
   onDecisive?: (columns: string[]) => void
   /**
-   * 3 つの欄 (R32) の中身を描く先. 渡さなければ ①, ②, ③ の順にたたまずに並べる.
+   * 3 つの欄の中身を描く先. 渡さなければ ①, ②, ③ の順にたたまずに並べる.
    * null の欄 (たたんだまま一度も開いていない欄) の中身は描かない
    */
   slots?: RecipeSlots
@@ -1041,7 +1041,7 @@ export function RecipeTab({
   // 学習に使う列に残る欠損 (数値でない列と同じく, 残る間は書き出しを押せない. 学習の loss が nan になる)
   const missingColumns = previewed ? (result.missing_columns ?? []) : []
   const untrainable = textColumns.length > 0 || missingColumns.length > 0
-  // 分割と手順が既定で済むか (R32). 保存したレシピで判定する (編集中の下書きで判定すると,
+  // 分割と手順が既定で済むか. 保存したレシピで判定する (編集中の下書きで判定すると,
   // ② で触っている間に欄が ① へ動くため). 手順を作っても学習できる形にならないかは,
   // 下書きが無く, 今の手順が列の型から作った手順と同じときだけ見る
   const stuck = untrainable && JSON.stringify(recipe.steps) === JSON.stringify(draftSteps())
@@ -1129,7 +1129,7 @@ export function RecipeTab({
     save.mutate(next, { onSuccess: onMade })
     return true
   }
-  // 前処理の欄. 目的と分割, 手順, 1 件ごとの前処理は, 既定で済まないときだけ ① に出す (R32)
+  // 前処理の欄. 目的と分割, 手順, 1 件ごとの前処理は, 既定で済まないときだけ ① に出す
   // 目的と分割の欄
   const splitCard = (
     <>
@@ -2091,7 +2091,7 @@ export function RecipeTab({
       </Card>
     </>
   )
-  // 3 つの欄の中身 (R32). ① は書き出しに要るもの, ② は触ると段階のものが変わるもの, ③ は見るだけのもの
+  // 3 つの欄の中身. ① は書き出しに要るもの, ② は触ると段階のものが変わるもの, ③ は見るだけのもの
   const decidePart = (
     <>
       {/* 初めて読む間だけ. 読み直しの間は確認のカードの中に小さく出す (上に足すと下の欄が動くため) */}

@@ -109,7 +109,7 @@ def demand_recipe() -> dict[str, Any]:
         売れた数のずらしと移動平均, 曜日, 符号化, 標準化と時刻の順の分割の
         レシピ
     """
-    # ML-EDA の docs/DESIGN.md の「需要の記録の表」の例と同じ形
+    # ML-EDA の需要の記録の表と同じ形
     recipe: dict[str, Any] = {
         "format_version": 1, "task": "demand", "target": "units",
         "product": "product_id", "date": "date", "stock": "stock",

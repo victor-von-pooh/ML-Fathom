@@ -1,7 +1,6 @@
 """
 正解が文の問題 (役割が予測か生成で, 正解の種類が文) を, 問題から始めて反映
-するときに, ML-Quest に無い確かめを足す決まり (docs/DESIGN.md の 11 の節の
-「正解が文の問題」)
+するときに, ML-Quest に無い確かめを足す決まり
 
 雛形と反映は ML-Quest の recipe_from と apply_recipe が受け持ち, 役割は
 ML-Quest の is_text_target で見分ける. ここでは, データの種類が正解の文の

@@ -421,7 +421,7 @@ function EpisodesPanel({ summary }: { summary: TrajectorySummary }) {
 }
 
 /**
- * 記録した軌跡の分析 (ML-EDA の describe_trajectory). データごとの画面と同じく欄に分ける (R32).
+ * 記録した軌跡の分析 (ML-EDA の describe_trajectory). データごとの画面と同じく欄に分ける.
  * ① に要点と「分析を書き出す」を並べ, 気付き, このデータ, 分析のタブは ③ 詳しく見る欄にたたむ.
  * 読み込みの設定も前処理も持たず, この画面で変えられるものは無いので, ② 調整する欄は出さない
  */
