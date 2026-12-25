@@ -144,7 +144,7 @@ make serve   # 画面をビルドして http://127.0.0.1:8767 で起動 (Ctrl+C 
 
 端末に `ML-Fathom を開く: http://127.0.0.1:8767/api/auth?token=...` と出るので, その URL をブラウザで開く. トークンは起動ごとに変わる (環境変数 `ML_FATHOM_TOKEN` で固定できる). ポートは `make serve PORT=8800` のように変えられる. 保存場所は `~/.ml-fathom/` (環境変数 `ML_FATHOM_HOME` で変えられる). 問題の一覧は, ML-Pathfinder の保存場所 `~/.ml-pathfinder/` から読む. この場所は, ML-Pathfinder と同じ環境変数 `ML_PATHFINDER_HOME` で変えられる.
 
-まず「見本のデータを入れる」を押すと, 表, 時系列, 画像, 文, 点群の見本で画面を試せる. 書き出したデータセットは, 学習のスクリプトで次のように読む.
+書き出したデータセットは, 学習のスクリプトで次のように読む.
 
 ```python
 from ml_eda import load_dataset
