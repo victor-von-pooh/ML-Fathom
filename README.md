@@ -144,7 +144,7 @@ make serve   # 画面をビルドして http://127.0.0.1:8767 で起動 (Ctrl+C 
 
 端末に `ML-Fathom を開く: http://127.0.0.1:8767/api/auth?token=...` と出るので, その URL をブラウザで開く. トークンは起動ごとに変わる (環境変数 `ML_FATHOM_TOKEN` で固定できる). ポートは `make serve PORT=8800` のように変えられる. 保存場所は `~/.ml-fathom/` (環境変数 `ML_FATHOM_HOME` で変えられる). 問題の一覧は, ML-Pathfinder の保存場所 `~/.ml-pathfinder/` から読む. この場所は, ML-Pathfinder と同じ環境変数 `ML_PATHFINDER_HOME` で変えられる.
 
-まず「見本のデータを入れる」を押すと, 表, 時系列, 画像, 文, 点群の見本で画面を試せる. 書き出したデータセットは, 学習のスクリプトで次のように読む.
+書き出したデータセットは, 学習のスクリプトで次のように読む.
 
 ```python
 from ml_eda import load_dataset
@@ -153,10 +153,6 @@ from torch.utils.data import DataLoader, TensorDataset
 dataset = load_dataset("~/.ml-fathom/datasets/<名前>")
 train_loader = DataLoader(TensorDataset(*dataset.tensors("train")), batch_size=64, shuffle=True)
 ```
-
-## 文書
-
-- [操作ガイド](docs/GUIDE.md): 画面の順に沿った操作の説明. 見本のデータで試せる「やってみる」が付く. 最後の章は「困ったとき」
 
 ## 開発
 
@@ -169,7 +165,7 @@ cd frontend && pnpm e2e   # 画面の E2E テスト
 
 `make dev-frontend` で起動する画面のサーバーは, `/api` への要求を Host を変えずに転送する (`frontend/vite.config.ts` の `changeOrigin: false`). バックエンドは Origin と Host が異なる書き込みを拒否する. そのため, Host を転送先に書き換えると, 画面からの書き込みが全て 403 になる.
 
-README の画面の例は, 画面の E2E テストの見本で起動したアプリを撮影して作る. `cd frontend && pnpm build && bash e2e/serve.sh` の後, 別の端末で `cd frontend && node e2e/shots.mts` を実行すると, 1600x900 の PNG を `docs/images/` に書き出す. 操作ガイドの図 (`docs/images/guide/`) も, 1600x1000 の JPEG で撮り直す. 起動した直後の画面から撮るので, `e2e/serve.sh` は撮るたびに起動し直す.
+README の画面の例は, 画面の E2E テストの見本で起動したアプリを撮影して作る. `cd frontend && pnpm build && bash e2e/serve.sh` の後, 別の端末で `cd frontend && node e2e/shots.mts` を実行すると, 1600x900 の PNG を `docs/images/` に書き出す. 見本のデータを画面から入れて撮るので, `e2e/serve.sh` は撮るたびに起動し直す.
 
 | ディレクトリ | 内容 |
 | --- | --- |
@@ -177,7 +173,7 @@ README の画面の例は, 画面の E2E テストの見本で起動したアプ
 | `frontend/` | 画面 (TypeScript, React, Vite, ECharts) |
 | `ML-EDA/` | submodule (データの分析のライブラリ) |
 | `ML-Quest/` | submodule (問題から始めるときに使う) |
-| `docs/` | 操作ガイド, README の画面の例 (`images/`) |
+| `docs/` | README の画面の例 (`images/`) |
 
 ## ライセンス
 
