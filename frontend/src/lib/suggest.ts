@@ -265,7 +265,7 @@ export function autoItemSteps(kind: string, profile: Profile): RecipeStep[] {
   }
   if (kind === 'audio') {
     // そろっていても足す (推論で読む新しい音声も同じ形にするため. 画像の resize と同じ).
-    // 順は ML-EDA が書く順 (周波数, チャンネル, 長さ)
+    // 順は周波数, チャンネル, 長さ
     const steps: RecipeStep[] = []
     const rate = mostCommon(profile.items?.sample_rates)
     const channels = mostCommon(profile.items?.channels)
