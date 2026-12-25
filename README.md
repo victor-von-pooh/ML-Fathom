@@ -177,7 +177,7 @@ README の画面の例は, 画面の E2E テストの見本で起動したアプ
 | `frontend/` | 画面 (TypeScript, React, Vite, ECharts) |
 | `ML-EDA/` | submodule (データの分析のライブラリ) |
 | `ML-Quest/` | submodule (問題から始めるときに使う) |
-| `docs/` | 操作ガイド, 設計, README の画面の例 (`images/`) |
+| `docs/` | 操作ガイド, README の画面の例 (`images/`) |
 
 ## ライセンス
 
