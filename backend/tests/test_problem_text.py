@@ -20,12 +20,16 @@ from ml_quest.problem import set_value
 from PIL import Image
 
 from ml_fathom.app import create_app
+from ml_fathom.store import SourceStore
 
 # テストで使うトークン
 TOKEN = "test-token"
 
 # 役割の場所
 PART = ml_quest.PART
+
+# 入力の文の列の問い
+TEXT_COLUMN = "information.text_column"
 
 # 音声の問題の見本 (既製の重みを元に学ぶ)
 AUDIO_SAMPLE = "話した数字の聞き分け (既製の重みを元に学ぶ)"
@@ -437,7 +441,10 @@ def test_table_refused(client: TestClient, tmp_path: Path) -> None:
     assert response.status_code == 422
     detail = response.json()["detail"]
     assert "表の行から文を出す課題には使えません" in detail
-    assert "「読み方を変える」" in detail
+    # 案内する問いの題は ML-Quest の今の題と同じ
+    title = next(item["title"] for item in ml_quest.questions(problem)
+                 if item["id"] == TEXT_COLUMN)
+    assert f"「{title}」に答えてください" in detail
 
 
 def test_text_pairs(client: TestClient, tmp_path: Path) -> None:
@@ -471,6 +478,141 @@ def test_text_pairs(client: TestClient, tmp_path: Path) -> None:
     assert response.status_code == 201, response.text
     source = response.json()["source"]
     assert source["kind"] == "text" and source["target"] == "answer"
+
+
+def pairs_problem(root: Path) -> dict[str, Any]:
+    """
+    対訳の表を入れた, 入力の文の列に答えていない翻訳の問題を作る関数
+
+    Parameters
+    ----------
+    root: Path
+        表を書く場所
+
+    Returns
+    ----------
+    problem: dict[str, Any]
+        問題の設定 (目的変数は translation)
+    """
+    # 原文が 2 つの書き方で並ぶ, 短い文の表
+    data = root / "pairs.csv"
+    pd.DataFrame({
+        "kana": [f"かな{k}" for k in range(30)],
+        "kanji": [f"漢字{k}" for k in range(30)],
+        "translation": [f"word {k}" for k in range(30)],
+    }).to_csv(data, index=False)
+    problem = ml_quest.attach_data(example_problem(AUDIO_SAMPLE), data)
+    for key, value in [("role", "predict"), ("target.kind", "text"),
+                       ("output", "text"), ("evaluation.metric", "chrf"),
+                       ("target.column", "translation")]:
+        problem = ml_quest.answer(problem, f"{PART}.{key}", value)
+
+    return problem
+
+
+def test_table_text_column(client: TestClient, tmp_path: Path) -> None:
+    """
+    対訳の表の翻訳の問題は, 問題の設定で答えた入力の文の列を文として読んで
+    始まり, 答えを変えるか無くすと読み方の変更として見つかり, 読み直すと
+    新しい列を読むことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # 入力の文の列に答えていなければ, その問いを挙げて断る
+    problem = pairs_problem(tmp_path)
+    path = tmp_path / "problem"
+    ml_quest.save_problem(problem, path)
+    refused = client.post("/api/problems/start", json={"path": str(path)})
+    assert refused.status_code == 422
+    assert "入力の文の列はどれですか" in refused.json()["detail"]
+
+    # 答えると, その列を文として読んで始まる
+    problem = ml_quest.answer(problem, TEXT_COLUMN, "kana")
+    ml_quest.save_problem(problem, path)
+    response = client.post("/api/problems/start", json={"path": str(path)})
+    assert response.status_code == 201, response.text
+    source = response.json()["source"]
+    assert source["kind"] == "text" and source["target"] == "translation"
+    assert source["options"]["text_column"] == "kana"
+    url = f"/api/sources/{source['id']}/problem"
+    assert client.get(f"{url}/reading").json() == {"changed": False}
+
+    # 答えを変えると見つけ, 読み直すと新しい列を文として読む
+    problem = ml_quest.answer(problem, TEXT_COLUMN, "kanji")
+    ml_quest.save_problem(problem, path)
+    assert client.get(f"{url}/reading").json() == {"changed": True}
+    reread = client.post(f"{url}/reread")
+    assert reread.status_code == 200, reread.text
+    updated = reread.json()["source"]
+    assert updated["kind"] == "text" and updated["target"] == "translation"
+    assert updated["options"]["text_column"] == "kanji"
+    assert client.get(f"{url}/reading").json() == {"changed": False}
+
+    # 答えを消すと見つけ, 読み直しは, 答える問いを挙げて断る
+    ml_quest.save_problem(ml_quest.answer(problem, TEXT_COLUMN, None), path)
+    assert client.get(f"{url}/reading").json() == {"changed": True}
+    refused = client.post(f"{url}/reread")
+    assert refused.status_code == 422
+    assert "入力の文の列はどれですか" in refused.json()["detail"]
+
+    # 正解の種類を表の列に変え, その問いに答え終えた (入力の文の列を問わな
+    # くなった) 場合も見つける
+    changed = problem
+    for key, value in [
+        (f"{PART}.target.kind", "column"), (f"{PART}.output", "class"),
+        (f"{PART}.task", "classification"),
+        (f"{PART}.evaluation.metric", "accuracy"),
+        ("information.known", ["kana", "kanji"]),
+    ]:
+        changed = ml_quest.answer(changed, key, value)
+    ml_quest.save_problem(changed, path)
+    assert client.get(f"{url}/reading").json() == {"changed": True}
+
+
+def test_reading_mark_without_decided(
+    client: TestClient, tmp_path: Path
+) -> None:
+    """
+    問題の設定が決めた設定の名前 (decided) の無い, 前に保存した読み方の
+    記録でも, 入力の文の列の答えの変更を見つけることを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # 対訳の表の翻訳の問題から始め, 記録を前の形に戻す
+    problem = ml_quest.answer(pairs_problem(tmp_path), TEXT_COLUMN, "kana")
+    path = tmp_path / "problem"
+    ml_quest.save_problem(problem, path)
+    started = client.post("/api/problems/start", json={"path": str(path)})
+    source = started.json()["source"]
+    mark = dict(source["problem_load"])
+    assert mark.pop("decided") == ["text_column"]
+    store = SourceStore(tmp_path / "home")
+    store.update(source["id"], {"problem_load": mark})
+    url = f"/api/sources/{source['id']}/problem/reading"
+
+    # 同じ答えでは変わらず, 答えを変えると見つける
+    assert client.get(url).json() == {"changed": False}
+    ml_quest.save_problem(ml_quest.answer(problem, TEXT_COLUMN, "kanji"),
+                          path)
+    assert client.get(url).json() == {"changed": True}
 
 
 def write_texts(root: Path, count: int = 12) -> tuple[Path, str]:
