@@ -3837,11 +3837,15 @@ def progress_of(
         列に数値でない列か欠損が残る間は, 状態によらず学習できる形にする手順を
         作る案内)
     """
-    # 要らない問題を先に採る (前提が足りなくても進める物が無いため)
-    if ml_quest.stage_needs(problem)["data"]["needed"] is False:
+    # 要らない問題を先に採る (前提が足りなくても進める物が無いため). 理由の
+    # 文は, あれば ML-Quest の文
+    need = ml_quest.stage_needs(problem)["data"]
+    if need["needed"] is False:
         return {
             "state": "skip", "back": None, "next": None,
-            "summary": "この問題ではデータの分析の段階は必要ありません。",
+            "summary": need.get(
+                "reason", "この問題ではデータの分析の段階は必要ありません。"
+            ),
         }
     if has_no_data(problem):
         return {
