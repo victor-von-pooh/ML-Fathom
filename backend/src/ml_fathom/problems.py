@@ -1425,7 +1425,8 @@ def reading_mark(
     mark: dict[str, Any]
         loader (問題の設定の読み込み. 無ければ None), used_loader (問題の
         設定の読み方で使った読み込み), options (問題の設定の読み込みの設定
-        と, 問題の答えから決めた設定)
+        と, 問題の答えから決めた設定), decided (DERIVED_OPTIONS のうち,
+        問題の設定が決めていた設定の名前. 答えが無くなったことに気付くため)
     """
     # JSON に書けない値は文字にそろえる
     given = dict(load.get("options") or {})
@@ -1436,9 +1437,34 @@ def reading_mark(
         "loader": load.get("loader") or None,
         "used_loader": loader,
         "options": json.loads(json.dumps(given, default=str)),
+        "decided": decided_options(load),
     }
 
     return mark
+
+
+def decided_options(load: dict[str, Any]) -> list[str]:
+    """
+    問題の答えから決める設定のうち, 問題の設定が決めているものの名前を返す
+    関数
+
+    文の列は, 問題の設定で「入力の文の列はどれですか」に答えれば問題の設定が
+    決め, 答えていなければ始めるときにデータから決める (known_text_column)
+
+    Parameters
+    ----------
+    load: dict[str, Any]
+        ML-Quest の recipe_from が返した読み方 (path, loader, options)
+
+    Returns
+    ----------
+    names: list[str]
+        DERIVED_OPTIONS のうち, 値のある設定の名前
+    """
+    options = load.get("options") or {}
+    names = [key for key in DERIVED_OPTIONS if options.get(key)]
+
+    return names
 
 
 def comparable(
@@ -1517,7 +1543,10 @@ def reading_changed(source: dict[str, Any]) -> bool:
     データの場所が変わった場合は False を返す. 問題の設定でデータを入れ
     直した場合で, この問題から始め直す別の流れで扱うため. 始めたときの
     読み方の記録が無いデータは, 表に整える設定 (作る列など) だけを比べる.
-    比べる相手は登録したデータの設定
+    比べる相手は登録したデータの設定. 文の列は, 問題の設定が始めたときか
+    今決めていれば比べる (入力の文の列の答えを変えたか, 消したか, 正解の
+    種類を変えて問わなくなった場合). どちらでも決めていなければ, 始める
+    ときにデータから決めた文の列なので比べない
 
     Parameters
     ----------
@@ -1546,8 +1575,18 @@ def reading_changed(source: dict[str, Any]) -> bool:
         return comparable(load.get("options"), SHAPED_OPTIONS) != comparable(
             source.get("options"), SHAPED_OPTIONS
         )
-    changed = (load.get("loader") or None) != mark.get("loader") or (
-        comparable(load.get("options")) != comparable(mark.get("options"))
+
+    # decided は後から足した項目なので, 前に保存した記録には無い
+    recorded = mark.get("decided")
+    names = {*decided_options(load),
+             *(recorded if isinstance(recorded, list) else [])}
+    chosen = tuple(key for key in DERIVED_OPTIONS if key in names)
+    changed = (
+        (load.get("loader") or None) != mark.get("loader")
+        or comparable(load.get("options")) != comparable(mark.get("options"))
+        or comparable(load.get("options"), chosen) != comparable(
+            mark.get("options"), chosen
+        )
     )
 
     return changed
