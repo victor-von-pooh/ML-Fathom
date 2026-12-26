@@ -3837,8 +3837,8 @@ def progress_of(
         列に数値でない列か欠損が残る間は, 状態によらず学習できる形にする手順を
         作る案内)
     """
-    # 要らない問題を先に採る (前提が足りなくても進める物が無いため). 理由の
-    # 文は, あれば ML-Quest の文
+    # 要らない問題を先に採る (前提が足りなくても進める物が無いため).
+    # ML-Quest が理由の文を返せば, その文を出す
     need = ml_quest.stage_needs(problem)["data"]
     if need["needed"] is False:
         return {
