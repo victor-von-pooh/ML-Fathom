@@ -121,3 +121,33 @@ test('正解の配列が無い配列のデータは, 選び方を案内する', 
     '「調整する」の読み込みの設定で「正解の配列」を選びます',
   )
 })
+
+/** ロボットの実演の分析の結果 (関節 6 つを 16 歩分. カメラ 2 台, 指示の文は 2 種類) */
+const ROBOT = {
+  episodes: 50,
+  cameras: ['camera_top', 'camera_wrist'],
+  state: ['j0', 'j1', 'j2', 'j3', 'j4', 'j5'],
+  action: { names: ['j0', 'j1', 'j2', 'j3', 'j4', 'j5'], steps: 16 },
+  recommended: { materials: [{ name: 'instruction', kind: 'text' }] },
+}
+
+test.each([
+  [ROBOT, '2 台のカメラ、6 個の状態、指示の文'],
+  // カメラを使わず, 指示が 1 種類だけなら, 状態だけが入力
+  [{ ...ROBOT, cameras: [], recommended: {} }, '6 個の状態'],
+])('ロボットの実演は, 目的変数を選ばせず, 入力と正解の行動を出す', (demonstrations, inputs) => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  render(
+    <QueryClientProvider client={client}>
+      <TargetChoice
+        source={{ ...SOURCE, loader: 'lerobot', kind: 'image' }}
+        profile={{ ...PROFILE, demonstrations } as unknown as Profile}
+        onTarget={() => undefined}
+      />
+    </QueryClientProvider>,
+  )
+  expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
+  expect(screen.getByText(inputs)).toBeInTheDocument()
+  expect(screen.getByText('6 個の行動 (j0、j1、j2 など) を 16 歩分')).toBeInTheDocument()
+  expect(screen.getByText('50 本')).toBeInTheDocument()
+})

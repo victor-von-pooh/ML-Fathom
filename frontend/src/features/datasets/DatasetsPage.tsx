@@ -63,7 +63,7 @@ function ProjectRow({ item }: { item: DatasetSummary }) {
   )
 }
 
-/** バージョン 1 (1 件 = 1 行の表) */
+/** バージョン 1 と 4 (1 件 = 1 行の表. 4 は 1 件に複数の入力がある) */
 function TableCard({ item }: { item: TableDataset }) {
   return (
     <Card
@@ -72,7 +72,7 @@ function TableCard({ item }: { item: TableDataset }) {
       actions={
         <span className="flex gap-1">
           {item.project !== undefined && <Badge>学習のプロジェクト</Badge>}
-          <Badge>{`バージョン 1 · ${datasetFormName('table')}`}</Badge>
+          <Badge>{`バージョン ${String(item.format_version)} · ${datasetFormName('table')}`}</Badge>
         </span>
       }
     >
@@ -82,7 +82,10 @@ function TableCard({ item }: { item: TableDataset }) {
           {kindName(item.kind)} · {taskName(item.task)}
         </dd>
         <dt className="text-ink-3">目的変数</dt>
-        <dd className="font-mono">{item.target ?? '-'}</dd>
+        <dd>
+          <span className="font-mono">{item.target ?? '-'}</span>
+          {(item.target_count ?? 1) > 1 && ` など ${item.target_count} 列`}
+        </dd>
         <dt className="text-ink-3">学習に使う列</dt>
         <dd>{item.features}</dd>
         <dt className="text-ink-3">分割</dt>
