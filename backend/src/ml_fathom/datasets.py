@@ -4,7 +4,11 @@ from typing import Any, Optional
 
 import ml_eda
 import yaml
-from ml_eda import DATASET_FORMAT_VERSION, ITEMS_FORMAT_VERSIONS
+from ml_eda import (
+    DATASET_FORMAT_VERSION,
+    ITEMS_FORMAT_VERSIONS,
+    MATERIALS_FORMAT_VERSION,
+)
 
 from ml_fathom.items import mark_local
 from ml_fathom.jsonable import to_json
@@ -68,7 +72,8 @@ def points_outside(base: Path, path: Path) -> bool:
 
 def table_summary(path: Path) -> dict[str, Any]:
     """
-    バージョン 1 (1 件 = 1 行の表) のデータセットを一覧の 1 件にする関数
+    バージョン 1 と 4 (1 件 = 1 行の表. 4 は 1 件に複数の入力がある) の
+    データセットを一覧の 1 件にする関数
 
     Parameters
     ----------
@@ -78,17 +83,21 @@ def table_summary(path: Path) -> dict[str, Any]:
     Returns
     ----------
     summary: dict[str, Any]
-        種類, タスク, 目的の列, 分割ごとの行数, 学習に使う列の数, モデルに
-        要るもの (model_inputs の結果), 異常の検知の説明 (anomaly), 効果を
+        種類, タスク, 目的の列 (target. 正解の列が複数なら最初の列), 正解の列の
+        数 (target_count), 分割ごとの行数, 学習に使う列の数, モデルに
+        要るもの (model_inputs の結果), 異常の検知の説明 (anomaly),
         効果の見積もりの説明 (uplift), 価格の最適化の説明 (price), 需要の
         予測の説明 (demand)
     """
     # load_dataset で読めることを確かめる
     info = ml_eda.load_dataset(path).info
+    target = info.get("target")
+    targets = info.get("targets") or ([target] if target else [])
     summary = {
         "form": "table",
         "kind": info.get("kind"), "task": info.get("task"),
-        "target": info.get("target"),
+        "target": target,
+        "target_count": len(targets),
         "splits": {
             name: split.get("rows") for name, split in info["splits"].items()
         },
@@ -221,7 +230,7 @@ def dataset_summary(path: Path) -> Optional[dict[str, Any]]:
     書き出したデータセットを, バージョンで読み分けて一覧の 1 件にする関数
 
     ML-EDA の load_dataset はファイルの組のバージョンで, load_items は
-    バージョン 1 で止まるので, format_version を見てから読む方を選ぶ.
+    表のバージョンで止まるので, format_version を見てから読む方を選ぶ.
     読めないものも理由を付けて返す
 
     Parameters
@@ -280,7 +289,10 @@ def dataset_summary(path: Path) -> Optional[dict[str, Any]]:
     )
 
     # バージョンは整数だけ (1.0 や true は ML-EDA も読まない)
-    known = (DATASET_FORMAT_VERSION, *ITEMS_FORMAT_VERSIONS)
+    known = (
+        DATASET_FORMAT_VERSION, *ITEMS_FORMAT_VERSIONS,
+        MATERIALS_FORMAT_VERSION
+    )
     if type(version) is not int or version not in known:
         summary.update(
             form="unreadable", unknown_version=True,

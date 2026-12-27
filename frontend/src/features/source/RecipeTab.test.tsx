@@ -1287,3 +1287,40 @@ test('時系列として読んだデータでも, 時刻で分けない分割に
   expect(vi.mocked(api.preview).mock.calls.at(-1)![1].split).toEqual(split)
   expect(screen.queryByText(/の指定を外しました/)).toBeNull()
 })
+
+test('正解の列の並びを持つレシピでは, まとめた行動を出し, 正解の列を壊す手順の候補とタスクを出さない', async () => {
+  const targets = ['action_0_dx', 'action_0_dy', 'action_1_dx', 'action_1_dy']
+  renderTab(
+    {},
+    PLACE,
+    null,
+    'table',
+    { ...RECIPE, task: 'regression', targets },
+    undefined,
+    [],
+    null,
+    undefined,
+    {
+      ...PROFILE,
+      demonstrations: {
+        episodes: 8,
+        cameras: [],
+        state: ['x', 'y'],
+        action: { names: ['dx', 'dy'], steps: 2 },
+        recommended: {},
+      },
+      // 動かない関節の行動は定数の列になる. 列の削除を勧めると書き出せなくなる
+      findings: [
+        { severity: 'warning', code: 'constant', columns: ['action_0_dy'], message: '定数です。' },
+      ],
+    } as unknown as Profile,
+  )
+  expect(await screen.findByText('2 個の行動 (dx、dy) を 2 歩分')).toBeInTheDocument()
+  expect(screen.queryByText(/上の欄で選びます/)).toBeNull()
+  expect(screen.queryByText('目的変数を選んでください')).toBeNull()
+  expect(screen.queryByRole('button', { name: /列の型から手順を作る/ })).toBeNull()
+  expect(screen.queryByRole('button', { name: /気付きから/ })).toBeNull()
+  // 正解の列の並びは回帰でだけ使える
+  const tasks = within(screen.getByLabelText('タスク')).getAllByRole<HTMLOptionElement>('option')
+  expect(tasks.filter((item) => !item.disabled).map((item) => item.value)).toEqual(['regression'])
+})

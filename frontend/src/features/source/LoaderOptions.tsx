@@ -21,6 +21,9 @@ const SHAPED = new Set(['header_row', 'data_start', 'columns', 'names', 'headers
 // 整数と null を値として読む設定 (それ以外は書いたとおりの文字)
 const NUMERIC = new Set(['header', 'sheet'])
 
+// ロボットの実演の記録の読み込み (ML-EDA の読み込みの名前)
+const DEMONSTRATION_LOADER = 'lerobot'
+
 // 真偽を選ぶ設定 (空は読み込みの既定. 取り違えた文字を送らないように選ばせる)
 const BOOLEAN = new Set(['digest', 'follow_links'])
 
@@ -142,6 +145,10 @@ export function LoaderOptions({
       void queryClient.invalidateQueries({
         predicate: (query) => query.queryKey[0] === 'sources' || query.queryKey[1] === source.id,
       })
+      // 列の変わったデータに前のレシピを当てないように, 読み直すまで前のレシピを出さない
+      if (updated.loader === DEMONSTRATION_LOADER) {
+        void queryClient.resetQueries({ queryKey: ['recipe', source.id] })
+      }
       onProgressChange()
       close()
     },
@@ -197,6 +204,11 @@ export function LoaderOptions({
           {shaped && (
             <p className="text-xs text-ink-3">
               列の名前の行、使う列、列の名前、作る列は、「読み方を決める」で決めたまま読みます。
+            </p>
+          )}
+          {loader?.name === DEMONSTRATION_LOADER && (
+            <p className="text-xs text-ink-3">
+              {`「${optionName('chunk')}」か「${optionName('cameras')}」を変えると、正解か入力の列が変わるので、保存したレシピは初めのレシピに戻ります。`}
             </p>
           )}
           {keys.map((key, index) => (

@@ -21,6 +21,7 @@ import type {
 } from '../../api/types'
 import { describedBy } from '../../components/common-utils'
 import { Button, Card, ErrorBox, FieldError, Spinner } from '../../components/common'
+import { actionsText } from '../../lib/demonstrations'
 import { defaultDatasetName, formatNumber } from '../../lib/format'
 import { outcomeName, splitMethodName, taskName, unlabeledName } from '../../lib/names'
 import {
@@ -732,6 +733,9 @@ export function RecipeTab({
   // 通した後の様子が届くまで候補を出さない (前の手順で消した列への手順を足さないため)
   const suggestions = useMemo(() => {
     if ((recipe?.steps.length ?? 0) > 0 && after === null) return []
+    // 正解の列の並びと他の入力の列は, 手順で消したり番号にしたりすると書き出せないので,
+    // 候補を出さない (ロボットの実演では, 初めのレシピに要る手順が入っている)
+    if (recipe?.targets) return []
     // 手順の名前と対象の列が同じものは, 引数が違っても既にあるとみなす
     const keyOf = (step: RecipeStep) =>
       JSON.stringify([step.op, step.columns ?? step.column ?? null])
@@ -993,7 +997,8 @@ export function RecipeTab({
   // 列の型から学習できる形にする手順を作る (手順の欄のボタンと, 書き出しの欄の道で同じ).
   // 手順の欄のボタンは下書きを替えるだけ. 書き出しの欄の道 (persist) は保存まで済ませ,
   // ML-Studio の進みを読み直させる (保存するまで進みの「次にすること」が替わらないため)
-  const canMakeTrainable = !stale && upliftWait === null
+  // (正解の列の並びを持つレシピでは作らない. 列の型から作る手順が正解の列まで入力として扱うため)
+  const canMakeTrainable = !stale && upliftWait === null && !recipe.targets
   const trainableSteps = () =>
     autoRecipe(
       profile.columns,
@@ -1139,10 +1144,18 @@ export function RecipeTab({
         <div className="grid grid-cols-[minmax(0,1fr)] gap-x-2 gap-y-1 text-sm sm:grid-cols-[7rem_minmax(0,1fr)] sm:items-center sm:gap-2">
           <span className="text-ink-3">目的変数</span>
           <span>
-            <span className="font-mono">{target ?? '-'}</span>
+            {recipe.targets ? (
+              profile.demonstrations ? (
+                actionsText(profile.demonstrations)
+              ) : (
+                `${recipe.targets.length} 列`
+              )
+            ) : (
+              <span className="font-mono">{target ?? '-'}</span>
+            )}
             {/* クラスタリングの問題は要点に目的変数の欄が無いので, 選ぶ所を案内しない.
                 役割を読み終えるまでは添えない (読む間に違う案内を出さないため) */}
-            {!target && !(Boolean(problem) && linked.isPending) && (
+            {!target && !recipe.targets && !(Boolean(problem) && linked.isPending) && (
               <span className="text-xs text-ink-3">
                 {grouping ? ' (クラスタリングでは使いません)' : ' (上の欄で選びます)'}
               </span>
@@ -1162,6 +1175,8 @@ export function RecipeTab({
                 key={value}
                 value={value}
                 disabled={
+                  // 正解の列の並びは, 今のタスク (回帰) だけで使える (ML-EDA が他をエラーにする)
+                  (recipe.targets !== undefined && value !== recipe.task) ||
                   (value === 'anomaly' && !anomalyKind && !anomaly) ||
                   (value === 'uplift' && !upliftKind && !uplift) ||
                   (value === 'price' && !priceKind && !priced) ||
@@ -1657,24 +1672,26 @@ export function RecipeTab({
         title={`手順 (${recipe.steps.length})`}
         actions={
           <div className="flex flex-wrap gap-2">
-            <Button
-              icon={Wand2}
-              className={clsx(media && 'hidden')}
-              disabled={!canMakeTrainable}
-              aria-describedby={
-                stale
-                  ? 'recipe-stale-help'
-                  : upliftWait
-                    ? 'recipe-uplift-help'
-                    : checking
-                      ? 'recipe-draft-help'
-                      : undefined
-              }
-              onClick={() => makeTrainable(false)}
-              title="文や ID の列を削除し、カテゴリをエンコードし、欠損を埋め、標準化する手順を列の型から作ります (時系列は過去の値の列も足します)"
-            >
-              列の型から手順を作る (下書き)
-            </Button>
+            {!recipe.targets && (
+              <Button
+                icon={Wand2}
+                className={clsx(media && 'hidden')}
+                disabled={!canMakeTrainable}
+                aria-describedby={
+                  stale
+                    ? 'recipe-stale-help'
+                    : upliftWait
+                      ? 'recipe-uplift-help'
+                      : checking
+                        ? 'recipe-draft-help'
+                        : undefined
+                }
+                onClick={() => makeTrainable(false)}
+                title="文や ID の列を削除し、カテゴリをエンコードし、欠損を埋め、標準化する手順を列の型から作ります (時系列は過去の値の列も足します)"
+              >
+                列の型から手順を作る (下書き)
+              </Button>
+            )}
             {suggestions.length > 0 && (
               <Button
                 icon={Sparkles}
@@ -1703,7 +1720,7 @@ export function RecipeTab({
             </p>
           )}
         </div>
-        {checking && !media && (
+        {checking && !media && !recipe.targets && (
           <p id="recipe-draft-help" className="mb-2 text-xs text-ink-2">
             {
               '「列の型から手順を作る (下書き)」で作った手順は下書きです。「保存と書き出し」の欄で書き出すと、手順も保存して次へ進みます。'

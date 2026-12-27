@@ -260,3 +260,17 @@ test('選べる配列が無いときと, 選択肢に無い保存した値は, �
   expect(screen.getByLabelText('入力の配列')).toHaveValue('gone')
   expect(screen.getByLabelText('入力のチャンネルの軸')).toHaveValue('middle')
 })
+
+test('ロボットの実演では, 歩数かカメラを変えるとレシピが初めに戻ることを出す', () => {
+  const loader = { ...LOADER, name: 'lerobot', options: { chunk: '歩数', cameras: 'カメラ' } }
+  const client = new QueryClient()
+  render(
+    <QueryClientProvider client={client}>
+      <LoaderOptions source={{ ...SOURCE, loader: 'lerobot' }} loader={loader} />
+    </QueryClientProvider>,
+  )
+  fireEvent.click(screen.getByRole('button', { name: '読み込みの設定' }))
+  expect(
+    screen.getByText(/「まとめて出す行動の歩数」か「使うカメラ」を変えると/),
+  ).toBeInTheDocument()
+})

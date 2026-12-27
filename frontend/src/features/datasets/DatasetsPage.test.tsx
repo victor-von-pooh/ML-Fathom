@@ -166,11 +166,10 @@ const DATASETS: DatasetSummary[] = [
     form: 'unreadable',
     name: 'future',
     path: '/home/datasets/future',
-    format_version: 4,
+    format_version: 5,
     created_at: null,
     unknown_version: true,
-    error:
-      'format_version 4 は, この ML-Fathom の ML-EDA が読めるバージョン (1, 2, 3) ではありません',
+    error: 'format_version 5 は組み込んだ ML-EDA が読めるバージョン (1, 2, 3, 4) ではありません。',
   },
 ]
 
@@ -258,7 +257,7 @@ test('バージョン 3 は項目と 1 件ごとの前処理と出どころ, バ
   // 知らないバージョンも消さずに理由を出す
   const future = within(screen.getByText('future').closest('section')!)
   expect(future.getByText('未対応のバージョン')).toBeInTheDocument()
-  expect(future.getByText(/読めるバージョン \(1, 2, 3\) ではありません/)).toBeInTheDocument()
+  expect(future.getByText(/読めるバージョン \(1, 2, 3, 4\) ではありません/)).toBeInTheDocument()
 
   // データセットごとの欄は数が決まらないので区域にせず, 見出しは h2 のまま
   expect(screen.queryByRole('region')).toBeNull()
@@ -530,4 +529,39 @@ test('需要の予測と発注のデータセットは, 分割ごとの発注を
   expect(table.textContent).toContain('2025-02-17')
   expect(table.textContent).toContain('78.95')
   expect(card.getByText(/在庫の数の列:/).textContent).toMatch(/在庫の数の列: -。行の id の列/)
+})
+
+test('1 件に複数の入力がある表 (バージョン 4) は, 全ての入力と正解の列の数を出す', async () => {
+  vi.spyOn(api, 'datasets').mockResolvedValue([
+    {
+      form: 'table',
+      name: 'robot',
+      path: '/home/datasets/robot',
+      format_version: 4,
+      created_at: null,
+      kind: 'image',
+      task: 'regression',
+      target: 'action_0_dx',
+      target_count: 32,
+      splits: { train: 144, valid: 48 },
+      features: 2,
+      model: {
+        inputs: [
+          { name: 'x', shape: [null, 3, 48, 64], dtype: 'float32' },
+          { name: 'robot_state', shape: [null, 2], dtype: 'float32' },
+        ],
+        task: 'regression',
+        target: 'action_0_dx',
+        classes: [],
+        outputs: 32,
+      },
+    },
+  ])
+  renderPage()
+
+  const robot = within((await screen.findByText('robot')).closest('section')!)
+  expect(robot.getByText('バージョン 4 · 表')).toBeInTheDocument()
+  expect(robot.getByText(/など 32 列/)).toHaveTextContent('action_0_dx など 32 列')
+  expect(robot.getByText('[バッチ, 3, 48, 64] float32')).toBeInTheDocument()
+  expect(robot.getByText('[バッチ, 2] float32')).toBeInTheDocument()
 })
