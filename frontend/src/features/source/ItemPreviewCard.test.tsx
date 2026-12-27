@@ -181,6 +181,48 @@ function field(low: number, high: number): ArrayViewData {
   }
 }
 
+test('複素数の配列は, 前処理の前と後の両方で大きさと位相を選べる', async () => {
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
+  const wave = (channel: number, high: number): ArrayViewData => ({
+    ...(channel % 2 ? field(-Math.PI, Math.PI) : field(0, high)),
+    channels: ['x の大きさ', 'x の位相'],
+    shape: [1, 2, 2],
+    part: channel % 2 ? 'phase' : 'magnitude',
+  })
+  const call = vi
+    .spyOn(api, 'itemPreview')
+    .mockImplementation(async (_id, _recipe, _count, view) => ({
+      fit_rows: 20,
+      items: [
+        {
+          index: 3,
+          label: 'y[3]',
+          shape: [1, 2, 2],
+          before: wave(view?.channel ?? 0, 30),
+          after: wave(view?.channel ?? 0, 2),
+        },
+      ],
+    }))
+  const recipe: Recipe = { ...RECIPE, item_steps: [{ op: 'standardize_array' }] }
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <ItemPreviewCard sourceId="s1" kind="array" recipe={recipe} />
+    </QueryClientProvider>,
+  )
+  fireEvent.click(screen.getByRole('button', { name: '数件で試す' }))
+  expect(await screen.findByText('値の範囲 0 から 30')).toBeInTheDocument()
+  expect(screen.getByText('値の範囲 0 から 2')).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'x の位相' }))
+  // 位相の図は, 前も後も -π から π の一周の色で塗る
+  expect(
+    await screen.findAllByText(
+      '位相 (ラジアン)。-π と π は同じ向きです。大きさが 0 に近い所の位相には意味がありません。',
+    ),
+  ).toHaveLength(2)
+  expect(call).toHaveBeenLastCalledWith('s1', recipe, 8, { channel: 1, slice: [] })
+  expect(screen.getAllByText('-π')).toHaveLength(2)
+})
+
 test('数値の配列は前と後を並べ, チャンネルを選び直すと同じ手順で試し直す', async () => {
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
   const call = vi

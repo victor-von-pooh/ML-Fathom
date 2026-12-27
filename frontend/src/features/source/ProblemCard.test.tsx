@@ -518,6 +518,8 @@ test('正解が数値の配列の問題で書き出した後は, 1 件の正解�
         shape: [2, 32, 32],
         channels: 2,
         input_scale: { center: [300, 0.01], scale: [11.5, 0.003] },
+        dtype: 'float32',
+        input_dtype: 'float32',
       },
     },
   })

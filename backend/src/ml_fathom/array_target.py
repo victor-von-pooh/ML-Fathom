@@ -289,8 +289,11 @@ def target_array(model: dict[str, Any]) -> Optional[dict[str, Any]]:
     array: Optional[dict[str, Any]]
         column (正解の配列を指す列), shape (1 件の正解の形. チャンネル,
         空間の軸...), channels (チャンネル数), input_scale (入力の標準化の
-        チャンネルごとの center と scale. 標準化していなければ None).
-        読めない値は None. 正解の配列の手順で書き出していなければ None
+        チャンネルごとの center と scale. 標準化していなければ None),
+        dtype と input_dtype (正解と入力の値の型. 複素数の配列は complex64,
+        他は float32. 複素数の入力の標準化は平均を引かないので, 画面の説明を
+        変えるために入力の型も返す). 読めない値は None. 正解の配列の手順で
+        書き出していなければ None
     """
     # 正解の配列の手順で書き出したものだけ
     if model.get("target_kind") != "array":
@@ -298,12 +301,15 @@ def target_array(model: dict[str, Any]) -> Optional[dict[str, Any]]:
     shape = model.get("target_shape")
     outputs = model.get("outputs")
     scale = model.get("input_scale")
+    inputs = model.get("inputs") or [{}]
     array = {
         "column": model.get("target"),
         "shape": [int(size) for size in shape]
         if isinstance(shape, list) else None,
         "channels": outputs if isinstance(outputs, int) else None,
         "input_scale": scale if isinstance(scale, dict) else None,
+        "dtype": str(model.get("target_dtype") or "float32"),
+        "input_dtype": str(inputs[0].get("dtype") or "float32"),
     }
 
     return array

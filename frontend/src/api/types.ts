@@ -209,6 +209,9 @@ export interface TargetArray {
   channels: number | null
   /** 入力の標準化の値 (チャンネルごと. 標準化していなければ null) */
   input_scale: { center: number[]; scale: number[] } | null
+  /** 正解と入力の値の型 (複素数の配列は complex64, 他は float32) */
+  dtype: string
+  input_dtype: string
 }
 
 /** 問題のカードの正解の配列の様子 */
@@ -660,7 +663,22 @@ export interface ArraySide {
   /** 元のファイルでチャンネルが入っていた軸 (無ければ null) */
   channel_axis: number | null
   channels: string[]
-  stats: { name: string; mean: number; std: number; min: number; max: number }[]
+  /** 値の型 (複素数の配列だけにあり, complex64) */
+  dtype?: string
+  /**
+   * チャンネルごとの値の要約. 複素数の配列では mean, std, min, max は大きさの値で, 位相の平均
+   * (phase_mean. -π から π) とそろい方 (phase_alignment. 1 は全ての位置で同じ位相, 0 はばらばら) が
+   * 付く
+   */
+  stats: {
+    name: string
+    mean: number
+    std: number
+    min: number
+    max: number
+    phase_mean?: number | null
+    phase_alignment?: number | null
+  }[]
 }
 
 /** 文を区切る単位 (文字, 語, 部分語) ごとの測った値 */
