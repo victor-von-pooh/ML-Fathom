@@ -13,6 +13,7 @@ import {
 import { ErrorBox, Spinner, StatTile } from '../../components/common'
 import { optionName } from '../../lib/stepNames'
 import { formatCount } from '../../lib/format'
+import { isComplex } from '../../lib/targetSteps'
 
 // 値の要約の表に並べるチャンネルの数の上限 (入力と正解のそれぞれ)
 const STAT_CHANNELS = 8
@@ -27,26 +28,39 @@ function axisHint(side: ArraySide): string {
   return `${side.name}。${axisNames(side.shape).join('、')}の順`
 }
 
-/** 入力か正解の配列の, チャンネルごとの値の要約の行 */
-function StatRows({ title, side }: { title: string; side: ArraySide }) {
+/**
+ * 入力か正解の配列の, チャンネルごとの値の要約の行. 複素数の配列の値は大きさなので, 配列の名前に
+ * そう書く. 入力と正解の片方でも複素数なら (phases), 位相の列も出す
+ */
+function StatRows({ title, side, phases }: { title: string; side: ArraySide; phases: boolean }) {
   const shown = side.stats.slice(0, STAT_CHANNELS)
   return (
     <>
       {shown.map((stat) => (
         <tr key={stat.name} className="border-t border-line first:border-t-0">
           <th scope="row" className="py-1 pr-3 text-left font-normal text-ink-2">
-            {title}
+            {isComplex(side.dtype) ? `${title} (大きさ)` : title}
           </th>
           <td className="py-1 pr-3 font-mono">{stat.name}</td>
           <td className="py-1 pr-3 text-right tabular-nums">{formatArrayValue(stat.min)}</td>
           <td className="py-1 pr-3 text-right tabular-nums">{formatArrayValue(stat.max)}</td>
           <td className="py-1 pr-3 text-right tabular-nums">{formatArrayValue(stat.mean)}</td>
           <td className="py-1 text-right tabular-nums">{formatArrayValue(stat.std)}</td>
+          {phases && (
+            <>
+              <td className="py-1 pl-3 text-right tabular-nums">
+                {formatArrayValue(stat.phase_mean ?? null)}
+              </td>
+              <td className="py-1 pl-3 text-right tabular-nums">
+                {formatArrayValue(stat.phase_alignment ?? null)}
+              </td>
+            </>
+          )}
         </tr>
       ))}
       {side.stats.length > shown.length && (
         <tr className="border-t border-line">
-          <td colSpan={6} className="py-1 text-ink-3">
+          <td colSpan={phases ? 8 : 6} className="py-1 text-ink-3">
             {title}のチャンネルは全部で {side.stats.length} 個です。先頭の {shown.length}{' '}
             個を出しています。
           </td>
@@ -58,12 +72,14 @@ function StatRows({ title, side }: { title: string; side: ArraySide }) {
 
 /**
  * 数値の配列のデータの要約. 件数と入力と正解の形, チャンネルごとの値の範囲 (元の単位).
- * 単位の違うチャンネルが並ぶときに, 桁の違いが分かるように表にする
+ * 単位の違うチャンネルが並ぶときに, 桁の違いが分かるように表にする. 複素数の配列は大きさの値と,
+ * 位相の平均とそろい方を出す
  */
 export function ArrayStats({ items }: { items: ItemsInfo }) {
   const id = useId()
   const { input, target } = items
   if (!input) return null
+  const phases = isComplex(input.dtype) || isComplex(target?.dtype)
   return (
     <div className="space-y-3">
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
@@ -100,13 +116,29 @@ export function ArrayStats({ items }: { items: ItemsInfo }) {
               <th scope="col" className="py-1 text-right font-normal">
                 標準偏差
               </th>
+              {phases && (
+                <>
+                  <th scope="col" className="py-1 pl-3 text-right font-normal">
+                    位相の平均
+                  </th>
+                  <th scope="col" className="py-1 pl-3 text-right font-normal">
+                    位相のそろい方
+                  </th>
+                </>
+              )}
             </tr>
           </thead>
           <tbody>
-            <StatRows title="入力" side={input} />
-            {target && <StatRows title="正解" side={target} />}
+            <StatRows title="入力" side={input} phases={phases} />
+            {target && <StatRows title="正解" side={target} phases={phases} />}
           </tbody>
         </table>
+        {phases && (
+          <p className="mt-1 text-xs text-ink-3">
+            複素数の配列の最小、最大、平均、標準偏差は、大きさの値です。位相の平均はラジアンです。位相のそろい方は
+            0 から 1 で、1 なら全ての位置で同じ位相です。
+          </p>
+        )}
       </div>
     </div>
   )

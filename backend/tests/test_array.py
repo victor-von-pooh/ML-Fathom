@@ -399,7 +399,7 @@ def test_target_array_is_none_without_the_array_step() -> None:
     })
     assert shown == {
         "column": "target", "shape": [1, 4, 4], "channels": 1,
-        "input_scale": None,
+        "input_scale": None, "dtype": "float32", "input_dtype": "float32",
     }
 
 

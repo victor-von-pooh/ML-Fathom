@@ -219,6 +219,8 @@ test('書き出した正解の配列の行 (列, 1 件の正解の形, チャン
     shape: [2, 32, 32],
     channels: 2,
     input_scale: { center: [300, 0.01], scale: [11.5, 0.003] },
+    dtype: 'float32',
+    input_dtype: 'float32',
   })
   expect(rows.map((row) => row[0])).toEqual([
     '正解の配列の列',
@@ -232,8 +234,36 @@ test('書き出した正解の配列の行 (列, 1 件の正解の形, チャン
     '2',
     '平均 300, 0.01、標準偏差 11.5, 0.003',
   ])
+  expect(rows[1]![2]).toMatch(/^float32。/)
+  expect(rows[3]![2]).toContain('平均を引いて標準偏差で割った値')
   // 読めない値の行は出さない
-  expect(targetArrayRows({ column: null, shape: null, channels: null, input_scale: null })).toEqual(
-    [['正解の配列の列', '-', expect.any(String)]],
-  )
+  expect(
+    targetArrayRows({
+      column: null,
+      shape: null,
+      channels: null,
+      input_scale: null,
+      dtype: 'float32',
+      input_dtype: 'float32',
+    }),
+  ).toEqual([['正解の配列の列', '-', expect.any(String)]])
+})
+
+test('複素数の配列は型を complex64 と書き, 標準化で平均を引いたとは書かない', () => {
+  const array = {
+    column: 'target',
+    shape: [2, 32],
+    channels: 2,
+    input_scale: { center: [0, 0], scale: [3, 0.02] },
+    dtype: 'complex64',
+    input_dtype: 'complex64',
+  }
+  const [, shape, , scale] = targetArrayRows(array)
+  expect(shape![2]).toMatch(/^complex64 \(複素数\)。/)
+  expect(scale![1]).toBe('大きさの二乗平均平方根 3, 0.02')
+  expect(scale![2]).toContain('平均を引かずに')
+  // 標準化の文は入力の型で, 正解の型の文は正解の型で決める
+  const mixed = targetArrayRows({ ...array, input_dtype: 'float32' })
+  expect(mixed[1]![2]).toMatch(/^complex64/)
+  expect(mixed[3]![1]).toBe('平均 0, 0、標準偏差 3, 0.02')
 })

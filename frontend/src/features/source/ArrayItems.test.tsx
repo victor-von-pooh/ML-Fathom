@@ -97,6 +97,56 @@ test('件数と形と, 単位の違うチャンネルごとの値の範囲を表
   expect(rows[3]).toHaveTextContent('正解y236.5368.6')
 })
 
+test('複素数の配列は, 大きさの値であることと, 位相の平均とそろい方を表に出す', () => {
+  const items = arrayItems()
+  const input = {
+    ...items.input!,
+    dtype: 'complex64',
+    stats: [
+      {
+        name: 'x0',
+        mean: 3,
+        std: 1,
+        min: 0.1,
+        max: 7,
+        phase_mean: -1.5,
+        phase_alignment: 0.25,
+      },
+      { name: 'x1', mean: 0, std: 0, min: 0, max: 0, phase_mean: null, phase_alignment: null },
+    ],
+  }
+  render(<ArrayStats items={{ ...items, input }} />)
+  const table = screen.getByRole('table', { name: /チャンネルごとの値/ })
+  const rows = within(table).getAllByRole('row')
+  expect(rows[0]).toHaveTextContent('標準偏差位相の平均位相のそろい方')
+  expect(rows[1]).toHaveTextContent('入力 (大きさ)x00.1731-1.50.25')
+  expect(rows[2]).toHaveTextContent(/0--$/)
+  // 実数の正解には, 位相の値も「大きさ」の断りも付けない
+  expect(rows[3]).toHaveTextContent(/^正解y.*8\.6--$/)
+  expect(screen.getByText(/最小、最大、平均、標準偏差は、大きさの値です/)).toBeInTheDocument()
+})
+
+test('ホログラムのように正解だけが複素数でも, 位相の列を出す', () => {
+  const items = arrayItems()
+  const [stat] = items.target!.stats
+  const target = {
+    ...items.target!,
+    dtype: 'complex64',
+    stats: [{ ...stat!, phase_mean: 0.5, phase_alignment: 0.75 }],
+  }
+  render(<ArrayStats items={{ ...items, target }} />)
+  expect(screen.getByRole('columnheader', { name: '位相のそろい方' })).toBeInTheDocument()
+  const rows = screen.getAllByRole('row')
+  expect(rows[1]).toHaveTextContent(/^入力x0.*--$/)
+  expect(rows[3]).toHaveTextContent(/^正解 \(大きさ\)y.*0\.50\.75$/)
+})
+
+test('実数だけの配列には, 位相の列も断りも出さない', () => {
+  render(<ArrayStats items={arrayItems()} />)
+  expect(screen.getAllByRole('columnheader')).toHaveLength(6)
+  expect(screen.queryByText(/位相|大きさ/)).toBeNull()
+})
+
 test('正解の配列が無ければ, 正解の形は「-」で案内を添える', () => {
   render(<ArrayStats items={arrayItems({ target: null })} />)
   expect(screen.getByText('正解の配列がありません')).toBeInTheDocument()
@@ -140,6 +190,16 @@ test('配列の一覧は先頭の件を選んで入力と正解を並べ, チャ
   fireEvent.click(screen.getByRole('button', { name: /x\[1\]/ }))
   await vi.waitFor(() => expect(calls).toContainEqual([1, 'input', 1]))
   expect(await screen.findByRole('heading', { name: '1 番目の件 (y[1])' })).toBeInTheDocument()
+})
+
+test.each([
+  ['complex64', '入力の大きさ 290.8 から 306.8'],
+  [undefined, '入力 290.8 から 306.8'],
+])('配列の一覧の値の範囲は, 複素数なら大きさの値と書く (%s)', async (dtype, text) => {
+  vi.spyOn(api, 'itemArray').mockResolvedValue(view([1, 32, 32], ['x'], 1, 2))
+  const items = arrayItems({ target: null })
+  renderTab({ ...items, input: { ...items.input!, dtype } })
+  expect(await screen.findByRole('button', { name: /^x\[0\]/ })).toHaveTextContent(text)
 })
 
 test('正解の配列が無いデータは, 入力だけを読んで案内を出す', async () => {

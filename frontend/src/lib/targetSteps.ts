@@ -233,6 +233,19 @@ export function targetAudioRows(audio: TargetAudio): [string, string, string][] 
   return rows
 }
 
+/** 複素数の配列の値の型 (ML-EDA の書き出しの dtype) */
+const COMPLEX_DTYPE = 'complex64'
+
+/** 値の型が複素数か */
+export function isComplex(dtype: string | null | undefined): boolean {
+  return dtype === COMPLEX_DTYPE
+}
+
+/** 配列の値の型を画面に書く文 (「complex64 (複素数)」. 実数は型の名前だけ) */
+export function dtypeText(dtype: string): string {
+  return isComplex(dtype) ? `${dtype} (複素数)` : dtype
+}
+
 /** チャンネルごとの値の並びを「300, 0.01」のように書く */
 function perChannel(values: number[]): string {
   return values.map((value) => formatNumber(value)).join(', ')
@@ -250,7 +263,7 @@ export function targetArrayRows(array: TargetArray): [string, string, string][] 
     rows.push([
       '1 件の正解',
       `[${array.shape.join(', ')}]`,
-      'float32。チャンネル、空間の軸の順。元の単位のまま書き出し、標準化は学習が学習用の値で行う。',
+      `${dtypeText(array.dtype)}。チャンネル、空間の軸の順。元の単位のまま書き出し、標準化は学習が学習用の値で行う。`,
     ])
   }
   if (array.channels !== null) {
@@ -260,7 +273,14 @@ export function targetArrayRows(array: TargetArray): [string, string, string][] 
       '正解と同じ形の配列を出すモデルの、出力のチャンネル数。',
     ])
   }
-  if (array.input_scale !== null) {
+  if (array.input_scale !== null && isComplex(array.input_dtype)) {
+    // 複素数の標準化は, 平均を引くと位相が変わるので, 大きさの二乗平均平方根で割るだけ
+    rows.push([
+      '入力の標準化',
+      `大きさの二乗平均平方根 ${perChannel(array.input_scale.scale)}`,
+      'チャンネルごとの値。複素数の入力は、位相が変わらないように、平均を引かずに大きさの二乗平均平方根で割った値で書き出している。',
+    ])
+  } else if (array.input_scale !== null) {
     rows.push([
       '入力の標準化',
       `平均 ${perChannel(array.input_scale.center)}、標準偏差 ${perChannel(array.input_scale.scale)}`,

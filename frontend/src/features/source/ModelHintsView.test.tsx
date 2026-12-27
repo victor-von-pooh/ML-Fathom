@@ -244,6 +244,8 @@ test('正解の配列の手順で書き出したものは, 正解の形と入力
           shape: [2, 32, 32],
           channels: 2,
           input_scale: { center: [300, 0.01], scale: [11.5, 0.003] },
+          dtype: 'float32',
+          input_dtype: 'float32',
         },
       }}
       task="regression"
@@ -256,4 +258,28 @@ test('正解の配列の手順で書き出したものは, 正解の形と入力
     screen.getByText('配列を出す層の出力のチャンネル数 (正解のチャンネル数)'),
   ).toBeInTheDocument()
   expect(screen.queryByText(/予測する列の数/)).toBeNull()
+})
+
+test('複素数の配列で書き出したものは, 入力の型を complex64 と出す', () => {
+  render(
+    <ModelHintsView
+      hints={{
+        input_shape: [1, 32],
+        input_dtype: 'complex64',
+        outputs: 1,
+        target_array: {
+          column: 'target',
+          shape: [1, 32],
+          channels: 1,
+          input_scale: { center: [0], scale: [3] },
+          dtype: 'complex64',
+          input_dtype: 'complex64',
+        },
+      }}
+      task="regression"
+    />,
+  )
+  expect(screen.getByText('complex64 (複素数)')).toBeInTheDocument()
+  expect(screen.queryByText(/float32/)).toBeNull()
+  expect(screen.queryByText(/平均を引いて/)).toBeNull()
 })

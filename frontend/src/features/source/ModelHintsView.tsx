@@ -4,6 +4,7 @@ import type { ModelHintInput, ModelHints } from '../../api/types'
 import { type PretrainedUse, isPinned, pretrainedUse, revisionLabel } from '../../lib/pretrained'
 import { STAGE_NAMES } from '../../lib/stage'
 import {
+  dtypeText,
   targetArrayRows,
   targetAudioRows,
   targetSegmentRows,
@@ -75,7 +76,7 @@ export function ModelHintsView({
           [
             '入力の形',
             `[バッチ, ${hints.input_shape.join(', ')}]`,
-            hints.input_dtype === 'int64' ? 'int64 (語の番号)' : 'float32',
+            hints.input_dtype === 'int64' ? 'int64 (語の番号)' : dtypeText(hints.input_dtype),
           ],
         ]
   // 既製のモデルの手順で書き出したなら, 使ったモデルの名前とリビジョン

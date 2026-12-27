@@ -8,6 +8,7 @@ import { Button, Card, ErrorBox, Spinner, StatTile } from '../../components/comm
 import { formatArrayValue } from '../../components/array-view-utils'
 import { formatCount, formatNumber } from '../../lib/format'
 import { parseSegments, segmentText } from '../../lib/segments'
+import { isComplex } from '../../lib/targetSteps'
 import { useDebounced } from '../../lib/useDebounced'
 import { formatSeconds } from '../../lib/waveform'
 import { ArrayItemView, ArrayStats } from './ArrayItems'
@@ -447,7 +448,8 @@ export function SamplesTab({ source, profile }: { source: Source; profile: Profi
                   >
                     <span className="truncate font-mono">{String(valueOf(row, 'path'))}</span>
                     <span className="text-xs text-ink-3">
-                      入力 {formatArrayValue(numberOf(valueOf(row, 'min')))} から{' '}
+                      {isComplex(items.input?.dtype) ? '入力の大きさ' : '入力'}{' '}
+                      {formatArrayValue(numberOf(valueOf(row, 'min')))} から{' '}
                       {formatArrayValue(numberOf(valueOf(row, 'max')))}
                     </span>
                     {reason && <Reason reason={reason} />}
