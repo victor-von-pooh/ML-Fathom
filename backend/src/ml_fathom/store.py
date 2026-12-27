@@ -271,7 +271,7 @@ class SourceStore:
             if len(kept) == len(sources):
                 return False
             self.write(kept)
-        self.recipe_path(source_id).unlink(missing_ok=True)
+        self.remove_recipe(source_id)
         removed = True
 
         return removed
@@ -434,6 +434,21 @@ class SourceStore:
                 encoding="utf-8"
             )
             temporary.replace(path)
+
+    def remove_recipe(self, source_id: str) -> None:
+        """
+        保存したレシピを消す関数 (無ければ何もしない)
+
+        Parameters
+        ----------
+        source_id: str
+            データの ID
+
+        Returns
+        ----------
+        None
+        """
+        self.recipe_path(source_id).unlink(missing_ok=True)
 
     @property
     def answers_path(self) -> Path:

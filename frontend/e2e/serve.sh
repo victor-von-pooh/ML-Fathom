@@ -642,6 +642,17 @@ problem = ml_quest.record_project(problem, project)
 ml_quest.save_problem(problem, work / "pathfinder" / "problems" / "fields")
 PY
 
+# ロボットの実演の見本 (LeRobot の形のフォルダ. 箱を押す実演 8 本の, 2 台のカメラの動画, 手先の
+# 位置, 動く向きと指示の文). backend のテストと同じものを作る
+PYTHONPATH=tests uv run python - "$WORK/robot" <<'PY'
+import sys
+from pathlib import Path
+
+from robot_sample import write_robot_records
+
+write_robot_records(Path(sys.argv[1]))
+PY
+
 # 記録した軌跡の見本 (ML-EDA のテストの見本を写す. ガードの付いた Discrete の
 # 行動の軌跡, Box の行動の軌跡と, 行動を選んだ確率の列を持つ軌跡. どれも表と
 # 説明の JSON)

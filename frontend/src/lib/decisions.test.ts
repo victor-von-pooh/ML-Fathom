@@ -783,6 +783,12 @@ describe('adviseNotes', () => {
   })
 })
 
+test('レシピが正解の列の並びを持てば (ロボットの実演), 目的変数を聞かない', () => {
+  const profile = profileOf({ action_dx: column('numeric'), action_dy: column('numeric') })
+  const robot = { ...recipe, task: 'regression', targets: ['action_dx', 'action_dy'] }
+  expect(ids({ ...base, profile, recipe: robot, target: null })).toEqual([])
+})
+
 describe('数値の配列の決めてほしいこと', () => {
   /** 件ごとの列にグループの列を持つ配列のデータの分析の結果 */
   const arrays = (groups: string[]) =>

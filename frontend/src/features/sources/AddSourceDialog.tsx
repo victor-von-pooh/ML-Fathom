@@ -266,8 +266,9 @@ export function AddSourceDialog({
       ) : (
         <p className="mb-3 text-xs text-ink-2">
           分析するファイル (csv、json、parquet、xlsx、画像、文、点群など) か、
-          画像や文のファイルを集めたフォルダや、多視点の撮影 (transforms.json がある)
-          のフォルダを選びます。元のファイルは変えません。
+          画像や文のファイルを集めたフォルダを選びます。多視点の撮影 (transforms.json がある)
+          と、ロボットの実演の記録 (LeRobot の形で、meta/info.json がある)
+          のフォルダも選べます。元のファイルは変えません。
         </p>
       )}
       {fromProblem && <StoredProblems picked={picked} onPick={pick} disabled={waiting} />}

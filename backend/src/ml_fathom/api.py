@@ -178,6 +178,9 @@ class Cache:
 # 検知が読むもの. 日時の列を見つけた表も中身は表なので timeseries も)
 ANOMALY_KINDS = ("table", "timeseries")
 
+# ロボットの実演の記録 (LeRobot の形のフォルダ) の, ML-EDA の読み込みの名前
+DEMONSTRATION_LOADER = "lerobot"
+
 # 読み込んだデータと分析の結果
 DATA_CACHE = Cache(CACHE_SIZE)
 PROFILE_CACHE = Cache(CACHE_SIZE * 4)
@@ -1964,7 +1967,37 @@ def update_source(
     if updated is None:
         raise HTTPException(404, f"データ {source_id} が見つかりません。")
 
+    # ロボットの実演で正解か入力の列が変わると, 保存したレシピの列が合わなく
+    # なり, 画面では直せない. 保存したものを消し, 分析の下書きから始め直す
+    if demonstration_columns(source) != demonstration_columns(merged):
+        get_store(request).remove_recipe(source_id)
+
     return source_view(updated)
+
+
+def demonstration_columns(
+    source: dict[str, Any]
+) -> Optional[tuple[Any, Any]]:
+    """
+    ロボットの実演の, 正解と入力の列を決める読み込みの設定を返す関数
+
+    Parameters
+    ----------
+    source: dict[str, Any]
+        登録したデータ
+
+    Returns
+    ----------
+    settings: Optional[tuple[Any, Any]]
+        まとめて出す行動の歩数と, 使うカメラ (書いていなければ None).
+        ロボットの実演でなければ None
+    """
+    if source.get("loader") != DEMONSTRATION_LOADER:
+        return None
+    options = source.get("options") or {}
+    settings = (options.get("chunk"), options.get("cameras"))
+
+    return settings
 
 
 @router.delete("/sources/{source_id}", status_code=204)
@@ -2470,9 +2503,9 @@ def get_recipe(request: Request, source_id: str) -> dict[str, Any]:
     recipe: dict[str, Any]
         レシピ
     """
-    # 保存したものが無ければ, 目的の列だけを入れた空のレシピ. 数値の配列は,
-    # 分析が勧める前処理 (入力の標準化と正解の配列をそろえる手順) を入れる
-    # (他の手順を足さずに書き出せるため)
+    # 保存したものが無ければ, 目的の列だけを入れた空のレシピ. 数値の配列と
+    # ロボットの実演は, 分析が勧めるレシピを入れる (他の手順を足さずに
+    # 書き出せるため)
     source = find_source(request, source_id)
     saved = get_store(request).read_recipe(source_id)
     if saved is not None:
@@ -2481,37 +2514,48 @@ def get_recipe(request: Request, source_id: str) -> dict[str, Any]:
         "format_version": 1, "target": source.get("target"),
         "task": "none", "steps": [],
         "split": {"method": "random", "valid": 0.2, "test": 0.0, "seed": 0},
+        **recommended_recipe(request, source),
     }
-    if source.get("kind") == "array":
-        recipe = {**recipe, **recommended_array(request, source_id)}
 
     return recipe
 
 
-def recommended_array(request: Request, source_id: str) -> dict[str, Any]:
+def recommended_recipe(
+    request: Request, source: dict[str, Any]
+) -> dict[str, Any]:
     """
-    数値の配列の分析が勧める前処理を返す関数
+    分析が勧めるレシピを返す関数
 
     Parameters
     ----------
     request: Request
         リクエスト
-    source_id: str
-        データの ID
+    source: dict[str, Any]
+        登録したデータ
 
     Returns
     ----------
     recommended: dict[str, Any]
-        分析の items の recommended (task, target, item_steps,
-        target_steps). 正解の配列が無いか分析できなければ空
+        数値の配列は, 分析の items の recommended (task, target, item_steps,
+        target_steps). ロボットの実演は, demonstrations の recommended (task,
+        まとめた行動の列を並べた targets, steps, 実演ごとの split, 1 件ごとの
+        前処理 item_steps, 他の入力 materials). 他の種類, 正解の配列の無い
+        数値の配列と, 分析できないときは空
     """
+    if source.get("loader") == DEMONSTRATION_LOADER:
+        part = "demonstrations"
+    elif source.get("kind") == "array":
+        part = "items"
+    else:
+        return {}
+
     # 分析の結果は目的の列と読み込みごとにキャッシュしているので, 画面が先に
     # 分析していれば読み直さない
     try:
-        items = get_profile(request, source_id).get("items") or {}
+        profile = get_profile(request, source["id"])
     except HTTPException:
         return {}
-    found = items.get("recommended")
+    found = (profile.get(part) or {}).get("recommended")
     recommended: dict[str, Any] = found if isinstance(found, dict) else {}
 
     return recommended
