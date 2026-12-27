@@ -6,6 +6,8 @@ import { expect, test, type Page } from '@playwright/test'
 // e2e/serve.sh が作った表と, 数値の配列 (入力 x と正解 y が 2 チャンネルの 8×8 の場)
 const TABLE = path.resolve(import.meta.dirname, '.work', 'people.csv')
 const FIELDS = path.resolve(import.meta.dirname, '.work', 'fields', 'fields.npz')
+// e2e/serve.sh が作った, ロボットの実演の記録 (LeRobot の形のフォルダ)
+const ROBOT = path.resolve(import.meta.dirname, '.work', 'robot')
 
 test.describe.configure({ mode: 'serial' })
 
@@ -1935,6 +1937,50 @@ test('数値の配列を登録すると, 入力と正解の配列を並べて見
   await page.getByRole('button', { name: '学習用に書き出す' }).click()
   await expect(page.getByText(/書き出しました/)).toBeVisible({ timeout: 30_000 })
   await expect(page.getByText('[2, 8, 8]', { exact: true })).toBeVisible()
+})
+
+test('ロボットの実演のフォルダを登録すると, 何も選ばずに書き出せ, 行動の歩数を変えても書き出せる', async ({
+  page,
+}) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'データを登録' }).first().click()
+  await page.getByLabel('フォルダのパス').fill(ROBOT)
+  await page.getByRole('button', { name: '移動' }).click()
+  await page.getByRole('button', { name: 'このフォルダを選ぶ' }).click()
+  await expect(page.getByLabel('読み込み', { exact: true })).toHaveValue('lerobot')
+  await page.getByRole('button', { name: '登録', exact: true }).click()
+
+  // 入力と正解が決まった形で始まり, 決めてほしいことは残らない
+  await expect(page.getByText('2 台のカメラ、2 個の状態、指示の文')).toBeVisible({
+    timeout: 20_000,
+  })
+  await expect(page.getByText('2 個の行動 (dx、dy) を 1 歩分').first()).toBeVisible()
+  const save = page.getByRole('button', { name: '学習用に書き出す' })
+  await expect(save).toBeVisible()
+  await expect(page.getByText(/決めてほしいこと \(/)).toHaveCount(0)
+  await expect(page.getByRole('combobox', { name: '目的変数' })).toHaveCount(0)
+  await page.getByLabel('データセットの名前').fill('robot-1')
+  await save.click()
+  await expect(page.getByText(/書き出しました/)).toBeVisible({ timeout: 30_000 })
+
+  // 書き出してレシピを保存した後でも, まとめる歩数を変えると新しい行動の列で書き出せる
+  await openFold(page, /^調整する/)
+  await page.getByRole('button', { name: '読み込みの設定', exact: true }).click()
+  await page.getByLabel('まとめて出す行動の歩数').fill('8')
+  await page.getByRole('button', { name: '読み込み直す' }).click()
+  await expect(page.getByText('2 個の行動 (dx、dy) を 8 歩分').first()).toBeVisible({
+    timeout: 20_000,
+  })
+  await page.getByLabel('データセットの名前').fill('robot-8')
+  await save.click()
+  await expect(page.getByText(/書き出しました/)).toBeVisible({ timeout: 30_000 })
+  await expectFitsNarrowHere(page)
+
+  // 一覧に, 全ての入力の形と, 2 個の行動の 8 歩分 (16 列) が出る
+  await page.goto('/datasets')
+  const card = page.locator('section', { has: page.getByText('robot-8', { exact: true }) })
+  await expect(card.getByText(/action_0_dx など 16 列/)).toBeVisible()
+  await expect(card.getByText(/^入力 camera_wrist/)).toBeVisible()
 })
 
 test('正解が数値の配列の問題から始めると, 下書きのレシピがそのまま入り, 学習のプロジェクトへ書き出せる', async ({

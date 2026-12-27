@@ -502,6 +502,20 @@ export interface TimeSeriesInfo {
   series: { time: string[]; values: Record<string, (number | null)[]> }
 }
 
+/** ロボットの実演の記録の要約 (読み込みが lerobot のデータだけ) */
+export interface DemonstrationsInfo {
+  /** 実演の数 */
+  episodes: number
+  /** 使うカメラの列 (使わなければ空) */
+  cameras: string[]
+  /** 状態の列 */
+  state: string[]
+  /** 1 歩の行動の名前と, 1 回でまとめて出す歩数 */
+  action: { names: string[]; steps: number }
+  /** 初めのレシピにする下書き (正解は targets に行動の列を並べたもの) */
+  recommended: Partial<Recipe>
+}
+
 export interface Profile {
   summary: {
     kind: string
@@ -526,6 +540,7 @@ export interface Profile {
   target: TargetInfo | null
   timeseries: TimeSeriesInfo | null
   items?: ItemsInfo | null
+  demonstrations?: DemonstrationsInfo | null
   /** 異常の正解の数 (task に anomaly を渡した表と時系列だけ. 他は null) */
   anomaly?: AnomalyProfile | null
   findings: Finding[]
@@ -683,6 +698,10 @@ export interface RecipeStep {
 export interface Recipe {
   format_version: number
   target: string | null
+  /** 1 回でまとめて出す正解の列の並び (ロボットの実演の何歩分かの行動). target は無し */
+  targets?: string[]
+  /** 1 件の中身の他に入力にするもの (状態の列, 2 台目からのカメラ, 指示の文) */
+  materials?: { name: string; kind: string; [key: string]: unknown }[]
   task: string
   /**
    * 異常の検知 (task: anomaly), 効果を見積もる (task: uplift) と価格の最適化 (task: price) の
@@ -1188,12 +1207,14 @@ interface DatasetBase {
   project_from?: 'source' | 'problem'
 }
 
-/** バージョン 1 (1 件 = 1 行の表. load_dataset で読む) */
+/** バージョン 1 と 4 (1 件 = 1 行の表. 4 は 1 件に複数の入力がある. load_dataset で読む) */
 export interface TableDataset extends DatasetBase {
   form: 'table'
   kind: string
   task: string
   target: string | null
+  /** 正解の列の数 (2 列以上なら target は最初の列) */
+  target_count?: number
   splits: Record<string, number>
   features: number
   /** モデルに要るもの */

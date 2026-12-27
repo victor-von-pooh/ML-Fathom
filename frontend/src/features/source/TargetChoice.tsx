@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 
 import type { Profile, Source } from '../../api/types'
 import { Button } from '../../components/common'
+import { actionsText, inputsText } from '../../lib/demonstrations'
 import { readAsLabel } from '../../lib/readAs'
 import { optionName } from '../../lib/stepNames'
 import { ReadAsControl } from './ReadAsControl'
@@ -74,6 +75,26 @@ export function TargetChoice({
           <span className="text-ink-3">正解の配列は、分析すると分かります。</span>
         )}
       </p>
+    )
+  }
+  // ロボットの実演も目的の列を選ばない (まとめた何歩分かの行動が正解になる). 何を入力に何を出す
+  // データになるかを出し, 変えるときは読み込みの設定へ導く
+  const demonstrations = profile.demonstrations
+  if (demonstrations) {
+    return (
+      <div className="text-sm">
+        <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1">
+          <dt className="text-ink-2">入力</dt>
+          <dd className="font-semibold">{inputsText(demonstrations)}</dd>
+          <dt className="text-ink-2">正解</dt>
+          <dd className="font-semibold">{actionsText(demonstrations)}</dd>
+          <dt className="text-ink-2">実演</dt>
+          <dd className="font-semibold">{demonstrations.episodes} 本</dd>
+        </dl>
+        <p className="mt-2 text-[13px] text-ink-2">
+          行動の歩数と使うカメラは、「調整する」の読み込みの設定で変えられます。
+        </p>
+      </div>
     )
   }
   if (folded) {
