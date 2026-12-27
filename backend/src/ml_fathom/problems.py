@@ -138,6 +138,20 @@ GENERATE_KINDS = {"image": ("image",), "table": ("table", "timeseries")}
 # 日時の列を見つけた表も中身は表なので timeseries も)
 GROUP_KINDS = ("table", "timeseries")
 
+# まだ扱えない課題を先へ進める方法. 節, 問い, 答えの名前は, 問題の設定の画面
+# (ML-Quest) と同じ言葉で書く (ずれは tests/test_own_advice.py で分かる)
+OWN_ADVICE = (
+    "この課題を先へ進めるには、問題の設定の「作るもの」の節で、「学習のコード"
+    "は、どの雛形から始めますか」に「合う雛形は無い」と答え直してください。"
+    "データの分析から推論までの段階を、自分で用意するコードで進められます。"
+)
+# そう答えた課題で始めようとしたときの文
+OWN_REFUSAL = (
+    "「合う雛形は無い」と答えた問題は、学習のコードを自分で用意して進めるので、"
+    "データの分析の段階は必要ありません。データを見たいときは、「データを登録」"
+    "から入れて分析できます。"
+)
+
 # 問題の設定で読み方が変わった後に, 前の読み方のデータでの書き出しを断る文.
 # データの分析の画面は開くと自動で読み直すので, 操作を求めるのは読み直せな
 # かったとき (画面の一番上にボタンが出る) だけ
@@ -645,6 +659,34 @@ def choice_text(choices: list[dict[str, Any]], value: Any) -> str:
     return text
 
 
+def next_step(problem: dict[str, Any]) -> str:
+    """
+    まだ扱えない課題を断る文に足す, 先へ進める方法を返す関数
+
+    どの雛形から始めるかと正解の種類に答えていない問題は, 答えれば扱えるか
+    もしれず, ファイルの組の役割は書き出しの画面で扱えるので, 足さない
+
+    Parameters
+    ----------
+    problem: dict[str, Any]
+        問題の設定 (バージョン 2)
+
+    Returns
+    ----------
+    text: str
+        先へ進める方法 (足さないなら空の文字)
+    """
+    # 効果の見積もりには正解の種類が無い. 結果の集め方で決まる
+    role = ml_quest.active_value(problem, f"{ml_quest.PART}.role")
+    key = "collect" if role == "effect" else "target.kind"
+    decided = role is not None and (
+        ml_quest.active_value(problem, f"{ml_quest.PART}.{key}") is not None
+    )
+    text = OWN_ADVICE if decided and not is_items_part(problem) else ""
+
+    return text
+
+
 def require_recipe(problem: dict[str, Any]) -> None:
     """
     役割が, 登録したデータとレシピで書き出すもの (列の予測, 画像か
@@ -669,8 +711,8 @@ def require_recipe(problem: dict[str, Any]) -> None:
     Raises
     ----------
     HTTPException
-        他の役割は 422 (使えない役割と正解の種類, 理由, 使える
-        役割の文). 価格の最適化か需要の予測と発注を受け付けないバージョン
+        他の役割は 422 (使えない役割と正解の種類, 理由, まだ扱えない
+        課題を先へ進める方法, 使える役割の文). 価格の最適化か需要の予測と発注を受け付けないバージョン
         の ML-Quest でのそれぞれの問題の設定も 422
     """
     # 価格の最適化は, 受け付けるバージョンの ML-Quest でだけ (受け付けないバー
@@ -714,6 +756,9 @@ def require_recipe(problem: dict[str, Any]) -> None:
             "のまま雛形に渡し、分割は雛形が行うため)。グループ分けのタブから、"
             "そのまま学習のプロジェクトへ書き出してください。"
         )
+    if ml_quest.is_own(problem):
+        raise HTTPException(422, OWN_REFUSAL)
+    advice = ""
     if role == "effect" and ml_quest.active_value(
         problem, f"{part}.autonomous"
     ) is True:
@@ -721,6 +766,7 @@ def require_recipe(problem: dict[str, Any]) -> None:
                "分析の段階を通りません")
     else:
         why = "この役割と正解の種類はまだ扱えません"
+        advice = next_step(problem)
     # 役割の名前は ML-Quest の表から引く (段階をまたいで同じ名前にするため).
     # 表に無い役割はキーのまま出す (エラーの文を作る途中で止まらないように)
     def roles(key: str) -> str:
@@ -731,6 +777,7 @@ def require_recipe(problem: dict[str, Any]) -> None:
         f"この問題の役割 {choice_text(ml_quest.ROLES, role)} "
         f"(正解の種類 {choice_text(ml_quest.TARGET_KINDS, kind)}) は"
         f"「問題から始める」と問題の設定への反映には使えません ({why})。"
+        f"{advice}{'「問題から始める」を' if advice else ''}"
         "使えるのは次の 4 つの場合です。"
         f"「{roles('predict')}」で、正解の種類が表の列、画像の領域、点群、"
         "異常、予測期間の需要、文、時間の区間、音声のどれかの場合。"
