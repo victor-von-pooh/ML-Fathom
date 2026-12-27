@@ -1082,6 +1082,17 @@ export interface FrameView {
   head: unknown[][]
 }
 
+/** どの列で系列を分けるかの問い (同じ時刻の行が何行もあるのに, 過去の値と正解の手順で分けていないとき) */
+export interface SeriesQuestion {
+  /** 時刻の列 */
+  time: string
+  /** 決めるまで書き出しを止めるか (行の並びの順にずらす手順は, 正しいこともあるので聞くだけ) */
+  refused: boolean
+  message: string
+  /** 分ける列と, それで直したレシピ (勧める順. 見つからなければ空) */
+  choices: { by: string[]; recipe: Recipe }[]
+}
+
 export interface PreviewResult {
   before: FrameView
   after: FrameView
@@ -1097,6 +1108,8 @@ export interface PreviewResult {
   decisive_columns?: DecisiveColumn[]
   /** 問題から始めたデータの, 問題の相手をまとめる列 (決めていなければ null. 問題から始めていなければ無い) */
   problem_group?: string | null
+  /** 系列を分ける列の問い (全ての手順の後だけ. 聞くことが無ければ null) */
+  series?: SeriesQuestion | null
   /** 分割の後に分かる気付き (分割をまたぐグループや画像の重なり. 文は notes にも入る) */
   findings?: Finding[]
   splits?: Record<string, number>

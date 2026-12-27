@@ -758,6 +758,13 @@ export function RecipeTab({
     if (JSON.stringify(pending.recipe) !== JSON.stringify(recipe)) return []
     return data.decisive_columns ?? []
   }, [finalPreview.data, finalPreview.isPlaceholderData, pending.recipe, recipe])
+  // 系列を分ける列の問い (目的変数を決める列と同じく, 今のレシピの様子が届いたときだけ)
+  const series = useMemo(() => {
+    const data = finalPreview.data
+    if (!data || finalPreview.isPlaceholderData) return null
+    if (JSON.stringify(pending.recipe) !== JSON.stringify(recipe)) return null
+    return data.series ?? null
+  }, [finalPreview.data, finalPreview.isPlaceholderData, pending.recipe, recipe])
   // 問題の相手をまとめる列 (グループの列にする選択肢を, 問題で決めた列と食い違わせない)
   const problemGroup = finalPreview.data?.problem_group
   // 全ての手順の後の様子が届いたときだけ, 要点に知らせる (届くまでは前の数のまま)
@@ -789,6 +796,7 @@ export function RecipeTab({
             decided,
             decisive,
             problemGroup,
+            series,
             textTarget,
           }).filter(
             // クラスタリングの問題は目的変数を使わないので, 目的変数を選ぶカードは無し
@@ -805,6 +813,7 @@ export function RecipeTab({
       decided,
       decisive,
       problemGroup,
+      series,
       textTarget,
       grouping,
     ],
@@ -1996,6 +2005,7 @@ export function RecipeTab({
             textColumns={textColumns}
             missingColumns={missingColumns}
             decisiveColumns={decisive.map((item) => item.column)}
+            seriesReason={series?.refused ? series.message : undefined}
             decisions={decisions}
             onMakeTrainable={canMakeTrainable ? () => makeTrainable(true) : undefined}
             makingTrainable={save.isPending}
@@ -2041,7 +2051,11 @@ export function RecipeTab({
             icon={Upload}
             className="mt-3"
             disabled={
-              exporter.isPending || !name || reasons !== undefined || emptyItemsReason !== undefined
+              exporter.isPending ||
+              !name ||
+              reasons !== undefined ||
+              emptyItemsReason !== undefined ||
+              Boolean(series?.refused)
             }
             aria-describedby={describedBy(
               reasons,

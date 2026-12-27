@@ -48,6 +48,7 @@ from ml_fathom.jsonable import to_json
 from ml_fathom.parts import part_index, project_records
 from ml_fathom.samples import sample_target, write_samples
 from ml_fathom.segment_target import target_segments
+from ml_fathom.series import as_names, series_question, series_refusal
 from ml_fathom.store import SourceStore
 from ml_fathom.text_target import target_text, text_target_at
 from ml_fathom.trajectories import (
@@ -2678,7 +2679,8 @@ def put_undecided(
 
 
 def text_key(
-    data_key: str, recipe: dict[str, Any], task: Optional[str] = None
+    data_key: str, recipe: dict[str, Any], task: Optional[str] = None,
+    series: Optional[list[str]] = None
 ) -> str:
     """
     数値でない列をキャッシュする鍵を作る関数
@@ -2692,11 +2694,13 @@ def text_key(
     task: Optional[str] = None
         問題の設定のタスク (レシピのタスクが空のとき, 目的変数を決める列が
         これで変わるため)
+    series: Optional[list[str]] = None
+        問題で答えた系列を分ける列 (系列を分けるかの問いがこれで変わるため)
 
     Returns
     ----------
     key: str
-        読み込んだ結果の鍵, レシピ, 問題の設定のタスクから作った鍵
+        読み込んだ結果の鍵, レシピ, 問題の設定の 2 つの答えから作った鍵
 
     Raises
     ----------
@@ -2705,7 +2709,9 @@ def text_key(
     """
     # 保存したレシピと画面の下書きで, 同じ中身なら同じ鍵
     loaded = ml_eda.load_recipe(recipe)
-    key = json.dumps([data_key, loaded, task], sort_keys=True, default=str)
+    key = json.dumps(
+        [data_key, loaded, task, series or []], sort_keys=True, default=str
+    )
 
     return key
 
@@ -2880,6 +2886,32 @@ def source_group(source: dict[str, Any]) -> tuple[bool, Optional[str]]:
     return True, (group if isinstance(group, str) and group else None)
 
 
+def source_series(source: dict[str, Any]) -> list[str]:
+    """
+    問題から始めたデータの, 問題の設定の系列を分ける列を返す関数
+
+    Parameters
+    ----------
+    source: dict[str, Any]
+        登録したデータ
+
+    Returns
+    ----------
+    series: list[str]
+        系列を分ける列 (series_by). 問題から始めていないか, 答えていないか,
+        読めなければ空
+    """
+    problem = source_problem(source)
+    try:
+        series = None if problem is None else ml_quest.active_value(
+            problem, "ml.parts.0.series_by"
+        )
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return []
+
+    return as_names(series)
+
+
 def all_decisive(
     data: ml_eda.Data, data_key: str, recipe: dict[str, Any],
     task: Optional[str]
@@ -2990,6 +3022,27 @@ def source_columns(prepared: ml_eda.Prepared) -> set[str]:
     return columns
 
 
+def refused_series(question: Optional[dict[str, Any]]) -> list[str]:
+    """
+    系列を分けていないので書き出せない理由を返す関数
+
+    Parameters
+    ----------
+    question: Optional[dict[str, Any]]
+        series_question の結果
+
+    Returns
+    ----------
+    reasons: list[str]
+        理由の文 1 つ. 聞くことが無いか, 聞くだけで止めないなら空
+    """
+    if question is None or not question["refused"]:
+        return []
+    reasons = [series_refusal(question)]
+
+    return reasons
+
+
 def feature_issues(
     source: dict[str, Any], recipe: dict[str, Any],
     loaded: Optional[tuple[ml_eda.Data, str]] = None
@@ -3014,19 +3067,20 @@ def feature_issues(
     ----------
     issues: Optional[dict[str, list[str]]]
         数値でない列 (names), 欠損のある列 (missing), 目的変数を決める列
-        (decisive) の名前. 読み込んでいないか, 前処理できなければ None
+        (decisive) の名前と, 系列を分けていないので書き出せない理由
+        (series. 無ければ空). 読み込んでいないか, 前処理できなければ None
     """
     # 表と時系列のほかは学習に使う列が無い (中身の配列を使う)
     if source.get("kind") not in FEATURE_KINDS:
-        return {"names": [], "missing": [], "decisive": []}
+        return {"names": [], "missing": [], "decisive": [], "series": []}
     try:
         if loaded is None:
             data_key = source_key(source)
             data = DATA_CACHE.get(data_key)
         else:
             data, data_key = loaded
-        task = source_task(source)
-        key = text_key(data_key, recipe, task)
+        task, answered = source_task(source), source_series(source)
+        key = text_key(data_key, recipe, task, answered)
         cached: Optional[dict[str, Any]] = TEXT_CACHE.get(key)
         if cached is None:
             if data is None:
@@ -3039,9 +3093,13 @@ def feature_issues(
                     "decisive": decisive_used(
                         data, data_key, recipe, prepared, task
                     ),
+                    "series": refused_series(
+                        series_question(data, recipe, answered)
+                    ),
                 }
             except (ValueError, KeyError, TypeError, AttributeError):
-                cached = {"names": None, "missing": None, "decisive": None}
+                cached = {"names": None, "missing": None, "decisive": None,
+                          "series": None}
             TEXT_CACHE.put(key, cached)
     except Exception as error:
         # 想定外のエラーでも進みの応答を落とさない (ログに残す)
@@ -3052,6 +3110,7 @@ def feature_issues(
     issues = {
         "names": cached["names"], "missing": cached["missing"],
         "decisive": [item["column"] for item in cached["decisive"]],
+        "series": cached["series"],
     }
 
     return issues
@@ -3107,6 +3166,7 @@ def preview(
         upto が全ての手順なら学習に使う列, 数値でない列, 欠損の残る列,
         目的変数を決める列 (decisive_columns), 問題から始めたデータなら
         問題の相手をまとめる列 (problem_group. 決めていなければ None),
+        系列を分ける列の問い (series. 聞くことが無ければ None),
         注意, 分割の後の気付き,
         異常の検知の行の数 (anomaly), 効果の見積もりの群の数 (uplift),
         価格の最適化の値段の範囲 (price), 需要の予測の発注を決める日の
@@ -3137,11 +3197,18 @@ def preview(
             linked, group = source_group(source)
             if linked:
                 result["problem_group"] = group
+            # 店ごとの表のように複数の系列が並ぶのに, 過去の値と正解の手順で
+            # 分けていないときの問い (画面が「決めてほしいこと」で聞き, 決める
+            # まで書き出しを押せなくする)
+            answered = source_series(source)
+            question = series_question(data, body.recipe, answered)
+            result["series"] = question
             TEXT_CACHE.put(
-                text_key(data_key, body.recipe, task),
+                text_key(data_key, body.recipe, task, answered),
                 {"names": result["text_columns"],
                  "missing": result["missing_columns"],
-                 "decisive": result["decisive_columns"]}
+                 "decisive": result["decisive_columns"],
+                 "series": refused_series(question)}
             )
             result["features"] = prepared.features
             result["notes"] = prepared.notes
@@ -3347,14 +3414,21 @@ def export(
     Raises
     ----------
     HTTPException
-        名前のエラー, 前処理の失敗, 上限を超えた手順の引数は 422, 既にある
-        場合は 409
+        名前のエラー, 前処理の失敗, 上限を超えた手順の引数, 複数の系列を
+        分けていないレシピは 422, 既にある場合は 409
     """
     # 手順の引数の上限を確かめ, 保存場所の datasets の下に書き出し, レシピも
     # 保存
     check_recipe_limits(body.recipe)
     store = get_store(request)
-    data = load_source(find_source(request, source_id))
+    source = find_source(request, source_id)
+    data = load_source(source)
+    # 別の系列の値が過去の値と正解に入る物は, 書き出さない
+    reasons = refused_series(
+        series_question(data, body.recipe, source_series(source))
+    )
+    if reasons:
+        raise HTTPException(422, reasons[0])
     try:
         target = store.dataset_dir(body.name)
         with EXPORT_LOCK:

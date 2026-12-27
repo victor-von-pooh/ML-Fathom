@@ -834,6 +834,33 @@ test('学習に使う列で目的変数が決まる間は, 学習のプロジェ
   expect(screen.getByRole('button', { name: 'spend を削除する' })).toBeInTheDocument()
 })
 
+test('複数の系列を分けていない間は書き出せず, 分ける列を選ぶとレシピに入る', async () => {
+  vi.spyOn(api, 'groupProblem').mockResolvedValue(linked(null))
+  const split: Recipe = {
+    ...RECIPE,
+    steps: [{ op: 'lag', columns: ['spend'], lags: [1], by: ['shop'] }],
+  }
+  const mixed = {
+    ...previewWith([]),
+    series: {
+      time: 'date',
+      refused: true,
+      message: '別の店の値が入ります。',
+      choices: [{ by: ['shop'], recipe: split }],
+    },
+  }
+  renderTab({}, PLACE, '/work/problem/problem.yaml', 'table', RECIPE, mixed, [], 'y')
+  const button = await screen.findByRole('button', { name: '学習のプロジェクトへ書き出す' })
+  await waitFor(() => expect((button as HTMLButtonElement).disabled).toBe(true))
+  expect(button).toHaveAccessibleDescription(
+    expect.stringContaining('過去の値や正解に別の系列の値が入るので、書き出せません'),
+  )
+  expect(screen.getByText('別の店の値が入ります。')).toBeInTheDocument()
+  const tried = vi.mocked(api.preview)
+  fireEvent.click(screen.getByRole('button', { name: 'shop で分ける' }))
+  await waitFor(() => expect(tried.mock.calls.at(-1)![1].steps).toEqual(split.steps))
+})
+
 test('書き出しの欄の「学習できる形にする手順を作る」は, 作った手順を保存して進みを知らせる', async () => {
   vi.spyOn(api, 'groupProblem').mockResolvedValue(linked(null))
   const saved = vi

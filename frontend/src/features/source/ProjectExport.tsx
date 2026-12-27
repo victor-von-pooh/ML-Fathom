@@ -35,6 +35,7 @@ export function ProjectExport({
   textColumns = [],
   missingColumns = [],
   decisiveColumns = [],
+  seriesReason,
   decisions = [],
   onMakeTrainable,
   makingTrainable = false,
@@ -53,6 +54,8 @@ export function ProjectExport({
   missingColumns?: string[]
   /** 学習に使う列のうち, 目的変数を決める列 (あれば押せず, 決めてほしいことへ導く) */
   decisiveColumns?: string[]
+  /** 複数の系列を分けていなくて書き出せない理由の文 (あれば押せず, 決めてほしいことへ導く) */
+  seriesReason?: string
   /** 決めていないこと (押せるが, 数を出し, 押したときに題を並べて確認する) */
   decisions?: Decision[]
   /** 学習できる形にする手順を作って保存する (作れないときは渡さない) */
@@ -127,6 +130,9 @@ export function ProjectExport({
   const decisiveId = `project-decisive-${sourceId}`
   const hasDecisive = decisiveColumns.length > 0
   const decisiveNames = decisiveColumns.join('、')
+  const seriesId = `project-series-${sourceId}`
+  // 目的変数を決める列を先に知らせる
+  const hasSeries = !hasDecisive && seriesReason !== undefined
   const missingId = `project-missing-${sourceId}`
   // 数値でない列を先に知らせる (学習できる形にする手順が欠損も埋めるため)
   const hasMissing = !hasText && missingColumns.length > 0
@@ -187,16 +193,18 @@ export function ProjectExport({
             emptyItemsReason !== undefined ||
             hasText ||
             hasMissing ||
-            hasDecisive
+            hasDecisive ||
+            hasSeries
           }
           aria-describedby={describedBy(
             reasons,
             emptyItemsReason && emptyId,
             hasDecisive && decisiveId,
+            hasSeries && seriesId,
             hasText && textId,
             hasMissing && missingId,
             showStale && staleId,
-            undecided && !hasDecisive && undecidedId,
+            undecided && !hasDecisive && !hasSeries && undecidedId,
             paused && pausedId,
           )}
           onClick={run}
@@ -215,7 +223,12 @@ export function ProjectExport({
           {`学習に使う列 (${decisiveNames}) の値で目的変数が決まるので、書き出せません。「決めてほしいこと」で ${decisiveNames} を削除してください。`}
         </p>
       )}
-      {data.ready && undecided && !hasDecisive && (
+      {data.ready && hasSeries && (
+        <p id={seriesId} className="mt-1 text-xs text-critical-text">
+          過去の値や正解に別の系列の値が入るので、書き出せません。「決めてほしいこと」で、系列の分け方を決めてください。
+        </p>
+      )}
+      {data.ready && undecided && !hasDecisive && !hasSeries && (
         <p id={undecidedId} className="mt-1 text-xs text-warning-text">
           {undecided}
         </p>
