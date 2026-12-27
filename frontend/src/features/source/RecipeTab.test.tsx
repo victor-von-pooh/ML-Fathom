@@ -861,6 +861,36 @@ test('複数の系列を分けていない間は書き出せず, 分ける列を
   await waitFor(() => expect(tried.mock.calls.at(-1)![1].steps).toEqual(split.steps))
 })
 
+test('「で分ける」を押したら手順の欄にも列が入り, 欄に触れても元に戻らない', async () => {
+  vi.spyOn(api, 'groupProblem').mockResolvedValue(linked(null))
+  const lag = { op: 'lag', columns: ['spend'], lags: [1] }
+  const info: StepInfo = {
+    op: 'lag',
+    params: { by: '系列を分ける列' },
+    description: '過去の値の列を作る',
+    fits: false,
+  }
+  const mixed = {
+    ...previewWith([]),
+    series: {
+      time: 'date',
+      refused: true,
+      message: '別の店の値が入ります。',
+      choices: [{ by: ['shop'], recipe: { ...RECIPE, steps: [{ ...lag, by: ['shop'] }] } }],
+    },
+  }
+  const undivided = { ...RECIPE, steps: [{ ...lag, by: [] }] }
+  renderTab({}, PLACE, '/work/problem/problem.yaml', 'table', undivided, mixed, [info], 'y')
+  expect(await screen.findByDisplayValue('[]')).toBeInTheDocument()
+  fireEvent.click(await screen.findByRole('button', { name: 'shop で分ける' }))
+  const field = await screen.findByDisplayValue('[ shop ]')
+  fireEvent.focus(field)
+  fireEvent.blur(field)
+  const tried = vi.mocked(api.preview)
+  await waitFor(() => expect(tried.mock.calls.at(-1)![1].steps).toEqual([{ ...lag, by: ['shop'] }]))
+  expect(screen.getByDisplayValue('[ shop ]')).toBeInTheDocument()
+})
+
 test('書き出しの欄の「学習できる形にする手順を作る」は, 作った手順を保存して進みを知らせる', async () => {
   vi.spyOn(api, 'groupProblem').mockResolvedValue(linked(null))
   const saved = vi
