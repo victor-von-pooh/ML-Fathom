@@ -350,7 +350,8 @@
       "where": "数えた所",
       "split_rows": "分割の行の数",
       "left_out": "数えない行",
-      "reason": "判定できない理由"
+      "reason": "判定できない理由",
+      "next": "次にすること"
     },
     "outcomes": {
       "rows": "行の数",
@@ -371,6 +372,11 @@
       "name": "問題の設定で答えた比べる相手",
       "question": "答えると比べられる問い",
       "reason": "比べなかった理由",
+      "next": "次にすること"
+    },
+    "failed_evaluations": {
+      "name": "評価の名前",
+      "reason": "できていない理由",
       "next": "次にすること"
     },
     "anomaly_scores": {
