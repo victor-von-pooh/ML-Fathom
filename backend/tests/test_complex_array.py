@@ -80,8 +80,10 @@ def test_imaginary_part_changes_the_picture(
             assert view["part"] == ("magnitude", "phase")[part]
             wanted = (np.abs, np.angle)[part](x[index, own])
             assert np.array(view["values"]) == pytest.approx(wanted, rel=1e-5)
-            if part:
-                assert (view["min"], view["max"]) == (-np.pi, np.pi)
+            assert (view["min"], view["max"]) == (
+                (-np.pi, np.pi) if part
+                else (0, pytest.approx(np.abs(x[index, own]).max(), rel=1e-5))
+            )
             shown.append(np.array(view["values"]))
         assert not np.allclose(shown[0], shown[1], rtol=0.01, atol=0)
     bad = client.get(

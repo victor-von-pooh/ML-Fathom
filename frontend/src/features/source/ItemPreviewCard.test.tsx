@@ -214,7 +214,11 @@ test('複素数の配列は, 前処理の前と後の両方で大きさと位相
   expect(screen.getByText('値の範囲 0 から 2')).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'x の位相' }))
   // 位相の図は, 前も後も -π から π の一周の色で塗る
-  expect(await screen.findAllByText('位相 (ラジアン)。-π と π は同じ向きです。')).toHaveLength(2)
+  expect(
+    await screen.findAllByText(
+      '位相 (ラジアン)。-π と π は同じ向きです。大きさが 0 に近い所の位相には意味がありません。',
+    ),
+  ).toHaveLength(2)
   expect(call).toHaveBeenLastCalledWith('s1', recipe, 8, { channel: 1, slice: [] })
   expect(screen.getAllByText('-π')).toHaveLength(2)
 })
