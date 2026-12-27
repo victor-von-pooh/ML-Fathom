@@ -1,4 +1,12 @@
-import type { ColumnInfo, DecisiveColumn, Finding, Profile, Recipe, RecipeStep } from '../api/types'
+import type {
+  ColumnInfo,
+  DecisiveColumn,
+  Finding,
+  Profile,
+  Recipe,
+  RecipeStep,
+  SeriesQuestion,
+} from '../api/types'
 import { looksLikeDatetime } from './recipe'
 import { autoItemSteps, autoRecipe, ITEM_KINDS, unreadableFilter } from './suggest'
 import { STAGE_NAMES } from './stage'
@@ -322,6 +330,7 @@ export function findDecisions({
   decided,
   decisive = [],
   problemGroup,
+  series = null,
   textTarget = false,
 }: {
   profile: Profile
@@ -335,6 +344,8 @@ export function findDecisions({
   decisive?: DecisiveColumn[]
   /** 問題の相手をまとめる列 (問題から始めていなければ undefined, 決めていなければ null) */
   problemGroup?: string | null
+  /** どの列で系列を分けるかの問い (全ての手順の後の様子から. 届くまでは null) */
+  series?: SeriesQuestion | null
   /** 始めた問題が正解が文の問題か (目的変数のカードで正解の文の列を選ぶ) */
   textTarget?: boolean
 }): Decision[] {
@@ -398,6 +409,26 @@ export function findDecisions({
           action: { kind: 'source' as const, target: name },
         })),
         { label: '目的なしで進める', action: { kind: 'dismiss' } },
+      ],
+    })
+  }
+
+  // 系列を分ける列. 決めないと過去の値と正解に別の系列の値が入るので, 止めるときは残す選択肢を
+  // 出さない. 聞くだけのときと目印を分けるのは, 「このまま」にした後で止める理由が出ても隠さないため
+  if (series) {
+    found.push({
+      id: `series:${series.refused ? 'refused:' : ''}${series.time}`,
+      title: `同じ ${series.time} の行が何行もあります。どの列で分かれていますか`,
+      message: series.message,
+      choices: [
+        ...series.choices.map((choice, index): DecisionChoice => ({
+          label: `${choice.by.join(' と ')} で分ける`,
+          primary: index === 0,
+          action: { kind: 'recipe', recipe: choice.recipe },
+        })),
+        ...(series.refused
+          ? []
+          : [{ label: '分けない (1 つの系列です)', action: { kind: 'dismiss' } as const }]),
       ],
     })
   }

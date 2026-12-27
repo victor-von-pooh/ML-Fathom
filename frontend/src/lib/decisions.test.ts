@@ -203,6 +203,49 @@ describe('決めてほしいこと', () => {
     })
   })
 
+  test('系列を分ける列は, 止めるときは分け方だけを聞き, 聞くだけのときは分けない選択肢も出す', () => {
+    const profile = profileOf({ y: column('numeric') })
+    const split: Recipe = {
+      ...recipe,
+      steps: [{ op: 'lag', columns: ['y'], by: ['shop', 'item'] }],
+    }
+    const series = {
+      time: 'date',
+      refused: true,
+      message: '理由の文',
+      choices: [{ by: ['shop', 'item'], recipe: split }],
+    }
+    const of = (more: Partial<typeof series>, decided: ReadonlySet<string> = new Set()) =>
+      findDecisions({
+        ...base,
+        profile,
+        recipe,
+        target: 'y',
+        decided,
+        series: { ...series, ...more },
+      })
+    const [stopped] = of({})
+    expect(stopped!.title).toBe('同じ date の行が何行もあります。どの列で分かれていますか')
+    expect(stopped!.message).toBe('理由の文')
+    expect(stopped!.choices).toEqual([
+      {
+        label: 'shop と item で分ける',
+        primary: true,
+        action: { kind: 'recipe', recipe: split },
+      },
+    ])
+    const [asked] = of({ refused: false })
+    expect(asked!.choices.map((item) => item.label)).toEqual([
+      'shop と item で分ける',
+      '分けない (1 つの系列です)',
+    ])
+    // 「分けない」にした後でも, 止める理由が出れば聞き直す
+    const decided = new Set([asked!.id])
+    expect(of({ refused: false }, decided)).toEqual([])
+    expect(of({}, decided)).toHaveLength(1)
+    expect(findDecisions({ ...base, profile, recipe, target: 'y', series: null })).toEqual([])
+  })
+
   test('目的変数を決める列は, 削除するだけを聞き, 同じ列のリークの疑いは聞かない', () => {
     const findings: Finding[] = [
       { severity: 'warning', code: 'target_leak', message: '列 a は…', columns: ['a', 'y'] },

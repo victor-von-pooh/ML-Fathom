@@ -76,6 +76,7 @@ from ml_fathom.reactions import (
     read_reactions,
 )
 from ml_fathom.segment_target import check_segments_start, target_segments
+from ml_fathom.series import SERIES_STEPS, as_names
 from ml_fathom.store import SourceStore
 from ml_fathom.text_target import (
     kind_refusal,
@@ -1149,6 +1150,75 @@ def group_answer(
     return answered
 
 
+def series_answer(
+    trial: dict[str, Any], problem: dict[str, Any], recipe: dict[str, Any]
+) -> dict[str, Any]:
+    """
+    レシピの系列を分ける列を, 問題の系列を分ける列に答える関数
+
+    問題は, 今のやり方 (前の日と同じ量など) の損と, 結論のまとめ方にも系列を
+    分ける列を使う. 問題で決めていなければ, 反映するときに同じ列を答える.
+    決めた列とレシピが違えば注意を足す (レシピで分けていないことは, 値が
+    混ざるときに別に知らせる)
+
+    Parameters
+    ----------
+    trial: dict[str, Any]
+        trial_of の結果
+    problem: dict[str, Any]
+        段だけを持つ問題の設定
+    recipe: dict[str, Any]
+        編集中のレシピ
+
+    Returns
+    ----------
+    answered: dict[str, Any]
+        trial と同じ形. 答えたなら, problem に答えを入れ, changes に足す
+    """
+    # どの手順も同じ列で分けていて, 問題で聞いている (時系列の予測) ときだけ
+    key = "ml.parts.0.series_by"
+    found = {tuple(as_names(step.get("by")))
+             for step in recipe.get("steps") or []
+             if step.get("op") in SERIES_STEPS}
+    by = list(found.pop()) if len(found) == 1 else []
+    if not by or ml_quest.active_value(
+        problem, "ml.parts.0.task"
+    ) != "forecasting":
+        return trial
+    wanted = as_names(ml_quest.active_value(problem, key))
+    if wanted:
+        if set(wanted) == set(by):
+            return trial
+        conflicts = [*trial["conflicts"], {
+            "level": "warning", "id": key,
+            "message": f"系列を分ける列が、問題では {' と '.join(wanted)}、"
+                       f"レシピでは {' と '.join(by)} です。どちらかに"
+                       "そろえてください。",
+        }]
+        return {**trial, "conflicts": conflicts}
+
+    # 問題の列で, 目的変数と時刻の列でないものだけ
+    columns = ml_quest.active_value(problem, "information.columns") or []
+    reserved = {
+        recipe.get("target"),
+        ml_quest.active_value(problem, "ml.parts.0.target.column"),
+        ml_quest.active_value(problem, "ml.parts.0.time_column"),
+    }
+    if not set(by) <= set(columns) or set(by) & reserved:
+        return trial
+    try:
+        updated = ml_quest.answer(trial["problem"], key, by)
+    except ValueError:
+        return trial
+    answered = {
+        **trial, "problem": updated,
+        "changes": [*trial["changes"],
+                    f"系列を分ける列を {' と '.join(by)} に反映した"],
+    }
+
+    return answered
+
+
 def checked_trial(
     source: dict[str, Any], path: Path, problem: dict[str, Any],
     recipe: dict[str, Any]
@@ -1158,7 +1228,8 @@ def checked_trial(
 
     ML-Quest の apply_recipe の結果に, 次のものを足す. 問題の設定で読み方が
     変わったのに前の読み方で読んでいる (エラー), 目的変数を決める列を
-    学習に使う (エラー), 問題で分かる列をレシピで削除している (選ぶ問い),
+    学習に使う (エラー), 複数の系列を分けていない (エラー), 問題で分かる列を
+    レシピで削除している (選ぶ問い),
     前の段が予測しない列を後ろの段で使う (注意). 目的変数を決める列は,
     分かる列に移す答えを選べなくする
 
@@ -1196,11 +1267,13 @@ def checked_trial(
     if recipe.get("task") not in COLUMN_TASKS:
         return trial
     trial = group_answer(trial, problem, recipe)
+    trial = series_answer(trial, problem, recipe)
 
     # 元の表で目的変数を決める列と, そのうち学習に使う列 (読めなければ
     # 確かめない. 読めない理由は前処理の欄に出る)
     decisive: dict[str, dict[str, str]] = {}
     used: list[str] = []
+    mixed: list[str] = []
     if source.get("kind") in FEATURE_KINDS:
         try:
             data, data_key = load_keyed(source)
@@ -1213,6 +1286,7 @@ def checked_trial(
             )}
             issues = feature_issues(source, recipe, (data, data_key))
             used = list((issues or {}).get("decisive") or [])
+            mixed = list((issues or {}).get("series") or [])
     target = recipe.get("target")
     conflicts = list(trial["conflicts"])
     conflicts += [{
@@ -1221,6 +1295,11 @@ def checked_trial(
                    f"に使えません。レシピで {name} を削除してください。理由は"
                    "下の「決めてほしいこと」にあります。",
     } for name in used if name in decisive]
+    # 複数の系列が並ぶのに, 過去の値と正解の手順で分けていない (問題で後から
+    # 答えても, 保存したレシピには入らない)
+    conflicts += [{
+        "level": "error", "id": "ml.parts.0.series_by", "message": message,
+    } for message in mixed]
 
     # ML-Quest の選ぶ問いのうち, 目的変数を決める列は削除だけ
     choices = []
@@ -4250,8 +4329,9 @@ def text_next(
     Returns
     ----------
     next: Optional[dict[str, Any]]
-        データの画面で, 目的変数を決める列を削除する案内, 決めてほしい
-        ことを決める案内か, 学習できる形にする手順を作る案内. レシピの前処理
+        データの画面で, 目的変数を決める列を削除する案内, 系列を分ける列を
+        決める案内, 決めてほしいことを決める案内か, 学習できる形にする手順を
+        作る案内. レシピの前処理
         を使わない問題, 始めたデータが無い, どれも残らないときは None
 
     Raises
@@ -4284,6 +4364,14 @@ def text_next(
             "削除します。"
         )
         step = {"label": "目的変数を決める列を削除する", "detail": detail,
+                "path": f"/sources/{source['id']}?tab=recipe"}
+        return step
+    # 系列を分けていないレシピも書き出しで断る. 決めてほしいことの記録は
+    # データの画面を開かないと残らないので, 記録より先に見る
+    if issues.get("series"):
+        step = {"label": "系列を分ける列を決める",
+                "detail": "同じ時刻の行が何行もあり、過去の値や正解に別の系列の値が"
+                          "入ります。どの列で分けるかを選びます。",
                 "path": f"/sources/{source['id']}?tab=recipe"}
         return step
     # 決めてほしいことが残る間は, 確認しないまま書き出さないよう, 書き出し
@@ -5108,6 +5196,9 @@ def export_project(
     # 目的変数を決める列は答えそのものなので, 学習に使わせない
     if issues and issues.get("decisive"):
         raise HTTPException(422, decisive_refusal(issues["decisive"]))
+    # 別の系列の値が過去の値と正解に入る物も書き出さない
+    if issues and issues["series"]:
+        raise HTTPException(422, issues["series"][0])
     if issues and issues["names"]:
         raise HTTPException(422, text_refusal(issues["names"]))
     # 欠損が残れば, 学習の loss が nan になるので同じく書き出さない
