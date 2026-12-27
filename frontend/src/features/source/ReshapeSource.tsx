@@ -6,7 +6,8 @@ import { useApi } from '../../api/client'
 import type { Shape, Source } from '../../api/types'
 import { Button, ErrorBox } from '../../components/common'
 import { clearDraft } from '../../lib/drafts'
-import { reshapedOptions } from '../../lib/reshape'
+import { optionName } from '../../lib/names'
+import { movedWritten, reshapedOptions } from '../../lib/reshape'
 import { putSource } from '../../lib/sourceCache'
 import { isShaped } from '../../lib/shape'
 import { STAGE_NAMES, useStage } from '../../lib/stage'
@@ -43,9 +44,13 @@ export function ReshapeSource({ source }: { source: Source }) {
     onSuccess: (next) => setShape(next),
   })
   const save = useMutation({
-    mutationFn: (options: Record<string, unknown>) =>
-      api.updateSource(source.id, { options: reshapedOptions(source.options, options) }),
-    onSuccess: async (updated) => {
+    mutationFn: async ({ options, from }: { options: Record<string, unknown>; from: Shape }) => ({
+      updated: await api.updateSource(source.id, {
+        options: reshapedOptions(source.options, options, from),
+      }),
+      dropped: movedWritten(source.options, options, from).dropped,
+    }),
+    onSuccess: async ({ updated }) => {
       setShape(null)
       // 一覧を読み直す前に開き直しても, 新しい読み方で開くようにする
       putSource(queryClient, updated)
@@ -78,7 +83,10 @@ export function ReshapeSource({ source }: { source: Source }) {
         <p role="status" className="text-xs text-good-text">
           {/* 改行で文の間に空白が入らないよう, 1 つの文字列にする */}
           {'新しい読み方でデータを読み直し、分析をやり直しました。' +
-            '保存した前処理の手順はそのまま残しています。書き出したことがあれば、書き出し直してください。'}
+            '保存した前処理の手順はそのまま残しています。書き出したことがあれば、書き出し直してください。' +
+            (save.data.dropped.length > 0
+              ? `新しい読み方に無い列（${save.data.dropped.join('、')}）は、「${optionName('as_written')}」から外しました。`
+              : '')}
         </p>
       )}
       {shape && (
@@ -96,7 +104,7 @@ export function ReshapeSource({ source }: { source: Source }) {
             setShape(null)
             save.reset()
           }}
-          onSubmit={(options) => save.mutate(options)}
+          onSubmit={(options) => save.mutate({ options, from: shape })}
         />
       )}
     </>

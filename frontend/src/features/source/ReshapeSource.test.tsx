@@ -4,6 +4,7 @@ import { afterEach, beforeAll, expect, test, vi } from 'vitest'
 
 import { ApiError, api } from '../../api/client'
 import type { Source } from '../../api/types'
+import { optionName } from '../../lib/names'
 import { JMA_SHAPE } from '../../test/shapeSample'
 import { ReshapeSource } from './ReshapeSource'
 
@@ -55,6 +56,25 @@ test('今の読み方で開き, 選んだ読み方で読み直して次にする
     '新しい読み方でデータを読み直し、分析をやり直しました。',
   )
   expect(screen.getByRole('status')).toHaveTextContent('書き出し直してください。')
+})
+
+test('列の名前を変えると文字のまま読む列も付いてきて, 使わなくした列は外したことを伝える', async () => {
+  vi.spyOn(api, 'shape').mockResolvedValue({ shape: JMA_SHAPE })
+  const update = vi.spyOn(api, 'updateSource').mockResolvedValue(SOURCE)
+  const written = ['年月日', '降水量の合計(mm)']
+  renderReshape({ ...SOURCE, options: { ...SOURCE.options, as_written: written } })
+  fireEvent.click(screen.getByRole('button', { name: '読み方を変える' }))
+  fireEvent.change(await screen.findByDisplayValue('年月日'), { target: { value: 'day' } })
+  fireEvent.click(screen.getAllByRole('checkbox', { checked: true })[1]!)
+  fireEvent.click(screen.getByRole('button', { name: 'この読み方で読む' }))
+  await waitFor(() =>
+    expect(update).toHaveBeenCalledWith('s1', {
+      options: expect.objectContaining({ names: ['day'], as_written: ['day'] }),
+    }),
+  )
+  expect(await screen.findByRole('status')).toHaveTextContent(
+    `新しい読み方に無い列（降水量の合計(mm)）は、「${optionName('as_written')}」から外しました。`,
+  )
 })
 
 test('読めなかったエラーはダイアログの中に出し, 閉じない', async () => {
