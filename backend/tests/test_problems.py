@@ -1356,6 +1356,49 @@ def test_known_text_column(tmp_path: Path) -> None:
         assert problems.known_text_column(other, data, "label") is None
 
 
+@pytest.mark.parametrize("known", ["temperature_forecast", "promo"])
+def test_start_with_one_known_column(
+    client: TestClient, tmp_path: Path, known: str
+) -> None:
+    """
+    予測の時点で分かる列が 1 つだけの時系列の問題を始めて, 学習のプロジェクトへ
+    書き出せることを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+    known: str
+        分かる列 (小数の気温か, 0 と 1 の販促の有無)
+
+    Returns
+    ----------
+    None
+    """
+    path = write_problem(tmp_path)
+    problem = ml_quest.load_problem(path)
+    problem["information"].update(known=[known], unknown=[])
+    project = tmp_path / "project"
+    project.mkdir()
+    problem["project"] = {
+        "path": str(project), "dataset": str(project / "dataset")
+    }
+    ml_quest.save_problem(problem, path)
+    response = client.post("/api/problems/start", json={"path": str(path)})
+    assert response.status_code == 201, response.text
+    source = response.json()["source"]
+    assert source["kind"] == "timeseries"
+    recipe = client.get(f"/api/sources/{source['id']}/recipe").json()
+    response = client.post(
+        f"/api/sources/{source['id']}/export_project", json={"recipe": recipe}
+    )
+    assert response.status_code == 200, response.text
+    names = [item["name"] for item in response.json()["info"]["features"]]
+    assert known in names
+
+
 def derived_reading(path: Path, value: str) -> None:
     """
     保存した問題の設定で, 作る列の比べる値だけを変える関数
