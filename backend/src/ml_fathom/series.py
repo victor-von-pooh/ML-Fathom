@@ -5,14 +5,6 @@ from typing import Any, NamedTuple, Optional
 import ml_eda
 import numpy as np
 import pandas as pd
-from ml_eda.names import quoted_step
-from ml_eda.pipeline import (
-    HIDDEN_COLUMNS,
-    ROW_COLUMN,
-    apply_recipe,
-    shape_data,
-)
-from ml_eda.recipe import as_text, time_steps
 
 # 前後の行の値を読む手順 (過去の値の列と, 正解を先へずらす手順)
 SERIES_STEPS = ("lag", "lead")
@@ -113,12 +105,12 @@ def frame_before(
     data: ml_eda.Data, recipe: dict[str, Any], place: int
 ) -> pd.DataFrame:
     """
-    手順をかける直前の表に, それより前に削除した列を戻して返す関数
+    手順をかける直前の表を, それより前に削除した列を残して返す関数
 
     Parameters
     ----------
     data: ml_eda.Data
-        表を整える手順をかけたデータ
+        読み込んだデータ
     recipe: dict[str, Any]
         ml_eda.load_recipe が返したレシピ
     place: int
@@ -127,22 +119,33 @@ def frame_before(
     Returns
     ----------
     frame: pd.DataFrame
-        直前の表 (行の番号は 0 から)
+        直前の表 (分割した表をつないだもの. 行の番号は 0 から)
 
     Raises
     ----------
     ValueError
         前の手順か分割が失敗した場合
     """
-    # 系列を分ける列は, 学習に使わない列として先に削除されていることが多い
-    frame, _ = apply_recipe(data, copy.deepcopy(recipe), place)
-    whole = data.frame.iloc[frame[ROW_COLUMN].to_numpy()]
-    lost = whole[[name for name in whole.columns if name not in frame]]
-    joined: pd.DataFrame = pd.concat(
-        [frame.reset_index(drop=True), lost.reset_index(drop=True)], axis=1
+    # 系列を分ける列は, 学習に使わない列として先に削除されていることが多い.
+    # 欠損のある列は, 残すと欠損のある行の削除で消える行が変わるので削除する
+    steps = []
+    for step in copy.deepcopy(recipe["steps"][:place]):
+        if step["op"] == "drop_columns":
+            step["columns"] = [
+                name for name in as_names(step.get("columns"))
+                if name in data.frame and data.frame[name].isna().any()
+            ]
+            if not step["columns"]:
+                continue
+        steps.append(step)
+    prepared = ml_eda.prepare(
+        data, {**recipe, "steps": steps}, read_items=False
+    )
+    frame: pd.DataFrame = pd.concat(
+        list(prepared.frames.values()), ignore_index=True
     )
 
-    return joined
+    return frame
 
 
 def count_overlaps(
@@ -168,10 +171,9 @@ def count_overlaps(
         行の数 (同じ値だけが並ぶ所は, どの行を使っても同じなので数えない.
         欠損も比べない)
     """
-    # ML-EDA の手順と同じく, 系列は文字にそろえて分ける
     keys = pd.DataFrame({
-        "time": times, **{f"by{at}": as_text(frame[name])
-                          for at, name in enumerate(by)}
+        "time": times,
+        **{f"by{at}": frame[name] for at, name in enumerate(by)}
     })
     group = keys.groupby(list(keys.columns), dropna=False).ngroup()
     wrong = np.zeros(len(frame), dtype=bool)
@@ -264,7 +266,7 @@ def find_splits(
     pool = []
     for column in frame.columns:
         values = frame[column]
-        if column in (*HIDDEN_COLUMNS, *by, *names) or column in taken or (
+        if column in (*by, *names) or column in taken or (
             pd.api.types.is_float_dtype(values)
             or pd.api.types.is_datetime64_any_dtype(values)
             or pd.api.types.is_bool_dtype(values)
@@ -323,17 +325,16 @@ def find_overlap(
               if step["op"] in SERIES_STEPS]
     if data.kind not in ("table", "timeseries") or not places:
         return None
-    shaped, _ = shape_data(data, loaded)
     targets = as_names(loaded.get("targets") or loaded.get("target"))
     for place in places:
         spec = steps[place]
-        time = spec.get("time") or shaped.roles.get("time") or (
+        time = spec.get("time") or data.roles.get("time") or (
             loaded["split"].get("time")
         )
         if not time:
             continue
-        frame = frame_before(shaped, loaded, place)
-        times, _ = time_steps(frame, {"time": time})
+        frame = frame_before(data, loaded, place)
+        times = pd.to_datetime(frame[time], errors="coerce", format="mixed")
         by, names = as_names(spec.get("by")), shifted_names(spec, loaded)
         count = count_overlaps(frame, by, times, names)
         total = int(times.notna().sum())
@@ -438,9 +439,10 @@ def series_text(overlap: Overlap, answered: list[str]) -> str:
         text += f"{by} で分けると重ならなくなります。"
     else:
         text += (
-            f"{quoted_step('lag')}と{quoted_step('lead')}の手順の「系列を"
-            f"分ける列」に列を書くか、{quoted_step('aggregate_rows')}の手順で "
-            f"{keys} ごとに 1 行にまとめてください。"
+            f"「{ml_eda.STEP_NAMES['lag']}」と「{ml_eda.STEP_NAMES['lead']}」"
+            "の手順の「系列を分ける列」に列を書くか、"
+            f"「{ml_eda.STEP_NAMES['aggregate_rows']}」の手順で {keys} ごとに "
+            "1 行にまとめてください。"
         )
 
     return text

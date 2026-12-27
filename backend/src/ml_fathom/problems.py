@@ -1150,6 +1150,47 @@ def group_answer(
     return answered
 
 
+# 系列を分ける列の問い
+SERIES_KEY = "ml.parts.0.series_by"
+
+
+def series_conflict(problem: dict[str, Any], recipe: dict[str, Any]) -> str:
+    """
+    系列を分けていないレシピの, 問題との食い違いの文を返す関数
+
+    Parameters
+    ----------
+    problem: dict[str, Any]
+        段だけを持つ問題の設定
+    recipe: dict[str, Any]
+        編集中のレシピ
+
+    Returns
+    ----------
+    message: str
+        文. 問題で答えた列が手順に入っていなければ, その列を書く
+    """
+    wanted = as_names(ml_quest.active_value(problem, SERIES_KEY))
+    left_out = any(
+        not set(wanted) <= set(as_names(step.get("by")))
+        for step in recipe.get("steps") or []
+        if step.get("op") in SERIES_STEPS
+    )
+    if wanted and left_out:
+        reason = (
+            f"問題では {' と '.join(wanted)} で系列を分けると答えていますが、"
+            "レシピの手順に入っていません。"
+        )
+    else:
+        reason = (
+            "同じ時刻の行が何行もありますが、レシピの手順では系列を分けきれて"
+            "いません。"
+        )
+    message = f"{reason}「決めてほしいこと」で、系列の分け方を決めてください。"
+
+    return message
+
+
 def series_answer(
     trial: dict[str, Any], problem: dict[str, Any], recipe: dict[str, Any]
 ) -> dict[str, Any]:
@@ -1176,7 +1217,6 @@ def series_answer(
         trial と同じ形. 答えたなら, problem に答えを入れ, changes に足す
     """
     # どの手順も同じ列で分けていて, 問題で聞いている (時系列の予測) ときだけ
-    key = "ml.parts.0.series_by"
     found = {tuple(as_names(step.get("by")))
              for step in recipe.get("steps") or []
              if step.get("op") in SERIES_STEPS}
@@ -1185,12 +1225,12 @@ def series_answer(
         problem, "ml.parts.0.task"
     ) != "forecasting":
         return trial
-    wanted = as_names(ml_quest.active_value(problem, key))
+    wanted = as_names(ml_quest.active_value(problem, SERIES_KEY))
     if wanted:
         if set(wanted) == set(by):
             return trial
         conflicts = [*trial["conflicts"], {
-            "level": "warning", "id": key,
+            "level": "warning", "id": SERIES_KEY,
             "message": f"系列を分ける列が、問題では {' と '.join(wanted)}、"
                        f"レシピでは {' と '.join(by)} です。どちらかに"
                        "そろえてください。",
@@ -1207,7 +1247,7 @@ def series_answer(
     if not set(by) <= set(columns) or set(by) & reserved:
         return trial
     try:
-        updated = ml_quest.answer(trial["problem"], key, by)
+        updated = ml_quest.answer(trial["problem"], SERIES_KEY, by)
     except ValueError:
         return trial
     answered = {
@@ -1296,10 +1336,12 @@ def checked_trial(
                    "下の「決めてほしいこと」にあります。",
     } for name in used if name in decisive]
     # 複数の系列が並ぶのに, 過去の値と正解の手順で分けていない (問題で後から
-    # 答えても, 保存したレシピには入らない)
-    conflicts += [{
-        "level": "error", "id": "ml.parts.0.series_by", "message": message,
-    } for message in mixed]
+    # 答えても, 保存したレシピには入らない). 起きることは「決めてほしいこと」に出る
+    if mixed:
+        conflicts.append({
+            "level": "error", "id": SERIES_KEY,
+            "message": series_conflict(problem, recipe),
+        })
 
     # ML-Quest の選ぶ問いのうち, 目的変数を決める列は削除だけ
     choices = []

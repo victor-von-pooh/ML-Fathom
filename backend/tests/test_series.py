@@ -432,6 +432,13 @@ def test_stops_before_export(
         assert "どの列で分けるかを選んでください" in response.json()["detail"]
     assert not (tmp_path / "project" / "dataset").exists()
 
+    # 問題との食い違い (起きることの文は「決めてほしいこと」に任せて短く)
+    checked = client.post(
+        f"{base}/problem/check", json={"recipe": recipe}
+    ).json()
+    assert [item["level"] for item in checked["conflicts"]] == ["error"]
+    assert "系列を分けきれていません" in checked["conflicts"][0]["message"]
+
     # 勧めたレシピ. 問題で答えていない列は, 反映すると答えに入る
     fixed = question["choices"][0]["recipe"]
     checked = client.post(
@@ -485,7 +492,7 @@ def test_answered_later(
     assert [(item["id"], item["level"]) for item in checked["conflicts"]] == [
         ("ml.parts.0.series_by", "error")
     ]
-    assert "問題では shop で分けると答えています" in (
+    assert "問題では shop で系列を分けると答えていますが" in (
         checked["conflicts"][0]["message"]
     )
     shown = client.post(f"{base}/preview", json={
