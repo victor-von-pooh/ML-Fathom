@@ -513,8 +513,12 @@ def source_view(source: dict[str, Any]) -> dict[str, Any]:
         登録したデータと, ファイルがあるかと, 始めた問題での段の順と,
         始めた問題が正解が文の問題か
     """
+    # 始めたときの下書きは, 次の問題に手順を引き継ぐときだけ使う
+    shown = {
+        key: value for key, value in source.items() if key != "problem_draft"
+    }
     view = {
-        **source, "exists": Path(source["path"]).exists(),
+        **shown, "exists": Path(source["path"]).exists(),
         "problem_part_index": part_index(
             source.get("problem"), source.get("problem_part")
         ),

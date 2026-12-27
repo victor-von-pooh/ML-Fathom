@@ -15,6 +15,9 @@ SOURCES_FILE = "sources.json"
 # 書き出し先ごとの問題の答えのバージョンのファイル
 ANSWERS_FILE = "answer_versions.json"
 
+# 前の問題で決めた手順のうち, 次の問題の始まりに使うもののファイル
+CARRIED_FILE = "carried.yaml"
+
 # 書き出したときに残す目印の項目 (データセットに効く答えのバージョン, 問題に
 # 入れたデータ, 保存したレシピのバージョン, 書き出したファイルの大きさと
 # 更新時刻, 始めたデータの読み方のバージョン, 書き出したデータの ID)
@@ -179,8 +182,8 @@ class SourceStore:
     ) -> Optional[dict[str, Any]]:
         """
         登録したデータの名前, 目的の列, 読み込みの設定, 始めた問題の設定と
-        その通知と読み方, プロジェクトへ書き出した場所, 決めてほしいことの残りを
-        変える関数
+        その通知と読み方と下書き, プロジェクトへ書き出した場所, 決めてほしい
+        ことの残りを変える関数
 
         Parameters
         ----------
@@ -198,8 +201,8 @@ class SourceStore:
         allowed = {
             "name", "target", "loader", "options", "kind", "problem",
             "problem_part", "problem_created", "problem_notes",
-            "problem_load", "project_dataset", "undecided",
-            "exported_undecided",
+            "problem_load", "problem_draft", "problem_carried",
+            "project_dataset", "undecided", "exported_undecided",
         }
         with self.lock:
             sources = self.read()
@@ -338,6 +341,10 @@ class SourceStore:
                         self.kept_answers.pop(key, None)
                 for source_id in recipes:
                     self.recipe_path(source_id).unlink(missing_ok=True)
+                self.write_carried([
+                    item for item in self.read_carried()
+                    if not belongs(item["problem"])
+                ])
         counts = (len(linked), len(recipes), len(marks))
 
         return counts
@@ -434,6 +441,89 @@ class SourceStore:
                 encoding="utf-8"
             )
             temporary.replace(path)
+
+    def read_carried(self) -> list[dict[str, Any]]:
+        """
+        次の問題の始まりに使う手順の記録を読む関数
+
+        Parameters
+        ----------
+        None
+
+        Returns
+        ----------
+        records: list[dict[str, Any]]
+            keep_carried で残した記録 (無いか壊れている場合は空)
+        """
+        try:
+            loaded = yaml.safe_load(
+                (self.home / CARRIED_FILE).read_text(encoding="utf-8")
+            )
+        except (OSError, ValueError, yaml.YAMLError):
+            return []
+        records = [
+            item for item in loaded if isinstance(item, dict)
+            and isinstance(item.get("problem"), str)
+        ] if isinstance(loaded, list) else []
+
+        return records
+
+    def write_carried(self, records: list[dict[str, Any]]) -> None:
+        """
+        次の問題の始まりに使う手順の記録の全体を書く関数 (ロックは呼ぶ側が
+        持つ)
+
+        Parameters
+        ----------
+        records: list[dict[str, Any]]
+            記録の並び (空ならファイルを消す)
+
+        Returns
+        ----------
+        None
+        """
+        path = self.home / CARRIED_FILE
+        if not records:
+            path.unlink(missing_ok=True)
+            return
+        self.home.mkdir(parents=True, exist_ok=True)
+        temporary = path.with_suffix(".tmp")
+        temporary.write_text(
+            yaml.safe_dump(records, allow_unicode=True, sort_keys=False),
+            encoding="utf-8"
+        )
+        temporary.replace(path)
+
+    def keep_carried(
+        self, problem: str, records: list[dict[str, Any]]
+    ) -> None:
+        """
+        1 つの問題の始まりに使う手順の記録を, 前の記録と入れ替える関数
+
+        同じ問題に 2 回頼まれても, 記録は増えない. 作りかけで消した問題の記録も
+        ここで片付ける
+
+        Parameters
+        ----------
+        problem: str
+            次の問題の problem.yaml の絶対パス
+        records: list[dict[str, Any]]
+            段ごとの記録. problem (同じパス), created (次の問題を作った時刻),
+            part (段の名前. 段が 1 つなら None), name (前の問題の名前),
+            draft (前の問題の下書き), recipe (前の問題で保存したレシピ),
+            columns (前の問題のデータの列)
+
+        Returns
+        ----------
+        None
+        """
+        with self.lock:
+            others = [
+                item for item in self.read_carried()
+                if item["problem"] != problem
+                and Path(item["problem"]).is_file()
+            ]
+            self.write_carried([*others, *records])
 
     @property
     def answers_path(self) -> Path:

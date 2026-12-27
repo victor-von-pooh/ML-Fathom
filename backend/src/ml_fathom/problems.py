@@ -46,6 +46,7 @@ from ml_fathom.audio_target import (
     check_audio_start,
     target_audio,
 )
+from ml_fathom.carried import UNFIT, Laid, lay_recipe, refused, tidy
 from ml_fathom.datasets import items_model
 from ml_fathom.demand import DEMAND_KINDS
 from ml_fathom.groups import (
@@ -193,6 +194,11 @@ PAIR_FORMS = {
 
 class ProblemStart(BaseModel):
     path: str = Field(description="problem.yaml か, それが入ったディレクトリ")
+
+
+class ProblemCarry(BaseModel):
+    path: str = Field(description="次の問題の problem.yaml の場所")
+    previous: str = Field(description="前の問題の problem.yaml の場所")
 
 
 class ProblemCheck(BaseModel):
@@ -1433,8 +1439,14 @@ def start_from_problem(
             len(start["notes"]):
         ]
         recipe = ml_eda.load_recipe(filled["recipe"])
-    target = recipe.get("target")
+    # 前の問題で決めた手順があれば, 下書きに重ねて始める
     store = get_store(request)
+    draft = recipe
+    laid = laid_recipe(
+        store, path, problem, draft, [str(name) for name in data.frame.columns]
+    )
+    recipe = laid.recipe
+    target = recipe.get("target")
     source = store.add(data_path, problem["name"], loader, data.kind, options)
     # 通知 (作るものの落とす列と欠損, 画像の大きさなど) は画面の問題の
     # 設定のカードに出し続けるので, 登録したデータに持つ
@@ -1442,14 +1454,222 @@ def start_from_problem(
         "target": target, "problem": str(path),
         "problem_part": chosen_part(path),
         "problem_created": str(problem["created_at"]),
-        "problem_notes": notes,
+        "problem_notes": [*notes, *laid.notes],
         "problem_load": reading_mark(load, loader, options),
+        "problem_draft": draft, "problem_carried": laid.notes,
     }) or source
+    notes = [*notes, *laid.notes]
     store.write_recipe(source["id"], recipe)
     started = {"source": source_view(source), "problem": str(path),
                "form": None, "notes": notes, "tab": None}
 
     return started
+
+
+def laid_recipe(
+    store: SourceStore, path: Path, problem: dict[str, Any],
+    draft: dict[str, Any], columns: list[str]
+) -> Laid:
+    """
+    前の問題で決めた手順の記録があれば, 始めるレシピの下書きに重ねる関数
+
+    記録は消さない (データを入れ直して始め直しても, もう一度使うため)
+
+    Parameters
+    ----------
+    store: SourceStore
+        保存場所
+    path: Path
+        始める問題の problem.yaml の絶対パス
+    problem: dict[str, Any]
+        始める問題の設定
+    draft: dict[str, Any]
+        問題の答えから作ったレシピ
+    columns: list[str]
+        始めるデータの列
+
+    Returns
+    ----------
+    laid: Laid
+        始めるレシピと, 引き継いだものと引き継がなかったものの文 (記録が
+        無ければ, 下書きのままで文は空)
+    """
+    part = chosen_part(path)
+    record = next((
+        item for item in store.read_carried()
+        if item["problem"] == str(path) and item.get("part") == part
+        and item.get("created") == str(problem["created_at"])
+    ), None)
+    if record is None:
+        return Laid(draft, [])
+    try:
+        laid = lay_recipe(
+            record["name"], record["draft"], record["recipe"], draft,
+            set(record["columns"]) - set(columns),
+        )
+        laid = Laid(ml_eda.load_recipe(laid.recipe), laid.notes)
+    except SHAPE_ERRORS as error:
+        LOGGER.warning("前の問題の手順を重ねられませんでした: %s", error)
+        laid = refused(str(record.get("name")), draft, UNFIT)
+
+    return laid
+
+
+def trained_source(
+    request: Request, problem: dict[str, Any], path: Path
+) -> Optional[dict[str, Any]]:
+    """
+    学習に使ったデータセットを書き出した, 登録したデータを返す関数
+
+    Parameters
+    ----------
+    request: Request
+        リクエスト
+    problem: dict[str, Any]
+        問題の設定
+    path: Path
+        problem.yaml の絶対パス
+
+    Returns
+    ----------
+    source: Optional[dict[str, Any]]
+        登録したデータ. 書き出していなければ, この問題から始めた最も新しい
+        もの (始めていなければ None)
+
+    Raises
+    ----------
+    OSError
+        目印のファイルか保存場所を読めない場合
+    """
+    # 学習のプロジェクトを書き出していない問題は, 書き出し先が無い
+    try:
+        source = exported_source(
+            request, problem, path, project_record(problem)
+        )
+    except HTTPException:
+        source = None
+    if source is None:
+        source = next(linked_sources(request, problem, path), None)
+
+    return source
+
+
+def carried_record(
+    request: Request, path: Path
+) -> Optional[dict[str, Any]]:
+    """
+    問題で決めた手順を, 次の問題の始まりに使う記録にする関数
+
+    Parameters
+    ----------
+    request: Request
+        リクエスト
+    path: Path
+        問題の problem.yaml の絶対パス (段に分けた問題は CURRENT_PART の段)
+
+    Returns
+    ----------
+    record: Optional[dict[str, Any]]
+        name, draft, recipe, columns (SourceStore.keep_carried と同じ).
+        レシピを使わない役割か, 分析を始めていないか, 答えから作った下書きの
+        ままなら None
+    """
+    try:
+        problem = read_problem(path)
+        require_recipe(problem)
+        source = trained_source(request, problem, path)
+    except (HTTPException, OSError):
+        return None
+    recipe = get_store(request).read_recipe(source["id"]) if source else None
+    if source is None or recipe is None:
+        return None
+
+    # 比べる元の下書き. 手順を反映した問題では, 反映した手順が次の問題にも写って
+    # いる. 始めたときの下書きの記録が無いデータは, 今の答えから作り直す
+    draft = ml_quest.get_value(problem, "data.recipe") or source.get(
+        "problem_draft"
+    )
+    try:
+        if draft is None:
+            draft = start_recipe(problem, source)["recipe"]
+        draft, recipe = (ml_eda.load_recipe(tidy(item))
+                         for item in (draft, recipe))
+    except (HTTPException, OSError, *SHAPE_ERRORS):
+        return None
+    if tidy(draft) == tidy(recipe):
+        return None
+
+    # 前のデータが残っていなければ, 無くなった列は分からない
+    try:
+        columns = [str(name) for name in load_source(source).frame.columns]
+    except (HTTPException, OSError):
+        columns = []
+    record = {
+        "name": str(problem["name"]), "draft": draft, "recipe": recipe,
+        "columns": columns,
+    }
+
+    return record
+
+
+@router.post("/problems/carry")
+def carry_recipe(request: Request, body: ProblemCarry) -> dict[str, Any]:
+    """
+    前の問題で決めた手順を, 次の問題をこの段階で始めるときに使うようにする
+    関数
+
+    今の手順を写しておくので, 後で前の問題を変えても消しても, 次の問題は
+    変わらない. 次の問題はまだ始めない (データを替えてから始められるように).
+    同じ問題にもう一度頼まれたら, 前の写しと入れ替える
+
+    Parameters
+    ----------
+    request: Request
+        リクエスト
+    body: ProblemCarry
+        次の問題と前の問題の場所
+
+    Returns
+    ----------
+    carried: dict[str, Any]
+        parts (手順を写した段の名前の並び. 段が 1 つの問題では [null].
+        写すものが無ければ空)
+
+    Raises
+    ----------
+    HTTPException
+        問題が無ければ 404, 読めないか, 記録を書けなければ 422
+    """
+    path, previous = problem_file(body.path), problem_file(body.previous)
+    try:
+        whole, before = (
+            ml_quest.load_problem(place) for place in (path, previous)
+        )
+    except SHAPE_ERRORS + READ_ERRORS as error:
+        raise HTTPException(422, f"問題を読めません: {error}") from error
+
+    # 段ごとに写す. 次の問題は, 前の問題と同じ段を持つ
+    records = []
+    for part in part_names(before) or [None]:
+        token = CURRENT_PART.set(part)
+        try:
+            record = carried_record(request, previous)
+        finally:
+            CURRENT_PART.reset(token)
+        if record is not None:
+            records.append({
+                "problem": str(path), "created": str(whole["created_at"]),
+                "part": part, **record,
+            })
+    try:
+        get_store(request).keep_carried(str(path), records)
+    except OSError as error:
+        raise HTTPException(
+            422, f"データの分析の保存場所に書けません: {error}"
+        ) from error
+    carried = {"parts": [record["part"] for record in records]}
+
+    return carried
 
 
 def reading_mark(
@@ -1892,6 +2112,8 @@ def reread_problem(request: Request, source_id: str) -> dict[str, Any]:
             notes = kept_notes
         except (HTTPException, OSError, RuntimeError, *SHAPE_ERRORS):
             notes.append(READING_KEPT_DROPPED)
+    # 前の問題の手順を引き継いだことは, 読み直しても変わらない
+    notes = [*notes, *(source.get("problem_carried") or [])]
     columns = [str(name) for name in data.frame.columns]
     target = source.get("target")
     changes = {
