@@ -142,6 +142,88 @@ def test_new_answers_win() -> None:
     assert not [note for note in laid.notes if "変えた手順" in note]
 
 
+def test_hand_made_lags_follow_new_answer() -> None:
+    """
+    何期前まで分かるかの答えを変えたら, 手で足したラグの手順も, 下書きのラグの手順に
+    足した移動平均も, 予測の時点で分からない値を使うものを残さないことを確かめる関数
+
+    Parameters
+    ----------
+    None
+
+    Returns
+    ----------
+    None
+    """
+    fresh = deepcopy(DRAFT)
+    fresh["steps"][0]["lags"] = [2]
+    added = deepcopy(DRAFT)
+    added["steps"].insert(1, {
+        "op": "lag", "columns": ["売上"], "lags": [1, 7], "by": ["店"],
+    })
+    laid = lay_recipe(NAME, DRAFT, added, fresh, set())
+    assert laid.recipe == fresh
+    assert laid.notes == [
+        CARRIED,
+        "使う過去の値の範囲が今の答えで変わったので、前の問題で足した次の手順は"
+        "引き継いでいません: ラグと移動平均。",
+    ]
+
+    # 移動平均は, 始まりを書かなければ 1 期前から計算する. 足した列は残る
+    averaged = deepcopy(DRAFT)
+    averaged["steps"][0].update(windows=[7], columns=["売上", "客数"])
+    laid = lay_recipe(NAME, DRAFT, averaged, fresh, set())
+    assert laid.recipe["steps"][0] == {
+        **fresh["steps"][0], "columns": ["売上", "客数"]
+    }
+    assert laid.notes == [
+        CARRIED,
+        "前の問題で変えた手順: ラグと移動平均。",
+        "問題の設定の答えかデータが変わったので、次の項目は前の問題で決めた"
+        "ものにせず、今の答えに合わせました: "
+        "「ラグと移動平均」の移動平均の幅。",
+    ]
+
+    # 何期前まで分かるかが同じなら, 他の答えを変えてもどちらも残る
+    other = deepcopy(DRAFT)
+    other["steps"][1]["horizon"] = 14
+    for saved in (added, averaged):
+        laid = lay_recipe(NAME, DRAFT, saved, other, set())
+        lags = [
+            [step for step in recipe["steps"] if step["op"] == "lag"]
+            for recipe in (laid.recipe, saved)
+        ]
+        assert lags[0] == lags[1]
+
+
+def test_missing_target_is_refused() -> None:
+    """
+    目的変数が複数ある問題で, 引き継ぐ目的変数の 1 つでも今のデータに無ければ,
+    手順を引き継がずに下書きから始めることを確かめる関数
+
+    Parameters
+    ----------
+    None
+
+    Returns
+    ----------
+    None
+    """
+    draft = {
+        key: value for key, value in DRAFT.items() if key != "target"
+    }
+    draft["targets"] = ["売上", "客数"]
+    saved = {**deepcopy(draft), "targets": ["売上", "客数", "在庫"]}
+    laid = lay_recipe(NAME, draft, saved, draft, {"在庫"})
+    assert laid.recipe == draft
+    assert laid.notes == [
+        "前の問題「前の問題」の手順は引き継いでいません。今のデータと答えに"
+        "合わないためです。"
+    ]
+    kept = lay_recipe(NAME, draft, saved, draft, {"別の列"})
+    assert kept.recipe["targets"] == ["売上", "客数", "在庫"]
+
+
 def test_series_answered_later() -> None:
     """
     前の問題で手で書いた系列の列が残り, 次の問題で答えた系列の列とも

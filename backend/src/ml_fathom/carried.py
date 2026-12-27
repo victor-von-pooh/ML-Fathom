@@ -20,6 +20,12 @@ STEP_LISTS = ("steps", "item_steps", "target_steps")
 COLUMN_LISTS = ("columns", "by")
 COLUMN_NAMES = ("column", "time")
 
+# 過去の値の手順と, 何期前の値を使うかを決める引数. 移動平均はラグ幅と別の引数で, 何期
+# 前から始めるかを書かなければ 1 期前からになる. そのため, 予測の時点で分かる値だけを
+# 使っているかは, 3 つを合わせないと決まらない
+LAG = "lag"
+LAG_WIDTHS = ("lags", "windows", "gap")
+
 # 手順の並びの他の, レシピの設定の名前 (無い鍵は OTHER_SETTING)
 SETTING_NAMES = {
     "task": "タスク", "target": "目的変数", "targets": "目的変数",
@@ -47,6 +53,10 @@ ANSWERED = (
     "問題の設定の答えかデータが変わったので、次の項目は前の問題で決めたものに"
     "せず、今の答えに合わせました: {names}。"
 )
+OUTDATED = (
+    "使う過去の値の範囲が今の答えで変わったので、前の問題で足した次の手順は引き"
+    "継いでいません: {names}。"
+)
 GONE = "今のデータに無い列を、引き継いだ手順から外しました: {names}。"
 UNUSED = "学習に使わない列にしたので、引き継いだ手順から外しました: {names}。"
 LOST = "対象の列が無くなったので、次の手順は引き継いでいません: {names}。"
@@ -63,7 +73,8 @@ class Laid(NamedTuple):
 
 
 # 重ねる間に集める名前. changed, added, removed は残った手直しのある手順,
-# settings は残った設定, answered は新しい答えを取った項目, lost は外した手順
+# settings は残った設定, answered は新しい答えを取った項目, outdated は新しい答えに合わ
+# ないので引き継がない手順, lost は外した手順
 class Record:
     def __init__(self) -> None:
         self.changed: list[str] = []
@@ -71,6 +82,7 @@ class Record:
         self.removed: list[str] = []
         self.settings: list[str] = []
         self.answered: list[str] = []
+        self.outdated: list[str] = []
         self.lost: list[str] = []
 
 
@@ -283,6 +295,28 @@ def step_again(
     return again
 
 
+def lag_widths(steps: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """
+    過去の値の手順ごとに, 何期前の値を使うかを集める関数
+
+    Parameters
+    ----------
+    steps: list[dict[str, Any]]
+        手順の並び
+
+    Returns
+    ----------
+    widths: list[dict[str, Any]]
+        手順ごとの LAG_WIDTHS の値
+    """
+    widths = [
+        {key: step[key] for key in LAG_WIDTHS if key in step}
+        for step in steps if step.get("op") == LAG
+    ]
+
+    return widths
+
+
 def lay_steps(
     base: list[dict[str, Any]], mine: list[dict[str, Any]],
     fresh: list[dict[str, Any]], record: Record
@@ -291,7 +325,8 @@ def lay_steps(
     前の問題で変えた手順を, 新しい下書きの手順の並びに重ねる関数
 
     順番は前の問題で保存した並びのまま. 新しい答えで増えた手順は, 下書きで
-    次に来る手順の前に入れる
+    次に来る手順の前に入れる. 何期前の値を使うかが答えで変わったら, 前の問題で決めた
+    幅は, 手で足した手順のものも使わない (予測の時点で分からない値が残るため)
 
     Parameters
     ----------
@@ -322,12 +357,16 @@ def lay_steps(
         [{"op": fresh[i].get("op")} for i in by_answer],
     )
     met = {by_hand[i]: by_answer[j] for i, j in both.items()}
+    moved = lag_widths(base) != lag_widths(fresh)
 
     # 保存した並びの順に重ねる. laid は (下書きの位置, 手順)
     laid: list[tuple[Optional[int], dict[str, Any]]] = []
     for place, step in enumerate(mine):
         old = drafted.get(place)
         if old is None and place not in met:
+            if moved and step.get("op") == LAG:
+                record.outdated.append(step_name(step))
+                continue
             laid.append((None, deepcopy(step)))
             record.added.append(step_name(step))
             continue
@@ -339,6 +378,15 @@ def lay_steps(
                 record.answered.append(step_name(step))
             continue
         merged, kept, answered = lay_values(before, step, fresh[new])
+        if moved and step.get("op") == LAG:
+            [widths] = lag_widths([fresh[new]])
+            old_widths = [key for key in kept if key in LAG_WIDTHS]
+            merged = {
+                **{key: value for key, value in merged.items()
+                   if key not in LAG_WIDTHS}, **deepcopy(widths)
+            }
+            kept = [key for key in kept if key not in LAG_WIDTHS]
+            answered = [*answered, *old_widths]
         laid.append((new, merged))
         if kept:
             record.changed.append(step_name(step))
@@ -540,9 +588,12 @@ def lay_recipe(
             split.pop(key)
             if (value := (new.get("split") or {}).get(key)) is not None:
                 split[key] = value
-    if any(
-        isinstance(value, str) and value in gone for value in rest.values()
-    ):
+    named = [
+        name for value in rest.values()
+        for name in (value if is_names(value) else [value])
+        if isinstance(name, str)
+    ]
+    if any(name in gone for name in named):
         return refused(name, fresh, UNFIT)
     unused = dropped_columns(new) - dropped_columns(base)
     missing: list[str] = []
@@ -591,7 +642,8 @@ def notes_of(
     lines = [
         (CHANGED, kept(record.changed)), (ADDED, kept(record.added)),
         (REMOVED, record.removed), (SETTINGS, record.settings),
-        (ANSWERED, record.answered), (GONE, missing), (UNUSED, spare),
+        (ANSWERED, record.answered), (OUTDATED, record.outdated),
+        (GONE, missing), (UNUSED, spare),
         (LOST, record.lost),
     ]
     notes = [CARRIED.format(name=name)] + [
