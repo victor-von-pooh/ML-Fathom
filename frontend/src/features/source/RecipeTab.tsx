@@ -286,7 +286,10 @@ function StepEditor({
                     onChange={(value) => onChange({ ...step, [name]: value })}
                   />
                 ) : (
+                  // 欄は作ったときの値を持ち続けるので, 「店 で分ける」のように欄の外で値が
+                  // 変わったら作り直す. 古い値のままだと, 欄に触れただけで手順を書き戻すため
                   <input
+                    key={toText(step[name])}
                     id={id}
                     disabled={fixedName}
                     aria-describedby={fromTarget ? `${id}-fixed` : undefined}
