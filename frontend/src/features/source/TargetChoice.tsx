@@ -45,6 +45,8 @@ export function TargetChoice({
   // 数値の配列は, 目的の列を選ばない (正解の配列が目的の列になる). 読み込んだ入力と正解の配列の
   // 名前を出し, 選び直すときは読み込みの設定へ導く
   if (source.kind === 'array') {
+    // 分析がまだなら items が無い. 「正解の配列が無い」と言い切らないよう分ける
+    const analyzed = profile.items != null
     const given = profile.items?.input
     const wanted = profile.items?.target
     return (
@@ -63,11 +65,13 @@ export function TargetChoice({
           <span>
             正解の配列 <span className="font-mono font-semibold">{wanted.name}</span>
           </span>
-        ) : (
+        ) : analyzed ? (
           <span className="text-warning-text">
             正解の配列がありません。「調整する」の読み込みの設定で「{optionName('target')}
             」を選びます。
           </span>
+        ) : (
+          <span className="text-ink-3">正解の配列は、分析すると分かります。</span>
         )}
       </p>
     )

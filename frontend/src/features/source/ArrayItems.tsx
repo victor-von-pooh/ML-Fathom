@@ -11,6 +11,7 @@ import {
   sliceSizes,
 } from '../../components/array-view-utils'
 import { ErrorBox, Spinner, StatTile } from '../../components/common'
+import { optionName } from '../../lib/stepNames'
 import { formatCount } from '../../lib/format'
 
 // 値の要約の表に並べるチャンネルの数の上限 (入力と正解のそれぞれ)
@@ -178,7 +179,8 @@ export function ArrayItemView({
       <ArrayCompare label="入力と正解" panels={panels} />
       {!hasTarget && (
         <p className="text-sm text-ink-3">
-          正解の配列がありません。読み込みの設定の「正解の配列」で選ぶと、並べて見られます。
+          正解の配列がありません。読み込みの設定の「{optionName('target')}
+          」で選ぶと、並べて見られます。
         </p>
       )}
     </div>

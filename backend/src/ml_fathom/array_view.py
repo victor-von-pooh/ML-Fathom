@@ -172,7 +172,10 @@ def array_view(
     if array.ndim == 1:
         array = array[:, None]
     if array.ndim < 2:
-        raise ValueError("空の配列は表示できません。")
+        raise ValueError("空間の軸が無い配列は見せられません。")
+    # 1 つでも長さ 0 の軸があると, 間引く幅が 0 になって描けない
+    if min(array.shape) == 0:
+        raise ValueError("中身の無い配列は見せられません。")
     if not 0 <= channel < array.shape[0]:
         raise ValueError(
             f"チャンネル {channel} がありません "

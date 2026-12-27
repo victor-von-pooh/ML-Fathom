@@ -174,6 +174,15 @@ def test_four_dimensional_space_needs_two_positions() -> None:
         array_view(cube, ["c"], 0, [1])
 
 
+def test_empty_array_is_refused_in_japanese() -> None:
+    # 長さ 0 の軸があると間引く幅が 0 になるので, 日本語の文で断る
+    # (断らないと range() の英語の例外がそのまま画面に出る)
+    for shape in ((1, 0, 4), (1, 3, 0), (0, 3, 4)):
+        empty = np.zeros(shape, dtype=np.float32)
+        with pytest.raises(ValueError, match="中身の無い配列"):
+            array_view(empty, ["x"])
+
+
 def test_long_sides_are_thinned_with_one_stride() -> None:
     # 長い辺が上限を超えたら, 縦横に同じ幅で間引き, 範囲は間引く前の全体から
     rng = np.random.default_rng(0)
