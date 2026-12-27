@@ -40,6 +40,7 @@ from ml_fathom.api import (
     undecided_of,
     unreadable_message,
 )
+from ml_fathom.array_target import check_array_start, target_array
 from ml_fathom.audio_target import (
     audio_counts,
     check_audio_start,
@@ -739,6 +740,7 @@ def require_recipe(problem: dict[str, Any]) -> None:
         is_anomaly(problem) or is_uplift(problem) or ml_quest.is_text_target(problem)
         or ml_quest.is_segments_target(problem)
         or ml_quest.is_audio_target(problem)
+        or ml_quest.is_array_target(problem)
     ):
         return
     part = ml_quest.PART
@@ -780,7 +782,7 @@ def require_recipe(problem: dict[str, Any]) -> None:
         f"{advice}{'「問題から始める」を' if advice else ''}"
         "使えるのは次の 4 つの場合です。"
         f"「{roles('predict')}」で、正解の種類が表の列、画像の領域、点群、"
-        "異常、予測期間の需要、文、時間の区間、音声のどれかの場合。"
+        "異常、予測期間の需要、文、時間の区間、音声、数値の配列のどれかの場合。"
         f"「{roles('generate')}」で、正解の種類が画像、表、文のどれかの場合。"
         f"「{roles('rank')}」か「{roles('group')}」の場合。"
         f"「{roles('effect')}」の場合 (価格の最適化を含む)。"
@@ -816,12 +818,13 @@ def require_items(problem: dict[str, Any]) -> None:
         or is_price(problem) or is_demand(problem) or ml_quest.is_text_target(problem)
         or ml_quest.is_segments_target(problem)
         or ml_quest.is_audio_target(problem)
+        or ml_quest.is_array_target(problem)
     ):
         raise HTTPException(
             422, "この問題は列の予測か、画像か表の生成か、異常の検知か、"
             "効果の見積もりか、価格の最適化か、需要の予測と発注か、"
-            "ランキングか、クラスタリングか、正解が文、時間の区間、音声の"
-            "どれかの問題です。"
+            "ランキングか、クラスタリングか、正解が文、時間の区間、音声、"
+            "数値の配列のどれかの問題です。"
             "データの画面の「問題から始める」で始めてください。"
         )
     require_recipe(problem)
@@ -1289,7 +1292,9 @@ def recipe_reading(
     # こと. 需要の予測と発注は表であることと, 答えた日ごとの売れた数,
     # 商品の id, 日付, 在庫の数, 行の id の列があること. 正解が時間の区間の
     # 問題は音声であることと, 区間の表を読んだ区間の列があること. 正解が
-    # 音声の問題は音声であることと, 目的の列が正解の音声を指す列であること)
+    # 音声の問題は音声であることと, 目的の列が正解の音声を指す列であること.
+    # 正解が数値の配列の問題は数値の配列であることと, 正解の配列を選んで
+    # いること)
     data_path = Path(load["path"])
     if not data_path.exists():
         raise HTTPException(404, f"データ {data_path} が見つかりません。")
@@ -1345,6 +1350,8 @@ def recipe_reading(
         check_segments_start(data, data_path, target)
     elif ml_quest.is_audio_target(problem):
         check_audio_start(data, data_path, target)
+    elif ml_quest.is_array_target(problem):
+        check_array_start(data, data_path, target)
     elif target not in [str(name) for name in data.frame.columns]:
         raise HTTPException(
             422, f"目的変数 {target} がデータにありません。"
@@ -2636,7 +2643,8 @@ def check_problem(
         問題の設定が変わるか. 画面が反映のボタンを出すかに使う),
         target_text (正解が文の問題だけ. text_card), target_segments
         (正解が時間の区間の問題だけ. segments_card), target_audio (正解が
-        音声の問題だけ. audio_card)
+        音声の問題だけ. audio_card), target_array (正解が数値の配列の問題
+        だけ. array_card)
     """
     # 保存はしない
     source, path, problem = linked_problem(request, source_id)
@@ -2659,6 +2667,8 @@ def check_problem(
         result["target_segments"] = segments_card(problem, body.recipe)
     elif ml_quest.is_audio_target(problem):
         result["target_audio"] = audio_card(problem, body.recipe, source)
+    elif ml_quest.is_array_target(problem):
+        result["target_array"] = array_card(problem, body.recipe)
 
     return result
 
@@ -2810,6 +2820,36 @@ def audio_card(
     model = exported_inputs(problem)
     exported = None if model is None else target_audio(model)
     card = {"column": recipe.get("target"), **counts, "exported": exported}
+
+    return card
+
+
+def array_card(
+    problem: dict[str, Any], recipe: dict[str, Any]
+) -> dict[str, Any]:
+    """
+    正解が数値の配列の問題の, 問題のカードに出す正解の配列の様子を返す関数
+
+    書き出したデータセットが正解の配列を持つことを, 学習のプロジェクトへ
+    書き出す前と後の両方で確かめられるようにする
+
+    Parameters
+    ----------
+    problem: dict[str, Any]
+        問題の設定 (正解が数値の配列の問題)
+    recipe: dict[str, Any]
+        編集中のレシピ
+
+    Returns
+    ----------
+    card: dict[str, Any]
+        column (編集中のレシピの目的の列), exported (学習のプロジェクトの
+        書き出し先のデータセットの array_target.target_array. 書き出して
+        いないか, 正解の配列の手順で書き出していないか, 読めなければ None)
+    """
+    model = exported_inputs(problem)
+    exported = None if model is None else target_array(model)
+    card = {"column": recipe.get("target"), "exported": exported}
 
     return card
 

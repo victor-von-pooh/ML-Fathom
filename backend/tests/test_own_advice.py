@@ -62,7 +62,6 @@ def refusal_of(problem: dict[str, Any]) -> str:
 
 
 @pytest.mark.parametrize("answers", [
-    {"role": "predict", "kind": "array"},
     {"role": "predict", "kind": "boxes"},
     {"role": "predict", "kind": "point_labels"},
     {"role": "predict", "kind": "position"},

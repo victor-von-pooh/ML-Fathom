@@ -9,6 +9,7 @@ import type {
   ProblemFinding,
   Profile,
   Recipe,
+  TargetArrayCard,
   TargetAudio,
   TargetAudioCard,
   TargetSegments,
@@ -29,6 +30,7 @@ import {
   audioAlignValues,
   frameCount,
   segmentSeconds,
+  targetArrayRows,
   targetAudioRows,
   targetSegmentRows,
   targetStepOf,
@@ -287,6 +289,7 @@ export function ProblemCard({
             {data.target_audio && recipe && (
               <TargetAudioSection card={data.target_audio} recipe={recipe} />
             )}
+            {data.target_array && <TargetArraySection card={data.target_array} />}
             {data.target_segments && recipe && (
               <TargetSegmentsSection card={data.target_segments} recipe={recipe} />
             )}
@@ -448,6 +451,37 @@ function TargetAudioSection({ card, recipe }: { card: TargetAudioCard; recipe: R
       ) : (
         <p className="mt-1 text-xs text-ink-3">
           正解の音声の手順を組むと、書き出すものがここに出ます。
+        </p>
+      )}
+    </section>
+  )
+}
+
+/**
+ * 正解が数値の配列の問題の, 正解の配列の様子. 正解の配列を指す列を出し, 学習のプロジェクトに
+ * 書き出したデータセットが正解の配列を持てば, 1 件の正解の形と入力の標準化の値を出す
+ */
+function TargetArraySection({ card }: { card: TargetArrayCard }) {
+  const id = useId()
+  const { exported } = card
+  return (
+    <section aria-labelledby={id}>
+      <h3 id={id} className="text-xs font-semibold text-ink-2">
+        配列の正解
+      </h3>
+      <p className="mt-1 text-xs text-ink-2">
+        {`正解の配列を指す列は ${card.column ?? '-'} です。入力と正解は、どちらも数値の配列として書き出します。`}
+      </p>
+      {exported ? (
+        <>
+          <p className="mt-1 text-xs text-ink-2">
+            学習のプロジェクトに書き出したデータセットは、配列の正解を持っています。
+          </p>
+          <RowsTable labelledBy={id} rows={targetArrayRows(exported)} />
+        </>
+      ) : (
+        <p className="mt-1 text-xs text-ink-3">
+          学習のプロジェクトに書き出すと、書き出した正解の形がここに出ます。
         </p>
       )}
     </section>

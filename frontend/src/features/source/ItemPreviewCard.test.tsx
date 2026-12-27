@@ -4,6 +4,7 @@ import { afterEach, expect, test, vi } from 'vitest'
 
 import { api } from '../../api/client'
 import type { AudioPreviewItem, ItemPreview, Recipe } from '../../api/types'
+import type { ArrayViewData } from '../../components/array-view-utils'
 import { ItemPreviewCard } from './ItemPreviewCard'
 
 afterEach(() => {
@@ -160,4 +161,58 @@ test('試せない理由があれば, 数件で試すを押せず理由を読み
   expect(button).toHaveAccessibleDescription(/rate は 192000 以下/)
   fireEvent.click(button)
   expect(call).not.toHaveBeenCalled()
+})
+
+/** 2×2 の配列の切り口 (チャンネルは 2 つ) */
+function field(low: number, high: number): ArrayViewData {
+  return {
+    form: 'array',
+    shape: [2, 2, 2],
+    channels: ['x0', 'x1'],
+    view: 'grid',
+    slice: null,
+    values: [
+      [low, high],
+      [high, low],
+    ],
+    min: low,
+    max: high,
+    reduced: false,
+  }
+}
+
+test('数値の配列は前と後を並べ, チャンネルを選び直すと同じ手順で試し直す', async () => {
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
+  const call = vi
+    .spyOn(api, 'itemPreview')
+    .mockImplementation(async (_id, _recipe, _count, view) => {
+      const second = view?.channel === 1
+      return {
+        fit_rows: 20,
+        items: [
+          {
+            index: 3,
+            label: 'y[3]',
+            shape: [2, 2, 2],
+            before: field(second ? 0.01 : 300, second ? 0.02 : 320),
+            after: field(-1, 1),
+          },
+        ],
+      }
+    })
+  const recipe: Recipe = { ...RECIPE, item_steps: [{ op: 'standardize_array' }] }
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <ItemPreviewCard sourceId="s1" kind="array" recipe={recipe} />
+    </QueryClientProvider>,
+  )
+  fireEvent.click(screen.getByRole('button', { name: '数件で試す' }))
+  expect(await screen.findByRole('group', { name: '前の濃淡' })).toBeInTheDocument()
+  expect(screen.getByRole('group', { name: '後の濃淡' })).toBeInTheDocument()
+  expect(screen.getByText('値の範囲 300 から 320')).toBeInTheDocument()
+  expect(call).toHaveBeenLastCalledWith('s1', recipe, 8, { channel: 0, slice: [] })
+  // 前のチャンネルを替えると, 試した手順のまま見せるチャンネルだけを替えて読み直す
+  fireEvent.click(screen.getByRole('button', { name: 'x1' }))
+  expect(await screen.findByText('値の範囲 0.01 から 0.02')).toBeInTheDocument()
+  expect(call).toHaveBeenLastCalledWith('s1', recipe, 8, { channel: 1, slice: [] })
 })

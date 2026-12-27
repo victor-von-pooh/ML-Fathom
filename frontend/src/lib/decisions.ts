@@ -364,8 +364,8 @@ export function findDecisions({
     })
   }
 
-  // 目的の列
-  if (!target) {
+  // 目的の列 (数値の配列は列を選ばない. 正解の配列は読み込みの設定で選ぶ)
+  if (!target && kind !== 'array') {
     // 正解が文の問題では, 正解の文の列を選ぶ (正解の文の手順で番号にする). 区間の表のある音声の
     // フォルダでは, 区間の列を先に挙げる (区間の正解の手順で刻みごとのクラスにする). 正解の表に
     // 正解の音声の列のある音声のフォルダでは, その列を先に挙げる (正解の音声の手順でそろえる)
@@ -557,6 +557,32 @@ export function findDecisions({
     })
   }
 
+  // 数値の配列で, 同じ計算や同じ対象から取った件を示す列があるとき. 無作為に分けると, よく似た件が
+  // 学習用とテスト用の両方に入る. グループの列は ML-EDA が件ごとの列から見つける
+  const groupColumns = profile.items?.groups ?? []
+  if (
+    kind === 'array' &&
+    groupColumns.length > 0 &&
+    !['group', 'group_time', 'stratified_group'].includes(recipe.split.method)
+  ) {
+    found.push({
+      id: 'split:array_group',
+      title: '同じ計算や同じ対象から取った件はありますか',
+      message: `ある場合に無作為に分けると、よく似た件が学習用とテスト用の両方に入り、RMSE が実際より小さく出ます。グループの列 (${groupColumns.join('、')}) で分けると、同じグループの件は同じ分割に入ります。`,
+      choices: [
+        ...groupColumns.slice(0, 3).map((column, at): DecisionChoice => ({
+          label: `${column} でグループごとに分ける`,
+          primary: at === 0,
+          action: {
+            kind: 'recipe',
+            recipe: { ...recipe, split: { ...recipe.split, method: 'group', column } },
+          },
+        })),
+        { label: '無作為のまま (同じ計算の件はありません)', action: { kind: 'dismiss' } },
+      ],
+    })
+  }
+
   // 時刻の抜けと, 行でずらす過去の値の列 (時刻でずらす lag は除く)
   const rowLags = recipe.steps.filter((step) => step.op === 'lag' && !step.time)
   const timeColumn = profile.overview.roles?.time
@@ -600,14 +626,19 @@ export function findDecisions({
     })
   }
 
-  // 画像, 文, 点群, 音声の中身の手順
+  // 画像, 文, 点群, 音声, 数値の配列の中身の手順
   const items = recipe.item_steps ?? []
-  if (ITEM_KINDS.includes(kind) && items.length === 0) {
+  // (数値の配列は, 正解の配列が無いと分析が手順を勧めないので, 手順の案内を出さない)
+  if (
+    ITEM_KINDS.includes(kind) &&
+    items.length === 0 &&
+    !(kind === 'array' && autoItemSteps(kind, profile).length === 0)
+  ) {
     found.push({
       id: 'items',
       title: '中身を配列にする手順がありません',
       message:
-        '画像、文、点群、音声は、1 件ずつの中身を同じ形の配列にしないと書き出せません。分析 (大きさ、文の区切り方、点の数、音声の周波数とチャンネルと長さ) から作れます。',
+        '画像、文、点群、音声、数値の配列は、1 件ずつの中身を同じ形の配列にしないと書き出せません。分析 (大きさ、文の区切り方、点の数、音声の周波数とチャンネルと長さ、配列のチャンネルごとの値の範囲) から作れます。',
       choices: [
         {
           label: '分析から作る',

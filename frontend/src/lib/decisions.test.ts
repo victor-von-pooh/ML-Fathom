@@ -739,3 +739,92 @@ describe('adviseNotes', () => {
     expect(adviseNotes(notes, columns, [])).toEqual(notes)
   })
 })
+
+describe('数値の配列の決めてほしいこと', () => {
+  /** 件ごとの列にグループの列を持つ配列のデータの分析の結果 */
+  const arrays = (groups: string[]) =>
+    profileOf({}, [], {
+      items: { kind: 'array', count: 200, groups },
+    } as unknown as Partial<Profile>)
+  const arrayRecipe: Recipe = {
+    ...recipe,
+    task: 'regression',
+    target: 'target',
+    item_steps: [{ op: 'standardize_array' }],
+  }
+  const arrayBase = { ...base, kind: 'array', loader: 'array_file', target: 'target' }
+
+  test('グループの列があり無作為に分けていれば, グループごとに分けるかを聞く', () => {
+    const [decision] = findDecisions({
+      ...arrayBase,
+      profile: arrays(['run']),
+      recipe: arrayRecipe,
+    })
+    expect(decision!.id).toBe('split:array_group')
+    expect(decision!.title).toBe('同じ計算や同じ対象から取った件はありますか')
+    expect(decision!.choices[0]).toMatchObject({
+      label: 'run でグループごとに分ける',
+      primary: true,
+      action: {
+        kind: 'recipe',
+        recipe: { split: { method: 'group', column: 'run', valid: 0.2 } },
+      },
+    })
+    // 同じ計算の件が無いと答えれば, 無作為のまま
+    expect(decision!.choices.at(-1)).toMatchObject({ action: { kind: 'dismiss' } })
+  })
+
+  test('グループごとに分けた後と, グループの列が無いときは聞かない', () => {
+    const grouped = { ...arrayRecipe, split: { method: 'group', column: 'run' } }
+    expect(ids({ ...arrayBase, profile: arrays(['run']), recipe: grouped })).not.toContain(
+      'split:array_group',
+    )
+    expect(ids({ ...arrayBase, profile: arrays([]), recipe: arrayRecipe })).toEqual([])
+    // 他の種類の分析には使わない
+    expect(
+      ids({ ...base, profile: arrays(['run']), recipe: arrayRecipe, target: 'target' }),
+    ).not.toContain('split:array_group')
+  })
+
+  test('配列は 1 件ごとの前処理が無ければ, 分析が勧める手順から作ることを聞く', () => {
+    const profile = profileOf({}, [], {
+      items: {
+        kind: 'array',
+        count: 200,
+        recommended: {
+          task: 'regression',
+          target: 'target',
+          item_steps: [{ op: 'standardize_array' }],
+          target_steps: [{ op: 'align_array' }],
+        },
+      },
+    } as unknown as Partial<Profile>)
+    const found = findDecisions({
+      ...arrayBase,
+      profile,
+      recipe: { ...arrayRecipe, item_steps: [] },
+    })
+    expect(found.map((item) => item.id)).toEqual(['items'])
+    expect(found[0]!.choices[0]!.action).toMatchObject({
+      kind: 'recipe',
+      recipe: { item_steps: [{ op: 'standardize_array' }] },
+    })
+    expect(autoItemSteps('array', profile)).toEqual([{ op: 'standardize_array' }])
+    expect(autoItemSteps('array', profileOf({}))).toEqual([])
+  })
+
+  test('正解の配列が無い配列のデータは, 目的の列も手順も聞かない', () => {
+    // 正解の配列が無いと, 分析は前処理を勧めない (読み込みの設定で正解の配列を選ぶ)
+    const profile = profileOf({ mean: column('numeric'), max: column('numeric') }, [], {
+      items: { kind: 'array', count: 200, groups: [], recommended: null },
+    } as unknown as Partial<Profile>)
+    expect(
+      ids({
+        ...arrayBase,
+        target: null,
+        profile,
+        recipe: { ...arrayRecipe, target: null, item_steps: [] },
+      }),
+    ).toEqual([])
+  })
+})

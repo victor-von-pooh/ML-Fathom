@@ -1,5 +1,6 @@
 import { createContext, useContext } from 'react'
 
+import { sliceParam, type ArrayViewData } from '../components/array-view-utils'
 import { errorText, fetchApi } from '../components/common-utils'
 
 import type {
@@ -203,6 +204,16 @@ export function createApi(base: string, part: string | null = null) {
     itemUrl: (id: string, index: number) => `${base}/sources/${id}/items/${index}`,
     item: <T>(id: string, index: number) => call<T>(`${base}/sources/${id}/items/${index}`),
     itemAudioUrl: (id: string, index: number) => `${base}/sources/${id}/items/${index}/audio`,
+    /** 数値の配列の 1 件の, 入力か正解の 1 つのチャンネルと切り口 */
+    itemArray: (
+      id: string,
+      index: number,
+      view: { side: 'input' | 'target'; channel: number; slice: number[] },
+    ) => {
+      const search = new URLSearchParams({ side: view.side, channel: String(view.channel) })
+      if (view.slice.length > 0) search.set('slice', sliceParam(view.slice))
+      return call<ArrayViewData>(`${base}/sources/${id}/items/${index}/array?${search.toString()}`)
+    },
     captureFrameUrl: (
       id: string,
       index: number,
@@ -224,8 +235,17 @@ export function createApi(base: string, part: string | null = null) {
       call<PreviewResult>(`${base}/sources/${id}/preview`, json('POST', { recipe, upto })),
     targetLength: (id: string, params: Omit<TargetTextPlan, 'length'>) =>
       call<TargetLength>(`${base}/sources/${id}/target_length`, json('POST', params)),
-    itemPreview: (id: string, recipe: Recipe, count = 8) =>
-      call<ItemPreview>(`${base}/sources/${id}/item_preview`, json('POST', { recipe, count })),
+    itemPreview: (
+      id: string,
+      recipe: Recipe,
+      count = 8,
+      // 数値の配列だけ. 前と後を見せるチャンネルと切り口
+      view?: { channel: number; slice: number[] },
+    ) =>
+      call<ItemPreview>(
+        `${base}/sources/${id}/item_preview`,
+        json('POST', { recipe, count, ...view }),
+      ),
     exportDataset: (id: string, recipe: Recipe, name: string, overwrite: boolean) =>
       call<ExportResult>(`${base}/sources/${id}/export`, json('POST', { recipe, name, overwrite })),
     datasets: () => call<DatasetSummary[]>(`${base}/datasets`),

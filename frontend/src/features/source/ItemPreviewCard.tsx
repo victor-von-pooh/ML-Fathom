@@ -7,10 +7,13 @@ import { useApi } from '../../api/client'
 import type {
   AudioPreviewItem,
   FeaturePreviewItem,
+  ItemPreview,
   ItemPreviewItem,
   PointsItem,
   Recipe,
 } from '../../api/types'
+import { ArrayCompare, type ArraySelection } from '../../components/array-view'
+import { clampSlice, sliceSizes, type ArrayViewData } from '../../components/array-view-utils'
 import { Button, Card, ErrorBox, Spinner } from '../../components/common'
 import { formatCount, formatNumber } from '../../lib/format'
 import { revisionLabel } from '../../lib/pretrained'
@@ -253,6 +256,46 @@ function AudioPair({ items }: { items: ItemPreviewItem[] }) {
   )
 }
 
+/**
+ * 数値の配列の前と後 (選んだ 1 件). 前は元の単位, 後は手順をかけた値なので, 色の範囲はそれぞれの
+ * 範囲で塗る. チャンネルと切り口は前と後で同じものを見せ, 選び直すと呼び出し側が試し直す
+ */
+function ArrayPair({
+  items,
+  view,
+  onView,
+}: {
+  items: ItemPreviewItem[]
+  view: ArraySelection
+  onView: (next: ArraySelection) => void
+}) {
+  const [at, setAt] = useState(0)
+  const item = items[Math.min(at, items.length - 1)]
+  if (!item) return null
+  const before = item.before as ArrayViewData
+  const after = item.after as ArrayViewData
+  const slice = clampSlice(view.slice, sliceSizes(before.shape))
+  return (
+    <div className="space-y-2">
+      <ItemSelect items={items} at={at} onChange={setAt} />
+      <ArrayCompare
+        label={`#${item.index} の前処理の前と後`}
+        panels={[
+          {
+            key: 'before',
+            title: '前',
+            data: before,
+            channel: view.channel,
+            slice,
+            onSelect: onView,
+          },
+          { key: 'after', title: '後', data: after, channel: view.channel, slice },
+        ]}
+      />
+    </div>
+  )
+}
+
 /** 中身の手順を数件にかけた前と後 (押したときに読む) */
 export function ItemPreviewCard({
   sourceId,
@@ -267,13 +310,21 @@ export function ItemPreviewCard({
   reasons?: string
 }) {
   const api = useApi()
+  // 数値の配列だけ. 前と後を見せるチャンネルと切り口 (選び直すと同じ手順で試し直す)
+  const [view, setView] = useState<ArraySelection>({ channel: 0, slice: [] })
+  // 選び直して試し直す間も, 前の結果を出したままにする (数値の配列だけ)
+  const [kept, setKept] = useState<ItemPreview | undefined>()
   const run = useMutation({
-    mutationFn: (current: Recipe) => api.itemPreview(sourceId, current),
+    mutationFn: (attempt: { recipe: Recipe; view: ArraySelection }) =>
+      kind === 'array'
+        ? api.itemPreview(sourceId, attempt.recipe, 8, attempt.view)
+        : api.itemPreview(sourceId, attempt.recipe),
+    onSuccess: setKept,
   })
-  const data = run.data
+  const data = run.data ?? (kind === 'array' ? kept : undefined)
   // 試した後に手順を変えた場合は, 古い結果だと分かるようにする
   const stale =
-    run.variables !== undefined && JSON.stringify(run.variables) !== JSON.stringify(recipe)
+    run.variables !== undefined && JSON.stringify(run.variables.recipe) !== JSON.stringify(recipe)
   return (
     <Card
       title="1 件ごとの前処理の前と後"
@@ -282,7 +333,7 @@ export function ItemPreviewCard({
           icon={Eye}
           disabled={run.isPending || reasons !== undefined}
           aria-describedby={reasons}
-          onClick={() => run.mutate(recipe)}
+          onClick={() => run.mutate({ recipe, view })}
         >
           {data ? 'もう一度試す' : '数件で試す'}
         </Button>
@@ -294,7 +345,7 @@ export function ItemPreviewCard({
           値を学ぶ手順 (正規化、語彙) は学習用の少ない見本で当てはめます。
         </p>
       )}
-      {run.isPending && <Spinner label="中身を読んで試しています" />}
+      {run.isPending && !data && <Spinner label="中身を読んで試しています" />}
       {run.error && <ErrorBox error={run.error} />}
       {data && (
         <div className={clsx('space-y-2', stale && '[&>:not(:first-child)]:opacity-50')}>
@@ -327,6 +378,17 @@ export function ItemPreviewCard({
           )}
           {kind === 'pointcloud' && <CloudPair items={data.items} />}
           {kind === 'audio' && <AudioPair items={data.items} />}
+          {kind === 'array' && (
+            <ArrayPair
+              items={data.items}
+              view={view}
+              onView={(next) => {
+                setView(next)
+                // 試した手順のまま, 見せるチャンネルと切り口だけを替える
+                run.mutate({ recipe: run.variables?.recipe ?? recipe, view: next })
+              }}
+            />
+          )}
         </div>
       )}
     </Card>

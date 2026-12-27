@@ -78,3 +78,22 @@ test('手元のディレクトリのモデルは, リビジョンの代わりに
     '既製のモデル: ~/models/wave (手元のディレクトリのモデル)',
   )
 })
+
+test('数値の配列を出すデータセットは, 正解のチャンネル数と 1 件の正解の形を出す', () => {
+  render(
+    <ModelNeeds
+      model={{
+        inputs: [{ name: 'x', shape: [null, 2, 32, 32], dtype: 'float32' }],
+        task: 'regression',
+        target: 'target',
+        classes: null,
+        target_kind: 'array',
+        target_shape: [2, 32, 32],
+        outputs: 2,
+      }}
+    />,
+  )
+  expect(screen.getByText(/出す値:/)).toHaveTextContent(
+    '出す値: 2 (正解の配列のチャンネル数。1 件の正解は [2, 32, 32])',
+  )
+})

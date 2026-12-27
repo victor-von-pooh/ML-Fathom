@@ -18,11 +18,19 @@ import numpy as np
 import pandas as pd
 import yaml
 from fastapi import APIRouter, HTTPException, Query, Request
-from fastapi.responses import Response
+from fastapi.responses import JSONResponse, Response
 from ml_eda import ITEM_STEPS, frame_view
 from pydantic import BaseModel, Field
 
 from ml_fathom import finder
+from ml_fathom.array_target import (
+    array_item,
+    array_names,
+    array_pairs,
+    target_array,
+    target_array_column,
+)
+from ml_fathom.array_view import array_view, parse_slice
 from ml_fathom.audio_target import target_audio, target_audio_columns
 from ml_fathom.datasets import dataset_summary, items_model
 from ml_fathom.items import (
@@ -244,6 +252,9 @@ class PreviewRequest(BaseModel):
 class ItemPreviewRequest(BaseModel):
     recipe: dict[str, Any]
     count: int = Field(8, ge=1, le=24)
+    # 数値の配列だけ. 見せるチャンネルと, 空間が 3 次元以上のときの切り口
+    channel: int = Field(0, ge=0)
+    slice: Optional[list[int]] = Field(None, max_length=8)
 
 
 class TargetLengthRequest(BaseModel):
@@ -1835,6 +1846,10 @@ def create_source(request: Request, body: SourceCreate) -> dict[str, Any]:
         source = store.update(
             source["id"], {"target": data.roles["label"]}
         ) or source
+    # 数値の配列は, 正解の配列を指す列を目的の列にする (選ぶ列ではない)
+    column = target_array_column(data)
+    if column is not None:
+        source = store.update(source["id"], {"target": column}) or source
 
     return source_view(source)
 
@@ -1934,6 +1949,11 @@ def update_source(
         ):
             changes["target"] = None
             merged["target"] = None
+        # 数値の配列は, 読み直した後の正解の配列を指す列にする (配列を
+        # 選び直すと, 正解の有る無しが変わるため)
+        if data.kind == "array" and "target" not in changes:
+            changes["target"] = target_array_column(data)
+            merged["target"] = changes["target"]
     target = changes.get("target")
     if target:
         data = load_source(merged)
@@ -2248,6 +2268,61 @@ def get_item_audio(
     return response
 
 
+@router.get("/sources/{source_id}/items/{index}/array")
+def get_item_array(
+    request: Request, source_id: str, index: int,
+    side: Literal["input", "target"] = "input",
+    channel: int = Query(0, ge=0),
+    slice_: Optional[str] = Query(None, alias="slice", max_length=64)
+) -> Response:
+    """
+    数値の配列の 1 件の, 1 つのチャンネルと切り口を返す関数
+
+    Parameters
+    ----------
+    request: Request
+        リクエスト
+    source_id: str
+        データの ID
+    index: int
+        行の位置
+    side: Literal["input", "target"] = "input"
+        入力の配列か正解の配列か
+    channel: int = 0
+        見せるチャンネルの番号
+    slice_: Optional[str] = None
+        空間が 3 次元以上のとき, 見せる 2 軸より前の軸の位置をカンマで区切った
+        文字 (3,0 など). 省略は全て 0
+
+    Returns
+    ----------
+    response: Response
+        array_view の辞書 (形, チャンネルの名前, 値, 範囲, 間引いたか)
+
+    Raises
+    ----------
+    HTTPException
+        数値の配列のデータでない場合と, 正解の配列が無い場合, チャンネルか
+        切り口が範囲の外の場合は 422, 無い行は 404
+    """
+    data = load_source(find_source(request, source_id))
+    if data.kind != "array":
+        raise HTTPException(422, "数値の配列のデータではありません。")
+    if not 0 <= index < len(data.frame):
+        raise HTTPException(404, f"行 {index} が見つかりません。")
+    item = array_item(data, index, side)
+    try:
+        view = array_view(
+            item, array_names(data, side), channel, parse_slice(slice_)
+        )
+    except ValueError as error:
+        raise HTTPException(422, str(error)) from error
+    response = JSONResponse(view)
+    response.headers["Cache-Control"] = "private, max-age=60"
+
+    return response
+
+
 @router.get("/sources/{source_id}/items/{index}/frames/{frame}")
 def get_capture_frame(
     request: Request, source_id: str, index: int, frame: int,
@@ -2394,15 +2469,51 @@ def get_recipe(request: Request, source_id: str) -> dict[str, Any]:
     recipe: dict[str, Any]
         レシピ
     """
-    # 保存したものが無ければ, 目的の列だけを入れた空のレシピ
+    # 保存したものが無ければ, 目的の列だけを入れた空のレシピ. 数値の配列は,
+    # 分析が勧める前処理 (入力の標準化と正解の配列をそろえる手順) を入れる
+    # (他の手順を足さずに書き出せるため)
     source = find_source(request, source_id)
-    recipe = get_store(request).read_recipe(source_id) or {
+    saved = get_store(request).read_recipe(source_id)
+    if saved is not None:
+        return saved
+    recipe: dict[str, Any] = {
         "format_version": 1, "target": source.get("target"),
         "task": "none", "steps": [],
         "split": {"method": "random", "valid": 0.2, "test": 0.0, "seed": 0},
     }
+    if source.get("kind") == "array":
+        recipe = {**recipe, **recommended_array(request, source_id)}
 
     return recipe
+
+
+def recommended_array(request: Request, source_id: str) -> dict[str, Any]:
+    """
+    数値の配列の分析が勧める前処理を返す関数
+
+    Parameters
+    ----------
+    request: Request
+        リクエスト
+    source_id: str
+        データの ID
+
+    Returns
+    ----------
+    recommended: dict[str, Any]
+        分析の items の recommended (task, target, item_steps,
+        target_steps). 正解の配列が無いか分析できなければ空
+    """
+    # 分析の結果は目的の列と読み込みごとにキャッシュしているので, 画面が先に
+    # 分析していれば読み直さない
+    try:
+        items = get_profile(request, source_id).get("items") or {}
+    except HTTPException:
+        return {}
+    found = items.get("recommended")
+    recommended: dict[str, Any] = found if isinstance(found, dict) else {}
+
+    return recommended
 
 
 @router.put("/sources/{source_id}/recipe")
@@ -3064,6 +3175,14 @@ def item_preview(
             last.get("state") or {}
             if last.get("op") == "pretrained_feature_extractor" else None
         )
+        if data.kind == "array":
+            # 前処理は形を変えないので, 前も後も同じチャンネルと切り口を見せる
+            return {
+                "items": array_pairs(
+                    data, result["items"], body.channel, body.slice
+                ),
+                "fit_rows": result["fit_rows"],
+            }
         items = [
             {
                 "index": item["index"],
@@ -3242,7 +3361,8 @@ def model_hints(
         文の手順で書き出したものだけ. text_target.target_text),
         target_segments (区間の正解の手順で書き出したものだけ.
         segment_target.target_segments), target_audio (正解の音声の手順で
-        書き出したものだけ. audio_target.target_audio)
+        書き出したものだけ. audio_target.target_audio), target_array (正解の
+        配列の手順で書き出したものだけ. array_target.target_array)
     """
     # 入力の形と型と出力の幅は ML-EDA の model_inputs (バッチの次元を除く)
     model = ml_eda.model_inputs(path, parent=parent)
@@ -3288,6 +3408,11 @@ def model_hints(
     audio = target_audio(model)
     if audio is not None:
         hints["target_audio"] = audio
+    # 正解の配列の手順で書き出したものは, 正解の形と入力の標準化の値 (正解と
+    # 同じ形の配列を出すモデルの出力と, 出力を元の単位に戻すときに使う)
+    array = target_array(model)
+    if array is not None:
+        hints["target_array"] = array
 
     return hints
 

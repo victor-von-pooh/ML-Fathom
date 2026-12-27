@@ -1,4 +1,5 @@
 // API の応答の型 (バックエンドは ML-EDA の辞書をそのまま返すので, 画面で使う形を書く)
+import type { ArrayViewData } from '../components/array-view-utils'
 
 export interface Source {
   id: string
@@ -140,6 +141,8 @@ export interface ProblemCheck {
   target_segments?: TargetSegmentsCard
   /** 正解が音声の問題の, 正解の音声の様子 (他の役割では無い) */
   target_audio?: TargetAudioCard
+  /** 正解が数値の配列の問題の, 正解の配列の様子 (他の役割では無い) */
+  target_array?: TargetArrayCard
 }
 
 /** 正解の文の手順の引数 (レシピの target_steps の pretrained_tokenizer) */
@@ -194,6 +197,26 @@ export interface TargetAudio {
   channels: number | null
   /** 1 件の標本の数 (読めなければ null) */
   samples: number | null
+}
+
+/** 正解の配列の手順で書き出したデータセットの, 正解の配列の様子 */
+export interface TargetArray {
+  /** 正解の配列を指す列 */
+  column: string | null
+  /** 1 件の正解の形 (チャンネル, 空間の軸.... 読めなければ null) */
+  shape: number[] | null
+  /** チャンネル数 (配列を出すモデルの出力の幅. 読めなければ null) */
+  channels: number | null
+  /** 入力の標準化の値 (チャンネルごと. 標準化していなければ null) */
+  input_scale: { center: number[]; scale: number[] } | null
+}
+
+/** 問題のカードの正解の配列の様子 */
+export interface TargetArrayCard {
+  /** 編集中のレシピの目的の列 (正解の配列を指す列) */
+  column: string | null
+  /** 学習のプロジェクトに書き出したデータセットの様子 (書き出していなければ null) */
+  exported: TargetArray | null
 }
 
 /** 問題のカードの正解の文の様子 */
@@ -596,6 +619,33 @@ export interface ItemsInfo {
   sample_rates?: Record<string, number>
   channels?: Record<string, number>
   duration?: { min: number; median: number; max: number; total: number } | null
+  /** 数値の配列の入力と正解の読み方 (正解の配列が無ければ target は null) */
+  input?: ArraySide
+  target?: ArraySide | null
+  /** チャンネルごとの値の要約を数えた件数 (無作為に選んだ件) */
+  stat_items?: number
+  /** 読み込みの設定の input と target で選べる配列の名前 */
+  candidates?: string[]
+  /** 件を同じグループにまとめられる列 (同じ計算や同じ対象から取った件の印) */
+  groups?: string[]
+  /** 既定の前処理 (レシピにそのまま足せる. 正解の配列が無ければ null) */
+  recommended?: {
+    task: string
+    target: string
+    item_steps: RecipeStep[]
+    target_steps: RecipeStep[]
+  } | null
+}
+
+/** 数値の配列の入力か正解の読み方 (ML-EDA の profile の items の input と target) */
+export interface ArraySide {
+  name: string
+  /** 1 件の形 (チャンネル, 空間の軸...) */
+  shape: number[]
+  /** 元のファイルでチャンネルが入っていた軸 (無ければ null) */
+  channel_axis: number | null
+  channels: string[]
+  stats: { name: string; mean: number; std: number; min: number; max: number }[]
 }
 
 /** 文を区切る単位 (文字, 語, 部分語) ごとの測った値 */
@@ -1058,6 +1108,8 @@ export interface ModelHints {
   target_segments?: TargetSegments
   /** 正解の音声の手順で書き出したものの, 正解の音声の様子 */
   target_audio?: TargetAudio
+  /** 正解の配列の手順で書き出したものの, 正解の配列の様子 */
+  target_array?: TargetArray
 }
 
 /** モデルを組むときの入力の 1 つ (形はバッチの次元を除く) */
@@ -1110,8 +1162,10 @@ export interface ModelInputs {
   task: string | null
   target: string | null
   classes: unknown[] | null
-  /** 正解の種類 (バージョン 2 とバージョン 3 の mask, point_cloud. バージョン 1 は null) */
+  /** 正解の種類 (バージョン 2 とバージョン 3 の mask, point_cloud, 数値の配列の array. バージョン 1 の他は null) */
   target_kind?: string | null
+  /** 数値の配列の 1 件の正解の形 (チャンネル, 空間の軸...) */
+  target_shape?: number[] | null
   /** 1 件に出す値の数 (分類はクラスの数, 回帰と時系列の予測は予測する列の数, 領域は背景を含むクラスの数, 点群は出す点の数) */
   outputs: number | null
 }
@@ -1366,13 +1420,14 @@ export interface FeaturePreviewItem {
   valid_seconds?: number
 }
 
-/** 中身の手順の前と後の 1 件 (画像は PNG の data URL, 文は文字と [番号, 語], 点群は点, 音声は波形と音, 既製のモデルの特徴の抽出の後は特徴) */
+/** 中身の手順の前と後の 1 件 (画像は PNG の data URL, 文は文字と [番号, 語], 点群は点, 音声は波形と音, 数値の配列は選んだチャンネルと切り口の値, 既製のモデルの特徴の抽出の後は特徴) */
 export interface ItemPreviewItem {
   index: number
   label: string | null
   shape: number[]
-  before: string | PointsItem | AudioPreviewItem
-  after: string | [number, string][] | PointsItem | AudioPreviewItem | FeaturePreviewItem
+  before: string | PointsItem | AudioPreviewItem | ArrayViewData
+  after:
+    string | [number, string][] | PointsItem | AudioPreviewItem | FeaturePreviewItem | ArrayViewData
 }
 
 export interface ItemPreview {

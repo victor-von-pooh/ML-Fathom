@@ -305,6 +305,7 @@ export function SourcePage() {
         source={source}
         loader={info.data?.loaders.find((item) => item.name === source.loader)}
         sheets={profile.data?.overview.sheets}
+        arrays={profile.data?.items?.candidates}
       />
       {/* 表に整える設定と一緒に残った header を知らせて消す (欄には出さないため) */}
       <ClearHeader key={`${source.id}:header`} source={source} />

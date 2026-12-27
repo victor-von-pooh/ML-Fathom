@@ -189,3 +189,74 @@ test('作る列だけの CSV は, ML-EDA が使う header の欄を出す', () =
   expect(screen.getByTitle('header')).toBeInTheDocument()
   expect(screen.queryByTitle('derive')).not.toBeInTheDocument()
 })
+
+const ARRAY_SOURCE: Source = {
+  ...SOURCE,
+  name: 'many.npz',
+  loader: 'array_file',
+  kind: 'array',
+  target: 'target',
+  options: {},
+}
+
+const ARRAY_LOADER: LoaderInfo = {
+  name: 'array_file',
+  kind: 'array',
+  extensions: ['.npz'],
+  options: {
+    input: '入力にする配列の名前',
+    target: '正解にする配列の名前',
+    input_axis: '入力のチャンネルの軸',
+    target_axis: '正解のチャンネルの軸',
+  },
+  description: '数値の配列',
+}
+
+test('数値の配列は, 入力と正解の配列とチャンネルの軸を選んで読み直す', async () => {
+  const update = vi.spyOn(api, 'updateSource').mockResolvedValue(ARRAY_SOURCE)
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  render(
+    <QueryClientProvider client={client}>
+      <LoaderOptions
+        source={ARRAY_SOURCE}
+        loader={ARRAY_LOADER}
+        arrays={['before', 'after', 'other']}
+      />
+    </QueryClientProvider>,
+  )
+  fireEvent.click(screen.getByRole('button', { name: '読み込みの設定' }))
+  const input = screen.getByLabelText('入力の配列')
+  expect(input.tagName).toBe('SELECT')
+  expect(Array.from(input.querySelectorAll('option')).map((item) => item.textContent)).toEqual([
+    '既定',
+    'before',
+    'after',
+    'other',
+  ])
+  fireEvent.change(input, { target: { value: 'before' } })
+  fireEvent.change(screen.getByLabelText('正解の配列'), { target: { value: 'other' } })
+  fireEvent.change(screen.getByLabelText('正解のチャンネルの軸'), { target: { value: 'last' } })
+  fireEvent.click(screen.getByRole('button', { name: '読み込み直す' }))
+  await waitFor(() =>
+    expect(update).toHaveBeenCalledWith('s1', {
+      options: { input: 'before', target: 'other', target_axis: 'last' },
+    }),
+  )
+})
+
+test('選べる配列が無いときと, 選択肢に無い保存した値は, そのまま扱う', () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  render(
+    <QueryClientProvider client={client}>
+      <LoaderOptions
+        source={{ ...ARRAY_SOURCE, options: { input: 'gone', input_axis: 'middle' } }}
+        loader={ARRAY_LOADER}
+        arrays={['before']}
+      />
+    </QueryClientProvider>,
+  )
+  fireEvent.click(screen.getByRole('button', { name: '読み込みの設定' }))
+  // 保存した値は選んだまま見せる (読み込みが理由を返す)
+  expect(screen.getByLabelText('入力の配列')).toHaveValue('gone')
+  expect(screen.getByLabelText('入力のチャンネルの軸')).toHaveValue('middle')
+})

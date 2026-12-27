@@ -484,3 +484,46 @@ test('書き出した後にチャンネル数を変えると, 正解の音声は
   const section = await screen.findByRole('region', { name: '音声の正解' })
   expect(within(section).getByText(/書き出し直すと変わります/)).toBeTruthy()
 })
+
+const ARRAY_RECIPE: Recipe = {
+  format_version: 1,
+  target: 'target',
+  task: 'regression',
+  steps: [],
+  split: { method: 'random', valid: 0.2, test: 0, seed: 0 },
+  target_steps: [{ op: 'align_array' }],
+  item_steps: [{ op: 'standardize_array' }],
+}
+
+test('正解が数値の配列の問題で書き出す前は, 正解の配列の列と, 書き出すと出ることを伝える', async () => {
+  vi.spyOn(api, 'checkProblem').mockResolvedValue({
+    ...CHECKED,
+    target_array: { column: 'target', exported: null },
+  })
+  renderCard(undefined, undefined, ARRAY_RECIPE)
+  const section = await screen.findByRole('region', { name: '配列の正解' })
+  expect(within(section).getByText(/正解の配列を指す列は target です/)).toBeTruthy()
+  expect(
+    within(section).getByText('学習のプロジェクトに書き出すと、書き出した正解の形がここに出ます。'),
+  ).toBeTruthy()
+})
+
+test('正解が数値の配列の問題で書き出した後は, 1 件の正解の形と入力の標準化の値を出す', async () => {
+  vi.spyOn(api, 'checkProblem').mockResolvedValue({
+    ...CHECKED,
+    target_array: {
+      column: 'target',
+      exported: {
+        column: 'target',
+        shape: [2, 32, 32],
+        channels: 2,
+        input_scale: { center: [300, 0.01], scale: [11.5, 0.003] },
+      },
+    },
+  })
+  renderCard(undefined, undefined, ARRAY_RECIPE)
+  const section = await screen.findByRole('region', { name: '配列の正解' })
+  expect(within(section).getByText(/配列の正解を持っています/)).toBeTruthy()
+  expect(within(section).getByText('[2, 32, 32]')).toBeTruthy()
+  expect(within(section).getByText('平均 300, 0.01、標準偏差 11.5, 0.003')).toBeTruthy()
+})

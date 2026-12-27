@@ -24,6 +24,14 @@ const NUMERIC = new Set(['header', 'sheet'])
 // 真偽を選ぶ設定 (空は読み込みの既定. 取り違えた文字を送らないように選ばせる)
 const BOOLEAN = new Set(['digest', 'follow_links'])
 
+// チャンネルの軸の設定 (数値の配列. ML-EDA の input_axis と target_axis) の選び方. 値と画面の名前
+const AXIS_CHOICES: [string, string][] = [
+  ['none', '無い'],
+  ['first', '先頭の軸'],
+  ['last', '最後の軸'],
+]
+const AXIS_KEYS = new Set(['input_axis', 'target_axis'])
+
 // 真と偽に読む文字 (ML-EDA の option_flag と同じ. 大文字と小文字, 前後の空白は区別しない)
 const TRUE_WORDS = new Set(['true', '1', 'yes', 'on'])
 const FALSE_WORDS = new Set(['false', '0', 'no', 'off', ''])
@@ -82,11 +90,14 @@ export function LoaderOptions({
   source,
   loader,
   sheets = [],
+  arrays = [],
 }: {
   source: Source
   loader?: LoaderInfo
   /** Excel のシートの名前 (分析の概要から. 数の名前のシートを番号と取り違えない) */
   sheets?: string[]
+  /** .npz の入力と正解に選べる配列の名前 (分析の結果の items の candidates) */
+  arrays?: string[]
 }) {
   const api = useApi()
   const queryClient = useQueryClient()
@@ -136,6 +147,18 @@ export function LoaderOptions({
     },
   })
   if (keys.length === 0) return null
+  // 選ぶ形の設定の選択肢 (数値の配列の入力と正解の配列の名前, チャンネルの軸). 無ければ文字で書く
+  const choicesOf = (key: string): [string, string][] | null => {
+    if (AXIS_KEYS.has(key)) return AXIS_CHOICES
+    if (
+      (key === 'input' || key === 'target') &&
+      loader?.name === 'array_file' &&
+      arrays.length > 0
+    ) {
+      return arrays.map((name) => [name, name])
+    }
+    return null
+  }
   return (
     <div ref={box} className="relative">
       <Button
@@ -201,6 +224,26 @@ export function LoaderOptions({
                     {!['', 'true', 'false'].includes(initial[key] ?? '') && (
                       <option value={initial[key]}>{initial[key]}</option>
                     )}
+                  </select>
+                ) : choicesOf(key) ? (
+                  <select
+                    id={`${id}-${key}`}
+                    value={texts[key] ?? ''}
+                    autoFocus={index === 0}
+                    aria-describedby={`${id}-${key}-help`}
+                    onChange={(event) => setTexts({ ...texts, [key]: event.target.value })}
+                    className="h-8 w-full rounded border border-line bg-surface px-2 font-mono text-sm"
+                  >
+                    <option value="">既定</option>
+                    {choicesOf(key)!.map(([value, name]) => (
+                      <option key={value} value={value}>
+                        {name}
+                      </option>
+                    ))}
+                    {/* 保存した選択肢に無い値も, 選んだまま見せる (読み込みが理由を返す) */}
+                    {!['', ...choicesOf(key)!.map(([value]) => value)].includes(
+                      initial[key] ?? '',
+                    ) && <option value={initial[key]}>{initial[key]}</option>}
                   </select>
                 ) : (
                   <input
