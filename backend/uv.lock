@@ -537,7 +537,7 @@ wheels = [
 
 [[package]]
 name = "ml-eda"
-version = "0.1.1"
+version = "0.1.2"
 source = { editable = "../ML-EDA" }
 dependencies = [
     { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
@@ -560,7 +560,7 @@ requires-dist = [
     { name = "ml-eda", extras = ["parquet", "excel", "image", "text", "audio"], marker = "extra == 'all'" },
     { name = "numpy" },
     { name = "openpyxl", marker = "extra == 'excel'", specifier = ">=3.1" },
-    { name = "pandas", specifier = ">=2.0" },
+    { name = "pandas", specifier = ">=2.2" },
     { name = "pillow", marker = "extra == 'image'", specifier = ">=10" },
     { name = "pyarrow", marker = "extra == 'parquet'", specifier = ">=14" },
     { name = "pytest", marker = "extra == 'dev'" },
@@ -617,7 +617,7 @@ dev = [
 
 [[package]]
 name = "ml-quest"
-version = "0.1.1"
+version = "0.1.4"
 source = { editable = "../ML-Quest" }
 dependencies = [
     { name = "pandas" },
@@ -626,7 +626,7 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
-    { name = "ml-eda", extras = ["image", "audio"], marker = "extra == 'data'", git = "https://github.com/victor-von-pooh/ML-EDA.git?rev=2696361" },
+    { name = "ml-eda", extras = ["image", "audio"], marker = "extra == 'data'", git = "https://github.com/victor-von-pooh/ML-EDA.git?rev=36709da" },
     { name = "pandas", specifier = ">=2.0" },
     { name = "pytest", marker = "extra == 'dev'" },
     { name = "pyyaml" },
