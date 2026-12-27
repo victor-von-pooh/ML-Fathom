@@ -300,6 +300,22 @@ describe('StageApp', () => {
     expect(onStageChange).toHaveBeenCalledWith('problem')
   })
 
+  it('この段階が要らない問題では, 理由と次の段階へのボタンを出し, データの登録を勧めない', async () => {
+    const summary = '式だけで決まる課題で、手元のデータを使わないので、この段階は必要ありません。'
+    stubApi(undefined, { state: 'skip', summary, back: null, next: null })
+    const onStageChange = vi.fn()
+    // 始められない理由も同じ文なので, 2 度出さない
+    renderStage({ project: 'cccccccccccc', onStageChange, nextStage: 'train' })
+    const card = await screen.findByRole('region', { name: '選んだ問題' })
+    expect(await within(card).findByText(summary)).toBeInTheDocument()
+    expect(within(card).queryByText('データが入っていません')).toBeNull()
+    expect(within(card).queryByRole('button', { name: '問題の設定の段階へ' })).toBeNull()
+    expect(await screen.findByText('選んだ問題から始めたデータはありません。')).toBeInTheDocument()
+    expect(screen.queryByText(/で始めるか/)).toBeNull()
+    fireEvent.click(within(card).getByRole('button', { name: '学習・評価の段階へ' }))
+    expect(onStageChange).toHaveBeenCalledWith('train')
+  })
+
   it('選んだ問題のデータがまだ無ければ, 開いたときに一度だけ自動で始めてデータの画面へ移る', async () => {
     const fetchMock = stubApi(undefined, START_PROGRESS)
     renderStage({ project: 'eeeeeeeeeeee' })

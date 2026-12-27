@@ -814,6 +814,65 @@ test('学習に使う列に欠損が残る間は, 学習のプロジェクトへ
   expect(screen.getAllByRole('button', { name: '学習できる形にする手順を作る' })).toHaveLength(1)
 })
 
+/** 式で組み立てる問題から始めたデータの前処理の欄を描く */
+function renderFormula(kind: string, recipe: Recipe, preview: PreviewResult, profile = PROFILE) {
+  vi.spyOn(api, 'groupProblem').mockResolvedValue(linked(null))
+  const path = '/work/problem/problem.yaml'
+  renderTab({}, PLACE, path, kind, recipe, preview, [], null, undefined, profile, { formula: true })
+}
+
+test('式で組み立てる問題では, 目的変数も値を変える手順も勧めずに書き出せる', async () => {
+  // 偏った列の気付きがあっても, 対数変換を勧めない
+  const skewed = {
+    ...PROFILE,
+    findings: [{ severity: 'info', code: 'skewed', message: '', columns: ['spend'] }],
+  } as unknown as Profile
+  renderFormula('table', RECIPE, previewWith([]), skewed)
+  const button = await screen.findByRole('button', { name: '学習のプロジェクトへ書き出す' })
+  await waitFor(() => expect(button).toBeEnabled())
+  expect(screen.queryByText('目的変数を選んでください')).toBeNull()
+  expect(screen.getByText(/式で組み立てる問題では使いません/)).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: /気付きから/ })).toBeNull()
+  expect(screen.queryByRole('button', { name: /列の型から手順を作る/ })).toBeNull()
+  expect(screen.getByText('まだ手順がありません。足さなくても書き出せます。')).toBeInTheDocument()
+})
+
+test('式で組み立てる問題では, 欠けた値が残る間は書き出せず, 無くす手順を選ぶよう伝える', async () => {
+  renderFormula('table', RECIPE, { ...previewWith([]), missing_columns: ['spend'] })
+  const button = await screen.findByRole('button', { name: '学習のプロジェクトへ書き出す' })
+  await waitFor(() => expect(button).toBeDisabled())
+  expect(button).toHaveAccessibleDescription(
+    '式で使う列 (spend) に欠けた値が残っているので書き出せません。下の「調整する」の手順に、「欠損のある行の削除」か「欠損の補完」を足してください。',
+  )
+  expect(screen.queryByRole('button', { name: '学習できる形にする手順を作る' })).toBeNull()
+})
+
+test('式で組み立てる問題の画像は手順が無くても書き出せ, 文は番号の並びにする手順を求める', async () => {
+  const bare = { ...RECIPE, item_steps: [] }
+  renderFormula('image', bare, previewWith([]))
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: '学習のプロジェクトへ書き出す' })).toBeEnabled(),
+  )
+  expect(screen.queryByRole('button', { name: '学習用の配列にする手順を作る' })).toBeNull()
+  cleanup()
+  renderFormula('text', bare, previewWith([]))
+  expect(await screen.findByRole('button', { name: '学習のプロジェクトへ書き出す' })).toBeDisabled()
+  expect(screen.getByRole('button', { name: '学習用の配列にする手順を作る' })).toBeEnabled()
+})
+
+test('式で使う値を標準化したら, 止めずに, 求めた値の単位も変わることを列の名前と伝える', async () => {
+  renderFormula('table', RECIPE, {
+    ...previewWith([]),
+    unit_changes: [{ op: 'standardize', names: ['spend', 'visits'] }],
+  })
+  expect(
+    await screen.findByText(
+      '式は、「標準化」をした後の spend、visits の値で計算します。求めた値の単位も変わります。',
+    ),
+  ).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: '学習のプロジェクトへ書き出す' })).toBeEnabled()
+})
+
 test('学習に使う列で目的変数が決まる間は, 学習のプロジェクトへ書き出せず, 削除するカードを出す', async () => {
   vi.spyOn(api, 'groupProblem').mockResolvedValue(linked(null))
   const decisive = {

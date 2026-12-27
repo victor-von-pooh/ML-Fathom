@@ -34,6 +34,7 @@ export function ProjectExport({
   emptyItemsReason,
   textColumns = [],
   missingColumns = [],
+  formula = false,
   decisiveColumns = [],
   seriesReason,
   decisions = [],
@@ -52,6 +53,8 @@ export function ProjectExport({
   textColumns?: string[]
   /** 学習に使う列に欠損の残る列 (あれば押せず, 理由と学習できる形にする道を出す) */
   missingColumns?: string[]
+  /** 式で組み立てる問題か (式の値が変わらないよう, 欠損を無くす手順はユーザーが選ぶ) */
+  formula?: boolean
   /** 学習に使う列のうち, 目的変数を決める列 (あれば押せず, 決めてほしいことへ導く) */
   decisiveColumns?: string[]
   /** 複数の系列を分けていなくて書き出せない理由の文 (あれば押せず, 決めてほしいことへ導く) */
@@ -255,9 +258,16 @@ export function ProjectExport({
       {data.ready && hasMissing && (
         <div className="mt-1 space-y-1">
           <p id={missingId} className="text-xs text-warning-text">
-            学習に使う列 ({shownMissing}) に欠損が残っているので書き出せません ({STAGE_NAMES.train}
-            の段階の学習で loss が nan になり、失敗するため)。
-            「気付きから手順を足す」か下のボタンで欠損を埋めてから書き出してください。
+            {formula ? (
+              `式で使う列 (${shownMissing}) に欠けた値が残っているので書き出せません。下の「調整する」の手順に、「欠損のある行の削除」か「欠損の補完」を足してください。`
+            ) : (
+              <>
+                学習に使う列 ({shownMissing}) に欠損が残っているので書き出せません (
+                {STAGE_NAMES.train}
+                の段階の学習で loss が nan になり、失敗するため)。
+                「気付きから手順を足す」か下のボタンで欠損を埋めてから書き出してください。
+              </>
+            )}
           </p>
           {onMakeTrainable && (
             <Button

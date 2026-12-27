@@ -152,6 +152,8 @@ export function SourcePage() {
   // 役割を読んでいる間 (要点の目的変数の欄を出してから消さないよう, 読み終えるまで出さない)
   const roleLoading =
     Boolean(source?.problem) && GROUP_KINDS.has(source?.kind ?? '') && linked.isPending
+  // 式で組み立てる問題から始めたデータも, クラスタリングと同じく目的変数を使わない
+  const formula = source?.problem_formula ?? false
   const profile = useQuery({
     queryKey: ['profile', id, source?.target ?? null, task ?? null],
     queryFn: () => api.profile(id, task),
@@ -339,7 +341,9 @@ export function SourcePage() {
         subtitle={
           grouping
             ? '問題の答えでグループを作って確認し、表を学習のプロジェクトへ書き出す。'
-            : '目的変数と決めてほしいことを確認し、学習用のデータセットを書き出す。'
+            : formula
+              ? '問題の式で使うデータを確認し、学習用のデータセットを書き出す。'
+              : '目的変数と決めてほしいことを確認し、学習用のデータセットを書き出す。'
         }
       />
       <div className="flex flex-col gap-4">
@@ -351,7 +355,7 @@ export function SourcePage() {
               source={source}
               profile={data}
               onTarget={(target) => setTarget.mutate(target)}
-              noTarget={grouping || roleLoading}
+              noTarget={grouping || roleLoading || formula}
             />
           )}
           {profile.isPending && !data && <p className="text-sm text-ink-3">分析しています。</p>}
@@ -491,7 +495,7 @@ export function SourcePage() {
                     />
                   )}
                   {data && analysisTab === 'relations' && (
-                    <RelationsTab profile={data} source={source} />
+                    <RelationsTab profile={data} source={source} noTarget={grouping || formula} />
                   )}
                   {data && analysisTab === 'timeseries' && data.timeseries && (
                     <TimeSeriesTab series={data.timeseries} />
@@ -533,6 +537,7 @@ export function SourcePage() {
           problem={source.problem}
           problemNotes={source.problem_notes ?? []}
           textTarget={source.problem_text ?? false}
+          formula={formula}
           stale={profile.isPlaceholderData}
           onDecisive={(columns) =>
             setDecisive((prev) =>

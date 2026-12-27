@@ -699,13 +699,14 @@ def require_recipe(problem: dict[str, Any]) -> None:
     """
     役割が, 登録したデータとレシピで書き出すもの (列の予測, 画像か
     表の生成, 異常の検知, 効果の見積もり, 価格の最適化, 需要の予測と
-    発注, 正解が文, 時間の区間, 音声のどれかの予測) でなければ止める関数
+    発注, 正解が文, 時間の区間, 音声のどれかの予測, データを使う式)
+    でなければ止める関数
 
     ML-Quest のバージョン 2 の問題の設定は, 役割 (作る, 並べるなど) と正解の
     種類 (領域, 点群など) を持つ. 登録したデータのレシピの下書きと反映
     は列の予測, 画像か表の生成, 異常の検知, 効果の見積もり, 価格の最適化,
-    需要の予測と発注, 正解が文, 時間の区間, 音声のどれかの予測だけ
-    (ファイルの組の役割は require_items)
+    需要の予測と発注, 正解が文, 時間の区間, 音声のどれかの予測と, データを
+    使う式の問題だけ (ファイルの組の役割は require_items)
 
     Parameters
     ----------
@@ -721,7 +722,8 @@ def require_recipe(problem: dict[str, Any]) -> None:
     HTTPException
         他の役割は 422 (使えない役割と正解の種類, 理由, まだ扱えない
         課題を先へ進める方法, 使える役割の文). 価格の最適化か需要の予測と発注を受け付けないバージョン
-        の ML-Quest でのそれぞれの問題の設定も 422
+        の ML-Quest でのそれぞれの問題の設定と, データを使わない式の問題も
+        422
     """
     # 価格の最適化は, 受け付けるバージョンの ML-Quest でだけ (受け付けないバー
     # ジョンは効果の見積もりとしてレシピを作るため)
@@ -750,6 +752,13 @@ def require_recipe(problem: dict[str, Any]) -> None:
         or ml_quest.is_array_target(problem)
     ):
         return
+    # 式で組み立てる問題は, 式がデータを使うときだけ. 要るかと理由の文は進み
+    # と同じ所 (ML-Quest の stage_needs) から取る
+    if ml_quest.is_composed(problem):
+        need = ml_quest.stage_needs(problem)["data"]
+        if need["needed"]:
+            return
+        raise HTTPException(422, need["reason"])
     part = ml_quest.PART
     role = ml_quest.active_value(problem, f"{part}.role")
     kind = ml_quest.active_value(problem, f"{part}.target.kind")
@@ -787,12 +796,13 @@ def require_recipe(problem: dict[str, Any]) -> None:
         f"(正解の種類 {choice_text(ml_quest.TARGET_KINDS, kind)}) は"
         f"「問題から始める」と問題の設定への反映には使えません ({why})。"
         f"{advice}{'「問題から始める」を' if advice else ''}"
-        "使えるのは次の 4 つの場合です。"
+        "使えるのは次の 5 つの場合です。"
         f"「{roles('predict')}」で、正解の種類が表の列、画像の領域、点群、"
         "異常、予測期間の需要、文、時間の区間、音声、数値の配列のどれかの場合。"
         f"「{roles('generate')}」で、正解の種類が画像、表、文のどれかの場合。"
         f"「{roles('rank')}」か「{roles('group')}」の場合。"
         f"「{roles('effect')}」の場合 (価格の最適化を含む)。"
+        f"「{roles('compose')}」で、式がデータを使う場合。"
         "データは「データを登録」から入れて分析できます。"
     )
 
@@ -825,13 +835,13 @@ def require_items(problem: dict[str, Any]) -> None:
         or is_price(problem) or is_demand(problem) or ml_quest.is_text_target(problem)
         or ml_quest.is_segments_target(problem)
         or ml_quest.is_audio_target(problem)
-        or ml_quest.is_array_target(problem)
+        or ml_quest.is_array_target(problem) or ml_quest.is_composed(problem)
     ):
         raise HTTPException(
             422, "この問題は列の予測か、画像か表の生成か、異常の検知か、"
             "効果の見積もりか、価格の最適化か、需要の予測と発注か、"
-            "ランキングか、クラスタリングか、正解が文、時間の区間、音声、"
-            "数値の配列のどれかの問題です。"
+            "ランキングか、クラスタリングか、式で組み立てる問題か、正解が文、"
+            "時間の区間、音声、数値の配列のどれかの問題です。"
             "データの画面の「問題から始める」で始めてください。"
         )
     require_recipe(problem)
@@ -1421,7 +1431,8 @@ def recipe_reading(
     # 問題は音声であることと, 区間の表を読んだ区間の列があること. 正解が
     # 音声の問題は音声であることと, 目的の列が正解の音声を指す列であること.
     # 正解が数値の配列の問題は数値の配列であることと, 正解の配列を選んで
-    # いること)
+    # いること. 式で組み立てる問題は, 式が正解の配列を使うときだけ, 目的の列が
+    # あること)
     data_path = Path(load["path"])
     if not data_path.exists():
         raise HTTPException(404, f"データ {data_path} が見つかりません。")
@@ -1479,6 +1490,10 @@ def recipe_reading(
         check_audio_start(data, data_path, target)
     elif ml_quest.is_array_target(problem):
         check_array_start(data, data_path, target)
+    elif ml_quest.is_composed(problem) and target is None:
+        # 目的変数の無い問題. 式で使う名前がデータにあるかは, 問題の設定の段階で
+        # ML-Quest が確かめる
+        pass
     elif target not in [str(name) for name in data.frame.columns]:
         raise HTTPException(
             422, f"目的変数 {target} がデータにありません。"
@@ -4655,6 +4670,14 @@ def text_next(
             if len(names) == 1
             else f"{names[0]} などの数値でない列を、学習できる形にして保存します。"
         )
+    elif missing and ml_quest.is_composed(problem):
+        # 埋めるか行を消すかで式の答えが変わるので, 手順はユーザーが選ぶ
+        shown = missing[0] if len(missing) == 1 else f"{missing[0]} など"
+        step = {"label": "欠けた値を無くす",
+                "detail": f"式で使う列 ({shown}) に欠けた値が残っています。その"
+                          "行を削除するか、値を補完する手順を足します。",
+                "path": f"/sources/{source['id']}?tab=recipe"}
+        return step
     elif missing:
         detail = (
             f"{missing[0]} に欠損が残っているので、学習できる形にして保存します。"
@@ -4769,7 +4792,9 @@ def decisive_refusal(names: list[str]) -> str:
     return message
 
 
-def text_refusal(names: list[str], missing: bool = False) -> str:
+def text_refusal(
+    names: list[str], missing: bool = False, formula: bool = False
+) -> str:
     """
     学習に使う列に数値でない列か欠損が残るときの, 書き出しを断る理由を返す
     関数
@@ -4780,6 +4805,8 @@ def text_refusal(names: list[str], missing: bool = False) -> str:
         数値でない列か欠損のある列の名前
     missing: bool = False
         欠損のある列なら True
+    formula: bool = False
+        式で組み立てる問題か (欠損を無くす手順をユーザーが選ぶ案内にする)
 
     Returns
     ----------
@@ -4788,7 +4815,13 @@ def text_refusal(names: list[str], missing: bool = False) -> str:
     """
     # 列が多いときは先頭の 5 つ
     shown = "、".join(names[:5]) + (" など" if len(names) > 5 else "")
-    if missing:
+    if missing and formula:
+        message = (
+            f"式で使う列 ({shown}) に欠けた値が残っているので書き出しません。"
+            "「欠損のある行の削除」か「欠損の補完」の手順を足してから書き出し"
+            "てください。"
+        )
+    elif missing:
         message = (
             f"学習に使う列 ({shown}) に欠損が残っているので書き出しません。"
             "学習・評価の段階の学習で loss が nan になり、失敗するためです。"
@@ -5470,7 +5503,9 @@ def export_project(
         raise HTTPException(422, text_refusal(issues["names"]))
     # 欠損が残れば, 学習の loss が nan になるので同じく書き出さない
     if issues and issues["missing"]:
-        raise HTTPException(422, text_refusal(issues["missing"], True))
+        raise HTTPException(422, text_refusal(
+            issues["missing"], True, ml_quest.is_composed(problem)
+        ))
     try:
         with EXPORT_LOCK, pinned_export(record) as (target, parent):
             state = opened_state(parent)

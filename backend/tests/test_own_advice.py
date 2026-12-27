@@ -88,7 +88,7 @@ def test_unsupported_problem_tells_next_step(answers: dict[str, str]) -> None:
     problem = problem_of(**answers)
     detail = refusal_of(problem)
     assert "まだ扱えません" in detail and OWN_ADVICE in detail
-    assert "「問題から始める」を使えるのは次の 4 つの場合です。" in detail
+    assert "「問題から始める」を使えるのは次の 5 つの場合です。" in detail
 
     # 文に書いた節, 問い, 答えが, 問題の設定の画面にある
     asked = next(item for item in ml_quest.questions(problem)

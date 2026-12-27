@@ -22,11 +22,14 @@ export function TargetChoice({
   source: Source
   profile: Profile
   onTarget: (target: string | null) => void
-  /** 目的変数を使わないデータか (クラスタリングの問題から始めたデータ. 読み方だけを出す) */
+  /**
+   * 目的変数を使わないデータか (クラスタリングの問題と, 式で組み立てる問題から始めたデータ.
+   * 読み方だけを出す)
+   */
   noTarget?: boolean
 }) {
   // 多視点の撮影はデータの画面で前処理と書き出しをしないので, 目的の列の選択は無し.
-  // クラスタリングの問題には目的変数が無いので, 同じく無し
+  // クラスタリングの問題と, 式で組み立てる問題は目的変数を使わないので, 同じく無し
   const hasTarget = source.kind !== 'capture' && !noTarget
   // 開いたときに目的変数を決めていなければ開いたままにする (選んだ途端に欄が消えないように).
   // 多視点の撮影は目的変数が無いので, open によらず欄を出す (下の folded を見る)
@@ -57,7 +60,7 @@ export function TargetChoice({
             入力の配列 <span className="font-mono font-semibold">{given.name}</span>
           </span>
         )}
-        {given && (
+        {given && (wanted || !analyzed || !noTarget) && (
           <span aria-hidden className="text-ink-3">
             ・
           </span>
@@ -67,10 +70,13 @@ export function TargetChoice({
             正解の配列 <span className="font-mono font-semibold">{wanted.name}</span>
           </span>
         ) : analyzed ? (
-          <span className="text-warning-text">
-            正解の配列がありません。「調整する」の読み込みの設定で「{optionName('target')}
-            」を選びます。
-          </span>
+          // 正解の無い配列も, 復元や式の課題ではそのまま使えるので, 注意の色にはしない
+          !noTarget && (
+            <span className="text-ink-2">
+              正解の配列は選んでいません。予測の正解にする配列があるときは、「調整する」の読み込みの設定の「
+              {optionName('target')}」で選びます。
+            </span>
+          )
         ) : (
           <span className="text-ink-3">正解の配列は、分析すると分かります。</span>
         )}

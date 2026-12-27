@@ -251,7 +251,7 @@ def test_default_recipe_uses_the_recommended_steps(
     client: TestClient, tmp_path: Path
 ) -> None:
     # 保存したレシピが無い配列のデータは, 分析が勧める前処理を入れたレシピが
-    # 既定になる. 正解の配列が無ければ今までと同じ空のレシピ
+    # 既定になる. 正解の配列が無ければ, 正解の手順とタスクが無い
     x, y = two_channel_pair()
     both = add_source(client, write_arrays(tmp_path / "both.npz", x=x, y=y))
     recipe = client.get(f"/api/sources/{both['id']}/recipe").json()
@@ -263,7 +263,8 @@ def test_default_recipe_uses_the_recommended_steps(
     only = add_source(client, write_arrays(tmp_path / "only.npz", x=x))
     bare = client.get(f"/api/sources/{only['id']}/recipe").json()
     assert bare["task"] == "none"
-    assert "item_steps" not in bare
+    assert bare["item_steps"] == [{"op": "standardize_array"}]
+    assert bare.get("target") is None and not bare.get("target_steps")
     # 保存したレシピがあればそのまま返す
     saved = {**recipe, "task": "regression", "item_steps": []}
     client.put(f"/api/sources/{both['id']}/recipe", json={"recipe": saved})

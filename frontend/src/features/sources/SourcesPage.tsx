@@ -54,8 +54,20 @@ function autoStartedOf(queryClient: QueryClient): Set<string> {
   return started
 }
 
+/** ML-Studio で選んだ問題の, データの分析の段階の進み (選んでいなければ読まない) */
+function useProjectProgress(project: string | null) {
+  const api = useApi()
+  return useQuery({
+    queryKey: ['progress', project],
+    queryFn: () => api.progress(project ?? ''),
+    enabled: project !== null,
+    retry: false,
+  })
+}
+
 /**
  * ML-Studio で選んだ問題の欄. 名前と「この問題から始める」を出す.
+ * この段階が要らなければ, 理由と次の段階へのボタンを出す.
  * 始められなければ理由を, 保存場所に無ければ無いと出す. 問題のデータをまだ登録していなければ,
  * 開いたときに一度だけ自動で始める (失敗したら理由を出し, ボタンで始め直せる)
  */
@@ -83,14 +95,12 @@ function ProjectProblem({
   const queryClient = useQueryClient()
   const problems = useQuery({ queryKey: ['problems'], queryFn: api.problems })
   const start = useStartFromProblem({ onAdded })
-  const { onStageChange } = useStage()
+  const { onStageChange, nextStage } = useStage()
   // 前提が足りないかは進みの API の blocked と同じ (読めなければ出さない)
-  const progress = useQuery({
-    queryKey: ['progress', project],
-    queryFn: () => api.progress(project),
-    retry: false,
-  })
+  const progress = useProjectProgress(project)
   const blocked = progress.data?.state === 'blocked' ? progress.data : null
+  // この段階が要らない問題 (データの無い式の問題など). 理由を出し, 次の段階へ進める
+  const skipped = progress.data?.state === 'skip' ? progress.data : null
   // 戻り先は API の back (段階の鍵でなければボタンを出さない)
   const back = blocked && isStageKey(blocked.back) ? blocked.back : null
   const item = problems.data?.problems.find((entry) => problemIdOf(entry.path) === project)
@@ -148,7 +158,9 @@ function ProjectProblem({
             <div className="truncate font-mono text-xs text-ink-3" title={item.path}>
               {short(item.path)}
             </div>
-            {item.reason && !blocked && <p className="text-sm text-warning-text">{item.reason}</p>}
+            {item.reason && !blocked && !skipped && (
+              <p className="text-sm text-warning-text">{item.reason}</p>
+            )}
           </div>
           {item.startable && (
             <Button
@@ -169,6 +181,18 @@ function ProjectProblem({
           {onStageChange && back && (
             <div className="mt-2">
               <Button onClick={() => onStageChange(back)}>{STAGE_NAMES[back]}の段階へ</Button>
+            </div>
+          )}
+        </div>
+      )}
+      {skipped && (
+        <div className="mt-3">
+          <p className="text-sm text-ink-2">{skipped.summary}</p>
+          {onStageChange && nextStage && (
+            <div className="mt-2">
+              <Button onClick={() => onStageChange(nextStage)}>
+                {STAGE_NAMES[nextStage]}の段階へ
+              </Button>
             </div>
           )}
         </div>
@@ -237,6 +261,8 @@ export function SourcesPage() {
       return queryClient.invalidateQueries({ queryKey: ['sources'] })
     },
   })
+  // この段階が要らない問題では, データを登録するよう案内しない
+  const skipped = useProjectProgress(project).data?.state === 'skip'
   // この問題から始めたデータがあるか (一覧を読み終えるまでと, 読めないときは分からない)
   const hasData =
     project !== null && sources.data && !sources.isError
@@ -315,7 +341,10 @@ export function SourcesPage() {
             )}
             {sources.isPending && <Spinner />}
             {sources.error && <ErrorBox live={false} error={sources.error} />}
-            {sources.data?.length === 0 && !starting && (
+            {skipped && shown?.length === 0 && (
+              <p className="text-sm text-ink-3">選んだ問題から始めたデータはありません。</p>
+            )}
+            {sources.data?.length === 0 && !starting && !skipped && (
               <EmptyState icon={FolderSearch} title="まだデータがありません。" level={3}>
                 「データを登録」で、分析したいファイルかフォルダを選んでください。
                 操作を試すなら、下の「ほかの始め方」から見本のデータを入れられます。
@@ -323,6 +352,7 @@ export function SourcesPage() {
             )}
             {filtered &&
               !starting &&
+              !skipped &&
               sources.data &&
               sources.data.length > 0 &&
               shown?.length === 0 && (

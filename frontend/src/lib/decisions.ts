@@ -332,6 +332,8 @@ export function findDecisions({
   problemGroup,
   series = null,
   textTarget = false,
+  noTarget = false,
+  formula = false,
 }: {
   profile: Profile
   recipe: Recipe
@@ -348,8 +350,17 @@ export function findDecisions({
   series?: SeriesQuestion | null
   /** 始めた問題が正解が文の問題か (目的変数のカードで正解の文の列を選ぶ) */
   textTarget?: boolean
+  /** 目的変数を使わない問題から始めたか (目的変数を選ぶカードを出さない) */
+  noTarget?: boolean
+  /**
+   * 式で組み立てる問題から始めたか. 式は書き出した値をそのまま使うので, 値, 列, 行の分け方を
+   * 変える選択を勧めない
+   */
+  formula?: boolean
 }): Decision[] {
   const found: Decision[] = []
+  // 全ての行で 1 つの答えを決める式の問題か (分けると, 残りの行を使わない答えになる)
+  const undivided = formula && recipe.split.method === 'none'
   const codes = (code: string) => profile.findings.filter((item) => item.code === code)
   const keep: DecisionChoice = { label: 'このまま', action: { kind: 'dismiss' } }
 
@@ -377,7 +388,7 @@ export function findDecisions({
 
   // 目的の列 (数値の配列は列を選ばない. 正解の配列は読み込みの設定で選ぶ. ロボットの実演のように
   // レシピが正解の列の並びを持つときも選ばない. 別の列を選ぶと ML-EDA がエラーにする)
-  if (!target && !recipe.targets && kind !== 'array') {
+  if (!noTarget && !target && !recipe.targets && kind !== 'array') {
     // 正解が文の問題では, 正解の文の列を選ぶ (正解の文の手順で番号にする). 区間の表のある音声の
     // フォルダでは, 区間の列を先に挙げる (区間の正解の手順で刻みごとのクラスにする). 正解の表に
     // 正解の音声の列のある音声のフォルダでは, その列を先に挙げる (正解の音声の手順でそろえる)
@@ -435,7 +446,7 @@ export function findDecisions({
   }
 
   // 表の中の文の列 (表のままでは学習できる形にする手順で落とす)
-  if ((kind === 'table' || kind === 'timeseries') && TABLE_LOADERS.has(loader)) {
+  if (!formula && (kind === 'table' || kind === 'timeseries') && TABLE_LOADERS.has(loader)) {
     const roles = new Set(Object.values(profile.overview.roles ?? {}))
     for (const [name, info] of Object.entries(profile.columns)) {
       if (info.type !== 'text' || roles.has(name) || name === target) continue
@@ -550,6 +561,7 @@ export function findDecisions({
   // 勧めない
   if (
     kind === 'timeseries' &&
+    !undivided &&
     !['anomaly', 'uplift', 'price'].includes(recipe.task) &&
     !['time', 'group_time'].includes(recipe.split.method)
   ) {
@@ -594,6 +606,7 @@ export function findDecisions({
   const groupColumns = profile.items?.groups ?? []
   if (
     kind === 'array' &&
+    !undivided &&
     groupColumns.length > 0 &&
     !['group', 'group_time', 'stratified_group'].includes(recipe.split.method)
   ) {
@@ -660,9 +673,10 @@ export function findDecisions({
 
   // 画像, 文, 点群, 音声, 数値の配列の中身の手順
   const items = recipe.item_steps ?? []
-  // (数値の配列は, 正解の配列が無いと分析が手順を勧めないので, 手順の案内を出さない)
+  // (分析が手順を勧めない数値の配列と, 文の他の式の問題は, 手順が無くても書き出せるので出さない)
   if (
     ITEM_KINDS.includes(kind) &&
+    (!formula || kind === 'text') &&
     items.length === 0 &&
     !(kind === 'array' && autoItemSteps(kind, profile).length === 0)
   ) {

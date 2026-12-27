@@ -8,6 +8,7 @@ URL エンコードした名前) で送る. このモジュールの middleware 
 書き戻すときは merge_part で元の問題の設定に戻す
 """
 import functools
+from collections.abc import Callable
 from contextvars import ContextVar
 from pathlib import Path
 from typing import Any, Optional
@@ -212,6 +213,75 @@ def scoped(problem: dict[str, Any], part: Optional[str]) -> dict[str, Any]:
     projected: dict[str, Any] = ml_quest.part_problem(problem, part)
 
     return projected
+
+
+def started_as(
+    problem_path: Optional[str], part: Optional[str],
+    test: Callable[[dict[str, Any]], bool]
+) -> bool:
+    """
+    登録したデータの始めた問題 (段に分けた問題なら, その段) が, ある種類の
+    問題かを返す関数
+
+    一覧の行ごとに問題を読み直さないよう, ファイルの更新の時刻ごとに覚える
+
+    Parameters
+    ----------
+    problem_path: Optional[str]
+        始めた問題の problem.yaml の場所 (問題から始めていなければ None)
+    part: Optional[str]
+        記録した段の名前
+    test: Callable[[dict[str, Any]], bool]
+        問題の設定から種類を見分ける関数 (ML-Quest の is_text_target など.
+        覚えるときの鍵にもなるので, 毎回同じ関数を渡す)
+
+    Returns
+    ----------
+    matched: bool
+        その種類の問題か (問題が無いか読めなければ偽)
+    """
+    if not problem_path:
+        return False
+    try:
+        stamp = Path(problem_path).stat().st_mtime_ns
+    except OSError:
+        return False
+    matched = cached_started_as(str(problem_path), part, stamp, test)
+
+    return matched
+
+
+@functools.lru_cache(maxsize=128)
+def cached_started_as(
+    path: str, part: Optional[str], stamp: int,
+    test: Callable[[dict[str, Any]], bool]
+) -> bool:
+    """
+    問題がある種類の問題かを, ファイルの更新の時刻ごとに覚えて返す関数
+
+    Parameters
+    ----------
+    path: str
+        problem.yaml の場所
+    part: Optional[str]
+        段の名前
+    stamp: int
+        ファイルの更新の時刻 (ナノ秒. 変わったら読み直す)
+    test: Callable[[dict[str, Any]], bool]
+        問題の設定から種類を見分ける関数
+
+    Returns
+    ----------
+    matched: bool
+        その種類の問題か (読めないか段が無ければ偽)
+    """
+    try:
+        matched = bool(test(scoped(ml_quest.load_problem(Path(path)), part)))
+    except (OSError, ValueError, TypeError, KeyError, yaml.YAMLError,
+            HTTPException):
+        return False
+
+    return matched
 
 
 def merged(
