@@ -1,7 +1,7 @@
 import type { ModelInputs } from '../../api/types'
 import { pretrainedUse, revisionLabel } from '../../lib/pretrained'
 
-/** 出す値の数の説明 (分類はクラスの数, 回帰と時系列の予測は予測する列の数, 領域は背景を含むクラスの数, 点群は点の数, 分からないときは出す値の数) */
+/** 出す値の数の説明 (分類はクラスの数, 回帰と時系列の予測は予測する列の数, 領域は背景を含むクラスの数, 点群は点の数, 数値の配列は正解のチャンネル数, 分からないときは出す値の数) */
 function outputsText(model: ModelInputs): string {
   if (model.target_kind === 'mask') {
     if (model.outputs === null) return '-'
@@ -11,6 +11,11 @@ function outputsText(model: ModelInputs): string {
   if (model.target_kind === 'point_cloud') {
     if (model.outputs === null) return '-'
     return `${model.outputs} (出す点の数。1 点に x、y、z の 3 つの値)`
+  }
+  if (model.target_kind === 'array') {
+    if (model.outputs === null) return '-'
+    const shape = model.target_shape ? `。1 件の正解は [${model.target_shape.join(', ')}]` : ''
+    return `${model.outputs} (正解の配列のチャンネル数${shape})`
   }
   if (model.outputs === null) return '-'
   if (model.task === 'classification') return `${model.outputs} (クラスの数)`

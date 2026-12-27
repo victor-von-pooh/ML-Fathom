@@ -603,6 +603,45 @@ problem = ml_quest.record_project(problem, project)
 ml_quest.save_problem(problem, work / "pathfinder" / "problems" / "denoise")
 PY
 
+# 数値の配列の見本 (24 件. 温度 (300 K 付近) と速さ (0.01 m/s 付近) の 2 チャンネルを 8×8 の
+# 場にした入力 x と, 正解 y. run は同じ計算から取った 4 件の番号). この .npz を画面から登録して
+# 見る. 同じ .npz を, 正解が数値の配列の問題の設定 (一から学ぶ場から場の近似) のデータにして,
+# 学習のプロジェクトも書き出しておく
+uv run python - "$WORK" <<'PY'
+import sys
+from pathlib import Path
+
+import ml_quest
+import numpy as np
+from ml_quest import example_problem
+
+work = Path(sys.argv[1])
+fields = work / "fields"
+fields.mkdir()
+rng = np.random.default_rng(0)
+count = 24
+grid = (np.arange(8) + 0.5) / 8
+smooth = np.cos(np.pi * grid)[:, None] * np.cos(np.pi * grid)[None, :]
+temperature = 300 + 20 * rng.normal(size=(count, 1, 1, 1)) * smooth
+speed = 0.01 * (1 + 0.3 * rng.normal(size=(count, 1, 8, 8)))
+x = np.concatenate([temperature, speed], axis=1).astype("float32")
+y = (0.9 * x).astype("float32")
+np.savez(fields / "fields.npz", x=x, y=y, run=np.repeat(np.arange(6), 4))
+problem = example_problem("解約の引き止め")
+for key in ("target.kind", "output"):
+    problem = ml_quest.answer(problem, f"ml.parts.0.{key}", "array")
+problem = ml_quest.attach_data(problem, fields / "fields.npz")
+for key, value in [("ml.parts.0.method", "scratch"),
+                   ("ml.parts.0.target.source", "files"),
+                   ("ml.parts.0.evaluation.metric", "rmse")]:
+    problem = ml_quest.answer(problem, key, value)
+problem["name"] = "場を近似する問題"
+project = work / "fields_project"
+ml_quest.make_project(problem, project)
+problem = ml_quest.record_project(problem, project)
+ml_quest.save_problem(problem, work / "pathfinder" / "problems" / "fields")
+PY
+
 # 記録した軌跡の見本 (ML-EDA のテストの見本を写す. ガードの付いた Discrete の
 # 行動の軌跡, Box の行動の軌跡と, 行動を選んだ確率の列を持つ軌跡. どれも表と
 # 説明の JSON)

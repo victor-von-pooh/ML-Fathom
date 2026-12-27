@@ -9,6 +9,7 @@ import {
   isSegmentTarget,
   pretrainedItem,
   segmentSeconds,
+  targetArrayRows,
   targetAudioRows,
   targetOpFor,
   targetSegmentRows,
@@ -210,4 +211,29 @@ test('正解の音声の列を目的変数にすると, 正解の音声の手順
     targetAudioRows({ column: 'clean', channels: 1, samples: 64000 }).map((row) => row[1]),
   ).toEqual(['clean', '1', '[1, 64000]'])
   expect(targetAudioRows({ column: 'clean', channels: null, samples: null })).toHaveLength(1)
+})
+
+test('書き出した正解の配列の行 (列, 1 件の正解の形, チャンネル数, 入力の標準化の値)', () => {
+  const rows = targetArrayRows({
+    column: 'target',
+    shape: [2, 32, 32],
+    channels: 2,
+    input_scale: { center: [300, 0.01], scale: [11.5, 0.003] },
+  })
+  expect(rows.map((row) => row[0])).toEqual([
+    '正解の配列の列',
+    '1 件の正解',
+    'チャンネル数',
+    '入力の標準化',
+  ])
+  expect(rows.map((row) => row[1])).toEqual([
+    'target',
+    '[2, 32, 32]',
+    '2',
+    '平均 300, 0.01、標準偏差 11.5, 0.003',
+  ])
+  // 読めない値の行は出さない
+  expect(targetArrayRows({ column: null, shape: null, channels: null, input_scale: null })).toEqual(
+    [['正解の配列の列', '-', expect.any(String)]],
+  )
 })

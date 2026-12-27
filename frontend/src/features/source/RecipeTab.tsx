@@ -1801,7 +1801,7 @@ export function RecipeTab({
       </Card>
     </>
   )
-  // 1 件ごとの前処理の欄 (画像, 文, 点群, 音声)
+  // 1 件ごとの前処理の欄 (画像, 文, 点群, 音声, 数値の配列)
   const itemsCard = (
     <>
       {media && (
@@ -1828,7 +1828,7 @@ export function RecipeTab({
         >
           {reasonLine('items')}
           <p className="mb-2 text-xs text-ink-3">
-            1 件ずつの中身 (画像、文、点群、音声) を学習用の配列にする手順。
+            1 件ずつの中身 (画像、文、点群、音声、数値の配列) を学習用の配列にする手順。
             上の表の手順で件を絞った後に、書き出すときにかける
             (値を学ぶ手順は学習用の件で当てはめます)。
           </p>

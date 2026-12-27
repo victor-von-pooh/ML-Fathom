@@ -3,6 +3,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import type { Profile, Source } from '../../api/types'
 import { Button } from '../../components/common'
 import { readAsLabel } from '../../lib/readAs'
+import { optionName } from '../../lib/stepNames'
 import { ReadAsControl } from './ReadAsControl'
 
 /**
@@ -41,6 +42,36 @@ export function TargetChoice({
   const panelId = useId()
   const readAs = readAsLabel(source)
   const folded = !open && hasTarget && source.target != null
+  // 数値の配列は, 目的の列を選ばない (正解の配列が目的の列になる). 読み込んだ入力と正解の配列の
+  // 名前を出し, 選び直すときは読み込みの設定へ導く
+  if (source.kind === 'array') {
+    const given = profile.items?.input
+    const wanted = profile.items?.target
+    return (
+      <p className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-sm">
+        {given && (
+          <span>
+            入力の配列 <span className="font-mono font-semibold">{given.name}</span>
+          </span>
+        )}
+        {given && (
+          <span aria-hidden className="text-ink-3">
+            ・
+          </span>
+        )}
+        {wanted ? (
+          <span>
+            正解の配列 <span className="font-mono font-semibold">{wanted.name}</span>
+          </span>
+        ) : (
+          <span className="text-warning-text">
+            正解の配列がありません。「調整する」の読み込みの設定で「{optionName('target')}
+            」を選びます。
+          </span>
+        )}
+      </p>
+    )
+  }
   if (folded) {
     return (
       <p className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-sm">

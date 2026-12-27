@@ -231,3 +231,29 @@ test('区間の正解の手順で書き出したものは, 区間のクラスと
     ),
   ).toBeInTheDocument()
 })
+
+test('正解の配列の手順で書き出したものは, 正解の形と入力の標準化の値を出す', () => {
+  render(
+    <ModelHintsView
+      hints={{
+        input_shape: [2, 32, 32],
+        input_dtype: 'float32',
+        outputs: 2,
+        target_array: {
+          column: 'target',
+          shape: [2, 32, 32],
+          channels: 2,
+          input_scale: { center: [300, 0.01], scale: [11.5, 0.003] },
+        },
+      }}
+      task="regression"
+    />,
+  )
+  expect(screen.getByText('[2, 32, 32]')).toBeInTheDocument()
+  expect(screen.getByText('平均 300, 0.01、標準偏差 11.5, 0.003')).toBeInTheDocument()
+  // 出力の幅は, 列の数でなくチャンネル数と説明する
+  expect(
+    screen.getByText('配列を出す層の出力のチャンネル数 (正解のチャンネル数)'),
+  ).toBeInTheDocument()
+  expect(screen.queryByText(/予測する列の数/)).toBeNull()
+})

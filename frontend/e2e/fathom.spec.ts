@@ -3,8 +3,9 @@ import path from 'node:path'
 
 import { expect, test, type Page } from '@playwright/test'
 
-// e2e/serve.sh が作った表
+// e2e/serve.sh が作った表と, 数値の配列 (入力 x と正解 y が 2 チャンネルの 8×8 の場)
 const TABLE = path.resolve(import.meta.dirname, '.work', 'people.csv')
+const FIELDS = path.resolve(import.meta.dirname, '.work', 'fields', 'fields.npz')
 
 test.describe.configure({ mode: 'serial' })
 
@@ -1882,4 +1883,86 @@ test('雑音を除く問題から始めると, 正解の音声の手順と音声
     timeout: 30_000,
   })
   await expect(page.getByText('[1, 64000]').first()).toBeVisible()
+})
+
+test('数値の配列を登録すると, 入力と正解の配列を並べて見て, 標準化の前と後を見て, 学習用に書き出せる', async ({
+  page,
+}) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'データを登録' }).first().click()
+  await page.getByLabel('フォルダのパス').fill(path.dirname(FIELDS))
+  await page.getByRole('button', { name: '移動' }).click()
+  await page
+    .getByRole('list', { name: 'フォルダの中身' })
+    .getByRole('button', { name: /fields\.npz/ })
+    .click()
+  await expect(page.getByLabel('読み込み', { exact: true })).toHaveValue('array_file')
+  await page.getByRole('button', { name: '登録', exact: true }).click()
+
+  // 入力と正解の配列の名前が出る (目的の列は選ばない)
+  await expect(page.getByRole('heading', { name: 'fields.npz', exact: true })).toBeVisible()
+  await expect(page.getByText(/入力の配列 x/)).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByText(/正解の配列 y/)).toBeVisible()
+  await expect(page.getByRole('combobox', { name: '目的変数' })).toHaveCount(0)
+  // 同じ計算から取った件があるかを聞かれ, 列 run でグループごとに分ける
+  await page.getByRole('button', { name: 'run でグループごとに分ける' }).click()
+  await expect(page.getByText('同じ計算や同じ対象から取った件はありますか')).toHaveCount(0)
+
+  // 件数と形と, チャンネルごとの値の範囲 (単位の違う 2 つのチャンネル) が表に出る
+  await (await tab(page, /中身を見る/)).click()
+  await expect(page.getByText('2×8×8', { exact: true }).first()).toBeVisible()
+  const stats = page.getByRole('table', { name: /チャンネルごとの値/ })
+  await expect(stats.getByRole('row', { name: /入力 x1/ })).toBeVisible()
+  await expect(stats.getByRole('row', { name: /正解 y1/ })).toBeVisible()
+  // 先頭の件の入力と正解が初めから並び, チャンネルを替えられる
+  await expect(page.getByRole('group', { name: '入力 (x)の濃淡' })).toBeVisible()
+  await expect(page.getByRole('group', { name: '正解 (y)の濃淡' })).toBeVisible()
+  await page.getByRole('button', { name: 'x1' }).click()
+  await expect(page.getByRole('button', { name: 'x1' })).toHaveAttribute('aria-pressed', 'true')
+  // 矢印キーで位置を動かすと, その位置の値を読める
+  const plot = page.getByRole('group', { name: '入力 (x)の濃淡' })
+  await plot.focus()
+  await page.keyboard.press('ArrowRight')
+  await expect(page.getByRole('status').filter({ hasText: /縦 0、横 1:/ })).toBeVisible()
+
+  // 1 件ごとの前処理 (チャンネルごとの標準化) の前と後を見る
+  await openRecipe(page)
+  await page.getByRole('button', { name: '数件で試す' }).click()
+  await expect(page.getByRole('group', { name: '前の濃淡' })).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByRole('group', { name: '後の濃淡' })).toBeVisible()
+
+  // 書き出すと, 正解の形と入力の標準化の値が出る
+  await page.getByRole('button', { name: '学習用に書き出す' }).click()
+  await expect(page.getByText(/書き出しました/)).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByText('[2, 8, 8]', { exact: true })).toBeVisible()
+})
+
+test('正解が数値の配列の問題から始めると, 下書きのレシピがそのまま入り, 学習のプロジェクトへ書き出せる', async ({
+  page,
+}) => {
+  page.on('dialog', (dialog) => void dialog.accept())
+
+  await page.goto('/')
+  await openProblemDialog(page)
+  const stored = page.getByRole('list', { name: '保存した問題' })
+  await stored.getByRole('button', { name: /場を近似する問題/ }).click()
+  await page.getByRole('button', { name: 'この問題から始める' }).click()
+  await expect(page.getByRole('heading', { name: '場を近似する問題', exact: true })).toBeVisible()
+  await openRecipe(page)
+  // 入力の標準化が 1 件ごとの前処理に, 配列の正解が問題のカードに出る. 食い違いは無い
+  const steps = page.getByRole('region', { name: '1 件ごとの前処理', exact: true })
+  await expect(steps.getByRole('heading', { level: 2 })).toHaveText('1 件ごとの前処理 (1)', {
+    timeout: 20_000,
+  })
+  await expect(page.getByText('問題との食い違いはありません。')).toBeVisible()
+  const card = page.getByRole('region', { name: '配列の正解', exact: true })
+  await expect(card.getByText(/正解の配列を指す列は target です/)).toBeVisible()
+
+  // 骨組みの読む場所 (outputs/dataset) へ書き出すと, 結果に正解の配列の形が出る
+  await expect(page.getByText('書き出し先: outputs/dataset', { exact: true })).toBeVisible()
+  await exportToProject(page)
+  await expect(page.getByText(/学習のプロジェクトへ書き出しました/)).toBeVisible({
+    timeout: 30_000,
+  })
+  await expect(page.getByText('[2, 8, 8]', { exact: true }).first()).toBeVisible()
 })

@@ -5,16 +5,18 @@ import { useState } from 'react'
 import { useApi } from '../../api/client'
 import type { PointsItem, Profile, Source } from '../../api/types'
 import { Button, Card, ErrorBox, Spinner, StatTile } from '../../components/common'
+import { formatArrayValue } from '../../components/array-view-utils'
 import { formatCount, formatNumber } from '../../lib/format'
 import { parseSegments, segmentText } from '../../lib/segments'
 import { useDebounced } from '../../lib/useDebounced'
 import { formatSeconds } from '../../lib/waveform'
+import { ArrayItemView, ArrayStats } from './ArrayItems'
 import { AudioView } from './AudioView'
 import { CaptureView } from './CaptureView'
 import { PointCloudView } from './PointCloudView'
 
 // 1 ページの件数
-const PAGE = { image: 48, text: 30, pointcloud: 20, capture: 20, audio: 30 } as Record<
+const PAGE = { image: 48, text: 30, pointcloud: 20, capture: 20, audio: 30, array: 30 } as Record<
   string,
   number
 >
@@ -41,6 +43,11 @@ function PointCloudItem({ sourceId, index }: { sourceId: string; index: number }
       <PointCloudView item={item.data} label={`${index} 番目の点群`} />
     </div>
   )
+}
+
+/** 表の値を数にする (数でなければ null) */
+function numberOf(value: unknown): number | null {
+  return typeof value === 'number' ? value : null
 }
 
 /** 表の error の値 (読めない理由. 無ければ null) */
@@ -126,7 +133,7 @@ function SelectedSegments({ value }: { value: unknown }) {
   )
 }
 
-/** 画像, 文, 点群, 多視点の撮影, 音声の中身を 1 件ずつ見る */
+/** 画像, 文, 点群, 多視点の撮影, 音声, 数値の配列の中身を 1 件ずつ見る */
 export function SamplesTab({ source, profile }: { source: Source; profile: Profile }) {
   const api = useApi()
   const kind = source.kind
@@ -150,9 +157,12 @@ export function SamplesTab({ source, profile }: { source: Source; profile: Profi
     const at = position(name)
     return at >= 0 ? row[at] : undefined
   }
+  // 数値の配列は, 初めから先頭の件を並べて見せる (選ぶ前から入力と正解の絵が分かるように)
+  const shown = kind === 'array' ? (selected ?? data?.index[0] ?? null) : selected
   return (
     <div className="space-y-4">
-      {items && (
+      {items && kind === 'array' && <ArrayStats items={items} />}
+      {items && kind !== 'array' && (
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
           <StatTile label="件数" value={formatCount(items.count)} />
           {items.sizes && items.sizes[0] && (
@@ -411,6 +421,59 @@ export function SamplesTab({ source, profile }: { source: Source; profile: Profi
                   })()}
                 />
               </>
+            )}
+          </Card>
+        </div>
+      )}
+      {data && kind === 'array' && items && (
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[14rem_minmax(0,1fr)]">
+          <ul
+            aria-label="件"
+            className="max-h-[70vh] relative overflow-auto rounded-xl border border-line bg-surface"
+          >
+            {data.rows.map((row, at) => {
+              const index = data.index[at]!
+              const reason = reasonOf(valueOf(row, 'error'))
+              return (
+                <li key={index}>
+                  <button
+                    type="button"
+                    aria-current={shown === index}
+                    onClick={() => setSelected(index)}
+                    className={clsx(
+                      'flex w-full flex-col px-3 py-1.5 text-left text-sm hover:bg-surface-2',
+                      shown === index && 'bg-accent-soft',
+                    )}
+                  >
+                    <span className="truncate font-mono">{String(valueOf(row, 'path'))}</span>
+                    <span className="text-xs text-ink-3">
+                      入力 {formatArrayValue(numberOf(valueOf(row, 'min')))} から{' '}
+                      {formatArrayValue(numberOf(valueOf(row, 'max')))}
+                    </span>
+                    {reason && <Reason reason={reason} />}
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+          <Card
+            name="選んだ件"
+            title={
+              shown === null
+                ? '件を選んでください'
+                : `${shown} 番目の件${(() => {
+                    const at = data.index.indexOf(shown)
+                    const label = at >= 0 ? valueOf(data.rows[at]!, 'target') : undefined
+                    return label ? ` (${String(label)})` : ''
+                  })()}`
+            }
+          >
+            {shown === null ? (
+              <p className="text-sm text-ink-3">
+                左の一覧から選ぶと、入力と正解の配列を並べて表示します。
+              </p>
+            ) : (
+              <ArrayItemView sourceId={source.id} index={shown} items={items} />
             )}
           </Card>
         </div>

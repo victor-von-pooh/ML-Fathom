@@ -2,6 +2,7 @@ import type {
   Profile,
   Recipe,
   RecipeStep,
+  TargetArray,
   TargetAudio,
   TargetSegments,
   TargetText,
@@ -227,6 +228,43 @@ export function targetAudioRows(audio: TargetAudio): [string, string, string][] 
       '1 件の正解',
       `[${audio.channels}, ${audio.samples}]`,
       'float32。正解の音声を 1 件ごとの前処理と同じ値でそろえた波形で、入力と同じ形。',
+    ])
+  }
+  return rows
+}
+
+/** チャンネルごとの値の並びを「300, 0.01」のように書く */
+function perChannel(values: number[]): string {
+  return values.map((value) => formatNumber(value)).join(', ')
+}
+
+/**
+ * 正解の配列の手順で書き出したデータセットの, 正解の配列の行 (正解の配列の列, 1 件の正解の形,
+ * 出力のチャンネル数, 入力の標準化の値)
+ */
+export function targetArrayRows(array: TargetArray): [string, string, string][] {
+  const rows: [string, string, string][] = [
+    ['正解の配列の列', array.column ?? '-', '正解の配列を指す列 (件の名前)。分割の表に残る。'],
+  ]
+  if (array.shape !== null) {
+    rows.push([
+      '1 件の正解',
+      `[${array.shape.join(', ')}]`,
+      'float32。チャンネル、空間の軸の順。元の単位のまま書き出し、標準化は学習が学習用の値で行う。',
+    ])
+  }
+  if (array.channels !== null) {
+    rows.push([
+      'チャンネル数',
+      String(array.channels),
+      '正解と同じ形の配列を出すモデルの、出力のチャンネル数。',
+    ])
+  }
+  if (array.input_scale !== null) {
+    rows.push([
+      '入力の標準化',
+      `平均 ${perChannel(array.input_scale.center)}、標準偏差 ${perChannel(array.input_scale.scale)}`,
+      'チャンネルごとの値。入力は、平均を引いて標準偏差で割った値で書き出している。',
     ])
   }
   return rows

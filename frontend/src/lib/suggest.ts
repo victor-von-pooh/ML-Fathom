@@ -213,15 +213,15 @@ export function autoRecipe(
 }
 
 /** 1 件ずつの中身を持ち, 中身の手順を組み立てる種類 */
-export const ITEM_KINDS = ['image', 'text', 'pointcloud', 'audio']
+export const ITEM_KINDS = ['image', 'text', 'pointcloud', 'audio', 'array']
 
 /**
- * 分析から, 画像, 文, 点群, 音声を学習用の配列にする中身の手順を作る
+ * 分析から, 画像, 文, 点群, 音声, 数値の配列を学習用の配列にする中身の手順を作る
  *
  * 画像は最も多い大きさにそろえ (色の形式が混ざれば RGB に), 正規化する.
  * 文は分析が比べて勧めた区切り方 (無ければ語の数の多めの値を長さ) の語彙で番号にする. 点群は点の数の中央値
  * (1024 まで) にそろえて正規化する. 音声は最も多い標本化の周波数とチャンネルの数, 長さの中央値 (0.01 秒に
- * 丸め, 30 秒まで) にそろえる
+ * 丸め, 30 秒まで) にそろえる. 数値の配列は分析が勧める手順 (入力をチャンネルごとに標準化する) を使う
  */
 export function autoItemSteps(kind: string, profile: Profile): RecipeStep[] {
   if (kind === 'image') {
@@ -278,6 +278,9 @@ export function autoItemSteps(kind: string, profile: Profile): RecipeStep[] {
       steps.push({ op: 'fix_length', seconds })
     }
     return steps
+  }
+  if (kind === 'array') {
+    return (profile.items?.recommended?.item_steps ?? []).map((step) => ({ ...step }))
   }
   return []
 }
