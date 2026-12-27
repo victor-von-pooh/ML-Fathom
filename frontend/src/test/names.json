@@ -45,8 +45,10 @@
     "fix_length": "長さの統一",
     "pretrained_feature_extractor": "既製のモデルの特徴の抽出",
     "pretrained_image_processor": "既製のモデルの画像の前処理",
+    "standardize_array": "配列の標準化",
     "segment_frames": "区間を刻みごとのクラスに変換",
-    "align_audio": "正解の音声を入力にそろえる"
+    "align_audio": "正解の音声を入力にそろえる",
+    "align_array": "正解の配列をそろえる"
   },
   "params": {
     "columns": "列",
@@ -127,6 +129,7 @@
     "pointcloud": "点群",
     "capture": "多視点の撮影",
     "audio": "音声",
+    "array": "数値の配列",
     "trajectory": "記録した軌跡",
     "reactions": "反応の表"
   },
@@ -143,7 +146,8 @@
     "class": "種類の値",
     "id": "ID",
     "segments": "時間の区間",
-    "audio": "音声"
+    "audio": "音声",
+    "array": "数値の配列"
   },
   "dataset_forms": {
     "table": "表",
@@ -160,7 +164,9 @@
     "text_lines": "文のファイル",
     "pointcloud": "点群のファイル",
     "capture": "多視点の撮影のフォルダ",
-    "audio_folder": "音声のフォルダ"
+    "audio_folder": "音声のフォルダ",
+    "array_file": "数値の配列のファイル",
+    "array_folder": "数値の配列のフォルダ"
   },
   "options": {
     "sep": "区切り文字",
@@ -180,7 +186,11 @@
     "columns": "列の名前",
     "digest": "中身のハッシュを求める",
     "follow_links": "外を指すリンクの先も読む",
-    "min_confidence": "深度の信頼度の下限"
+    "min_confidence": "深度の信頼度の下限",
+    "input": "入力の配列",
+    "target": "正解の配列",
+    "input_axis": "入力のチャンネルの軸",
+    "target_axis": "正解のチャンネルの軸"
   },
   "splits": {
     "random": "無作為",
@@ -250,6 +260,7 @@
     "wer": "WER",
     "segment_error": "区間の誤り率",
     "si_sdr": "SI-SDR",
+    "relative_l2": "相対 L2 誤差",
     "bleu": "BLEU",
     "chrf": "chrF",
     "pass_rate": "要件を満たした割合",
@@ -318,7 +329,9 @@
       "value": "モデルの値",
       "trivial_value": "相手の値",
       "diff_mean": "差の平均",
-      "diff_sd": "差の標準偏差"
+      "diff_sd": "差の標準偏差",
+      "unit": "数え方",
+      "reason": "判定に使わない理由"
     },
     "decision": {
       "rows": "数えた行の数",
@@ -461,6 +474,9 @@
       "si_sdr": "SI-SDR",
       "si_sdr_baseline": "SI-SDR (比べる相手の値)",
       "si_sdr_diff": "SI-SDR (比べる相手との差)",
+      "relative_l2": "相対 L2 誤差",
+      "relative_l2_baseline": "相対 L2 誤差 (比べる相手の値)",
+      "relative_l2_diff": "相対 L2 誤差 (比べる相手との差)",
       "bleu": "BLEU",
       "bleu_baseline": "BLEU (比べる相手の値)",
       "bleu_diff": "BLEU (比べる相手との差)",
@@ -565,6 +581,17 @@
       "missed_seconds": "見逃した秒",
       "extra_seconds": "余分に出した秒",
       "error_rate": "区間の誤り率"
+    },
+    "items": {
+      "file_name": "件",
+      "scaled_rmse": "チャンネルの標準偏差で割った RMSE",
+      "rmse": "RMSE",
+      "mae": "MAE",
+      "relative_l2": "相対 L2 誤差",
+      "mean_rmse": "位置ごとの平均を返すモデルの RMSE",
+      "flat_rmse": "全ての位置で同じ平均を返すモデルの RMSE",
+      "input_rmse": "入力をそのまま返すモデルの RMSE",
+      "linear_rmse": "入力を線形に補間するモデルの RMSE"
     },
     "column_distance": {
       "column": "列",
