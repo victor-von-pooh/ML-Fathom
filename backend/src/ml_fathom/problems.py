@@ -1943,10 +1943,13 @@ def known_text_column(
             or str(known[0]) == str(target) or str(known[0]) not in columns):
         return None
 
-    # ML-EDA の分析と同じ型の推定で文の列か (その列だけを分析する)
+    # ML-EDA の分析と同じ型の推定で文の列か (その列だけを分析する. 時刻の列が
+    # 無くなるので, 時系列として読んだ表も役割の無い表として渡す)
     name = str(known[0])
     column = data.frame.columns[columns.index(name)]
-    single = dataclasses.replace(data, frame=data.frame[[column]])
+    single = dataclasses.replace(
+        data, frame=data.frame[[column]], kind="table", roles={}
+    )
     try:
         info = ml_eda.profile(single)["columns"].get(name) or {}
     except (ValueError, TypeError):
