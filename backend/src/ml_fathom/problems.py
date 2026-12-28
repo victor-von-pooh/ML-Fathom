@@ -5494,7 +5494,8 @@ def export_project(
     ----------
     result: dict[str, Any]
         書き出した場所と dataset.yaml の中身と, モデルを組むときの数 (文と
-        して学ぶ列があれば None. 入力の長さは学習のコードが決めるため)
+        して学ぶ列があるか, グラフなら None. 入力の形は学習のコードが決め
+        るため)
 
     Raises
     ----------
@@ -5558,7 +5559,9 @@ def export_project(
 
             # モデルの入力の数も開いた親を通した読み込み (パスは読まない)
             # と, 書き出し先のパスが今も開いた親を通るかの確認
-            hints = None if text_columns(problem) else model_hints(
+            # グラフは, モデルに何を入れるかを式で決めるので求めない
+            unknown = text_columns(problem) or data.kind == "graph"
+            hints = None if unknown else model_hints(
                 parent.place, info, parent.fd
             )
             if not same_parent(parent):
