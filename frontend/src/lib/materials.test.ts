@@ -1,7 +1,14 @@
 import { expect, test } from 'vitest'
 
 import type { Profile, Recipe } from '../api/types'
-import { partnerChoices, seenPartners, withAligned, withMaterial } from './materials'
+import {
+  hasPartner,
+  partnerChoices,
+  plainPair,
+  seenPartners,
+  withAligned,
+  withMaterial,
+} from './materials'
 
 const SHARP = { name: 'sharp', kind: 'image', column: 'sharp', align: true, item_steps: [] }
 const DEPTH = { name: 'depth', kind: 'array', column: 'depth' }
@@ -38,4 +45,18 @@ test('材料に足すと, 相手の無い件を除く手順も足し, 外すと�
   expect(withMaterial(both, PROFILE, DEPTH, false)).toEqual(added)
   expect(withMaterial(added, PROFILE, SHARP, false)).toEqual(RECIPE)
   expect(withAligned(both, 'sharp', false).materials).toEqual([{ ...SHARP, align: false }, DEPTH])
+})
+
+test('ロボットの実演の 2 台目からのカメラは, 画像でも組の相手として扱わない', () => {
+  const recipe: Recipe = {
+    ...RECIPE,
+    materials: [{ name: 'camera_wrist', kind: 'image', column: 'camera_wrist' }],
+  }
+  const robot = { items: { kind: 'image' }, demonstrations: {}, findings: [] } as unknown as Profile
+  expect(hasPartner(recipe, 'image', robot)).toBe(false)
+  expect(plainPair(recipe, 'image', robot)).toBe(false)
+  expect(partnerChoices('image', robot)).toEqual([])
+  // 同じ材料でも, 実演でなければ組の相手
+  expect(hasPartner(recipe, 'image', PROFILE)).toBe(true)
+  expect(plainPair(recipe, 'image', PROFILE)).toBe(true)
 })

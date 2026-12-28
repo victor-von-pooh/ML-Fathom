@@ -1200,7 +1200,7 @@ export function RecipeTab({
                   ? ' (クラスタリングでは使いません)'
                   : formula
                     ? ' (式で組み立てる問題では使いません)'
-                    : hasPartner(recipe, kind)
+                    : hasPartner(recipe, kind, profile)
                       ? ' (組の相手を正解に使うので、選ばなくてもかまいません)'
                       : ' (上の欄で選びます)'}
               </span>

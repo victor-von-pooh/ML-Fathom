@@ -2598,18 +2598,18 @@ def recommended_recipe(
         return {}
 
     # 分析の結果は目的の列と読み込みごとにキャッシュしているので, 画面が先に
-    # 分析していれば読み直さない. 組の無い画像と音声では, 分析を待たせない
+    # 分析していれば読み直さない. 組の無い画像と音声では, 分析を待たせない.
+    # 実演もカメラの画像を持つが, 相手ではなく入力なので, 組として扱わない
+    paired = part == "items" and source.get("kind") in ("image", "audio")
     try:
-        if source.get("kind") in ("image", "audio") and not (
-            load_source(source).source.get("paired_files")
-        ):
+        if paired and not load_source(source).source.get("paired_files"):
             return {}
         profile = get_profile(request, source["id"])
     except HTTPException:
         return {}
     found = (profile.get(part) or {}).get("recommended")
     recommended: dict[str, Any] = found if isinstance(found, dict) else {}
-    if source.get("kind") in ("image", "audio"):
+    if paired:
         recommended = partner_recipe(recommended)
 
     return recommended

@@ -30,6 +30,7 @@
     "datetime_parts": "日時の分解",
     "lag": "ラグと移動平均",
     "lead": "目的変数を先へずらす",
+    "neighbor_rows": "前後の行の値を並べる",
     "condition": "条件で列を作る",
     "resize": "画像のリサイズ",
     "grayscale": "グレースケール化",
@@ -71,7 +72,9 @@
     "mode": "正解の作り方",
     "name": "作る列の名前",
     "positive": "合う行の値",
+    "run": "回の番号を入れる列",
     "negative": "合わない行の値",
+    "offsets": "行のずれ",
     "parts": "取り出す部分",
     "strategy": "埋め方",
     "time": "時刻の列",
@@ -108,6 +111,9 @@
     "fill_dates": {
       "columns": "0 で埋める列",
       "time": "日付の列"
+    },
+    "neighbor_rows": {
+      "by": "回を分ける列"
     }
   },
   "types": {
@@ -190,6 +196,7 @@
     "columns": "列の名前",
     "digest": "中身のハッシュを求める",
     "follow_links": "外を指すリンクの先も読む",
+    "folders": "フォルダの分け方",
     "min_confidence": "深度の信頼度の下限",
     "input": "入力の配列",
     "target": "正解の配列",

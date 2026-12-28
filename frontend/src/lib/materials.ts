@@ -19,11 +19,14 @@ export function seenPartners(kind: string, profile: Profile): Material[] {
   return partnerChoices(kind, profile).filter((item) => item.kind === kind && item.column)
 }
 
-/** レシピの材料に, 件と同じ種類の相手 (きれいな画像や元の音など) があるか */
-export function hasPartner(recipe: Recipe, kind: string): boolean {
-  return (
-    SEEN_KINDS.includes(kind) && (recipe.materials ?? []).some((material) => material.kind === kind)
-  )
+/**
+ * レシピの材料に, 件と同じ種類の相手 (きれいな画像や元の音など) があるか
+ *
+ * ロボットの実演の 2 台目からのカメラは, 同じ画像でも相手ではなく入力なので数えない
+ */
+export function hasPartner(recipe: Recipe, kind: string, profile: Profile): boolean {
+  if (!SEEN_KINDS.includes(kind) || profile.demonstrations) return false
+  return (recipe.materials ?? []).some((material) => material.kind === kind)
 }
 
 /**
@@ -33,7 +36,7 @@ export function hasPartner(recipe: Recipe, kind: string): boolean {
  * 長さなどがそろっていなければ, そろえる手順が要るので false
  */
 export function plainPair(recipe: Recipe, kind: string, profile: Profile): boolean {
-  if (!hasPartner(recipe, kind)) return false
+  if (!hasPartner(recipe, kind, profile)) return false
   const items = profile.items
   const kinds = (counts?: Record<string, number>) => Object.keys(counts ?? {}).length
   const uneven =
