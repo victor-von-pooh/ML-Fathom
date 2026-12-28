@@ -1227,7 +1227,8 @@ export interface ModelInputs {
 export interface ExportResult {
   path: string
   info: Record<string, unknown>
-  hints?: ModelHints
+  /** モデルを組むときの数 (文として学ぶ列のある式の問題は null) */
+  hints?: ModelHints | null
 }
 
 interface DatasetBase {

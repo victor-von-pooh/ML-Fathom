@@ -49,6 +49,7 @@ from ml_fathom.audio_target import (
 from ml_fathom.carried import UNFIT, Laid, lay_recipe, refused, tidy
 from ml_fathom.datasets import items_model
 from ml_fathom.demand import DEMAND_KINDS
+from ml_fathom.formula import text_columns
 from ml_fathom.groups import (
     MAX_COLUMNS,
     MAX_GROUPS,
@@ -1906,7 +1907,9 @@ def comparable(
     return text
 
 
-def problem_reading(source: dict[str, Any]) -> Optional[dict[str, Any]]:
+def problem_reading(
+    source: dict[str, Any]
+) -> Optional[tuple[dict[str, Any], bool]]:
     """
     問題の設定が今決めている読み方を返す関数 (問題から始めたデータで使う)
 
@@ -1917,10 +1920,12 @@ def problem_reading(source: dict[str, Any]) -> Optional[dict[str, Any]]:
 
     Returns
     ----------
-    load: Optional[dict[str, Any]]
-        ML-Quest の recipe_from が返す読み方 (path, loader, options). 次の
-        場合は None. 問題から始めていない, 問題を読めない, 別の問題に
-        替わった, レシピで書き出す役割でない, データを入れていない
+    reading: Optional[tuple[dict[str, Any], bool]]
+        ML-Quest の recipe_from が返す読み方 (path, loader, options) と, 問題
+        の設定の段階で, 今の答えでデータを読み直していないか (読み直すまで新
+        しい読み方は決まらないので, 前の読み方を返す). 次の場合は None. 問題
+        から始めていない, 問題を読めない, 別の問題に替わった, レシピで書き出
+        す役割でない, データを入れていない
     """
     # 読めない問題の設定は比べない (理由は問題のカードと書き出しで出る)
     text = source.get("problem")
@@ -1938,11 +1943,16 @@ def problem_reading(source: dict[str, Any]) -> Optional[dict[str, Any]]:
         return None
     try:
         require_recipe(problem)
-        load: Optional[dict[str, Any]] = ml_quest.recipe_from(problem)["load"]
+        stale = ml_quest.stale_message(problem) is not None
+        load: Optional[dict[str, Any]] = (
+            data_place(problem) if stale
+            else ml_quest.recipe_from(problem)["load"]
+        )
     except (HTTPException, *SHAPE_ERRORS):
         return None
+    reading = None if load is None else (load, stale)
 
-    return load
+    return reading
 
 
 def reading_changed(source: dict[str, Any]) -> bool:
@@ -1951,7 +1961,8 @@ def reading_changed(source: dict[str, Any]) -> bool:
     関数
 
     データの場所が変わった場合は False を返す. 問題の設定でデータを入れ
-    直した場合で, この問題から始め直す別の流れで扱うため. 始めたときの
+    直した場合で, この問題から始め直す別の流れで扱うため. 問題の設定の段
+    階で, 今の答えでデータを読み直していなければ True を返す. 始めたときの
     読み方の記録が無いデータは, 表に整える設定 (作る列など) だけを比べる.
     比べる相手は登録したデータの設定. 文の列は, 問題の設定が始めたときか
     今決めていれば比べる (入力の文の列の答えを変えたか, 消したか, 正解の
@@ -1969,17 +1980,18 @@ def reading_changed(source: dict[str, Any]) -> bool:
         変わっていれば True (比べられなければ False)
     """
     # 同じ場所のデータだけを比べる
-    load = problem_reading(source)
-    if load is None:
+    reading = problem_reading(source)
+    if reading is None:
         return False
+    load, stale = reading
     try:
         same = Path(str(load["path"])).resolve() == Path(
             str(source.get("path"))
         ).resolve()
     except (OSError, RuntimeError, ValueError):
         return False
-    if not same:
-        return False
+    if stale or not same:
+        return same
     mark = source.get("problem_load")
     if not isinstance(mark, dict):
         return comparable(load.get("options"), SHAPED_OPTIONS) != comparable(
@@ -5478,7 +5490,8 @@ def export_project(
     Returns
     ----------
     result: dict[str, Any]
-        書き出した場所と dataset.yaml の中身と, モデルを組むときの数
+        書き出した場所と dataset.yaml の中身と, モデルを組むときの数 (文と
+        して学ぶ列があれば None. 入力の長さは学習のコードが決めるため)
 
     Raises
     ----------
@@ -5541,7 +5554,9 @@ def export_project(
 
             # モデルの入力の数も開いた親を通した読み込み (パスは読まない)
             # と, 書き出し先のパスが今も開いた親を通るかの確認
-            hints = model_hints(parent.place, info, parent.fd)
+            hints = None if text_columns(problem) else model_hints(
+                parent.place, info, parent.fd
+            )
             if not same_parent(parent):
                 raise HTTPException(422, changed_message(target, parent))
     except FileExistsError as error:

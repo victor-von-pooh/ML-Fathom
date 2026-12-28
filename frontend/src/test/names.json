@@ -605,6 +605,13 @@
       "errors": "誤った文字の数",
       "characters": "正解の文字の数"
     },
+    "written": {
+      "model": "モデル",
+      "prompt": "読ませた文",
+      "target": "正解の文",
+      "prediction": "学習した後に書いた文",
+      "before": "学習する前に書いた文"
+    },
     "segment_errors": {
       "label": "クラス",
       "target_seconds": "正解の区間の秒",

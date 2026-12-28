@@ -2,8 +2,8 @@
 式で組み立てる問題から始めたデータの決まり
 
 式は, 書き出した値をそのまま使う. 式で使わない列 (欠けた値が残っても書き出し
-を止めない列) と, 書き出す値の単位を変える手順 (求めた値の単位も変わることを
-画面で伝える手順) を決める
+を止めない列), 文として学ぶ列 (数にせずに書き出す列) と, 書き出す値の単位を変
+える手順 (求めた値の単位も変わることを画面で伝える手順) を決める
 """
 from typing import Any, Optional
 
@@ -19,6 +19,9 @@ UNIT_ITEM_STEPS = (
 # データの種類ごとの, 1 件の中身を式で書く名前 (ML-Quest の CONTENT_NAMES)
 CONTENT_NAMES = {"image": "image", "audio": "audio", "pointcloud": "points",
                  "array": "array"}
+
+# 値の種類が多いことだけを理由に, 列の削除やエンコードを勧める気付き
+DISTINCT_CODES = ("id_like", "high_cardinality")
 
 
 def unused_columns(problem: Optional[dict[str, Any]]) -> Optional[list[str]]:
@@ -50,6 +53,84 @@ def unused_columns(problem: Optional[dict[str, Any]]) -> Optional[list[str]]:
                for name in step["columns"]]
 
     return columns
+
+
+def text_columns(problem: Optional[dict[str, Any]]) -> list[str]:
+    """
+    式で組み立てる問題の, 文として学ぶ列を返す関数
+
+    言語モデルの調整の問いと答えなど. 学習のコードが番号の並びにするので, 文字
+    のまま書き出す
+
+    Parameters
+    ----------
+    problem: Optional[dict[str, Any]]
+        問題の設定 (問題から始めていないか, 読めなければ None)
+
+    Returns
+    ----------
+    columns: list[str]
+        列の名前 (文として学ぶ列が無ければ空)
+    """
+    if problem is None:
+        return []
+    try:
+        columns = [str(name) for name in ml_quest.written_columns(problem)]
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return []
+
+    return columns
+
+
+def fitting_notes(notes: list[str], texts: list[str]) -> list[str]:
+    """
+    前処理の注意から, 文として学ぶ列を数にするよう勧める文を除く関数
+
+    Parameters
+    ----------
+    notes: list[str]
+        ML-EDA の前処理の注意
+    texts: list[str]
+        文として学ぶ列 (text_columns の結果)
+
+    Returns
+    ----------
+    fitting: list[str]
+        残りの注意 (元の順)
+    """
+    heads = tuple(f"列 {name} は数値ではありません (" for name in texts)
+    fitting = [note for note in notes if not note.startswith(heads)]
+
+    return fitting
+
+
+def fitting_findings(
+    findings: list[dict[str, Any]], texts: list[str]
+) -> list[dict[str, Any]]:
+    """
+    分析の気付きから, 文として学ぶ列には合わないものを除く関数
+
+    問いが全て違うのは当たり前なので, ID らしい列として削除を勧めない
+
+    Parameters
+    ----------
+    findings: list[dict[str, Any]]
+        ML-EDA の分析の気付き (code, columns など)
+    texts: list[str]
+        文として学ぶ列 (text_columns の結果)
+
+    Returns
+    ----------
+    fitting: list[dict[str, Any]]
+        残りの気付き (元の順)
+    """
+    fitting = [
+        item for item in findings
+        if item["code"] not in DISTINCT_CODES
+        or not set(item["columns"]) <= set(texts)
+    ]
+
+    return fitting
 
 
 def unit_changes(
