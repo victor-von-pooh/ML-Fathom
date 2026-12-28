@@ -58,6 +58,12 @@ WEIGHTED = {
     **TALKS,
     "terms": "重み付き: mean(weight * ce(policy(qa, qa_mask), qa_labels))",
 }
+# 道のりから, 辺の長さの倍率を求める問題 (大きさの違うグラフを何枚も使う)
+ROADS = {
+    "names": "k: 求める 1, 0..5",
+    "terms": "差: mean((abs(道のり[終点] - 道のり[始点]) - k * 長さ)^2)",
+    "measures": "倍率: k",
+}
 # 円を並べる問題 (式だけで決まり, データを使わない)
 CIRCLES = {
     "names": "p: 求める 8 x 2, -3..3", "terms": "近さ: mean(exp(-dist(p)))",
@@ -188,6 +194,33 @@ def write_waves(path: Path) -> Path:
     """
     speed = np.linspace(-0.4, 0.4, 40)[:, None, None]
     np.savez(path, x=(5 * np.exp(1j * speed * np.arange(16))).astype("c8"))
+
+    return path
+
+
+def write_roads(path: Path) -> Path:
+    """
+    町ごとに大きさの違う道の網 (12 枚) を書く関数
+
+    Parameters
+    ----------
+    path: Path
+        書く場所
+
+    Returns
+    ----------
+    path: Path
+        頂点の表と辺の表のあるフォルダ
+    """
+    path.mkdir()
+    nodes, edges = ["町,交差点,道のり"], ["町,始点,終点,長さ"]
+    for town in range(12):
+        for index in range(4 + town % 3):
+            nodes.append(f"町{town},{index},{index * 1.5}")
+            if index:
+                edges.append(f"町{town},{index - 1},{index},1.5")
+    (path / "nodes.csv").write_text("\n".join(nodes), encoding="utf-8")
+    (path / "edges.csv").write_text("\n".join(edges), encoding="utf-8")
 
     return path
 
@@ -327,6 +360,24 @@ def test_complex_array_keeps_its_values(
     values = [np.load(path) for path in Path(done.json()["path"]).rglob("*.npy")
               if np.iscomplexobj(np.load(path, mmap_mode="r"))]
     assert values and all(np.allclose(np.abs(item), 5) for item in values)
+
+
+def test_graphs_are_exported(client: TestClient, tmp_path: Path) -> None:
+    """
+    グラフのデータを使う式の問題も書き出せ, 段階が済みになる. モデルに何を入
+    れるかは式で決めるので, 入力の数は返さない
+    """
+    source = write_roads(tmp_path / "roads")
+    found = start(client, save_formula(tmp_path, ROADS, source))["source"]
+    recipe = client.get(f"/api/sources/{found['id']}/recipe").json()
+    assert recipe["nodes"] == ["道のり"] and recipe["edges"] == ["長さ"]
+
+    done = client.post(f"/api/sources/{found['id']}/export_project",
+                       json={"recipe": recipe})
+    assert done.status_code == 200, done.text
+    assert done.json()["hints"] is None
+    assert done.json()["info"]["kind"] == "graph"
+    assert progress(client)["state"] == "done"
 
 
 def test_problem_without_data_needs_no_analysis(

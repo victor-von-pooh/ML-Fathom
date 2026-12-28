@@ -16,9 +16,10 @@ UNIT_ITEM_STEPS = (
     "pretrained_feature_extractor", "pretrained_image_processor",
 )
 
-# データの種類ごとの, 1 件の中身を式で書く名前 (ML-Quest の CONTENT_NAMES)
+# データの種類ごとの, 1 件の中身を式で書く名前 (ML-Quest の CONTENT_NAMES).
+# グラフには前処理の手順が無いので, 単位が変わることはない
 CONTENT_NAMES = {"image": "image", "audio": "audio", "pointcloud": "points",
-                 "array": "array"}
+                 "array": "array", "graph": "graph"}
 
 # 値の種類が多いことだけを理由に, 列の削除やエンコードを勧める気付き
 DISTINCT_CODES = ("id_like", "high_cardinality")
