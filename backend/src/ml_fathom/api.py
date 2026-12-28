@@ -3226,6 +3226,7 @@ def preview(
     result: dict[str, Any]
         前と後の行数, 列, 先頭の行, 足した列と消えた列,
         upto が全ての手順なら学習に使う列, 数値でない列, 欠損の残る列,
+        式で組み立てる問題の文として学ぶ列 (written_columns),
         目的変数を決める列 (decisive_columns), 問題から始めたデータなら
         問題の相手をまとめる列 (problem_group. 決めていなければ None),
         系列を分ける列の問い (series. 聞くことが無ければ None), 式で使う値の
@@ -3252,6 +3253,8 @@ def preview(
             # 学習に使う列に残る欠損 (数値でない列と同じく書き出しを押せなく
             # する. 学習の loss が nan になるため)
             result["missing_columns"] = prepared_missing(prepared, idle, texts)
+            # 文として学ぶ列 (欠けた値の直し方に補完を勧めない)
+            result["written_columns"] = texts
             # 式で使う値の単位を変える手順 (求めた値の単位も変わることを伝える)
             result["unit_changes"] = [] if unused is None else unit_changes(
                 prepared.recipe, data.kind, unused

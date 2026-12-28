@@ -108,9 +108,10 @@ def fitting_findings(
     findings: list[dict[str, Any]], texts: list[str]
 ) -> list[dict[str, Any]]:
     """
-    分析の気付きから, 文として学ぶ列には合わないものを除く関数
+    分析の気付きを, 文として学ぶ列に合わせる関数
 
-    問いが全て違うのは当たり前なので, ID らしい列として削除を勧めない
+    問いが全て違うのは当たり前なので, ID らしい列として削除を勧めない. 欠けた
+    値が多いことは, 直し方を行の削除に替えて伝える
 
     Parameters
     ----------
@@ -122,15 +123,82 @@ def fitting_findings(
     Returns
     ----------
     fitting: list[dict[str, Any]]
-        残りの気付き (元の順)
+        文として学ぶ列に合わせた気付き (元の順)
     """
-    fitting = [
-        item for item in findings
-        if item["code"] not in DISTINCT_CODES
-        or not set(item["columns"]) <= set(texts)
-    ]
+    fitting = []
+    for item in findings:
+        written = set(item["columns"]) <= set(texts)
+        if written and item["code"] in DISTINCT_CODES:
+            continue
+        if written and item["code"] == "high_missing":
+            # 「… は 40% が欠損しています。」の後の, 列の削除と補完の勧め
+            head, mark, _ = item["message"].partition("欠損しています。")
+            item = {**item, "message": (
+                f"{head}{mark}欠けている行を「欠損のある行の削除」の手順で除いて"
+                "ください。"
+            )}
+        fitting.append(item)
 
     return fitting
+
+
+def listed(names: list[str]) -> str:
+    """
+    列の名前を文に並べる関数
+
+    Parameters
+    ----------
+    names: list[str]
+        列の名前
+
+    Returns
+    ----------
+    shown: str
+        並べた名前 (列が多いときは先頭の 5 つ)
+    """
+    shown = "、".join(names[:5]) + (" など" if len(names) > 5 else "")
+
+    return shown
+
+
+def missing_advice(missing: list[str], texts: list[str]) -> str:
+    """
+    式で使う列に欠けた値が残るときの, 直し方の文を返す関数
+
+    問いや答えの文を決まった文で埋めると, 間違った文を正解として学ぶので, 文と
+    して学ぶ列には補完を勧めない
+
+    Parameters
+    ----------
+    missing: list[str]
+        欠けた値の残る列
+    texts: list[str]
+        文として学ぶ列 (text_columns の結果)
+
+    Returns
+    ----------
+    advice: str
+        直し方 (文として学ぶ列とほかの列の両方があれば, 分けて書く)
+    """
+    written = [name for name in missing if name in texts]
+    others = [name for name in missing if name not in texts]
+    if not written:
+        advice = (
+            "「欠損のある行の削除」か「欠損の補完」の手順を足してから書き出し"
+            "てください。"
+        )
+        return advice
+    advice = (
+        f"{listed(written)} は、欠けている行を「欠損のある行の削除」の手順で"
+        "除いてください。補完すると、間違った文を学習に使うことになります。"
+    )
+    if others:
+        advice += (
+            f"{listed(others)} は、「欠損のある行の削除」か「欠損の補完」の手順"
+            "を足してください。"
+        )
+
+    return advice
 
 
 def unit_changes(

@@ -49,7 +49,7 @@ from ml_fathom.audio_target import (
 from ml_fathom.carried import UNFIT, Laid, lay_recipe, refused, tidy
 from ml_fathom.datasets import items_model
 from ml_fathom.demand import DEMAND_KINDS
-from ml_fathom.formula import text_columns
+from ml_fathom.formula import listed, missing_advice, text_columns
 from ml_fathom.groups import (
     MAX_COLUMNS,
     MAX_GROUPS,
@@ -4691,11 +4691,14 @@ def text_next(
             else f"{names[0]} などの数値でない列を、学習できる形にして保存します。"
         )
     elif missing and ml_quest.is_composed(problem):
-        # 埋めるか行を消すかで式の答えが変わるので, 手順はユーザーが選ぶ
+        # 埋めるか行を消すかで式の答えが変わるので, 手順はユーザーが選ぶ. 文
+        # として学ぶ列は, 埋めると間違った文を学ぶので補完を勧めない
         shown = missing[0] if len(missing) == 1 else f"{missing[0]} など"
+        written = set(missing) & set(text_columns(problem))
+        how = "削除する" if written else "削除するか、値を補完する"
         step = {"label": "欠けた値を無くす",
                 "detail": f"式で使う列 ({shown}) に欠けた値が残っています。その"
-                          "行を削除するか、値を補完する手順を足します。",
+                          f"行を{how}手順を足します。",
                 "path": f"/sources/{source['id']}?tab=recipe"}
         return step
     elif missing:
@@ -4802,8 +4805,7 @@ def decisive_refusal(names: list[str]) -> str:
     message: str
         列と, 削除する案内
     """
-    # 列が多いときは先頭の 5 つ
-    shown = "、".join(names[:5]) + (" など" if len(names) > 5 else "")
+    shown = listed(names)
     message = (
         f"学習に使う列 ({shown}) の値で目的変数が決まるので、書き出せません。"
         f"「決めてほしいこと」で {shown} を削除してください。"
@@ -4813,7 +4815,8 @@ def decisive_refusal(names: list[str]) -> str:
 
 
 def text_refusal(
-    names: list[str], missing: bool = False, formula: bool = False
+    names: list[str], missing: bool = False, formula: bool = False,
+    texts: Optional[list[str]] = None
 ) -> str:
     """
     学習に使う列に数値でない列か欠損が残るときの, 書き出しを断る理由を返す
@@ -4827,19 +4830,19 @@ def text_refusal(
         欠損のある列なら True
     formula: bool = False
         式で組み立てる問題か (足す手順をユーザーが選ぶ案内にする)
+    texts: Optional[list[str]] = None
+        式で組み立てる問題の, 文として学ぶ列 (欠けた値の補完を勧めない)
 
     Returns
     ----------
     message: str
         残る列と, 学習できる形にする手順を作る案内
     """
-    # 列が多いときは先頭の 5 つ
-    shown = "、".join(names[:5]) + (" など" if len(names) > 5 else "")
+    shown = listed(names)
     if missing and formula:
         message = (
             f"式で使う列 ({shown}) に欠けた値が残っているので書き出しません。"
-            "「欠損のある行の削除」か「欠損の補完」の手順を足してから書き出し"
-            "てください。"
+            f"{missing_advice(names, texts or [])}"
         )
     elif missing:
         message = (
@@ -5533,7 +5536,8 @@ def export_project(
     # 欠損が残れば, 学習の loss が nan になるので同じく書き出さない
     if issues and issues["missing"]:
         raise HTTPException(422, text_refusal(
-            issues["missing"], True, ml_quest.is_composed(problem)
+            issues["missing"], True, ml_quest.is_composed(problem),
+            text_columns(problem)
         ))
     try:
         with EXPORT_LOCK, pinned_export(record) as (target, parent):

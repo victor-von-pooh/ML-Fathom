@@ -2039,6 +2039,7 @@ export function RecipeTab({
             emptyItemsReason={emptyItemsReason}
             textColumns={textColumns}
             missingColumns={missingColumns}
+            writtenColumns={result?.written_columns}
             formula={formula}
             decisiveColumns={decisive.map((item) => item.column)}
             seriesReason={series?.refused ? series.message : undefined}

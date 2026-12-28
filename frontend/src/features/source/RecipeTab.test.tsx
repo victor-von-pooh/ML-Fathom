@@ -847,6 +847,26 @@ test('式で組み立てる問題では, 欠けた値が残る間は書き出せ
   expect(screen.queryByRole('button', { name: '学習できる形にする手順を作る' })).toBeNull()
 })
 
+test.each([
+  ['文の列だけ', ['answer'], ''],
+  [
+    '文の列と数の列',
+    ['answer', 'spend'],
+    'spend は、「欠損のある行の削除」か「欠損の補完」を足してください。',
+  ],
+])(
+  '式で組み立てる問題では, 文として学ぶ列の欠けた値に補完を勧めない (%s)',
+  async (_, missing, others) => {
+    const preview = { ...previewWith([]), missing_columns: missing, written_columns: ['answer'] }
+    renderFormula('table', RECIPE, preview)
+    const button = await screen.findByRole('button', { name: '学習のプロジェクトへ書き出す' })
+    await waitFor(() => expect(button).toBeDisabled())
+    expect(button).toHaveAccessibleDescription(
+      `式で使う列 (${missing.join('、')}) に欠けた値が残っているので書き出せません。answer は、欠けている行を「欠損のある行の削除」で除いてください。補完すると、間違った文を学習に使うことになります。${others}手順は、下の「調整する」で足せます。`,
+    )
+  },
+)
+
 test('式で組み立てる問題では, 数値でない列を番号に直す手順の名前を伝え, 無いボタンを案内しない', async () => {
   renderFormula('table', RECIPE, previewWith(['plan']))
   const button = await screen.findByRole('button', { name: '学習のプロジェクトへ書き出す' })
