@@ -670,12 +670,15 @@ export function RecipeTab({
 
   const columns = Object.keys(profile.columns)
   const upto = recipe ? (selected === null ? recipe.steps.length : selected + 1) : 0
+  // グラフは, 頂点と辺のつながりを保ったまま書き出す. 1 行を 1 件とする表の手順は使えない
+  // (ML-EDA の prepare が止める) ので, 手順の欄と, 試した前と後の欄を出さない
+  const graph = kind === 'graph'
   // 打つたびに前処理を試さないように, 少し待ってから試す
   const pending = useDebounced({ recipe, upto })
   const preview = useQuery({
     queryKey: ['preview', sourceId, JSON.stringify(pending.recipe), pending.upto],
     queryFn: () => api.preview(sourceId, pending.recipe!, pending.upto),
-    enabled: pending.recipe !== null,
+    enabled: pending.recipe !== null && !graph,
     retry: false,
   })
   // 今の手順を全て通した後の様子 (気付きから足す手順を, 手順の後の列で決めるため. 途中の手順を
@@ -688,7 +691,7 @@ export function RecipeTab({
       pending.recipe?.steps.length ?? 0,
     ],
     queryFn: () => api.preview(sourceId, pending.recipe!, pending.recipe!.steps.length),
-    enabled: pending.recipe !== null,
+    enabled: pending.recipe !== null && !graph,
     retry: false,
   })
   // 学習できる形にする手順を作る押しボタンが使う (処置の後に決まる列の気付きがある)
@@ -1694,7 +1697,14 @@ export function RecipeTab({
     </>
   )
   // 手順の欄
-  const stepsCard = (
+  const stepsCard = graph ? (
+    <Card title="手順">
+      <p className="text-sm text-ink-2">
+        グラフのデータは、頂点と辺のつながりを保ったまま書き出します。行の削除や標準化などの手順は使えません。
+        {formula && '値を変えて使うときは、式の中で計算してください。'}
+      </p>
+    </Card>
+  ) : (
     <>
       <Card
         name="手順"
@@ -2208,106 +2218,108 @@ export function RecipeTab({
   )
   const detailPart = (
     <>
-      <Card
-        name="前処理の前と後"
-        title={
-          selected === null
-            ? `全ての手順の後 (${recipe.steps.length} 手順)`
-            : `手順 ${selected + 1} (${stepName(recipe.steps[selected]?.op ?? '')}) の前と後`
-        }
-      >
-        {preview.isFetching && <Spinner label="前処理を試しています" />}
-        {preview.error && <ErrorBox error={preview.error} />}
-        {result && (
-          <div className="space-y-4">
-            <div className="flex flex-wrap gap-4 text-sm">
-              <span>
-                行 {formatNumber(result.before.rows)} → {formatNumber(result.after.rows)}
-              </span>
-              <span>
-                列 {result.before.columns.length} → {result.after.columns.length}
-              </span>
-              {result.added.length > 0 && (
-                <span className="text-good-text">足した列 {result.added.length}</span>
+      {!graph && (
+        <Card
+          name="前処理の前と後"
+          title={
+            selected === null
+              ? `全ての手順の後 (${recipe.steps.length} 手順)`
+              : `手順 ${selected + 1} (${stepName(recipe.steps[selected]?.op ?? '')}) の前と後`
+          }
+        >
+          {preview.isFetching && <Spinner label="前処理を試しています" />}
+          {preview.error && <ErrorBox error={preview.error} />}
+          {result && (
+            <div className="space-y-4">
+              <div className="flex flex-wrap gap-4 text-sm">
+                <span>
+                  行 {formatNumber(result.before.rows)} → {formatNumber(result.after.rows)}
+                </span>
+                <span>
+                  列 {result.before.columns.length} → {result.after.columns.length}
+                </span>
+                {result.added.length > 0 && (
+                  <span className="text-good-text">足した列 {result.added.length}</span>
+                )}
+                {result.removed.length > 0 && (
+                  <span className="text-critical-text">消えた列: {result.removed.join('、')}</span>
+                )}
+              </div>
+              {!isFinal || recipe.steps.length > 0 ? (
+                <>
+                  <div>
+                    <h3 className="mb-1 text-xs font-semibold text-ink-3">
+                      {selected === null ? '最後の手順の前' : '前'}
+                    </h3>
+                    <FramePreview view={result.before} highlight={result.removed} />
+                  </div>
+                  <div>
+                    <h3 className="mb-1 text-xs font-semibold text-ink-3">後</h3>
+                    <FramePreview view={result.after} highlight={result.added} />
+                  </div>
+                </>
+              ) : (
+                <FramePreview view={result.after} highlight={[]} />
               )}
-              {result.removed.length > 0 && (
-                <span className="text-critical-text">消えた列: {result.removed.join('、')}</span>
-              )}
-            </div>
-            {!isFinal || recipe.steps.length > 0 ? (
-              <>
-                <div>
-                  <h3 className="mb-1 text-xs font-semibold text-ink-3">
-                    {selected === null ? '最後の手順の前' : '前'}
-                  </h3>
-                  <FramePreview view={result.before} highlight={result.removed} />
-                </div>
-                <div>
-                  <h3 className="mb-1 text-xs font-semibold text-ink-3">後</h3>
-                  <FramePreview view={result.after} highlight={result.added} />
-                </div>
-              </>
-            ) : (
-              <FramePreview view={result.after} highlight={[]} />
-            )}
-            {isFinal && result.splits && (
-              <div className="rounded-lg bg-surface-2 p-3 text-sm [overflow-wrap:anywhere]">
-                <div className="mb-1 font-semibold">学習用のデータ</div>
-                <div>
-                  分割:{' '}
-                  {Object.entries(result.splits)
-                    .map(([split, count]) => `${splitLabel(split)} ${formatNumber(count)} 行`)
-                    .join('、')}
-                </div>
-                <div>学習に使う列: {result.features?.length ?? 0}</div>
-                {result.classes && result.classes.length > 0 && (
-                  <div>クラス: {result.classes.join('、')}</div>
-                )}
-                {result.anomaly && (
-                  <div className="mt-2">
-                    <AnomalyRows summary={result.anomaly} />
+              {isFinal && result.splits && (
+                <div className="rounded-lg bg-surface-2 p-3 text-sm [overflow-wrap:anywhere]">
+                  <div className="mb-1 font-semibold">学習用のデータ</div>
+                  <div>
+                    分割:{' '}
+                    {Object.entries(result.splits)
+                      .map(([split, count]) => `${splitLabel(split)} ${formatNumber(count)} 行`)
+                      .join('、')}
                   </div>
-                )}
-                {result.uplift && (
-                  <div className="mt-2">
-                    <UpliftRows summary={result.uplift} />
-                  </div>
-                )}
-                {result.price && (
-                  <div className="mt-2">
-                    <PriceRows summary={result.price} />
-                  </div>
-                )}
-                {result.demand && (
-                  <div className="mt-2">
-                    <DemandRows summary={result.demand} />
-                  </div>
-                )}
-                {/* 選んだ列などで変わる注意と気付きを, 読み上げにも知らせる */}
-                <div role="status" aria-live="polite">
-                  {notes.length > 0 && (
-                    <ul className="mt-2 list-disc pl-5 text-warning-text">
-                      {notes.map((note) => (
-                        <li key={note}>{note}</li>
-                      ))}
-                    </ul>
+                  <div>学習に使う列: {result.features?.length ?? 0}</div>
+                  {result.classes && result.classes.length > 0 && (
+                    <div>クラス: {result.classes.join('、')}</div>
                   )}
-                  {findings.length > 0 && (
+                  {result.anomaly && (
                     <div className="mt-2">
-                      <Findings findings={findings} />
+                      <AnomalyRows summary={result.anomaly} />
                     </div>
                   )}
+                  {result.uplift && (
+                    <div className="mt-2">
+                      <UpliftRows summary={result.uplift} />
+                    </div>
+                  )}
+                  {result.price && (
+                    <div className="mt-2">
+                      <PriceRows summary={result.price} />
+                    </div>
+                  )}
+                  {result.demand && (
+                    <div className="mt-2">
+                      <DemandRows summary={result.demand} />
+                    </div>
+                  )}
+                  {/* 選んだ列などで変わる注意と気付きを, 読み上げにも知らせる */}
+                  <div role="status" aria-live="polite">
+                    {notes.length > 0 && (
+                      <ul className="mt-2 list-disc pl-5 text-warning-text">
+                        {notes.map((note) => (
+                          <li key={note}>{note}</li>
+                        ))}
+                      </ul>
+                    )}
+                    {findings.length > 0 && (
+                      <div className="mt-2">
+                        <Findings findings={findings} />
+                      </div>
+                    )}
+                  </div>
                 </div>
-              </div>
-            )}
-          </div>
-        )}
-        <p className="mt-3 text-xs text-ink-3">
-          「手順」の欄で手順の番号を押すと、その手順の前と後を見られます
-          (もう一度押すと全ての手順の後)。 値を学ぶ手順 (標準化、補完など)
-          は学習用のデータだけで当てはめます。
-        </p>
-      </Card>
+              )}
+            </div>
+          )}
+          <p className="mt-3 text-xs text-ink-3">
+            「手順」の欄で手順の番号を押すと、その手順の前と後を見られます
+            (もう一度押すと全ての手順の後)。 値を学ぶ手順 (標準化、補完など)
+            は学習用のデータだけで当てはめます。
+          </p>
+        </Card>
+      )}
       {media && (
         <ItemPreviewCard sourceId={sourceId} kind={kind} recipe={recipe} reasons={reasons} />
       )}
