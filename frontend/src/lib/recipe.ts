@@ -468,11 +468,11 @@ export function graphSnippet(path: string, unit: unknown): string {
     ...(unit === 'whole'
       ? [
           'values = dataset.whole()',
-          '# 名前から値. 辺の両端の頂点の番号は values["src"] と values["dst"]',
+          '# 名前ごとの値. 辺の両端の頂点の番号は values["src"] と values["dst"]',
         ]
       : [
           'values = dataset.joined("train")',
-          '# 名前から入れ物. values["src"][[0, 1]] で, 選んだグラフをつなげた値を受け取る',
+          '# 名前ごとの値. values["src"][:2] で, 最初の 2 枚のグラフをつなげた値を受け取る',
         ]),
   ].join('\n')
   return snippet
