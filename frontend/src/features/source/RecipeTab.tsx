@@ -625,6 +625,10 @@ export function RecipeTab({
   const segmentTarget = isSegmentTarget(segmentsColumn, target)
   const audioColumns = profile.summary.target_audio_columns
   const audioTarget = isAudioTarget(audioColumns, target)
+  // グラフは, 頂点と辺のつながりを保ったまま書き出す. 1 行を 1 件とする表の手順は使えない
+  // (ML-EDA が止める) ので, 手順の欄と, 試した前と後の欄を出さない. 前に足した手順が残って
+  // いると画面から消せないので, 空にして保存し, 書き出す
+  const graph = kind === 'graph'
   const recipe = useMemo(
     () =>
       base
@@ -646,6 +650,7 @@ export function RecipeTab({
                         ? guessed
                         : base.task,
                     split: staleTime ? withoutTime(base.split) : base.split,
+                    ...(graph && { steps: [], item_steps: undefined }),
                   },
                   target,
                 ),
@@ -656,7 +661,7 @@ export function RecipeTab({
             target,
           )
         : null,
-    [base, target, guessed, draft, staleTime, textTarget, segmentTarget, audioTarget],
+    [base, target, guessed, draft, staleTime, textTarget, segmentTarget, audioTarget, graph],
   )
   // 保存の応答が届いたときの今のレシピ (保存の間に編集した下書きを消さないため)
   const latest = useRef(recipe)
@@ -670,9 +675,6 @@ export function RecipeTab({
 
   const columns = Object.keys(profile.columns)
   const upto = recipe ? (selected === null ? recipe.steps.length : selected + 1) : 0
-  // グラフは, 頂点と辺のつながりを保ったまま書き出す. 1 行を 1 件とする表の手順は使えない
-  // (ML-EDA の prepare が止める) ので, 手順の欄と, 試した前と後の欄を出さない
-  const graph = kind === 'graph'
   // 打つたびに前処理を試さないように, 少し待ってから試す
   const pending = useDebounced({ recipe, upto })
   const preview = useQuery({

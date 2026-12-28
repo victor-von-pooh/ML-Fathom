@@ -1491,3 +1491,21 @@ test.each([
     expect(api.preview).not.toHaveBeenCalled()
   },
 )
+
+test('グラフのデータに前に足した手順が残っていても, 空にして保存する', async () => {
+  const held: Recipe = {
+    ...RECIPE,
+    steps: [{ op: 'drop_columns', columns: ['visits'] }],
+    item_steps: [{ op: 'resize', size: 32 }],
+  }
+  const save = vi
+    .spyOn(api, 'saveRecipe')
+    .mockImplementation((_, recipe) => Promise.resolve(recipe))
+  renderTab({}, PLACE, null, 'graph', held)
+  fireEvent.click(await screen.findByRole('button', { name: 'レシピを保存' }))
+  await waitFor(() => expect(save).toHaveBeenCalled())
+  const sent = save.mock.calls[0]![1]
+  expect(sent.steps).toEqual([])
+  expect(sent.item_steps).toBeUndefined()
+  expect(sent.split).toEqual(RECIPE.split)
+})
