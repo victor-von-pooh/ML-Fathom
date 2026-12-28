@@ -675,6 +675,50 @@ describe('決めてほしいこと', () => {
     expect(ids({ ...text, recipe: same })).toEqual([])
   })
 
+  test('組にも見える画像のフォルダは, 似ているときだけ, クラスか組かを先に聞く', () => {
+    const finding = (severity: 'warning' | 'info'): Finding => ({
+      severity,
+      code: 'pairable_files',
+      message: 'クラスとして読みました。',
+      columns: ['label'],
+    })
+    const items = { kind: 'image', count: 9 }
+    const image = { ...base, kind: 'image', target: 'label', options: { digest: false } }
+    const ready = { ...recipe, item_steps: [{ op: 'normalize' }] }
+    const [decision] = findDecisions({
+      ...image,
+      recipe: ready,
+      profile: profileOf({}, [finding('warning')], { items }),
+    })
+    expect(decision!.id).toBe('folders')
+    expect(decision!.message).toBe('クラスとして読みました。')
+    expect(decision!.choices.map((choice) => choice.action)).toEqual([
+      { kind: 'source', options: { digest: false, folders: 'pair' } },
+      { kind: 'source', options: { digest: false, folders: 'class' } },
+    ])
+    const plain = profileOf({}, [finding('info')], { items })
+    expect(ids({ ...image, recipe: ready, profile: plain })).toEqual([])
+  })
+
+  test('組の画像は, 大きさがそろっていれば何も聞かず, そろっていなければ正規化の無い手順を作る', () => {
+    const items = { kind: 'image', count: 9, sizes: [{ width: 32, height: 32, count: 9 }] }
+    const pairs = {
+      ...base,
+      kind: 'image',
+      target: null,
+      recipe: { ...recipe, task: 'none', materials: [{ name: 'sharp', kind: 'image' }] },
+    }
+    const columns = { width: column('numeric') }
+    expect(ids({ ...pairs, profile: profileOf(columns, [], { items }) })).toEqual([])
+    const uneven = {
+      items: { ...items, sizes: [...items.sizes, { width: 48, height: 32, count: 1 }] },
+    }
+    const [decision] = findDecisions({ ...pairs, profile: profileOf(columns, [], uneven) })
+    expect(decision!.choices[0]!.action).toMatchObject({
+      recipe: { item_steps: [{ op: 'resize', width: 32, height: 32 }] },
+    })
+  })
+
   test('音声は 1 件ごとの前処理が無ければ, 読めない件を除いて形をそろえる手順を作る', () => {
     const items = {
       kind: 'audio',

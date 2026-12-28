@@ -9,19 +9,36 @@ import { formatNumber } from '../../lib/format'
 import { formatSeconds, WAVE, waveformPath } from '../../lib/waveform'
 
 /** 1 つの音声の再生と波形 (どちらも先頭の決まった秒まで) */
-export function AudioView({ sourceId, index }: { sourceId: string; index: number }) {
+export function AudioView({
+  sourceId,
+  index,
+  partner,
+}: {
+  sourceId: string
+  index: number
+  /** 組の相手の音声を出すときの, 場所の列と名前 */
+  partner?: { column: string; name: string }
+}) {
   const api = useApi()
   const item = useQuery({
-    queryKey: ['item', sourceId, index],
-    queryFn: () => api.item<AudioItem>(sourceId, index),
+    queryKey: ['item', sourceId, index, ...(partner ? [partner.column] : [])],
+    queryFn: () =>
+      partner
+        ? api.partner<AudioItem>(sourceId, index, partner.column)
+        : api.item<AudioItem>(sourceId, index),
   })
   if (item.isPending) return <Spinner label="音声を読み込み中" />
   if (item.error) return <ErrorBox error={item.error} />
   return (
     <AudioPlayer
       audio={item.data}
-      src={api.itemAudioUrl(sourceId, index)}
-      name={`${index} 番目の音声`}
+      src={
+        partner
+          ? api.partnerAudioUrl(sourceId, index, partner.column)
+          : api.itemAudioUrl(sourceId, index)
+      }
+      name={`${index} 番目の${partner ? `件の ${partner.name}` : '音声'}`}
+      height={partner ? 'h-24' : undefined}
     />
   )
 }

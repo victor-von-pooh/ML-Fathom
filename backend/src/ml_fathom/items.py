@@ -39,8 +39,53 @@ PLAY_CHANNELS = 2
 FEATURE_COLUMNS = 1024
 
 
+def read_partner(data: ml_eda.Data, index: int, column: str) -> Any:
+    """
+    件と組にした画像か音声を読む関数
+
+    Parameters
+    ----------
+    data: ml_eda.Data
+        読み込んだデータ
+    index: int
+        行の位置
+    column: str
+        組の相手の場所の列
+
+    Returns
+    ----------
+    item: Any
+        画像は画素の配列, 音声は samples と sample_rate の辞書
+
+    Raises
+    ----------
+    HTTPException
+        組の相手の列でない場合 (ほかの列に書いた場所のファイルを返さないため) と
+        読めない場合は 422, その件に相手が無い場合は 404
+    """
+    # 読み込みが組にした列だけを受け付ける
+    paired = {item["column"] for item in data.source.get("paired_files") or []}
+    if column not in paired or data.file_loader is None:
+        raise HTTPException(422, f"列 {column} は組の相手の列ではありません。")
+    place = data.frame[column].iloc[index]
+    if not isinstance(place, str):
+        raise HTTPException(404, f"この件に、組になる {column} はありません。")
+    try:
+        item = data.file_loader(place)
+    except ValueError as error:
+        raise HTTPException(422, str(error)) from error
+    except Exception as error:
+        # 壊れたファイルや大きすぎる画像など, 読めない理由は様々
+        raise HTTPException(422, message_of(
+            error, "読み込みに失敗しました", f"読めませんでした: {error}"
+        )) from error
+
+    return item
+
+
 def item_response(
-    data: ml_eda.Data, index: int, size: Optional[int] = None
+    data: ml_eda.Data, index: int, size: Optional[int] = None,
+    column: Optional[str] = None
 ) -> Response:
     """
     1 件の中身を画面で見られる形にして返す関数
@@ -53,6 +98,8 @@ def item_response(
         行の位置
     size: Optional[int] = None
         画像を縮める長い辺の画素数 (None なら元の大きさ)
+    column: Optional[str] = None
+        組の相手の場所の列 (None なら件そのもの)
 
     Returns
     ----------
@@ -69,7 +116,8 @@ def item_response(
     response: Response
     if data.kind == "audio":
         response = JSONResponse(
-            audio_body(data, index, audio_clip(data, index))
+            audio_body(data, index, audio_clip(data, index)) if column is None
+            else partner_audio(data, index, column)[1]
         )
         response.headers["Cache-Control"] = "private, max-age=60"
         return response
@@ -77,7 +125,10 @@ def item_response(
     # 種類ごとに形を変える (外を指すリンクは load_item が理由付きの
     # ValueError にする. 設定 follow_links が true なら読む)
     try:
-        item = data.load_item(index)
+        item = (data.load_item(index) if column is None
+                else read_partner(data, index, column))
+    except HTTPException:
+        raise
     except ValueError as error:
         raise HTTPException(422, str(error)) from error
     except Exception as error:
@@ -142,6 +193,43 @@ def audio_clip(data: ml_eda.Data, index: int) -> dict[str, Any]:
         )) from error
 
     return audio
+
+
+def partner_audio(
+    data: ml_eda.Data, index: int, column: str
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """
+    組の相手の音声の, 先頭の AUDIO_SECONDS 秒と, 画面で描く波形を求める関数
+
+    Parameters
+    ----------
+    data: ml_eda.Data
+        音声のデータ
+    index: int
+        行の位置
+    column: str
+        組の相手の場所の列
+
+    Returns
+    ----------
+    partner: tuple[dict[str, Any], dict[str, Any]]
+        audio_clip と同じ形の先頭の音と, audio_body と同じ形の辞書
+
+    Raises
+    ----------
+    HTTPException
+        組の相手の列でないか, 読めない場合は 422, 相手が無い場合は 404
+    """
+    whole = read_partner(data, index, column)
+    rate = int(whole["sample_rate"])
+    count = len(whole["samples"])
+    clip = {**whole, "samples": whole["samples"][:int(AUDIO_SECONDS * rate)]}
+    partner = (clip, {
+        **waveform_body(clip["samples"], rate), "duration": count / rate,
+        "truncated": count > len(clip["samples"]),
+    })
+
+    return partner
 
 
 def audio_body(
@@ -297,7 +385,9 @@ def wav_bytes(audio: dict[str, Any]) -> bytes:
     return data
 
 
-def audio_response(data: ml_eda.Data, index: int) -> Response:
+def audio_response(
+    data: ml_eda.Data, index: int, column: Optional[str] = None
+) -> Response:
     """
     音声の 1 件の先頭の AUDIO_SECONDS 秒を, 再生用の WAVE で返す関数
 
@@ -307,6 +397,8 @@ def audio_response(data: ml_eda.Data, index: int) -> Response:
         音声のデータ
     index: int
         行の位置
+    column: Optional[str] = None
+        組の相手の場所の列 (None なら件そのもの)
 
     Returns
     ----------
@@ -321,9 +413,10 @@ def audio_response(data: ml_eda.Data, index: int) -> Response:
     # 先頭だけを読んで WAVE にする
     if data.kind != "audio":
         raise HTTPException(422, "音声のデータではありません。")
-    response = Response(
-        wav_bytes(audio_clip(data, index)), media_type="audio/wav"
+    clip = audio_clip(data, index) if column is None else (
+        partner_audio(data, index, column)[0]
     )
+    response = Response(wav_bytes(clip), media_type="audio/wav")
     response.headers["Cache-Control"] = "private, max-age=60"
 
     return response

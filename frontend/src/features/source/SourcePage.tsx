@@ -40,6 +40,7 @@ import { ReactionsView } from './ReactionsView'
 import { TrajectoryView } from './TrajectoryView'
 import { useShortPath } from '../../lib/useShortPath'
 import { useDetailPane } from '../../lib/useDetailPane'
+import { seenPartners } from '../../lib/materials'
 import { loaderName } from '../../lib/stepNames'
 import { changedOptions } from '../../lib/options'
 
@@ -266,6 +267,7 @@ export function SourcePage() {
     )
   }
   const data = profile.data
+  const partners = data && source ? seenPartners(source.kind, data) : []
   const warnings = data?.findings.filter((item) => item.severity === 'warning').length ?? 0
   const items: TabItem<Exclude<TabId, 'recipe' | 'export'>>[] = [
     // 注意の気付きをタブの上に出している間は, タブに件数を出さない (タブの中に一覧が無いため)
@@ -357,6 +359,20 @@ export function SourcePage() {
               onTarget={(target) => setTarget.mutate(target)}
               noTarget={grouping || roleLoading || formula}
             />
+          )}
+          {partners.length > 0 && (
+            <p className="mt-2 text-sm">
+              組の相手{' '}
+              {partners.map((item, index) => (
+                <span key={item.name}>
+                  {index > 0 && '、'}
+                  <span className="font-mono font-semibold">{item.name}</span>
+                </span>
+              ))}{' '}
+              <span className="text-xs text-ink-2">
+                (1 行が 1 組。書き出すものは「調整する」の「書き出す材料」で選びます)
+              </span>
+            </p>
           )}
           {profile.isPending && !data && <p className="text-sm text-ink-3">分析しています。</p>}
           {profile.error && <ErrorBox live={false} error={profile.error} />}

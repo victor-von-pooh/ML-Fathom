@@ -274,3 +274,27 @@ test('ロボットの実演では, 歩数かカメラを変えるとレシピが
     screen.getByText(/「まとめて出す行動の歩数」か「使うカメラ」を変えると/),
   ).toBeInTheDocument()
 })
+
+test('フォルダの分け方を組にして読み直す', async () => {
+  const update = vi.spyOn(api, 'updateSource').mockResolvedValue(SOURCE)
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  render(
+    <QueryClientProvider client={client}>
+      <LoaderOptions
+        source={SOURCE}
+        loader={{ ...LOADER, options: { folders: 'フォルダの分け方の説明' } }}
+      />
+    </QueryClientProvider>,
+  )
+  fireEvent.click(screen.getByRole('button', { name: '読み込みの設定' }))
+  const field = screen.getByRole('combobox')
+  expect(screen.getByText(/保存したレシピは初めのレシピに戻ります/)).toBeInTheDocument()
+  expect(Array.from(field.querySelectorAll('option')).map((item) => item.textContent)).toEqual([
+    '既定',
+    'クラス',
+    '組',
+  ])
+  fireEvent.change(field, { target: { value: 'pair' } })
+  fireEvent.click(screen.getByRole('button', { name: '読み込み直す' }))
+  await waitFor(() => expect(update).toHaveBeenCalledWith('s1', { options: { folders: 'pair' } }))
+})

@@ -212,6 +212,29 @@ for label, tone, seconds in (("low", 220, 1.0), ("high", 880, 35.0)):
         stream.writeframes(values.tobytes())
 PY
 
+# 画像の組の見本 (粗くした絵と元の絵を, フォルダに分けて同じ名前で置く)
+uv run python - "$WORK/restore" <<'PY'
+import sys
+from pathlib import Path
+
+import numpy as np
+from PIL import Image
+
+root = Path(sys.argv[1])
+rng = np.random.default_rng(0)
+for name in ("coarse", "clean"):
+    (root / name).mkdir(parents=True)
+for index in range(12):
+    cells = rng.integers(0, 256, (4, 4, 3), dtype=np.uint8)
+    clean = np.kron(cells, np.ones((6, 6, 1), np.uint8))
+    clean[8:16, 8:16] = 255 - clean[8:16, 8:16]
+    Image.fromarray(clean).save(root / "clean" / f"{index:03d}.png")
+    small = Image.fromarray(clean).resize((8, 8), Image.Resampling.BILINEAR)
+    small.resize((24, 24), Image.Resampling.BILINEAR).save(
+        root / "coarse" / f"{index:03d}.png"
+    )
+PY
+
 # 外を指すリンクを持つ音声のディレクトリ (中の 1 件と, 外の音声へのリンク.
 # 既定では読まず, 読み込みの設定 follow_links で読む)
 mkdir -p "$WORK/linked"

@@ -1983,12 +1983,34 @@ def update_source(
     if updated is None:
         raise HTTPException(404, f"データ {source_id} が見つかりません。")
 
-    # ロボットの実演で正解か入力の列が変わると, 保存したレシピの列が合わなく
-    # なり, 画面では直せない. 保存したものを消し, 分析の下書きから始め直す
-    if demonstration_columns(source) != demonstration_columns(merged):
+    # ロボットの実演で正解か入力の列が変わるか, 画像か音声のフォルダの分け方が
+    # 変わると, 保存したレシピの列が合わなくなる. 保存したものを消し, 分析の
+    # 下書きから始め直す
+    if demonstration_columns(source) != demonstration_columns(merged) or (
+        folder_way(source) != folder_way(merged)
+    ):
         get_store(request).remove_recipe(source_id)
 
     return source_view(updated)
+
+
+def folder_way(source: dict[str, Any]) -> str:
+    """
+    画像か音声のフォルダの分け方 (クラスか組) の設定を返す関数
+
+    Parameters
+    ----------
+    source: dict[str, Any]
+        登録したデータ
+
+    Returns
+    ----------
+    way: str
+        設定 folders の値 (書いていなければ, 読み込みの既定の class)
+    """
+    way = str((source.get("options") or {}).get("folders") or "class")
+
+    return way
 
 
 def demonstration_columns(
@@ -2263,7 +2285,8 @@ def get_rows(
 @router.get("/sources/{source_id}/items/{index}")
 def get_item(
     request: Request, source_id: str, index: int,
-    size: Optional[int] = Query(None, ge=16, le=2048)
+    size: Optional[int] = Query(None, ge=16, le=2048),
+    column: Optional[str] = None
 ) -> Response:
     """
     画像や点群など, 1 件の中身を返す関数
@@ -2278,6 +2301,8 @@ def get_item(
         行の位置
     size: Optional[int] = Query(None, ge=16, le=2048)
         画像を縮める長い辺の画素数 (一覧の小さな表示用)
+    column: Optional[str] = None
+        件と組にした画像か音声を返すときの, その場所の列
 
     Returns
     ----------
@@ -2287,14 +2312,15 @@ def get_item(
     data = load_source(find_source(request, source_id))
     if not 0 <= index < len(data.frame):
         raise HTTPException(404, f"行 {index} が見つかりません。")
-    response = item_response(data, index, size)
+    response = item_response(data, index, size, column)
 
     return response
 
 
 @router.get("/sources/{source_id}/items/{index}/audio")
 def get_item_audio(
-    request: Request, source_id: str, index: int
+    request: Request, source_id: str, index: int,
+    column: Optional[str] = None
 ) -> Response:
     """
     音声の 1 件の先頭を, 再生用の WAVE で返す関数
@@ -2307,6 +2333,8 @@ def get_item_audio(
         データの ID
     index: int
         行の位置
+    column: Optional[str] = None
+        件と組にした音声を返すときの, その場所の列
 
     Returns
     ----------
@@ -2316,7 +2344,7 @@ def get_item_audio(
     data = load_source(find_source(request, source_id))
     if not 0 <= index < len(data.frame):
         raise HTTPException(404, f"行 {index} が見つかりません。")
-    response = audio_response(data, index)
+    response = audio_response(data, index, column)
 
     return response
 
@@ -2522,9 +2550,9 @@ def get_recipe(request: Request, source_id: str) -> dict[str, Any]:
     recipe: dict[str, Any]
         レシピ
     """
-    # 保存したものが無ければ, 目的の列だけを入れた空のレシピ. 数値の配列と
-    # ロボットの実演は, 分析が勧めるレシピを入れる (他の手順を足さずに
-    # 書き出せるため)
+    # 保存したものが無ければ, 目的の列だけを入れた空のレシピ. 数値の配列,
+    # ロボットの実演, 画像か音声の組は, 分析が勧めるレシピを入れる (他の手順を
+    # 足さずに書き出せるため)
     source = find_source(request, source_id)
     saved = get_store(request).read_recipe(source_id)
     if saved is not None:
@@ -2558,26 +2586,65 @@ def recommended_recipe(
         数値の配列は, 分析の items の recommended (task, target, item_steps,
         target_steps). ロボットの実演は, demonstrations の recommended (task,
         まとめた行動の列を並べた targets, steps, 実演ごとの split, 1 件ごとの
-        前処理 item_steps, 他の入力 materials). 他の種類, 正解の配列の無い
+        前処理 item_steps, 他の入力 materials). 画像か音声の組は, 相手を並べた
+        materials と, 相手の無い件を除く steps. 他の種類, 正解の配列の無い
         数値の配列と, 分析できないときは空
     """
     if source.get("loader") == DEMONSTRATION_LOADER:
         part = "demonstrations"
-    elif source.get("kind") == "array":
+    elif source.get("kind") in ("array", "image", "audio"):
         part = "items"
     else:
         return {}
 
     # 分析の結果は目的の列と読み込みごとにキャッシュしているので, 画面が先に
-    # 分析していれば読み直さない
+    # 分析していれば読み直さない. 組の無い画像と音声では, 分析を待たせない
     try:
+        if source.get("kind") in ("image", "audio") and not (
+            load_source(source).source.get("paired_files")
+        ):
+            return {}
         profile = get_profile(request, source["id"])
     except HTTPException:
         return {}
     found = (profile.get(part) or {}).get("recommended")
     recommended: dict[str, Any] = found if isinstance(found, dict) else {}
+    if source.get("kind") in ("image", "audio"):
+        recommended = partner_recipe(recommended)
 
     return recommended
+
+
+def partner_recipe(recommended: dict[str, Any]) -> dict[str, Any]:
+    """
+    画像か音声の分析の下書きから, 組の相手の画像と音声だけを初めから入れる
+    レシピを返す関数
+
+    1 件ごとの数値の配列は, フォルダに置いてあるだけで組になるので, 使うかを
+    画面で選んでもらう. 画像と音声の相手は, 組として読むことを選んだか, 正解の
+    表に書いたものなので, 初めから入れる
+
+    Parameters
+    ----------
+    recommended: dict[str, Any]
+        分析の items の recommended (materials と steps)
+
+    Returns
+    ----------
+    recipe: dict[str, Any]
+        materials と steps (組の相手の画像と音声が無ければ空)
+    """
+    materials = [item for item in recommended.get("materials") or []
+                 if item["kind"] in ("image", "audio")]
+    if not materials:
+        return {}
+    columns = {item["column"] for item in materials}
+    recipe = {"materials": materials, "steps": [
+        step for step in recommended.get("steps") or []
+        if step.get("column") in columns
+    ]}
+
+    return recipe
 
 
 @router.put("/sources/{source_id}/recipe")

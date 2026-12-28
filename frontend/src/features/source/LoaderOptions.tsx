@@ -35,6 +35,13 @@ const AXIS_CHOICES: [string, string][] = [
 ]
 const AXIS_KEYS = new Set(['input_axis', 'target_axis'])
 
+// 画像と音声のフォルダの分け方の選び方 (ML-EDA の FOLDER_WAYS と同じ値と名前). フォルダの名前を
+// クラスにするか, 同じ名前のファイルを組にするか
+const FOLDER_CHOICES: [string, string][] = [
+  ['class', 'クラス'],
+  ['pair', '組'],
+]
+
 // 真と偽に読む文字 (ML-EDA の option_flag と同じ. 大文字と小文字, 前後の空白は区別しない)
 const TRUE_WORDS = new Set(['true', '1', 'yes', 'on'])
 const FALSE_WORDS = new Set(['false', '0', 'no', 'off', ''])
@@ -146,7 +153,7 @@ export function LoaderOptions({
         predicate: (query) => query.queryKey[0] === 'sources' || query.queryKey[1] === source.id,
       })
       // 列の変わったデータに前のレシピを当てないように, 読み直すまで前のレシピを出さない
-      if (updated.loader === DEMONSTRATION_LOADER) {
+      if (updated.loader === DEMONSTRATION_LOADER || keys.includes('folders')) {
         void queryClient.resetQueries({ queryKey: ['recipe', source.id] })
       }
       onProgressChange()
@@ -154,9 +161,11 @@ export function LoaderOptions({
     },
   })
   if (keys.length === 0) return null
-  // 選ぶ形の設定の選択肢 (数値の配列の入力と正解の配列の名前, チャンネルの軸). 無ければ文字で書く
+  // 選ぶ形の設定の選択肢 (数値の配列の入力と正解の配列の名前, チャンネルの軸, フォルダの分け方).
+  // 無ければ文字で書く
   const choicesOf = (key: string): [string, string][] | null => {
     if (AXIS_KEYS.has(key)) return AXIS_CHOICES
+    if (key === 'folders') return FOLDER_CHOICES
     if (
       (key === 'input' || key === 'target') &&
       loader?.name === 'array_file' &&
@@ -209,6 +218,11 @@ export function LoaderOptions({
           {loader?.name === DEMONSTRATION_LOADER && (
             <p className="text-xs text-ink-3">
               {`「${optionName('chunk')}」か「${optionName('cameras')}」を変えると、正解か入力の列が変わるので、保存したレシピは初めのレシピに戻ります。`}
+            </p>
+          )}
+          {keys.includes('folders') && (
+            <p className="text-xs text-ink-3">
+              {`「${optionName('folders')}」を変えると、データの件数と列が変わるので、保存したレシピは初めのレシピに戻ります。`}
             </p>
           )}
           {keys.map((key, index) => (

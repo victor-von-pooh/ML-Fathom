@@ -3,7 +3,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
 
 import { api } from '../../api/client'
-import type { Profile, Rows, Source } from '../../api/types'
+import type { Material, Profile, Rows, Source } from '../../api/types'
 import { SamplesTab } from './SamplesTab'
 
 afterEach(() => {
@@ -13,12 +13,17 @@ afterEach(() => {
 const REASON =
   'link.png は読み込んだディレクトリの外を指すリンクなので読みません (読むには読み込みの設定 follow_links を trueにしてください)'
 
-function renderTab(kind: string, rows: Rows, segmentsColumn: string | null = null) {
+function renderTab(
+  kind: string,
+  rows: Rows,
+  segmentsColumn: string | null = null,
+  materials: Material[] = [],
+) {
   vi.spyOn(api, 'rows').mockResolvedValue(rows)
   const source = { id: 's1', kind, options: {} } as unknown as Source
   const profile = {
     summary: { kind, segments_column: segmentsColumn },
-    items: { kind, count: rows.total, unreadable: 1 },
+    items: { kind, count: rows.total, unreadable: 1, recommended: { materials } },
   } as unknown as Profile
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
@@ -100,4 +105,29 @@ test('区間の表のある音声の一覧に区間の数を出し, 選んだ音
   ])
   fireEvent.click(second!)
   expect(screen.getByText('区間の表に、この音声の区間はありません。')).toBeInTheDocument()
+})
+
+test('組の相手の画像を件の下に並べ, 相手の無い件では無いことを出す', async () => {
+  renderTab(
+    'image',
+    {
+      total: 2,
+      offset: 0,
+      columns: ['path', 'width', 'height', 'sharp'].map((name) => ({ name, dtype: 'object' })),
+      rows: [
+        ['blur/0.png', 4, 4, 'sharp/0.png'],
+        ['blur/1.png', 4, 4, null],
+      ],
+      index: [0, 1],
+    },
+    null,
+    [
+      { name: 'sharp', kind: 'image', column: 'sharp' },
+      { name: 'depth', kind: 'array', column: 'depth' },
+    ],
+  )
+  const partner = await screen.findByAltText('sharp: sharp/0.png')
+  expect(partner).toHaveAttribute('src', '/api/sources/s1/items/0?column=sharp&size=256')
+  expect(screen.getAllByText('相手がありません')).toHaveLength(1)
+  expect(screen.queryByText('depth')).not.toBeInTheDocument()
 })

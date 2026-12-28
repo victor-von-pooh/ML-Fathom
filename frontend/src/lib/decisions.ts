@@ -7,6 +7,7 @@ import type {
   RecipeStep,
   SeriesQuestion,
 } from '../api/types'
+import { hasPartner, plainPair } from './materials'
 import { looksLikeDatetime } from './recipe'
 import { autoItemSteps, autoRecipe, ITEM_KINDS, unreadableFilter } from './suggest'
 import { STAGE_NAMES } from './stage'
@@ -53,7 +54,10 @@ export function withAutoItems(recipe: Recipe, kind: string, profile: Profile): R
   return {
     ...recipe,
     steps: filter && !has ? [filter, ...recipe.steps] : recipe.steps,
-    item_steps: autoItemSteps(kind, profile),
+    // 組の画像では, 値をそのままにする (片方だけを正規化すると, 組どうしの値を比べられないため)
+    item_steps: autoItemSteps(kind, profile).filter(
+      (step) => step.op !== 'normalize' || !hasPartner(recipe, kind),
+    ),
   }
 }
 
@@ -386,9 +390,33 @@ export function findDecisions({
     })
   }
 
+  // クラスとして読んだが, 同じ名前どうしの中身が似ていて, 組にも見える画像か音声のフォルダ (件数と
+  // 列が全て変わるので先頭). 似ていないものは, クラスごとのフォルダに同じ番号を付けただけのことが
+  // 多いので, 気付きに出すだけにして聞かない
+  const pairable = codes('pairable_files').find((item) => item.severity === 'warning')
+  if (pairable) {
+    found.push({
+      id: 'folders',
+      title: 'フォルダの分け方が、クラスか組か分かりません',
+      message: pairable.message,
+      choices: [
+        {
+          label: '組として読み直す',
+          primary: true,
+          action: { kind: 'source', options: { ...options, folders: 'pair' } },
+        },
+        {
+          label: 'クラスのままにする',
+          action: { kind: 'source', options: { ...options, folders: 'class' } },
+        },
+      ],
+    })
+  }
+
   // 目的の列 (数値の配列は列を選ばない. 正解の配列は読み込みの設定で選ぶ. ロボットの実演のように
   // レシピが正解の列の並びを持つときも選ばない. 別の列を選ぶと ML-EDA がエラーにする)
-  if (!noTarget && !target && !recipe.targets && kind !== 'array') {
+  // 組の相手 (きれいな画像や元の音) を書き出すときも, 相手が正解になるので選ばない
+  if (!noTarget && !target && !recipe.targets && kind !== 'array' && !hasPartner(recipe, kind)) {
     // 正解が文の問題では, 正解の文の列を選ぶ (正解の文の手順で番号にする). 区間の表のある音声の
     // フォルダでは, 区間の列を先に挙げる (区間の正解の手順で刻みごとのクラスにする). 正解の表に
     // 正解の音声の列のある音声のフォルダでは, その列を先に挙げる (正解の音声の手順でそろえる)
@@ -673,12 +701,14 @@ export function findDecisions({
 
   // 画像, 文, 点群, 音声, 数値の配列の中身の手順
   const items = recipe.item_steps ?? []
-  // (分析が手順を勧めない数値の配列と, 文の他の式の問題は, 手順が無くても書き出せるので出さない)
+  // (分析が手順を勧めない数値の配列, 文の他の式の問題, 大きさのそろった組の画像と音声は, 手順が無くても
+  // 書き出せるので出さない)
   if (
     ITEM_KINDS.includes(kind) &&
     (!formula || kind === 'text') &&
     items.length === 0 &&
-    !(kind === 'array' && autoItemSteps(kind, profile).length === 0)
+    !(kind === 'array' && autoItemSteps(kind, profile).length === 0) &&
+    !plainPair(recipe, kind, profile)
   ) {
     found.push({
       id: 'items',

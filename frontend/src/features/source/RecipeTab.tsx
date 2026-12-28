@@ -22,6 +22,7 @@ import type {
 import { describedBy } from '../../components/common-utils'
 import { Button, Card, ErrorBox, FieldError, Spinner } from '../../components/common'
 import { actionsText } from '../../lib/demonstrations'
+import { hasPartner, partnerChoices, plainPair } from '../../lib/materials'
 import { defaultDatasetName, formatNumber } from '../../lib/format'
 import { outcomeName, splitMethodName, taskName, unlabeledName } from '../../lib/names'
 import {
@@ -59,6 +60,7 @@ import {
   UPLIFT_OUTCOMES,
   upliftOf,
   graphSnippet,
+  materialsSnippet,
   usageSnippet,
   withOutcome,
   withPriceRole,
@@ -91,6 +93,7 @@ import { GroupDecide } from './GroupDecide'
 import { ProblemCard } from './ProblemCard'
 import { ProjectExport } from './ProjectExport'
 import { ItemPreviewCard } from './ItemPreviewCard'
+import { MaterialsCard } from './MaterialsCard'
 import { ModelHintsView } from './ModelHintsView'
 import { PriceRows } from './PriceRows'
 import { PriceSummaryCard } from './PriceSummaryCard'
@@ -912,7 +915,9 @@ export function RecipeTab({
   const reasons = limitErrors.length > 0 ? 'item-step-reasons' : undefined
   // 中身の手順が無くてもよいか. 式は書き出した値をそのまま使うので, 大きさのそろった画像などは手順
   // 無しで書き出す (文だけは, 番号の並びにする手順が要る)
-  const plainItems = formula && kind !== 'text'
+  // 大きさのそろった組の画像と音声も, 片方だけの値を変えないように, 手順無しで書き出せる
+  const partners = partnerChoices(kind, profile)
+  const plainItems = (formula && kind !== 'text') || plainPair(recipe, kind, profile)
   // 中身の列を持つデータで中身の手順が無いと, 表の情報 (幅, 高さなど) だけが書き出されるので止める
   const emptyItems = media && items.length === 0 && !plainItems
   // 分析から手順を作れない (音声で周波数などが分析に無い) ときは, 手で足す逃げ道を添える
@@ -998,6 +1003,9 @@ export function RecipeTab({
   const demandErrors = demandStepErrors(recipe, (op) => infoOf(op)?.fits ?? false)
   // 書き出した需要の予測と発注のデータセットの説明の demand (他のタスクは null)
   const exportedDemand = exporter.data ? demandOf(exporter.data.info) : null
+  const exportedMaterials = (
+    (exporter.data?.info.materials as { name: string }[] | undefined) ?? []
+  ).map((item) => item.name)
   // 処置の列の候補. 目的の列と行の id の列は選べない (ML-EDA がエラーにする)
   const treatmentColumns = columns.filter((name) => name !== target && name !== recipe.id)
   // 書き出した効果の見積もりのデータセットの説明の uplift (他のタスクは null)
@@ -1192,7 +1200,9 @@ export function RecipeTab({
                   ? ' (クラスタリングでは使いません)'
                   : formula
                     ? ' (式で組み立てる問題では使いません)'
-                    : ' (上の欄で選びます)'}
+                    : hasPartner(recipe, kind)
+                      ? ' (組の相手を正解に使うので、選ばなくてもかまいません)'
+                      : ' (上の欄で選びます)'}
               </span>
             )}
           </span>
@@ -1875,8 +1885,9 @@ export function RecipeTab({
           name="1 件ごとの前処理"
           title={`1 件ごとの前処理 (${items.length})`}
           actions={
-            // 式の値を変えないよう, 正規化や標準化まで足すボタンは出さない (文は番号の並びにするだけ)
-            !plainItems && (
+            // 式の値を変えないよう, 正規化や標準化まで足すボタンは出さない (文は番号の並びにするだけ).
+            // 組の画像と音声では, 大きさをそろえる手順だけを作る
+            !(formula && kind !== 'text') && (
               <Button
                 icon={Wand2}
                 onClick={() => {
@@ -1978,6 +1989,15 @@ export function RecipeTab({
             </Button>
           </div>
         </Card>
+      )}
+      {partners.length > 0 && (
+        <MaterialsCard
+          kind={kind}
+          profile={profile}
+          recipe={recipe}
+          choices={partners}
+          onChange={update}
+        />
       )}
       {targetInfo && target && (targetFits || targetStepOf(recipe)) && (
         <TargetStepsCard
@@ -2158,15 +2178,22 @@ export function RecipeTab({
               <pre className="relative overflow-auto rounded bg-surface-2 p-2 text-xs">
                 {kind === 'graph'
                   ? graphSnippet(exporter.data.path, exporter.data.info.unit)
-                  : usageSnippet(
-                      exporter.data.path,
-                      (exporter.data.info.splits as Record<string, unknown> | undefined) ?? {},
-                      media,
-                      exportedAnomaly !== null,
-                      exportedUplift !== null,
-                      exportedPrice !== null,
-                      exportedDemand !== null,
-                    )}
+                  : exportedMaterials.length > 1
+                    ? materialsSnippet(
+                        exporter.data.path,
+                        (exporter.data.info.splits as Record<string, unknown> | undefined) ?? {},
+                        exportedMaterials,
+                        Boolean(exporter.data.info.target),
+                      )
+                    : usageSnippet(
+                        exporter.data.path,
+                        (exporter.data.info.splits as Record<string, unknown> | undefined) ?? {},
+                        media,
+                        exportedAnomaly !== null,
+                        exportedUplift !== null,
+                        exportedPrice !== null,
+                        exportedDemand !== null,
+                      )}
               </pre>
             </div>
           )}
