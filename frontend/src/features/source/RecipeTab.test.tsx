@@ -847,6 +847,16 @@ test('式で組み立てる問題では, 欠けた値が残る間は書き出せ
   expect(screen.queryByRole('button', { name: '学習できる形にする手順を作る' })).toBeNull()
 })
 
+test('式で組み立てる問題では, 数値でない列を番号に直す手順の名前を伝え, 無いボタンを案内しない', async () => {
+  renderFormula('table', RECIPE, previewWith(['plan']))
+  const button = await screen.findByRole('button', { name: '学習のプロジェクトへ書き出す' })
+  await waitFor(() => expect(button).toBeDisabled())
+  expect(button).toHaveAccessibleDescription(
+    '式で使う列 (plan) は数値でないので書き出せません。カテゴリの列なら、下の「調整する」の手順に「ラベルエンコード」を足してください。文や日時の列は、そのままでは式で使えません。',
+  )
+  expect(screen.queryByRole('button', { name: '学習できる形にする手順を作る' })).toBeNull()
+})
+
 test('式で組み立てる問題の画像は手順が無くても書き出せ, 文は番号の並びにする手順を求める', async () => {
   const bare = { ...RECIPE, item_steps: [] }
   renderFormula('image', bare, previewWith([]))

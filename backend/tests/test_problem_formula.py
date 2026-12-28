@@ -38,6 +38,14 @@ WAVES = {
     "terms": "戻す誤差: mse(G(E(実部, 虚部)), 実部)",
     "measures": "波の強さ: mean(実部^2)",
 }
+# 地区ごとの量をそろえる問題 (カテゴリの列を, 番号にして使う)
+DISTRICTS = {
+    "names": "倉庫: 求める 1 x 2, 0..100\n"
+             "距離 = sqrt((横 - 倉庫[:, 0:1])^2 + (縦 - 倉庫[:, 1:2])^2 + 1e-6)\n"
+             "地区の道 = sum_at((量 * 距離)[:, 0], int(地区[:, 0]), 3)",
+    "terms": "一番遠い地区: max(地区の道)",
+    "measures": "地区の合計: sum(地区の道)",
+}
 # 円を並べる問題 (式だけで決まり, データを使わない)
 CIRCLES = {
     "names": "p: 求める 8 x 2, -3..3", "terms": "近さ: mean(exp(-dist(p)))",
@@ -90,6 +98,31 @@ def write_stores(path: Path, broken: Optional[str] = None) -> Path:
     if broken is not None:
         rows[0][names.index(broken)] = ""
     path.write_text("\n".join(map(",".join, [names, *rows])), encoding="utf-8")
+
+    return path
+
+
+def write_districts(path: Path) -> Path:
+    """
+    店の場所と量に, 地区の名前を付けた表 (30 行) を書く関数
+
+    Parameters
+    ----------
+    path: Path
+        書く場所
+
+    Returns
+    ----------
+    path: Path
+        書いたファイル (店名は式で使わない列)
+    """
+    head, *rows = write_stores(path).read_text("utf-8").splitlines()
+    names = ("東", "西", "北")
+    lines = [f"{head},地区,店名", *(
+        f"{row},{names[index % 3]},{'甲乙'[index % 2]}店"
+        for index, row in enumerate(rows)
+    )]
+    path.write_text("\n".join(lines), encoding="utf-8")
 
     return path
 
@@ -309,6 +342,37 @@ def test_missing_value_of_unused_column_is_allowed(
     assert seen.json()["missing_columns"] == []
     done = client.post(f"{base}/export_project", json={"recipe": recipe})
     assert done.status_code == 200, done.text
+
+
+def test_category_used_in_formula_needs_encoding(
+    client: TestClient, tmp_path: Path
+) -> None:
+    """
+    式で使うカテゴリの列は, 番号にするまで書き出さず, 足す手順を伝える. 式で使わ
+    ない文字の列は, 残っていても止めない
+    """
+    source = write_districts(tmp_path / "stores.csv")
+    found = start(client, save_formula(tmp_path, DISTRICTS, source))["source"]
+    base = f"/api/sources/{found['id']}"
+    recipe = {**client.get(f"{base}/recipe").json(), "steps": []}
+    seen = client.post(f"{base}/preview", json={"recipe": recipe, "upto": 0})
+    assert seen.json()["text_columns"] == ["地区"]
+    refused = client.post(f"{base}/export_project", json={"recipe": recipe})
+    assert refused.status_code == 422
+    assert "式で使う列 (地区)" in refused.json()["detail"]
+    assert "「ラベルエンコード」" in refused.json()["detail"]
+    assert "学習できる形" not in refused.json()["detail"]
+    client.put(f"{base}/recipe", json=recipe)
+    ahead = progress(client)["next"]
+    assert "地区" in ahead["detail"] and "「ラベルエンコード」" in ahead["detail"]
+
+    fixed = {**recipe, "steps": [{"op": "label_encode", "columns": ["地区"]}]}
+    done = client.post(f"{base}/export_project", json={"recipe": fixed})
+    assert done.status_code == 200, done.text
+    frame = ml_eda.load_dataset(done.json()["path"]).frames["train"]
+    assert sorted(frame["地区"].unique()) == [0, 1, 2]
+    assert set(frame["店名"]) == {"甲店", "乙店"}
+    assert progress(client)["state"] == "done"
 
 
 @pytest.mark.parametrize("formulas, change, expected", [

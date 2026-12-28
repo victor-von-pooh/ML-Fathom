@@ -2750,18 +2750,51 @@ def numeric_column(values: pd.Series) -> bool:
     return bool(numeric)
 
 
-def prepared_text(prepared: ml_eda.Prepared) -> list[str]:
+def checked_features(
+    prepared: ml_eda.Prepared, unused: Optional[list[str]] = None
+) -> list[str]:
     """
-    前処理した後に学習に使う列に残る, 数値でない列を返す関数
+    前処理した後に, 数値でないか欠けた値があると学習できない列を返す関数
 
-    ml_eda.prepare の注意 (「… は数値ではありません」) と同じ判定. ただし
-    中身が数の category 型は数とみなし, 表の生成のレシピ (task: none) は
-    判定しない (骨組みが数でない列を種類の列として扱うため)
+    目的変数の無いレシピ (task: none) は, 式で組み立てる問題の, 式で使う列だけ
+    を見る (表の生成は, 骨組みが数でない列も欠損も扱うので見ない)
 
     Parameters
     ----------
     prepared: ml_eda.Prepared
         前処理の結果
+    unused: Optional[list[str]] = None
+        式で組み立てる問題の, 式で使わない列 (他の問題では None)
+
+    Returns
+    ----------
+    names: list[str]
+        列の名前 (学習に使う列の順. 学習用の分割が無ければ空)
+    """
+    untargeted = prepared.recipe.get("task") == "none"
+    if "train" not in prepared.frames or (untargeted and unused is None):
+        return []
+    names = [str(name) for name in prepared.features
+             if name not in (unused or [])]
+
+    return names
+
+
+def prepared_text(
+    prepared: ml_eda.Prepared, unused: Optional[list[str]] = None
+) -> list[str]:
+    """
+    前処理した後に学習に使う列に残る, 数値でない列を返す関数
+
+    ml_eda.prepare の注意 (「… は数値ではありません」) と同じ判定. ただし
+    中身が数の category 型は数とみなす
+
+    Parameters
+    ----------
+    prepared: ml_eda.Prepared
+        前処理の結果
+    unused: Optional[list[str]] = None
+        式で組み立てる問題の, 式で使わない列 (他の問題では None)
 
     Returns
     ----------
@@ -2769,13 +2802,8 @@ def prepared_text(prepared: ml_eda.Prepared) -> list[str]:
         数値でない列の名前 (学習に使う列の順)
     """
     # 分割ごとの表は同じ列の型なので, 学習用の表で見る
-    frame = prepared.frames.get("train")
-    if frame is None or prepared.recipe.get("task") == "none":
-        return []
-    names = [
-        str(name) for name in prepared.features
-        if not numeric_column(frame[name])
-    ]
+    names = [name for name in checked_features(prepared, unused)
+             if not numeric_column(prepared.frames["train"][name])]
 
     return names
 
@@ -2788,8 +2816,7 @@ def prepared_missing(
 
     ml_eda.prepare の注意 (「… に欠損が残っています」) と同じく, 正解の
     付いた分割 (train, valid, test) で見る. 数値でない列は prepared_text
-    で知らせるので含めない. 目的変数の無いレシピ (task: none) は, 式で組み
-    立てる問題の, 式で使う列だけを見る (表の生成は, 骨組みが欠損を扱う)
+    で知らせるので含めない
 
     Parameters
     ----------
@@ -2803,17 +2830,13 @@ def prepared_missing(
     names: list[str]
         欠損のある列の名前 (学習に使う列の順)
     """
-    untargeted = prepared.recipe.get("task") == "none"
-    if "train" not in prepared.frames or (untargeted and unused is None):
-        return []
     frames = [
         frame for split, frame in prepared.frames.items()
         if split in ("train", "valid", "test")
     ]
     names = [
-        str(name) for name in prepared.features
-        if name not in (unused or [])
-        and numeric_column(frames[0][name])
+        name for name in checked_features(prepared, unused)
+        if numeric_column(frames[0][name])
         and any(bool(frame[name].isna().any()) for frame in frames)
     ]
 
@@ -3106,7 +3129,7 @@ def feature_issues(
             try:
                 prepared = ml_eda.prepare(data, recipe, read_items=False)
                 cached = {
-                    "names": prepared_text(prepared),
+                    "names": prepared_text(prepared, unused),
                     "missing": prepared_missing(prepared, unused),
                     "decisive": decisive_used(
                         data, data_key, recipe, prepared, task
@@ -3200,14 +3223,13 @@ def preview(
             prepared = ml_eda.prepare(data, body.recipe, read_items=False)
             # 学習に使う列に残る数値でない列 (書き出しを押せなくする. 進み
             # でも使うので, 読み込みに使った鍵でキャッシュする)
-            result["text_columns"] = prepared_text(prepared)
-            # 学習に使う列に残る欠損 (数値でない列と同じく書き出しを押せなく
-            # する. 学習の loss が nan になるため)
             # 画像などの表の列は式で使えないので見ない
             unused = unused_columns(source_problem(source))
-            result["missing_columns"] = prepared_missing(
-                prepared, unused if data.kind in FEATURE_KINDS else None
-            )
+            idle = unused if data.kind in FEATURE_KINDS else None
+            result["text_columns"] = prepared_text(prepared, idle)
+            # 学習に使う列に残る欠損 (数値でない列と同じく書き出しを押せなく
+            # する. 学習の loss が nan になるため)
+            result["missing_columns"] = prepared_missing(prepared, idle)
             # 式で使う値の単位を変える手順 (求めた値の単位も変わることを伝える)
             result["unit_changes"] = [] if unused is None else unit_changes(
                 prepared.recipe, data.kind, unused

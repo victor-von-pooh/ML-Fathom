@@ -4664,6 +4664,14 @@ def text_next(
                 "detail": undecided_detail(undecided),
                 "path": f"/sources/{source['id']}?tab=recipe"}
         return step
+    if names and ml_quest.is_composed(problem):
+        # 番号にするかは式での使い方で決まるので, 手順はユーザーが足す
+        shown = names[0] if len(names) == 1 else f"{names[0]} など"
+        step = {"label": "カテゴリの列を番号に直す",
+                "detail": f"式で使う列 ({shown}) が数値ではありません。カテゴリの"
+                          "列なら、「ラベルエンコード」の手順を足します。",
+                "path": f"/sources/{source['id']}?tab=recipe"}
+        return step
     if names:
         detail = (
             f"{names[0]} が数値でないので、学習できる形にして保存します。"
@@ -4806,7 +4814,7 @@ def text_refusal(
     missing: bool = False
         欠損のある列なら True
     formula: bool = False
-        式で組み立てる問題か (欠損を無くす手順をユーザーが選ぶ案内にする)
+        式で組み立てる問題か (足す手順をユーザーが選ぶ案内にする)
 
     Returns
     ----------
@@ -4827,6 +4835,12 @@ def text_refusal(
             "学習・評価の段階の学習で loss が nan になり、失敗するためです。"
             "「学習できる形にする手順を作る」か「気付きから手順を足す」で欠損を"
             "埋めてから書き出してください。"
+        )
+    elif formula:
+        message = (
+            f"式で使う列 ({shown}) は数値でないので書き出しません。カテゴリの"
+            "列なら、「ラベルエンコード」の手順を足してから書き出してください。"
+            "文や日時の列は、そのままでは式で使えません。"
         )
     else:
         message = (
@@ -5500,7 +5514,9 @@ def export_project(
     if issues and issues["series"]:
         raise HTTPException(422, issues["series"][0])
     if issues and issues["names"]:
-        raise HTTPException(422, text_refusal(issues["names"]))
+        raise HTTPException(422, text_refusal(
+            issues["names"], formula=ml_quest.is_composed(problem)
+        ))
     # 欠損が残れば, 学習の loss が nan になるので同じく書き出さない
     if issues and issues["missing"]:
         raise HTTPException(422, text_refusal(

@@ -53,7 +53,7 @@ export function ProjectExport({
   textColumns?: string[]
   /** 学習に使う列に欠損の残る列 (あれば押せず, 理由と学習できる形にする道を出す) */
   missingColumns?: string[]
-  /** 式で組み立てる問題か (式の値が変わらないよう, 欠損を無くす手順はユーザーが選ぶ) */
+  /** 式で組み立てる問題か (式の値が変わらないよう, 学習できる形にする手順はユーザーが選ぶ) */
   formula?: boolean
   /** 学習に使う列のうち, 目的変数を決める列 (あれば押せず, 決めてほしいことへ導く) */
   decisiveColumns?: string[]
@@ -239,9 +239,15 @@ export function ProjectExport({
       {data.ready && hasText && (
         <div className="mt-1 space-y-1">
           <p id={textId} className="text-xs text-warning-text">
-            学習に使う列に数値でない列 ({shownText}) が残っているので書き出せません (
-            {STAGE_NAMES.train}
-            の段階の学習が失敗するため)。学習できる形にしてから書き出してください。
+            {formula ? (
+              `式で使う列 (${shownText}) は数値でないので書き出せません。カテゴリの列なら、下の「調整する」の手順に「ラベルエンコード」を足してください。文や日時の列は、そのままでは式で使えません。`
+            ) : (
+              <>
+                学習に使う列に数値でない列 ({shownText}) が残っているので書き出せません (
+                {STAGE_NAMES.train}
+                の段階の学習が失敗するため)。学習できる形にしてから書き出してください。
+              </>
+            )}
           </p>
           {onMakeTrainable && (
             <Button
