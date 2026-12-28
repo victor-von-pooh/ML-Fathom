@@ -82,6 +82,10 @@ def test_exports_without_choosing(
     assert source["target"] is None
     base = f"/api/sources/{source['id']}"
     recipe = client.get(f"{base}/recipe").json()
+    # カメラは画像でも組の相手ではないので, 下書きは丸ごと初めのレシピに入る
+    assert recipe["targets"] == ["action_dx", "action_dy"]
+    assert recipe["split"]["method"] == "group"
+    assert recipe["item_steps"]
 
     # 画面は, 登録したデータの目的の列 (無し) を入れて送る
     response = client.post(f"{base}/export", json={

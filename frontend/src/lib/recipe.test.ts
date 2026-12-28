@@ -25,6 +25,7 @@ import {
   rowIdColumns,
   upliftOf,
   graphSnippet,
+  materialsSnippet,
   usageSnippet,
   withDemandPeriod,
   withDemandRole,
@@ -114,6 +115,17 @@ test('使い方の例は, ある分割だけを読む', () => {
   expect(only).not.toContain('unlabeled')
   expect(only).toContain('["shape"][1:]')
   expect(only.split('\n')[3]).toBe('dataset = load_dataset("/d")')
+})
+
+test('材料が 2 つ以上のデータセットは, 入力の組をほどいて読む例にする', () => {
+  const snippet = materialsSnippet('/d', { train: {}, valid: {} }, ['x', 'sharp'], false)
+  expect(snippet).toContain('inputs, *answers = dataset.tensors("train")')
+  expect(snippet).toContain('valid_loader = DataLoader(TensorDataset(*inputs, *answers)')
+  expect(snippet).toContain('# 1 回ごとに届く値の順: x, sharp')
+  expect(snippet).not.toContain('目的の値')
+  const answered = materialsSnippet('/d', { train: {} }, ['x', 'depth'], true)
+  expect(answered).toContain('# 1 回ごとに届く値の順: x, depth, 目的の値')
+  expect(answered).not.toContain('valid')
 })
 
 test('日時の型の列と, よく出る値が全て日付の文字の列を日時に見える列とする', () => {

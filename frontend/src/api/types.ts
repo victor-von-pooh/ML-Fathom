@@ -648,12 +648,15 @@ export interface ItemsInfo {
   candidates?: string[]
   /** 件を同じグループにまとめられる列 (同じ計算や同じ対象から取った件の印) */
   groups?: string[]
-  /** 既定の前処理 (レシピにそのまま足せる. 正解の配列が無ければ null) */
+  /** 既定の前処理 (レシピにそのまま足せる. 数値の配列で正解の配列が無ければ null) */
   recommended?: {
-    task: string
-    target: string
-    item_steps: RecipeStep[]
-    target_steps: RecipeStep[]
+    task?: string
+    target?: string
+    item_steps?: RecipeStep[]
+    target_steps?: RecipeStep[]
+    /** 画像か音声の 1 件ごとに組にしたもの (相手の画像と音声, 数値の配列) と, 欠けた件を除く手順 */
+    materials?: Material[]
+    steps?: RecipeStep[]
   } | null
 }
 
@@ -715,13 +718,29 @@ export interface RecipeStep {
   [key: string]: unknown
 }
 
+/** 1 件の中身の他に書き出すもの (ML-EDA のレシピの materials) */
+export interface Material {
+  /** 学習のコードに届く名前 */
+  name: string
+  kind: string
+  /** 中身か, ファイルの場所を持つ列 (表の列の材料には無い) */
+  column?: string
+  /** 大きさをそろえる 1 件ごとの前処理を, 件と同じ値でかけるか */
+  align?: boolean
+  item_steps?: RecipeStep[]
+  [key: string]: unknown
+}
+
 export interface Recipe {
   format_version: number
   target: string | null
   /** 1 回でまとめて出す正解の列の並び (ロボットの実演の何歩分かの行動). target は無し */
   targets?: string[]
-  /** 1 件の中身の他に入力にするもの (状態の列, 2 台目からのカメラ, 指示の文) */
-  materials?: { name: string; kind: string; [key: string]: unknown }[]
+  /**
+   * 1 件の中身の他に書き出すもの (組の相手の画像や音声, 数値の配列, 状態の列, 2 台目からのカメラ,
+   * 指示の文)
+   */
+  materials?: Material[]
   task: string
   /**
    * 異常の検知 (task: anomaly), 効果を見積もる (task: uplift) と価格の最適化 (task: price) の

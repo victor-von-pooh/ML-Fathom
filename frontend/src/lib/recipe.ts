@@ -479,6 +479,31 @@ export function graphSnippet(path: string, unit: unknown): string {
 }
 
 /**
+ * 材料が 2 つ以上あるデータセットを, 学習スクリプトで読む例. 入力がテンソルの組で返るので,
+ * ほどいてから 1 つのデータセットにする (目的の値があれば最後に届く)
+ */
+export function materialsSnippet(
+  path: string,
+  splits: Record<string, unknown>,
+  names: string[],
+  target: boolean,
+): string {
+  const loader = (split: string, options: string) => [
+    `inputs, *answers = dataset.tensors("${split}")`,
+    `${split}_loader = DataLoader(TensorDataset(*inputs, *answers), batch_size=64${options})`,
+  ]
+  return [
+    'from ml_eda import load_dataset',
+    'from torch.utils.data import DataLoader, TensorDataset',
+    '',
+    `dataset = load_dataset("${path}")`,
+    ...loader('train', ', shuffle=True'),
+    ...('valid' in splits ? loader('valid', '') : []),
+    `# 1 回ごとに届く値の順: ${[...names, ...(target ? ['目的の値'] : [])].join(', ')}`,
+  ].join('\n')
+}
+
+/**
  * 書き出したデータセットを ML-Found の学習スクリプトで読む例.
  * 検証用と unlabeled の行は, その分割がある場合だけ. 異常の検知は, 学習用が
  * 正常の行だけで, 検証用とテスト用の正解で度合いを確かめることを添える. 効果を見積もるは,

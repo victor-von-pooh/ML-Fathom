@@ -204,6 +204,13 @@ export function createApi(base: string, part: string | null = null) {
     itemUrl: (id: string, index: number) => `${base}/sources/${id}/items/${index}`,
     item: <T>(id: string, index: number) => call<T>(`${base}/sources/${id}/items/${index}`),
     itemAudioUrl: (id: string, index: number) => `${base}/sources/${id}/items/${index}/audio`,
+    /** 件と組にした画像か音声 (column は相手の場所の列) */
+    partnerUrl: (id: string, index: number, column: string) =>
+      `${base}/sources/${id}/items/${index}?${new URLSearchParams({ column }).toString()}`,
+    partner: <T>(id: string, index: number, column: string) =>
+      call<T>(`${base}/sources/${id}/items/${index}?${new URLSearchParams({ column }).toString()}`),
+    partnerAudioUrl: (id: string, index: number, column: string) =>
+      `${base}/sources/${id}/items/${index}/audio?${new URLSearchParams({ column }).toString()}`,
     /** 数値の配列の 1 件の, 入力か正解の 1 つのチャンネルと切り口 */
     itemArray: (
       id: string,

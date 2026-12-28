@@ -31,6 +31,10 @@ export function DecisionsCard({
     onSuccess: (_, patch) => {
       if (patch.options) {
         clearDraft(sourceId)
+        // フォルダの分け方を変えると列が変わるので, 読み直すまで前のレシピを出さない
+        if (patch.options.folders) {
+          void queryClient.resetQueries({ queryKey: ['recipe', sourceId] })
+        }
         void queryClient.invalidateQueries({
           predicate: (query) => query.queryKey[0] === 'sources' || query.queryKey[1] === sourceId,
         })

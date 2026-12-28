@@ -798,6 +798,43 @@ test('多視点の撮影を登録し, カメラの配置と各枚の深度を見
   )
 })
 
+test('フォルダに分けた画像の組は, 組として読み直すと, 相手を並べて見て, 一緒に書き出せる', async ({
+  page,
+}) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'データを登録' }).first().click()
+  await page
+    .getByLabel('フォルダのパス')
+    .fill(path.resolve(import.meta.dirname, '.work', 'restore'))
+  await page.getByRole('button', { name: '移動' }).click()
+  await page.getByRole('button', { name: 'このフォルダを選ぶ' }).click()
+  await page.getByRole('button', { name: '登録', exact: true }).click()
+
+  // 初めはフォルダの名前をクラスとして読み, そのことを伝えて, 組かクラスかを聞く
+  await expect(
+    page.getByText(/フォルダの名前「.+」「.+」を、画像のクラスとして読みました/),
+  ).toBeVisible({
+    timeout: 20_000,
+  })
+  await page.getByRole('button', { name: '組として読み直す' }).click()
+  await expect(page.getByText(/^組の相手/)).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByRole('button', { name: '組として読み直す' })).toHaveCount(0)
+
+  // 見本には, 1 件ごとに粗くした絵と元の絵が並ぶ
+  await (await tab(page, '中身を見る')).click()
+  const partner = page.getByAltText('clean: clean/000.png')
+  await expect(partner).toBeVisible()
+  expect(await partner.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0)
+  await expectFitsNarrowHere(page)
+
+  // 手順も目的変数も足さずに, 2 つの画像を同じ形で書き出す
+  await page.getByLabel('データセットの名前').fill('restore-pairs')
+  await page.getByRole('button', { name: '学習用に書き出す' }).click()
+  await expect(page.getByText(/^書き出しました/)).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByText('入力 clean の形')).toBeVisible()
+  await expect(page.getByText('[バッチ, 3, 24, 24]')).toHaveCount(2)
+})
+
 test('音声を登録し, 種類の名前と, 1 件ずつの再生と波形を見る', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('button', { name: 'データを登録' }).first().click()

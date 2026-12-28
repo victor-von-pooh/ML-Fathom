@@ -1,0 +1,282 @@
+"""
+画像どうし, 音声どうしのファイルの組を, クラスでなく組として読み直して
+書き出すことのテスト
+"""
+import io
+import wave
+from pathlib import Path
+
+import ml_eda
+import numpy as np
+import pytest
+from fastapi.testclient import TestClient
+from PIL import Image
+
+from ml_fathom.app import create_app
+from ml_fathom.items import AUDIO_SECONDS
+
+# テストで使うトークン
+TOKEN = "test-token"
+
+# 組の数と, 音声のサンプリング周波数
+COUNT = 12
+RATE = 8000
+
+
+@pytest.fixture
+def client(tmp_path: Path) -> TestClient:
+    """
+    一時ディレクトリを保存場所にしたアプリのクライアントを作る関数
+
+    Parameters
+    ----------
+    tmp_path: Path
+        pytest が用意する一時ディレクトリ
+
+    Returns
+    ----------
+    client: TestClient
+        トークンを送るクライアント
+    """
+    app = create_app(
+        data_dir=tmp_path / "home", token=TOKEN, allowed_hosts=["testserver"]
+    )
+    client = TestClient(app, headers={"x-fathom-token": TOKEN})
+
+    return client
+
+
+def write_pictures(root: Path) -> Path:
+    """
+    同じ模様の, 暗い画像と明るい画像を, 2 つのフォルダに書く関数
+
+    Parameters
+    ----------
+    root: Path
+        書くフォルダ
+
+    Returns
+    ----------
+    root: Path
+        書いたフォルダ. 先頭の件は相手が無い
+    """
+    rng = np.random.default_rng(0)
+    for index in range(COUNT):
+        pixels = rng.integers(0, 100, (8, 8, 3), dtype=np.uint8)
+        for name, more in (("dark", 0), ("sharp", 100)):
+            if index == 0 and more:
+                continue
+            (root / name).mkdir(parents=True, exist_ok=True)
+            Image.fromarray(pixels + np.uint8(more)).save(
+                root / name / f"{index:03}.png"
+            )
+
+    return root
+
+
+def write_sounds(root: Path, seconds: float = 0.1) -> Path:
+    """
+    混ざった音と, 元の 1 つの音を, 2 つのフォルダに書く関数
+
+    Parameters
+    ----------
+    root: Path
+        書くフォルダ
+    seconds: float = 0.1
+        長さ
+
+    Returns
+    ----------
+    root: Path
+        書いたフォルダ
+    """
+    rng = np.random.default_rng(0)
+    for index in range(COUNT):
+        voice = rng.integers(-9000, 9000, int(RATE * seconds), dtype=np.int16)
+        for name, values in (("mix", voice // 2), ("voice", voice)):
+            (root / name).mkdir(parents=True, exist_ok=True)
+            with wave.open(str(root / name / f"{index:03}.wav"), "wb") as (
+                stream
+            ):
+                stream.setnchannels(1)
+                stream.setsampwidth(2)
+                stream.setframerate(RATE)
+                stream.writeframes(values.astype("<i2").tobytes())
+
+    return root
+
+
+def codes(client: TestClient, sid: str) -> dict[str, str]:
+    """
+    分析の気付きの文を, コードで引けるようにする関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    sid: str
+        データの ID
+
+    Returns
+    ----------
+    found: dict[str, str]
+        気付きのコードから文
+    """
+    profile = client.get(f"/api/sources/{sid}/profile").json()
+    found = {item["code"]: item["message"] for item in profile["findings"]}
+
+    return found
+
+
+def test_read_as_pairs_and_export(
+    client: TestClient, tmp_path: Path
+) -> None:
+    """
+    クラスとして登録した画像のフォルダを, 組として読み直し, 手順を足さずに
+    書き出せるか
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        pytest が用意する一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    root = write_pictures(tmp_path / "pictures")
+    source = client.post("/api/sources", json={"path": str(root)}).json()
+    sid = source["id"]
+    assert source["target"] == "label"
+
+    assert "クラスとして読みました" in codes(client, sid)["pairable_files"]
+    recipe = client.get(f"/api/sources/{sid}/recipe").json()
+    assert "materials" not in recipe
+    client.put(f"/api/sources/{sid}/recipe", json={"recipe": recipe})
+
+    # 組として読み直すと, クラスの列と前のレシピは無くなる
+    changed = client.patch(
+        f"/api/sources/{sid}", json={"options": {"folders": "pair"}}
+    ).json()
+    assert changed["target"] is None
+    assert "paired_files" in codes(client, sid)
+    recipe = client.get(f"/api/sources/{sid}/recipe").json()
+    assert [item["column"] for item in recipe["materials"]] == ["sharp"]
+    assert recipe["steps"] == [
+        {"op": "filter_rows", "column": "sharp", "compare": "notna"}
+    ]
+    result = client.post(f"/api/sources/{sid}/export", json={
+        "recipe": recipe, "name": "pairs", "overwrite": False
+    })
+    assert result.status_code == 200, result.text
+    dataset = ml_eda.load_dataset(result.json()["path"])
+    arrays = dataset.materials("train")
+    assert np.allclose(arrays["sharp"] - arrays["x"], 100 / 255, atol=1e-6)
+
+
+def test_ask_when_folders_look_like_pairs(
+    client: TestClient, tmp_path: Path
+) -> None:
+    """
+    同じ名前どうしが似ているフォルダでは, クラスとして読んだことを伝え, クラスと
+    決めた後は伝えないか. レシピは, 分け方が変わらなければ残るか
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        pytest が用意する一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    root = write_sounds(tmp_path / "sounds")
+    sid = client.post("/api/sources", json={"path": str(root)}).json()["id"]
+    assert "クラスとして読みました" in codes(client, sid)["pairable_files"]
+    recipe = client.get(f"/api/sources/{sid}/recipe").json()
+    client.put(f"/api/sources/{sid}/recipe", json={
+        "recipe": {**recipe, "task": "classification"}
+    })
+    client.patch(
+        f"/api/sources/{sid}", json={"options": {"folders": "class"}}
+    )
+    assert "pairable_files" not in codes(client, sid)
+    recipe = client.get(f"/api/sources/{sid}/recipe").json()
+    assert recipe["task"] == "classification"
+
+
+def test_partner_can_be_seen(client: TestClient, tmp_path: Path) -> None:
+    """
+    組の相手の画像と音声を, 列の名前で見られるか. 組の相手でない列と, 相手の
+    無い件は断るか
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        pytest が用意する一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    options = {"folders": "pair"}
+    pictures = client.post("/api/sources", json={
+        "path": str(write_pictures(tmp_path / "pictures")), "options": options
+    }).json()["id"]
+    place = f"/api/sources/{pictures}/items/1"
+    first, second = (
+        np.asarray(Image.open(io.BytesIO(client.get(place, params=given)
+                                         .content)))
+        for given in ({}, {"column": "sharp"})
+    )
+    assert (second == first + 100).all()
+    refused = client.get(place, params={"column": "path"})
+    assert refused.status_code == 422
+    assert "組の相手の列ではありません" in refused.json()["detail"]
+    missing = client.get(
+        f"/api/sources/{pictures}/items/0", params={"column": "sharp"}
+    )
+    assert missing.status_code == 404
+
+    # 音声は, 長くても先頭だけを返す
+    sounds = client.post("/api/sources", json={
+        "path": str(write_sounds(tmp_path / "sounds", AUDIO_SECONDS + 1)),
+        "options": options
+    }).json()["id"]
+    place = f"/api/sources/{sounds}/items/2"
+    body = client.get(place, params={"column": "voice"}).json()
+    assert body["truncated"] and body["seconds"] == AUDIO_SECONDS
+    assert body["duration"] == AUDIO_SECONDS + 1
+    audio = client.get(f"{place}/audio", params={"column": "voice"})
+    with wave.open(io.BytesIO(audio.content)) as stream:
+        assert stream.getnframes() == int(AUDIO_SECONDS * RATE)
+    assert client.get(
+        f"{place}/audio", params={"column": "path"}
+    ).status_code == 422
+
+
+def test_folder_ways_match_the_screen() -> None:
+    """
+    画面が選択肢に出す「フォルダの分け方」の値と名前が, ML-EDA と同じか
+
+    Parameters
+    ----------
+    None
+
+    Returns
+    ----------
+    None
+    """
+    # 画面の選択肢は frontend の LoaderOptions.tsx の FOLDER_CHOICES
+    screen = Path(__file__).parents[2] / (
+        "frontend/src/features/source/LoaderOptions.tsx"
+    )
+    text = screen.read_text(encoding="utf-8")
+    for value, name in ml_eda.FOLDER_WAYS.items():
+        assert f"['{value}', '{name}']" in text

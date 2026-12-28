@@ -7,6 +7,7 @@ import type { PointsItem, Profile, Source } from '../../api/types'
 import { Button, Card, ErrorBox, Spinner, StatTile } from '../../components/common'
 import { formatArrayValue } from '../../components/array-view-utils'
 import { formatCount, formatNumber } from '../../lib/format'
+import { seenPartners } from '../../lib/materials'
 import { parseSegments, segmentText } from '../../lib/segments'
 import { isComplex } from '../../lib/targetSteps'
 import { useDebounced } from '../../lib/useDebounced'
@@ -101,6 +102,18 @@ function Thumbnail({ src, alt, reason }: { src: string; alt: string; reason: str
   )
 }
 
+/** 一覧の 1 枚の画像の, 組の相手 (相手の無い件では, 無いことを出す) */
+function Partner({ src, name, place }: { src: string; name: string; place: unknown }) {
+  if (typeof place !== 'string') {
+    return (
+      <div className="flex aspect-square w-full items-center justify-center rounded bg-surface-2 text-xs text-warning-text">
+        相手がありません
+      </div>
+    )
+  }
+  return <Thumbnail src={src} alt={`${name}: ${place}`} reason={null} />
+}
+
 /** 件数の多い順に「値 (件数)」を並べる */
 function breakdown(counts: Record<string, number>, unit: string): string {
   return Object.entries(counts)
@@ -150,6 +163,8 @@ export function SamplesTab({ source, profile }: { source: Source; profile: Profi
   })
   const data = rows.data
   const items = profile.items
+  // 件と組にした画像か音声 (きれいな画像, 元の音など). 件と並べて, 組が合っているかを見られるように
+  const partners = seenPartners(kind, profile)
   // 区間の表から読んだ区間の列 (区間の表の無いフォルダは null)
   const segmentsColumn = profile.summary.segments_column ?? null
   // 列の位置 (行の値を名前で取り出すため)
@@ -284,6 +299,16 @@ export function SamplesTab({ source, profile }: { source: Source; profile: Profi
                     alt={`${path}${label ? ` (${label})` : ''}`}
                     reason={reasonOf(valueOf(row, 'error'))}
                   />
+                  {partners.map((partner) => (
+                    <div key={partner.column} className="mt-1">
+                      <p className="truncate font-mono text-xs text-ink-3">{partner.name}</p>
+                      <Partner
+                        src={`${api.partnerUrl(source.id, index, partner.column!)}&size=${THUMBNAIL}`}
+                        name={partner.name}
+                        place={valueOf(row, partner.column!)}
+                      />
+                    </div>
+                  ))}
                   <figcaption className="mt-1 truncate text-xs" title={path}>
                     {label ? <span className="font-semibold">{String(label)} </span> : null}
                     <span className="text-ink-3">
@@ -413,6 +438,20 @@ export function SamplesTab({ source, profile }: { source: Source; profile: Profi
             ) : (
               <>
                 <AudioView key={selected} sourceId={source.id} index={selected} />
+                {partners.map((partner) => (
+                  <section
+                    key={`${selected}-${partner.column}`}
+                    aria-label={partner.name}
+                    className="mt-4 border-t border-line pt-3"
+                  >
+                    <h3 className="mb-1 font-mono text-sm">{partner.name}</h3>
+                    <AudioView
+                      sourceId={source.id}
+                      index={selected}
+                      partner={{ column: partner.column!, name: partner.name }}
+                    />
+                  </section>
+                ))}
                 <SelectedSegments
                   value={(() => {
                     const at = data.index.indexOf(selected)

@@ -890,6 +890,42 @@ test('式で組み立てる問題の画像は手順が無くても書き出せ, 
   expect(screen.getByRole('button', { name: '学習用の配列にする手順を作る' })).toBeEnabled()
 })
 
+test('組の画像は手順も目的変数も無しで書き出せ, 相手を外すと手順を求める', async () => {
+  const sharp = { name: 'sharp', kind: 'image', column: 'sharp', align: true }
+  const pairs = {
+    ...PROFILE,
+    summary: { ...PROFILE.summary, kind: 'image', has_items: true },
+    items: { kind: 'image', count: 10, recommended: { materials: [sharp], steps: [] } },
+  } as unknown as Profile
+  const save = vi.spyOn(api, 'exportDataset').mockResolvedValue({
+    path: '/d/pairs',
+    info: { task: 'none', splits: { train: {} }, materials: [{ name: 'x' }, { name: 'sharp' }] },
+  } as unknown as Awaited<ReturnType<typeof api.exportDataset>>)
+  renderTab(
+    {},
+    PLACE,
+    null,
+    'image',
+    { ...RECIPE, materials: [sharp] },
+    undefined,
+    [],
+    null,
+    undefined,
+    pairs,
+  )
+  const button = await screen.findByRole('button', { name: '学習用に書き出す' })
+  await waitFor(() => expect(button).toBeEnabled())
+  expect(screen.getByText(/組の相手を正解に使うので/)).toBeInTheDocument()
+  fireEvent.click(button)
+  await waitFor(() => expect(save).toHaveBeenCalled())
+  // 使い方の例は, 入力の組をほどいて読む
+  expect(await screen.findByText(/TensorDataset\(\*inputs, \*answers\)/)).toBeInTheDocument()
+
+  const card = screen.getByRole('region', { name: '書き出す材料' })
+  fireEvent.click(within(card).getByRole('checkbox', { name: /^sharp/ }))
+  await waitFor(() => expect(button).toBeDisabled())
+})
+
 test('式で使う値を標準化したら, 止めずに, 求めた値の単位も変わることを列の名前と伝える', async () => {
   renderFormula('table', RECIPE, {
     ...previewWith([]),
