@@ -1470,3 +1470,42 @@ test('正解の列の並びを持つレシピでは, まとめた行動を出し
   const tasks = within(screen.getByLabelText('タスク')).getAllByRole<HTMLOptionElement>('option')
   expect(tasks.filter((item) => !item.disabled).map((item) => item.value)).toEqual(['regression'])
 })
+
+test.each([
+  [true, 1],
+  [false, 0],
+])(
+  'グラフのデータでは, 使えない表の前処理を試さず, 理由を伝える (式の課題: %s)',
+  async (formula, count) => {
+    renderTab({}, PLACE, null, 'graph', RECIPE, undefined, [], null, undefined, PROFILE, {
+      formula,
+    })
+    const steps = await screen.findByRole('region', { name: '手順' })
+    expect(within(steps).getByText(/つながりを保ったまま書き出します/)).toBeTruthy()
+    expect(within(steps).queryAllByText(/式の中で計算してください/)).toHaveLength(count)
+    expect(within(steps).queryByRole('button')).toBeNull()
+
+    // 前と後の欄は無く, 試す前処理も送らない
+    expect(screen.queryByRole('region', { name: '前処理の前と後' })).toBeNull()
+    await new Promise((resolve) => setTimeout(resolve, 600))
+    expect(api.preview).not.toHaveBeenCalled()
+  },
+)
+
+test('グラフのデータに前に足した手順が残っていても, 空にして保存する', async () => {
+  const held: Recipe = {
+    ...RECIPE,
+    steps: [{ op: 'drop_columns', columns: ['visits'] }],
+    item_steps: [{ op: 'resize', size: 32 }],
+  }
+  const save = vi
+    .spyOn(api, 'saveRecipe')
+    .mockImplementation((_, recipe) => Promise.resolve(recipe))
+  renderTab({}, PLACE, null, 'graph', held)
+  fireEvent.click(await screen.findByRole('button', { name: 'レシピを保存' }))
+  await waitFor(() => expect(save).toHaveBeenCalled())
+  const sent = save.mock.calls[0]![1]
+  expect(sent.steps).toEqual([])
+  expect(sent.item_steps).toBeUndefined()
+  expect(sent.split).toEqual(RECIPE.split)
+})
