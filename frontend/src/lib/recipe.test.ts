@@ -24,6 +24,7 @@ import {
   priceStepErrors,
   rowIdColumns,
   upliftOf,
+  graphSnippet,
   usageSnippet,
   withDemandPeriod,
   withDemandRole,
@@ -498,4 +499,10 @@ test('changedItems は保存したレシピと違う頭の項目を数える', (
   ).toBe(2)
   // 片方にだけある項目も数える
   expect(changedItems({ ...saved, id: 'row' }, saved)).toBe(1)
+})
+
+test('グラフの読み方の例は, 1 枚を 1 件にしたか, 分けないかで読む関数を変える', () => {
+  expect(graphSnippet('/data/roads', 'graph')).toContain('dataset.joined("train")')
+  expect(graphSnippet('/data/roads', 'whole')).toContain('dataset.whole()')
+  expect(graphSnippet('/data/roads', 'whole')).not.toContain('tensors')
 })

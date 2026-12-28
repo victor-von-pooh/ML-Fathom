@@ -6,6 +6,7 @@ import ml_eda
 import yaml
 from ml_eda import (
     DATASET_FORMAT_VERSION,
+    GRAPHS_FORMAT_VERSION,
     ITEMS_FORMAT_VERSIONS,
     MATERIALS_FORMAT_VERSION,
 )
@@ -225,6 +226,47 @@ def items_summary(path: Path) -> dict[str, Any]:
     return summary
 
 
+def graph_summary(path: Path) -> dict[str, Any]:
+    """
+    バージョン 5 (頂点と辺でできたグラフ) のデータセットを一覧の 1 件にする関数
+
+    Parameters
+    ----------
+    path: Path
+        データセットのディレクトリ
+
+    Returns
+    ----------
+    summary: dict[str, Any]
+        1 件が何か (unit. グラフ 1 枚なら graph, 分けない 1 枚なら whole), 分割
+        ごとのグラフの枚数 (分けないなら空), 1 枚の頂点と辺の数の最小と最大,
+        書き出した列の名前 (頂点, 辺, グラフごと), 注意
+    """
+    # load_dataset で読めることを確かめる
+    info = ml_eda.load_dataset(path).info
+    splits = info.get("splits") or {}
+    sizes = {}
+    for key, name in (("node", "nodes"), ("edge", "edges")):
+        counts = [count for split in splits.values() for count in split[name]]
+        if not counts:
+            counts = [info["spans"][key]["count"]]
+        sizes[name] = [min(counts), max(counts)]
+    columns: dict[str, list[str]] = {"node": [], "edge": [], "graph": []}
+    for item in info["arrays"]:
+        if item.get("column") is not None:
+            columns[item["per"]].append(str(item["name"]))
+    summary = {
+        "form": "graph",
+        "unit": info["unit"],
+        "splits": {name: split["graphs"] for name, split in splits.items()},
+        **sizes,
+        "columns": columns,
+        "notes": [str(note) for note in info.get("notes") or []],
+    }
+
+    return summary
+
+
 def dataset_summary(path: Path) -> Optional[dict[str, Any]]:
     """
     書き出したデータセットを, バージョンで読み分けて一覧の 1 件にする関数
@@ -241,8 +283,8 @@ def dataset_summary(path: Path) -> Optional[dict[str, Any]]:
     Returns
     ----------
     summary: Optional[dict[str, Any]]
-        名前, 場所, バージョン, 作った時刻と, form (table, items, unreadable)
-        ごとの中身. dataset.yaml の無いディレクトリは None
+        名前, 場所, バージョン, 作った時刻と, form (table, items, graph,
+        unreadable) ごとの中身. dataset.yaml の無いディレクトリは None
     """
     # dataset.yaml の無いもの (書き出し途中の一時ディレクトリなど) は除く
     summary: Optional[dict[str, Any]] = None
@@ -291,7 +333,7 @@ def dataset_summary(path: Path) -> Optional[dict[str, Any]]:
     # バージョンは整数だけ (1.0 や true は ML-EDA も読まない)
     known = (
         DATASET_FORMAT_VERSION, *ITEMS_FORMAT_VERSIONS,
-        MATERIALS_FORMAT_VERSION
+        MATERIALS_FORMAT_VERSION, GRAPHS_FORMAT_VERSION
     )
     if type(version) is not int or version not in known:
         summary.update(
@@ -305,6 +347,8 @@ def dataset_summary(path: Path) -> Optional[dict[str, Any]]:
     try:
         if version in ITEMS_FORMAT_VERSIONS:
             summary.update(items_summary(path))
+        elif version == GRAPHS_FORMAT_VERSION:
+            summary.update(graph_summary(path))
         else:
             summary.update(table_summary(path))
     except Exception as error:  # noqa: BLE001 (1 件のエラーで一覧を止めない)

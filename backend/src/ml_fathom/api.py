@@ -3486,7 +3486,8 @@ def export(
     ----------
     result: dict[str, Any]
         書き出した場所と dataset.yaml の中身と, モデルを組むときの数 (文と
-        して学ぶ列があれば None. 入力の長さは学習のコードが決めるため)
+        して学ぶ列があるか, グラフのデータなら None. 入力の形は学習のコー
+        ドが決めるため)
 
     Raises
     ----------
@@ -3520,10 +3521,12 @@ def export(
             422, message_of(error, "書き出しに失敗しました")
         ) from error
     store.write_recipe(source_id, ml_eda.load_recipe(body.recipe))
-    written = text_columns(source_problem(source))
+
+    # グラフは, モデルに何を入れるかを式で決めるので求めない
+    unknown = text_columns(source_problem(source)) or data.kind == "graph"
     result = {
         "path": str(target), "info": to_json(info),
-        "hints": None if written else model_hints(target, info),
+        "hints": None if unknown else model_hints(target, info),
     }
 
     return result

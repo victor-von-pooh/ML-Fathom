@@ -152,7 +152,7 @@ const DATASETS: DatasetSummary[] = [
     kind: 'text',
     task: 'classification',
     target: 'label',
-    splits: { train: 40, valid: 10 },
+    splits: { train: 40, valid: 10 } as Record<string, number>,
     features: 0,
     model: {
       inputs: [{ name: 'x', shape: [null, 16], dtype: 'int64', vocabulary: 321 }],
@@ -166,10 +166,11 @@ const DATASETS: DatasetSummary[] = [
     form: 'unreadable',
     name: 'future',
     path: '/home/datasets/future',
-    format_version: 5,
+    format_version: 9,
     created_at: null,
     unknown_version: true,
-    error: 'format_version 5 は組み込んだ ML-EDA が読めるバージョン (1, 2, 3, 4) ではありません。',
+    error:
+      'format_version 9 は組み込んだ ML-EDA が読めるバージョン (1, 2, 3, 4, 5) ではありません。',
   },
 ]
 
@@ -257,7 +258,7 @@ test('バージョン 3 は項目と 1 件ごとの前処理と出どころ, バ
   // 知らないバージョンも消さずに理由を出す
   const future = within(screen.getByText('future').closest('section')!)
   expect(future.getByText('未対応のバージョン')).toBeInTheDocument()
-  expect(future.getByText(/読めるバージョン \(1, 2, 3, 4\) ではありません/)).toBeInTheDocument()
+  expect(future.getByText(/読めるバージョン \(1, 2, 3, 4, 5\) ではありません/)).toBeInTheDocument()
 
   // データセットごとの欄は数が決まらないので区域にせず, 見出しは h2 のまま
   expect(screen.queryByRole('region')).toBeNull()
@@ -564,4 +565,46 @@ test('1 件に複数の入力がある表 (バージョン 4) は, 全ての入�
   expect(robot.getByText(/など 32 列/)).toHaveTextContent('action_0_dx など 32 列')
   expect(robot.getByText('[バッチ, 3, 48, 64] float32')).toBeInTheDocument()
   expect(robot.getByText('[バッチ, 2] float32')).toBeInTheDocument()
+})
+
+test.each([
+  {
+    unit: 'graph' as const,
+    splits: { train: 40, valid: 10 } as Record<string, number>,
+    split: 'train 40 枚、valid 10 枚',
+    nodes: [4, 1200] as [number, number],
+    size: '頂点 4〜1,200 個、辺 9 本',
+  },
+  {
+    unit: 'whole' as const,
+    splits: {},
+    split: '分けない (1 枚のグラフを毎回全て使う)',
+    nodes: [30, 30] as [number, number],
+    size: '頂点 30 個、辺 9 本',
+  },
+])('グラフのデータセットは, 分割と大きさと値の名前を並べる ($unit)', async (given) => {
+  vi.spyOn(api, 'datasets').mockResolvedValue([
+    {
+      form: 'graph',
+      name: 'roads',
+      path: '/home/datasets/roads',
+      format_version: 5,
+      created_at: null,
+      unit: given.unit,
+      splits: given.splits,
+      nodes: given.nodes,
+      edges: [9, 9],
+      columns: { node: ['道のり'], edge: ['長さ', '幅'], graph: [] },
+      notes: ['同じ網の記録は、同じ分割にまとめました。'],
+    },
+  ])
+  renderPage()
+
+  const roads = within((await screen.findByText('roads')).closest('section')!)
+  expect(roads.getByText('バージョン 5 · グラフ')).toBeInTheDocument()
+  expect(roads.getByText(given.split)).toBeInTheDocument()
+  expect(roads.getByText(given.size)).toBeInTheDocument()
+  expect(roads.getByText('長さ、幅')).toBeInTheDocument()
+  expect(roads.queryByText('グラフごとの値')).toBeNull()
+  expect(roads.getByText('同じ網の記録は、同じ分割にまとめました。')).toBeInTheDocument()
 })

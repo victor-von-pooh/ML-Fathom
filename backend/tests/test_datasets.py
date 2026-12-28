@@ -7,9 +7,8 @@ import pytest
 import yaml
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
-from ml_eda import ITEM_STEPS
+from ml_eda import GRAPHS_FORMAT_VERSION, ITEM_STEPS
 from ml_eda.itemprep import ENTRY_STEPS
-from ml_eda.pipeline import MATERIALS_FORMAT_VERSION
 from ml_eda.synthetic import write_image_masks, write_shape_captures
 
 from ml_fathom.api import PAIR_STEPS, STEP_LIMITS, check_step_limits
@@ -516,7 +515,7 @@ def test_list_unreadable(client: TestClient, tmp_path: Path) -> None:
     (root / "future").mkdir()
     (root / "future" / "dataset.yaml").write_text(
         yaml.safe_dump({
-            "format_version": MATERIALS_FORMAT_VERSION + 1,
+            "format_version": GRAPHS_FORMAT_VERSION + 1,
             "name": "future",
         }),
         encoding="utf-8"
@@ -566,7 +565,7 @@ def test_list_unreadable(client: TestClient, tmp_path: Path) -> None:
     assert datasets["v1"]["splits"] == {"train": 30, "valid": 10}
     assert datasets["future"]["form"] == "unreadable"
     assert datasets["future"]["unknown_version"] is True
-    future = MATERIALS_FORMAT_VERSION + 1
+    future = GRAPHS_FORMAT_VERSION + 1
     assert f"format_version {future}" in datasets["future"]["error"]
     assert datasets["broken"]["form"] == "unreadable"
     assert datasets["broken"]["unknown_version"] is False
