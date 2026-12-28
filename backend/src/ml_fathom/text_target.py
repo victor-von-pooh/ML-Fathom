@@ -9,18 +9,15 @@ ML-Quest の is_text_target で見分ける. ここでは, データの種類が
 レシピの正解の文の手順 (target_steps) で番号の並びにする
 """
 import copy
-import functools
 from pathlib import Path
 from typing import Any, Optional
 
 import ml_eda
 import ml_quest
 import pandas as pd
-import yaml
-from fastapi import HTTPException
 
 from ml_fathom.items import is_local_model
-from ml_fathom.parts import scoped
+from ml_fathom.parts import started_as
 
 # 正解の文の手順の名前 (ML-EDA の target_steps に書ける唯一の手順)
 TARGET_STEP = "pretrained_tokenizer"
@@ -49,6 +46,8 @@ NO_TARGET_NOTE = (
     "正解の文の列を決められませんでした。要点の「目的変数」で、正解の文の"
     "列を選んでください。"
 )
+
+
 def text_target_at(
     problem_path: Optional[str], part: Optional[str]
 ) -> bool:
@@ -57,8 +56,7 @@ def text_target_at(
     問題かを返す関数
 
     画面が, 正解の文の列を分類の目的変数と推定しないためと, 正解の文の
-    手順が無いことを済まないとするため. 一覧の行ごとに問題を読み直さない
-    よう, ファイルの更新の時刻ごとに覚える
+    手順が無いことを済まないとするため
 
     Parameters
     ----------
@@ -72,42 +70,7 @@ def text_target_at(
     text: bool
         正解が文の問題か (問題が無いか読めなければ偽)
     """
-    if not problem_path:
-        return False
-    try:
-        stamp = Path(problem_path).stat().st_mtime_ns
-    except OSError:
-        return False
-    text = cached_text_target(str(problem_path), part, stamp)
-
-    return text
-
-
-@functools.lru_cache(maxsize=64)
-def cached_text_target(path: str, part: Optional[str], stamp: int) -> bool:
-    """
-    問題が正解が文の問題かを, ファイルの更新の時刻ごとに覚えて返す関数
-
-    Parameters
-    ----------
-    path: str
-        problem.yaml の場所
-    part: Optional[str]
-        段の名前
-    stamp: int
-        ファイルの更新の時刻 (ナノ秒. 変わったら読み直す)
-
-    Returns
-    ----------
-    text: bool
-        正解が文の問題か (読めないか段が無ければ偽)
-    """
-    try:
-        problem = scoped(ml_quest.load_problem(Path(path)), part)
-        text = bool(ml_quest.is_text_target(problem))
-    except (OSError, ValueError, TypeError, KeyError, yaml.YAMLError,
-            HTTPException):
-        return False
+    text = started_as(problem_path, part, ml_quest.is_text_target)
 
     return text
 

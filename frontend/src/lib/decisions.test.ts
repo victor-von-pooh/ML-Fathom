@@ -863,7 +863,7 @@ describe('数値の配列の決めてほしいこと', () => {
   })
 
   test('正解の配列が無い配列のデータは, 目的の列も手順も聞かない', () => {
-    // 正解の配列が無いと, 分析は前処理を勧めない (読み込みの設定で正解の配列を選ぶ)
+    // 分析が前処理を勧めなければ, 手順の案内も出さない
     const profile = profileOf({ mean: column('numeric'), max: column('numeric') }, [], {
       items: { kind: 'array', count: 200, groups: [], recommended: null },
     } as unknown as Partial<Profile>)
@@ -875,5 +875,51 @@ describe('数値の配列の決めてほしいこと', () => {
         recipe: { ...arrayRecipe, target: null, item_steps: [] },
       }),
     ).toEqual([])
+  })
+})
+
+describe('式で組み立てる問題では, 式で使う値, 列, 行の分け方を変える選択を勧めない', () => {
+  const formula = { noTarget: true, formula: true, target: null }
+  const whole: Recipe = { ...recipe, task: 'none', split: { method: 'none' } }
+
+  test('目的変数と, 文の列の読み方を聞かない', () => {
+    const profile = profileOf({ memo: column('text'), sales: column('numeric') })
+    const given = { ...base, profile, recipe: whole, target: null }
+    expect(ids(given)).toEqual(['target', 'text_column:memo'])
+    expect(ids({ ...given, ...formula })).toEqual([])
+  })
+
+  test('全ての行で答えを決めるときは, 時刻の順やグループで分けることを勧めない', () => {
+    const times = { ...base, kind: 'timeseries', profile: profileOf({}), recipe: whole }
+    expect(ids({ ...times, target: 'sales' })).toEqual(['split:time'])
+    expect(ids({ ...times, ...formula })).toEqual([])
+    // モデルで学習する式の問題は, 学習用と検証用に分けるので, 今までどおり勧める
+    const split = { method: 'random', valid: 0.2 }
+    expect(ids({ ...times, ...formula, recipe: { ...whole, split } })).toEqual(['split:time'])
+
+    const grouped = profileOf({}, [], {
+      items: { kind: 'array', count: 200, groups: ['case'], recommended: null },
+    } as unknown as Partial<Profile>)
+    const arrays = { ...base, kind: 'array', loader: 'array_file', profile: grouped, recipe: whole }
+    expect(ids({ ...arrays, target: null })).toEqual(['split:array_group'])
+    expect(ids({ ...arrays, ...formula })).toEqual([])
+  })
+
+  test('標準化や正規化の手順は勧めず, 文を番号の並びにする手順だけを勧める', () => {
+    const profile = profileOf({}, [], {
+      items: {
+        kind: 'array',
+        count: 200,
+        groups: [],
+        recommended: { item_steps: [{ op: 'standardize_array' }] },
+      },
+    } as unknown as Partial<Profile>)
+    for (const kind of ['array', 'image', 'audio', 'pointcloud']) {
+      const given = { ...base, kind, loader: 'folder', profile, recipe: whole, target: null }
+      expect(ids(given)).toContain('items')
+      expect(ids({ ...given, ...formula })).toEqual([])
+    }
+    const text = { ...base, kind: 'text', loader: 'folder', profile: profileOf({}), recipe: whole }
+    expect(ids({ ...text, ...formula })).toEqual(['items'])
   })
 })

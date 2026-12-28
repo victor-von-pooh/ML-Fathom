@@ -78,7 +78,16 @@ function heatmapOption(
  * 目的の列との関係, 列の間の相関, 表と時系列では 2 つの列の散布図と行を 2 次元に縮めた図.
  * 散布図は目的変数が変わったら選んだ組を捨てて選び直す (key に目的変数を入れる)
  */
-export function RelationsTab({ profile, source }: { profile: Profile; source: Source }) {
+export function RelationsTab({
+  profile,
+  source,
+  noTarget = false,
+}: {
+  profile: Profile
+  source: Source
+  /** 目的変数を使わない問題から始めたデータか (選ぶよう案内しない) */
+  noTarget?: boolean
+}) {
   const [method, setMethod] = useState<'pearson' | 'spearman'>('spearman')
   const target = profile.target
   const segmentTarget = isSegmentTarget(profile.summary.segments_column, target?.column ?? null)
@@ -136,6 +145,10 @@ export function RelationsTab({ profile, source }: { profile: Profile; source: So
             </p>
           </Card>
         </div>
+      ) : noTarget ? (
+        <p className="text-sm text-ink-2">
+          この問題では目的変数を使わないので、列どうしの関係だけを出します。
+        </p>
       ) : (
         <EmptyState icon={Link2} title="目的変数が決まっていません">
           上の「目的変数」で予測したい列を選ぶと、その列と各列の関係が出ます。

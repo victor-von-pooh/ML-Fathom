@@ -19,6 +19,8 @@ export interface Source {
   problem_part_index?: number | null
   /** 始めた問題 (段に分けた問題なら, その段) が正解が文の問題か */
   problem_text?: boolean
+  /** 始めた問題 (段に分けた問題なら, その段) が式で組み立てる問題か (目的変数を決めずに書き出す) */
+  problem_formula?: boolean
   /** 問題の設定から始めたときの ML-Quest の通知 (作るものの落とす列, 画像の大きさなど) */
   problem_notes?: string[]
   /** プロジェクトへ書き出した場所 */
@@ -1122,6 +1124,8 @@ export interface PreviewResult {
   text_columns?: string[]
   /** 学習に使う列に欠損の残る数値の列 (全ての手順の後だけ. 残る間は学習のプロジェクトへ書き出せない) */
   missing_columns?: string[]
+  /** 式で組み立てる問題の, 式で使う値の単位を変える手順と, 変えた列か中身の名前 (全ての手順の後だけ) */
+  unit_changes?: { op: string; names: string[] }[]
   /** 学習に使う列のうち, 目的変数を決める列 (全ての手順の後だけ. 残る間は学習のプロジェクトへ書き出せない) */
   decisive_columns?: DecisiveColumn[]
   /** 問題から始めたデータの, 問題の相手をまとめる列 (決めていなければ null. 問題から始めていなければ無い) */

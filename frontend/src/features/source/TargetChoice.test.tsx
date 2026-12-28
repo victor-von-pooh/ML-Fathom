@@ -117,9 +117,30 @@ test('正解の配列が無い配列のデータは, 選び方を案内する', 
       />
     </QueryClientProvider>,
   )
-  expect(screen.getByText(/正解の配列がありません/)).toHaveTextContent(
-    '「調整する」の読み込みの設定で「正解の配列」を選びます',
+  const note = screen.getByText(/正解の配列は選んでいません/)
+  expect(note).toHaveTextContent('「調整する」の読み込みの設定の「正解の配列」で選びます')
+  // 復元などでは正解が無くてもよいので, 注意の色にはしない
+  expect(note.className).not.toMatch(/warning/)
+})
+
+test('目的変数を使わない問題から始めた配列では, 正解の配列を選ばせない', () => {
+  const profile = {
+    columns: {},
+    overview: { roles: {} },
+    items: { input: { name: 'x', shape: [1, 8, 8], channels: ['x'], stats: [], channel_axis: 0 } },
+  } as unknown as Profile
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <TargetChoice
+        source={{ ...SOURCE, kind: 'array', target: null }}
+        profile={profile}
+        onTarget={() => {}}
+        noTarget
+      />
+    </QueryClientProvider>,
   )
+  expect(screen.getByText(/入力の配列/)).toHaveTextContent('入力の配列 x')
+  expect(screen.queryByText(/正解の配列/)).toBeNull()
 })
 
 /** ロボットの実演の分析の結果 (関節 6 つを 16 歩分. カメラ 2 台, 指示の文は 2 種類) */

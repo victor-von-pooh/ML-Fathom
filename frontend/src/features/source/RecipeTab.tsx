@@ -501,6 +501,7 @@ export function RecipeTab({
   problem,
   problemNotes = [],
   textTarget = false,
+  formula = false,
   stale = false,
   onDecisive,
   slots,
@@ -528,6 +529,8 @@ export function RecipeTab({
   problemNotes?: string[]
   /** 始めた問題が正解が文の問題か (正解の文の列を分類と推定せず, 正解の文の手順を求める) */
   textTarget?: boolean
+  /** 始めた問題が式で組み立てる問題か (目的変数を使わない) */
+  formula?: boolean
   /**
    * 分析を求め直している間 (タスクか目的の列を変えた直後で, 前の分析を出したまま) か.
    * その間は前の気付きで手順を組まないように, 手順を作る押しボタンを止める
@@ -573,6 +576,8 @@ export function RecipeTab({
     gcTime: 0,
   })
   const grouping = linked.data?.group ? linked.data : null
+  // クラスタリングの問題と, 式で組み立てる問題は目的変数を使わない
+  const noTarget = grouping !== null || formula
   // 読み直しの間は, 確認のカードと「学習のプロジェクトへ書き出す」を前の内容のまま出して止める
   // (ML-Pathfinder の「まとめる」で答えを直して戻ったときに, 前の答えのまま確認の 422 を出したり
   // 書き出したりしないように). 選んだ答えを消さないよう外さず, 押そうとした所が動かないよう隠さない
@@ -739,6 +744,8 @@ export function RecipeTab({
     // 正解の列の並びと他の入力の列は, 手順で消したり番号にしたりすると書き出せないので,
     // 候補を出さない (ロボットの実演では, 初めのレシピに要る手順が入っている)
     if (recipe?.targets) return []
+    // 式は書き出した値をそのまま使うので, 値や列を変える手順を勧めない
+    if (formula) return []
     // 手順の名前と対象の列が同じものは, 引数が違っても既にあるとみなす
     const keyOf = (step: RecipeStep) =>
       JSON.stringify([step.op, step.columns ?? step.column ?? null])
@@ -751,7 +758,7 @@ export function RecipeTab({
       recipe?.task ?? null,
       after,
     ).filter((step) => !present.has(keyOf(step)))
-  }, [profile, target, recipe, after])
+  }, [profile, target, recipe, after, formula])
   const infoOf = (op: string) => steps.find((item) => item.op === op)
   // 学習に使う列のうち, 目的変数を決める列 (今のレシピの全ての手順の後の様子が届いたときだけ.
   // 残る間は決めてほしいことに出し, 学習のプロジェクトへ書き出せない)
@@ -801,10 +808,9 @@ export function RecipeTab({
             problemGroup,
             series,
             textTarget,
-          }).filter(
-            // クラスタリングの問題は目的変数を使わないので, 目的変数を選ぶカードは無し
-            (item) => !(grouping && item.id === 'target'),
-          )
+            noTarget,
+            formula,
+          })
         : [],
     [
       profile,
@@ -818,7 +824,8 @@ export function RecipeTab({
       problemGroup,
       series,
       textTarget,
-      grouping,
+      noTarget,
+      formula,
     ],
   )
   // 決めてほしいことが残るときの, 書き出す前に決めてほしい旨の文
@@ -897,8 +904,11 @@ export function RecipeTab({
   // (ファイルの組の書き出しの欄と同じ. API も 422 で止める)
   const limitErrors = media ? itemLimitErrors(items, kindSteps) : []
   const reasons = limitErrors.length > 0 ? 'item-step-reasons' : undefined
+  // 中身の手順が無くてもよいか. 式は書き出した値をそのまま使うので, 大きさのそろった画像などは手順
+  // 無しで書き出す (文だけは, 番号の並びにする手順が要る)
+  const plainItems = formula && kind !== 'text'
   // 中身の列を持つデータで中身の手順が無いと, 表の情報 (幅, 高さなど) だけが書き出されるので止める
-  const emptyItems = media && items.length === 0
+  const emptyItems = media && items.length === 0 && !plainItems
   // 分析から手順を作れない (音声で周波数などが分析に無い) ときは, 手で足す逃げ道を添える
   const emptyItemsReason = emptyItems
     ? autoItemSteps(kind, profile).length > 0
@@ -1009,8 +1019,9 @@ export function RecipeTab({
   // 列の型から学習できる形にする手順を作る (手順の欄のボタンと, 書き出しの欄の道で同じ).
   // 手順の欄のボタンは下書きを替えるだけ. 書き出しの欄の道 (persist) は保存まで済ませ,
   // ML-Studio の進みを読み直させる (保存するまで進みの「次にすること」が替わらないため)
-  // (正解の列の並びを持つレシピでは作らない. 列の型から作る手順が正解の列まで入力として扱うため)
-  const canMakeTrainable = !stale && upliftWait === null && !recipe.targets
+  // (正解の列の並びを持つレシピでは作らない. 列の型から作る手順が正解の列まで入力として扱うため.
+  // 式で組み立てる問題でも作らない. 標準化などで値の単位が変わり, 式の答えが変わるため)
+  const canMakeTrainable = !stale && upliftWait === null && !recipe.targets && !formula
   const trainableSteps = () =>
     autoRecipe(
       profile.columns,
@@ -1068,7 +1079,7 @@ export function RecipeTab({
       timeRole: profile.overview.roles?.time,
       fits: (op) => infoOf(op)?.fits ?? false,
       autoStuck,
-      media,
+      media: media && !plainItems,
       autoItems: media ? autoItemSteps(kind, profile).length : 0,
       // 正解が文の問題か, 区間の列か正解の音声の列を目的変数にしたレシピで, 手順を組めるのに無いとき
       targetMissing:
@@ -1106,6 +1117,8 @@ export function RecipeTab({
     const text = held[part] ? placeReasons[part] : null
     return text && <p className="mb-3 text-sm text-warning-text">{text}</p>
   }
+  // 式で使う値の単位を変える手順 (止めないが, 求めた値の単位も変わることを書き出す所で伝える)
+  const unitChanges = previewed ? (result.unit_changes ?? []) : []
   // 下書きが学習できる形 (数値でない列も欠損も残らない) で, 書き出せば手順も保存して段階が済みになる
   const trainableDraft = checking && dirty && Boolean(previewed) && !untrainable
   // 開いたときに自動で学習できる形にするか. ML-Studio の進捗の次にすることが, このデータの
@@ -1165,11 +1178,15 @@ export function RecipeTab({
             ) : (
               <span className="font-mono">{target ?? '-'}</span>
             )}
-            {/* クラスタリングの問題は要点に目的変数の欄が無いので, 選ぶ所を案内しない.
+            {/* 目的変数を使わない問題は要点に目的変数の欄が無いので, 選ぶ所を案内しない.
                 役割を読み終えるまでは添えない (読む間に違う案内を出さないため) */}
             {!target && !recipe.targets && !(Boolean(problem) && linked.isPending) && (
               <span className="text-xs text-ink-3">
-                {grouping ? ' (クラスタリングでは使いません)' : ' (上の欄で選びます)'}
+                {grouping
+                  ? ' (クラスタリングでは使いません)'
+                  : formula
+                    ? ' (式で組み立てる問題では使いません)'
+                    : ' (上の欄で選びます)'}
               </span>
             )}
           </span>
@@ -1684,7 +1701,7 @@ export function RecipeTab({
         title={`手順 (${recipe.steps.length})`}
         actions={
           <div className="flex flex-wrap gap-2">
-            {!recipe.targets && (
+            {!recipe.targets && !formula && (
               <Button
                 icon={Wand2}
                 className={clsx(media && 'hidden')}
@@ -1732,7 +1749,12 @@ export function RecipeTab({
             </p>
           )}
         </div>
-        {checking && !media && !recipe.targets && (
+        {formula && (
+          <p className="mb-2 text-xs text-ink-2">
+            式は、ここで書き出した値で計算します。標準化などで値を変えると、求めた値の単位も変わります。
+          </p>
+        )}
+        {checking && !media && !recipe.targets && !formula && (
           <p id="recipe-draft-help" className="mb-2 text-xs text-ink-2">
             {
               '「列の型から手順を作る (下書き)」で作った手順は下書きです。「保存と書き出し」の欄で書き出すと、手順も保存して次へ進みます。'
@@ -1796,7 +1818,9 @@ export function RecipeTab({
         )}
         {recipe.steps.length === 0 && (
           <p className="text-sm text-ink-3">
-            まだ手順がありません。下で足すか、「気付きから手順を足す」で候補を入れます。
+            {formula
+              ? 'まだ手順がありません。足さなくても書き出せます。'
+              : 'まだ手順がありません。下で足すか、「気付きから手順を足す」で候補を入れます。'}
           </p>
         )}
         <div className="mt-3 flex gap-2">
@@ -1838,21 +1862,24 @@ export function RecipeTab({
           name="1 件ごとの前処理"
           title={`1 件ごとの前処理 (${items.length})`}
           actions={
-            <Button
-              icon={Wand2}
-              onClick={() => {
-                if (
-                  items.length === 0 ||
-                  window.confirm('今の 1 件ごとの前処理を、分析から作った手順に置き換えますか')
-                ) {
-                  // 読めない件があれば, 書き出しで止まらないように表の手順で除く
-                  update(withAutoItems(recipe, kind, profile))
-                }
-              }}
-              title="分析 (最も多い大きさ、語の数、点の数、音声の周波数とチャンネルと長さ、読めない件) から、学習用の配列にする手順を作る"
-            >
-              学習用の配列にする手順を作る
-            </Button>
+            // 式の値を変えないよう, 正規化や標準化まで足すボタンは出さない (文は番号の並びにするだけ)
+            !plainItems && (
+              <Button
+                icon={Wand2}
+                onClick={() => {
+                  if (
+                    items.length === 0 ||
+                    window.confirm('今の 1 件ごとの前処理を、分析から作った手順に置き換えますか')
+                  ) {
+                    // 読めない件があれば, 書き出しで止まらないように表の手順で除く
+                    update(withAutoItems(recipe, kind, profile))
+                  }
+                }}
+                title="分析 (最も多い大きさ、語の数、点の数、音声の周波数とチャンネルと長さ、読めない件) から、学習用の配列にする手順を作る"
+              >
+                学習用の配列にする手順を作る
+              </Button>
+            )
           }
         >
           {reasonLine('items')}
@@ -1999,6 +2026,11 @@ export function RecipeTab({
           undecided={decisions.length}
         />
         {save.error && <ErrorBox error={save.error} />}
+        {unitChanges.map((item, index) => (
+          <p key={`${index}-${item.op}`} className="mt-2 text-sm text-warning-text">
+            {`式は、「${stepName(item.op)}」をした後の ${item.names.join('、')} の値で計算します。求めた値の単位も変わります。`}
+          </p>
+        ))}
         {checking && (
           <ProjectExport
             sourceId={sourceId}
@@ -2007,6 +2039,7 @@ export function RecipeTab({
             emptyItemsReason={emptyItemsReason}
             textColumns={textColumns}
             missingColumns={missingColumns}
+            formula={formula}
             decisiveColumns={decisive.map((item) => item.column)}
             seriesReason={series?.refused ? series.message : undefined}
             decisions={decisions}
