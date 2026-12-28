@@ -1615,6 +1615,71 @@ def test_reread_without_mark(client: TestClient, tmp_path: Path) -> None:
     ).status_code == 404
 
 
+def test_problem_not_reread_yet(client: TestClient, tmp_path: Path) -> None:
+    """
+    問題の設定で時刻の列を変え, まだ読み直していない間は, 前の間隔のデータで書き
+    出さず, 問題の設定の段階で読み直すよう伝える
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # 週ごとの日付の列 week で始める (day は 1 日ごと)
+    table = tmp_path / "sales.csv"
+    pd.DataFrame({
+        "day": pd.date_range("2024-01-01", periods=60),
+        "week": pd.date_range("2021-01-04", periods=60, freq="7D"),
+        "memo": [index % 5 for index in range(60)],
+        "sales": [index * 1.5 for index in range(60)],
+    }).to_csv(table, index=False)
+    time = "ml.parts.0.time_column"
+    problem = ml_quest.attach_data(example_problem("総菜を作る量"), table)
+    for key, value in [
+        ("information.known", ["memo"]), ("information.unknown", ["day"]),
+        ("ml.parts.0.series_by", None), (time, "week"),
+    ]:
+        problem = ml_quest.answer(problem, key, value)
+    path, project = tmp_path / "problem", tmp_path / "proj"
+    problem = ml_quest.reread_data(problem)
+    ml_quest.save_problem(problem, path)
+    project.mkdir()
+    with_project(path, project, project / "data" / "dataset")
+    started = client.post("/api/problems/start", json={"path": str(path)})
+    assert started.status_code == 201, started.json()
+    url = f"/api/sources/{started.json()['source']['id']}"
+    recipe = trainable(client.get(f"{url}/recipe").json())
+    assert client.get(f"{url}/problem/reading").json() == {"changed": False}
+
+    # 時刻の列を day に変えただけでは, 1 日ごとの間隔がまだ決まらない
+    problem = ml_quest.answer(
+        ml_quest.load_problem(path), "information.unknown", ["week"]
+    )
+    ml_quest.save_problem(ml_quest.answer(problem, time, "day"), path)
+    assert client.get(f"{url}/problem/reading").json() == {"changed": True}
+    refused = client.post(f"{url}/export_project", json={"recipe": recipe})
+    assert refused.status_code == 422
+    assert refused.json()["detail"] == problems.READING_REFUSAL
+    refused = client.post(f"{url}/problem/reread")
+    assert refused.status_code == 422
+    assert "問題の設定の段階で、データを読み直してください。" in (
+        refused.json()["detail"]
+    )
+
+    # 問題の設定の段階で読み直した後は, この段階でも読み直せる
+    problem = ml_quest.reread_data(ml_quest.load_problem(path))
+    ml_quest.save_problem(problem, path)
+    assert client.get(f"{url}/problem/reading").json() == {"changed": True}
+    assert client.post(f"{url}/problem/reread").status_code == 200
+    assert client.get(f"{url}/problem/reading").json() == {"changed": False}
+
+
 def test_reread_failures(client: TestClient, tmp_path: Path) -> None:
     """
     読み直せないときは登録したデータを変えず, 画面で変えた設定を残すと

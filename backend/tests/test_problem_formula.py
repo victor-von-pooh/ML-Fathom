@@ -46,6 +46,18 @@ DISTRICTS = {
     "terms": "一番遠い地区: max(地区の道)",
     "measures": "地区の合計: sum(地区の道)",
 }
+# 問いと答えの表で, 言語モデルを調整する問題
+TALKS = {
+    "names": "qa: 文 question に続けて answer\n"
+             "policy: 既製のモデル Qwen/Qwen2.5-0.5B-Instruct, LoRA 8",
+    "terms": "正解の答え: ce(policy(qa, qa_mask), qa_labels)",
+    "measures": "perplexity: exp(ce(policy(qa, qa_mask), qa_labels))",
+}
+# 問いと答えの行ごとに, 数の列 weight の重みを付けて調整する問題
+WEIGHTED = {
+    **TALKS,
+    "terms": "重み付き: mean(weight * ce(policy(qa, qa_mask), qa_labels))",
+}
 # 円を並べる問題 (式だけで決まり, データを使わない)
 CIRCLES = {
     "names": "p: 求める 8 x 2, -3..3", "terms": "近さ: mean(exp(-dist(p)))",
@@ -123,6 +135,39 @@ def write_districts(path: Path) -> Path:
         for index, row in enumerate(rows)
     )]
     path.write_text("\n".join(lines), encoding="utf-8")
+
+    return path
+
+
+def write_talks(
+    path: Path, last: str = "4", weight: Optional[str] = None
+) -> Path:
+    """
+    問いと答えの表 (40 行) を書く関数
+
+    Parameters
+    ----------
+    path: Path
+        書く場所
+    last: str = "4"
+        最後の行の答え (空なら欠けた値)
+    weight: Optional[str] = None
+        最後の行の重み (空なら欠けた値, None なら重みの列を書かない)
+
+    Returns
+    ----------
+    path: Path
+        書いたファイル (答えは, 数や欠損に見える文. source は式で使わない列)
+    """
+    answers = ["None", "1.50", "TRUE", "007"] * 10
+    rows = ["question,answer,source"]
+    rows += [f"問い {index},{answer},{'甲乙'[index % 2]}"
+             for index, answer in enumerate([*answers[:-1], last])]
+    if weight is not None:
+        weights = ["weight", *map(str, range(1, 40)), weight]
+        rows = [f"{row},{value}"
+                for row, value in zip(rows, weights, strict=True)]
+    path.write_text("\n".join(rows), encoding="utf-8")
 
     return path
 
@@ -314,6 +359,7 @@ def test_missing_value_stops_export(
     assert seen.json()["missing_columns"] == ["縦"]
     ahead = progress(client)["next"]
     assert ahead["label"] == "欠けた値を無くす" and "縦" in ahead["detail"]
+    assert "その行を削除するか、値を補完する手順" in ahead["detail"]
 
     refused = client.post(f"{base}/export_project", json={"recipe": recipe})
     assert refused.status_code == 422
@@ -373,6 +419,95 @@ def test_category_used_in_formula_needs_encoding(
     assert sorted(frame["地区"].unique()) == [0, 1, 2]
     assert set(frame["店名"]) == {"甲店", "乙店"}
     assert progress(client)["state"] == "done"
+
+
+def test_talks_are_exported_as_written(
+    client: TestClient, tmp_path: Path
+) -> None:
+    """
+    言語モデルの調整の問いと答えの列は, 数にする手順を足さなくても, 書いてある文
+    字のまま書き出せる
+    """
+    source = write_talks(tmp_path / "talks.csv")
+    found = start(client, save_formula(tmp_path, TALKS, source))["source"]
+    base = f"/api/sources/{found['id']}"
+    recipe = client.get(f"{base}/recipe").json()
+    assert recipe["steps"] == [{"op": "drop_columns", "columns": ["source"]}]
+    seen = client.post(f"{base}/preview", json={"recipe": recipe, "upto": 1})
+    assert seen.json()["text_columns"] == seen.json()["missing_columns"] == []
+    # 数にする手順も, 使う列の削除も勧めない
+    assert seen.json()["notes"] == []
+    assert client.get(f"{base}/profile").json()["findings"] == []
+
+    done = client.post(f"{base}/export_project", json={"recipe": recipe})
+    assert done.status_code == 200, done.text
+    assert done.json()["hints"] is None
+    frames = ml_eda.load_dataset(done.json()["path"]).frames.values()
+    pairs = {(row.question, row.answer) for frame in frames
+             for row in frame.itertuples()}
+    assert {("問い 0", "None"), ("問い 1", "1.50"), ("問い 3", "007")} < pairs
+    assert progress(client)["state"] == "done"
+    named = client.post(f"{base}/export",
+                        json={"recipe": recipe, "name": "talks"})
+    assert named.json()["hints"] is None
+
+
+@pytest.mark.parametrize("formulas, weight, missing, others", [
+    (TALKS, None, ["answer"], ""),
+    (WEIGHTED, "", ["answer", "weight"],
+     "weight は、「欠損のある行の削除」か「欠損の補完」の手順を足してください。"),
+])
+def test_missing_answer_stops_export(
+    client: TestClient, tmp_path: Path, formulas: dict[str, str],
+    weight: Optional[str], missing: list[str], others: str
+) -> None:
+    """
+    答えの欠けた行があれば, 学習のコードが止まるので書き出さず, 行を削除する手
+    順を伝える. 間違った文を学ばせないよう, 補完は数の列だけに勧める
+    """
+    source = write_talks(tmp_path / "talks.csv", "", weight)
+    found = start(client, save_formula(tmp_path, formulas, source))["source"]
+    base = f"/api/sources/{found['id']}"
+    recipe = client.get(f"{base}/recipe").json()
+    seen = client.post(f"{base}/preview",
+                       json={"recipe": recipe, "upto": 1}).json()
+    assert seen["missing_columns"] == missing
+    assert seen["written_columns"] == ["question", "answer"]
+    assert progress(client)["next"]["detail"].endswith(
+        "欠けた値が残っています。その行を削除する手順を足します。"
+    )
+    refused = client.post(f"{base}/export_project", json={"recipe": recipe})
+    assert refused.status_code == 422
+    assert refused.json()["detail"] == (
+        f"式で使う列 ({'、'.join(missing)}) に欠けた値が残っているので書き出し"
+        "ません。answer は、欠けている行を「欠損のある行の削除」の手順で除いて"
+        "ください。補完すると、間違った文を学習に使うことになります。" + others
+    )
+
+    fixed = {**recipe, "steps": [
+        *recipe["steps"], {"op": "drop_missing", "columns": missing}
+    ]}
+    done = client.post(f"{base}/export_project", json={"recipe": fixed})
+    assert done.status_code == 200, done.text
+
+
+def test_many_missing_answers_are_told(
+    client: TestClient, tmp_path: Path
+) -> None:
+    """
+    答えの半分が欠けていれば気付きで伝え, 列の削除や補完でなく, 行の削除を勧める
+    """
+    source = write_talks(tmp_path / "talks.csv")
+    text = source.read_text(encoding="utf-8")
+    for answer in ["None", "TRUE"]:
+        text = text.replace(f",{answer},", ",,")
+    source.write_text(text, encoding="utf-8")
+    found = start(client, save_formula(tmp_path, TALKS, source))["source"]
+    seen = client.get(f"/api/sources/{found['id']}/profile").json()
+    assert [item["message"] for item in seen["findings"]] == [
+        "answer は 50% が欠損しています。欠けている行を「欠損のある行の削除」の手"
+        "順で除いてください。"
+    ]
 
 
 @pytest.mark.parametrize("formulas, change, expected", [

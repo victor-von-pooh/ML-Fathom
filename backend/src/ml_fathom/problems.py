@@ -49,6 +49,7 @@ from ml_fathom.audio_target import (
 from ml_fathom.carried import UNFIT, Laid, lay_recipe, refused, tidy
 from ml_fathom.datasets import items_model
 from ml_fathom.demand import DEMAND_KINDS
+from ml_fathom.formula import listed, missing_advice, text_columns
 from ml_fathom.groups import (
     MAX_COLUMNS,
     MAX_GROUPS,
@@ -1906,7 +1907,9 @@ def comparable(
     return text
 
 
-def problem_reading(source: dict[str, Any]) -> Optional[dict[str, Any]]:
+def problem_reading(
+    source: dict[str, Any]
+) -> Optional[tuple[dict[str, Any], bool]]:
     """
     問題の設定が今決めている読み方を返す関数 (問題から始めたデータで使う)
 
@@ -1917,10 +1920,12 @@ def problem_reading(source: dict[str, Any]) -> Optional[dict[str, Any]]:
 
     Returns
     ----------
-    load: Optional[dict[str, Any]]
-        ML-Quest の recipe_from が返す読み方 (path, loader, options). 次の
-        場合は None. 問題から始めていない, 問題を読めない, 別の問題に
-        替わった, レシピで書き出す役割でない, データを入れていない
+    reading: Optional[tuple[dict[str, Any], bool]]
+        ML-Quest の recipe_from が返す読み方 (path, loader, options) と, 問題
+        の設定の段階で, 今の答えでデータを読み直していないか (読み直すまで新
+        しい読み方は決まらないので, 前の読み方を返す). 次の場合は None. 問題
+        から始めていない, 問題を読めない, 別の問題に替わった, レシピで書き出
+        す役割でない, データを入れていない
     """
     # 読めない問題の設定は比べない (理由は問題のカードと書き出しで出る)
     text = source.get("problem")
@@ -1938,11 +1943,16 @@ def problem_reading(source: dict[str, Any]) -> Optional[dict[str, Any]]:
         return None
     try:
         require_recipe(problem)
-        load: Optional[dict[str, Any]] = ml_quest.recipe_from(problem)["load"]
+        stale = ml_quest.stale_message(problem) is not None
+        load: Optional[dict[str, Any]] = (
+            data_place(problem) if stale
+            else ml_quest.recipe_from(problem)["load"]
+        )
     except (HTTPException, *SHAPE_ERRORS):
         return None
+    reading = None if load is None else (load, stale)
 
-    return load
+    return reading
 
 
 def reading_changed(source: dict[str, Any]) -> bool:
@@ -1951,7 +1961,8 @@ def reading_changed(source: dict[str, Any]) -> bool:
     関数
 
     データの場所が変わった場合は False を返す. 問題の設定でデータを入れ
-    直した場合で, この問題から始め直す別の流れで扱うため. 始めたときの
+    直した場合で, この問題から始め直す別の流れで扱うため. 問題の設定の段
+    階で, 今の答えでデータを読み直していなければ True を返す. 始めたときの
     読み方の記録が無いデータは, 表に整える設定 (作る列など) だけを比べる.
     比べる相手は登録したデータの設定. 文の列は, 問題の設定が始めたときか
     今決めていれば比べる (入力の文の列の答えを変えたか, 消したか, 正解の
@@ -1969,17 +1980,18 @@ def reading_changed(source: dict[str, Any]) -> bool:
         変わっていれば True (比べられなければ False)
     """
     # 同じ場所のデータだけを比べる
-    load = problem_reading(source)
-    if load is None:
+    reading = problem_reading(source)
+    if reading is None:
         return False
+    load, stale = reading
     try:
         same = Path(str(load["path"])).resolve() == Path(
             str(source.get("path"))
         ).resolve()
     except (OSError, RuntimeError, ValueError):
         return False
-    if not same:
-        return False
+    if stale or not same:
+        return same
     mark = source.get("problem_load")
     if not isinstance(mark, dict):
         return comparable(load.get("options"), SHAPED_OPTIONS) != comparable(
@@ -4679,11 +4691,14 @@ def text_next(
             else f"{names[0]} などの数値でない列を、学習できる形にして保存します。"
         )
     elif missing and ml_quest.is_composed(problem):
-        # 埋めるか行を消すかで式の答えが変わるので, 手順はユーザーが選ぶ
+        # 埋めるか行を消すかで式の答えが変わるので, 手順はユーザーが選ぶ. 文
+        # として学ぶ列は, 埋めると間違った文を学ぶので補完を勧めない
         shown = missing[0] if len(missing) == 1 else f"{missing[0]} など"
+        written = set(missing) & set(text_columns(problem))
+        how = "削除する" if written else "削除するか、値を補完する"
         step = {"label": "欠けた値を無くす",
                 "detail": f"式で使う列 ({shown}) に欠けた値が残っています。その"
-                          "行を削除するか、値を補完する手順を足します。",
+                          f"行を{how}手順を足します。",
                 "path": f"/sources/{source['id']}?tab=recipe"}
         return step
     elif missing:
@@ -4790,8 +4805,7 @@ def decisive_refusal(names: list[str]) -> str:
     message: str
         列と, 削除する案内
     """
-    # 列が多いときは先頭の 5 つ
-    shown = "、".join(names[:5]) + (" など" if len(names) > 5 else "")
+    shown = listed(names)
     message = (
         f"学習に使う列 ({shown}) の値で目的変数が決まるので、書き出せません。"
         f"「決めてほしいこと」で {shown} を削除してください。"
@@ -4801,7 +4815,8 @@ def decisive_refusal(names: list[str]) -> str:
 
 
 def text_refusal(
-    names: list[str], missing: bool = False, formula: bool = False
+    names: list[str], missing: bool = False, formula: bool = False,
+    texts: Optional[list[str]] = None
 ) -> str:
     """
     学習に使う列に数値でない列か欠損が残るときの, 書き出しを断る理由を返す
@@ -4815,19 +4830,19 @@ def text_refusal(
         欠損のある列なら True
     formula: bool = False
         式で組み立てる問題か (足す手順をユーザーが選ぶ案内にする)
+    texts: Optional[list[str]] = None
+        式で組み立てる問題の, 文として学ぶ列 (欠けた値の補完を勧めない)
 
     Returns
     ----------
     message: str
         残る列と, 学習できる形にする手順を作る案内
     """
-    # 列が多いときは先頭の 5 つ
-    shown = "、".join(names[:5]) + (" など" if len(names) > 5 else "")
+    shown = listed(names)
     if missing and formula:
         message = (
             f"式で使う列 ({shown}) に欠けた値が残っているので書き出しません。"
-            "「欠損のある行の削除」か「欠損の補完」の手順を足してから書き出し"
-            "てください。"
+            f"{missing_advice(names, texts or [])}"
         )
     elif missing:
         message = (
@@ -5478,7 +5493,8 @@ def export_project(
     Returns
     ----------
     result: dict[str, Any]
-        書き出した場所と dataset.yaml の中身と, モデルを組むときの数
+        書き出した場所と dataset.yaml の中身と, モデルを組むときの数 (文と
+        して学ぶ列があれば None. 入力の長さは学習のコードが決めるため)
 
     Raises
     ----------
@@ -5520,7 +5536,8 @@ def export_project(
     # 欠損が残れば, 学習の loss が nan になるので同じく書き出さない
     if issues and issues["missing"]:
         raise HTTPException(422, text_refusal(
-            issues["missing"], True, ml_quest.is_composed(problem)
+            issues["missing"], True, ml_quest.is_composed(problem),
+            text_columns(problem)
         ))
     try:
         with EXPORT_LOCK, pinned_export(record) as (target, parent):
@@ -5541,7 +5558,9 @@ def export_project(
 
             # モデルの入力の数も開いた親を通した読み込み (パスは読まない)
             # と, 書き出し先のパスが今も開いた親を通るかの確認
-            hints = model_hints(parent.place, info, parent.fd)
+            hints = None if text_columns(problem) else model_hints(
+                parent.place, info, parent.fd
+            )
             if not same_parent(parent):
                 raise HTTPException(422, changed_message(target, parent))
     except FileExistsError as error:

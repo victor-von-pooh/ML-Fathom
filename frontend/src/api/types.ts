@@ -1124,6 +1124,8 @@ export interface PreviewResult {
   text_columns?: string[]
   /** 学習に使う列に欠損の残る数値の列 (全ての手順の後だけ. 残る間は学習のプロジェクトへ書き出せない) */
   missing_columns?: string[]
+  /** 式で組み立てる問題の, 文として学ぶ列 (欠けた値の補完を勧めない. 全ての手順の後だけ) */
+  written_columns?: string[]
   /** 式で組み立てる問題の, 式で使う値の単位を変える手順と, 変えた列か中身の名前 (全ての手順の後だけ) */
   unit_changes?: { op: string; names: string[] }[]
   /** 学習に使う列のうち, 目的変数を決める列 (全ての手順の後だけ. 残る間は学習のプロジェクトへ書き出せない) */
@@ -1227,7 +1229,8 @@ export interface ModelInputs {
 export interface ExportResult {
   path: string
   info: Record<string, unknown>
-  hints?: ModelHints
+  /** モデルを組むときの数 (文として学ぶ列のある式の問題は null) */
+  hints?: ModelHints | null
 }
 
 interface DatasetBase {

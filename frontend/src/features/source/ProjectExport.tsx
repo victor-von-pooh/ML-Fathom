@@ -20,6 +20,33 @@ import { projectRelative } from '../../lib/format'
 import { PlaceDetails } from '../../components/PlaceDetails'
 import { projectKey } from '../../lib/progress'
 
+/** 列の名前を文に並べる (多いときは先頭の 5 つ) */
+function listed(names: string[]): string {
+  return names.slice(0, 5).join('、') + (names.length > 5 ? ' など' : '')
+}
+
+/**
+ * 式で使う列に欠けた値が残るときの, 直し方の文
+ *
+ * 文として学ぶ列 (問いと答えなど) には補完を勧めない. 決まった文で埋めると, 間違った文を
+ * 正解として学ぶため. ほかの列も残っていれば, 列ごとに分けて書く
+ */
+function missingAdvice(missing: string[], written: string[]): string {
+  const texts = missing.filter((name) => written.includes(name))
+  const others = missing.filter((name) => !written.includes(name))
+  if (texts.length === 0) {
+    return '下の「調整する」の手順に、「欠損のある行の削除」か「欠損の補完」を足してください。'
+  }
+  return [
+    `${listed(texts)} は、欠けている行を「欠損のある行の削除」で除いてください。`,
+    '補完すると、間違った文を学習に使うことになります。',
+    others.length > 0
+      ? `${listed(others)} は、「欠損のある行の削除」か「欠損の補完」を足してください。`
+      : '',
+    '手順は、下の「調整する」で足せます。',
+  ].join('')
+}
+
 /**
  * 問題の設定から始めたデータを, 問題の設定に記録したプロジェクトの書き出し先
  * (学習のスクリプトがデータセットを読む場所) へ書き出す.
@@ -34,6 +61,7 @@ export function ProjectExport({
   emptyItemsReason,
   textColumns = [],
   missingColumns = [],
+  writtenColumns = [],
   formula = false,
   decisiveColumns = [],
   seriesReason,
@@ -53,6 +81,8 @@ export function ProjectExport({
   textColumns?: string[]
   /** 学習に使う列に欠損の残る列 (あれば押せず, 理由と学習できる形にする道を出す) */
   missingColumns?: string[]
+  /** 式で組み立てる問題の, 文として学ぶ列 (欠けた値の補完を勧めない) */
+  writtenColumns?: string[]
   /** 式で組み立てる問題か (式の値が変わらないよう, 学習できる形にする手順はユーザーが選ぶ) */
   formula?: boolean
   /** 学習に使う列のうち, 目的変数を決める列 (あれば押せず, 決めてほしいことへ導く) */
@@ -128,8 +158,7 @@ export function ProjectExport({
   const emptyId = `project-empty-items-${sourceId}`
   const textId = `project-text-${sourceId}`
   const hasText = textColumns.length > 0
-  // 列が多いときは先頭の 5 つ
-  const shownText = textColumns.slice(0, 5).join('、') + (textColumns.length > 5 ? ' など' : '')
+  const shownText = listed(textColumns)
   const decisiveId = `project-decisive-${sourceId}`
   const hasDecisive = decisiveColumns.length > 0
   const decisiveNames = decisiveColumns.join('、')
@@ -139,8 +168,7 @@ export function ProjectExport({
   const missingId = `project-missing-${sourceId}`
   // 数値でない列を先に知らせる (学習できる形にする手順が欠損も埋めるため)
   const hasMissing = !hasText && missingColumns.length > 0
-  const shownMissing =
-    missingColumns.slice(0, 5).join('、') + (missingColumns.length > 5 ? ' など' : '')
+  const shownMissing = listed(missingColumns)
   const undecidedId = `project-undecided-${sourceId}`
   const pausedId = `project-paused-${sourceId}`
   const undecided = undecidedNote(decisions.length)
@@ -265,7 +293,7 @@ export function ProjectExport({
         <div className="mt-1 space-y-1">
           <p id={missingId} className="text-xs text-warning-text">
             {formula ? (
-              `式で使う列 (${shownMissing}) に欠けた値が残っているので書き出せません。下の「調整する」の手順に、「欠損のある行の削除」か「欠損の補完」を足してください。`
+              `式で使う列 (${shownMissing}) に欠けた値が残っているので書き出せません。${missingAdvice(missingColumns, writtenColumns)}`
             ) : (
               <>
                 学習に使う列 ({shownMissing}) に欠損が残っているので書き出せません (

@@ -33,7 +33,13 @@ from ml_fathom.array_target import (
 from ml_fathom.array_view import array_view, parse_slice
 from ml_fathom.audio_target import target_audio, target_audio_columns
 from ml_fathom.datasets import dataset_summary, items_model
-from ml_fathom.formula import unit_changes, unused_columns
+from ml_fathom.formula import (
+    fitting_findings,
+    fitting_notes,
+    text_columns,
+    unit_changes,
+    unused_columns,
+)
 from ml_fathom.items import (
     audio_rate,
     audio_response,
@@ -2102,9 +2108,11 @@ def get_profile(
     if source["kind"] not in ANOMALY_KINDS:
         task = None
     key = json.dumps([source_key(source), source.get("target"), task])
+    texts = text_columns(source_problem(source))
     cached: Optional[dict[str, Any]] = PROFILE_CACHE.get(key)
     if cached is not None:
-        return cached
+        return {**cached,
+                "findings": fitting_findings(cached["findings"], texts)}
     data = load_source(source)
     target = source.get("target")
     if target and target not in data.frame.columns:
@@ -2121,7 +2129,8 @@ def get_profile(
     result = {"summary": summary, **analysis}
     PROFILE_CACHE.put(key, result)
 
-    return result
+    # 文として学ぶ列は問題の設定で変わるので, キャッシュした後に除く
+    return {**result, "findings": fitting_findings(result["findings"], texts)}
 
 
 @router.get("/sources/{source_id}/trajectory")
@@ -2686,7 +2695,8 @@ def put_undecided(
 
 def text_key(
     data_key: str, recipe: dict[str, Any], task: Optional[str] = None,
-    series: Optional[list[str]] = None, unused: Optional[list[str]] = None
+    series: Optional[list[str]] = None, unused: Optional[list[str]] = None,
+    texts: Optional[list[str]] = None
 ) -> str:
     """
     数値でない列をキャッシュする鍵を作る関数
@@ -2705,11 +2715,14 @@ def text_key(
     unused: Optional[list[str]] = None
         式で組み立てる問題の, 式で使わない列 (欠損を見る列がこれで変わる
         ため)
+    texts: Optional[list[str]] = None
+        式で組み立てる問題の, 文として学ぶ列 (数値でなくてよい列がこれで変わ
+        るため)
 
     Returns
     ----------
     key: str
-        読み込んだ結果の鍵, レシピ, 問題の設定の 3 つの値から作った鍵
+        読み込んだ結果の鍵, レシピ, 問題の設定の 4 つの値から作った鍵
 
     Raises
     ----------
@@ -2719,8 +2732,8 @@ def text_key(
     # 保存したレシピと画面の下書きで, 同じ中身なら同じ鍵
     loaded = ml_eda.load_recipe(recipe)
     key = json.dumps(
-        [data_key, loaded, task, series or [], unused], sort_keys=True,
-        default=str
+        [data_key, loaded, task, series or [], unused, texts or []],
+        sort_keys=True, default=str
     )
 
     return key
@@ -2781,13 +2794,14 @@ def checked_features(
 
 
 def prepared_text(
-    prepared: ml_eda.Prepared, unused: Optional[list[str]] = None
+    prepared: ml_eda.Prepared, unused: Optional[list[str]] = None,
+    texts: Optional[list[str]] = None
 ) -> list[str]:
     """
     前処理した後に学習に使う列に残る, 数値でない列を返す関数
 
     ml_eda.prepare の注意 (「… は数値ではありません」) と同じ判定. ただし
-    中身が数の category 型は数とみなす
+    中身が数の category 型は数とみなし, 文として学ぶ列は除く
 
     Parameters
     ----------
@@ -2795,6 +2809,8 @@ def prepared_text(
         前処理の結果
     unused: Optional[list[str]] = None
         式で組み立てる問題の, 式で使わない列 (他の問題では None)
+    texts: Optional[list[str]] = None
+        式で組み立てる問題の, 文として学ぶ列
 
     Returns
     ----------
@@ -2803,20 +2819,22 @@ def prepared_text(
     """
     # 分割ごとの表は同じ列の型なので, 学習用の表で見る
     names = [name for name in checked_features(prepared, unused)
-             if not numeric_column(prepared.frames["train"][name])]
+             if name not in (texts or [])
+             and not numeric_column(prepared.frames["train"][name])]
 
     return names
 
 
 def prepared_missing(
-    prepared: ml_eda.Prepared, unused: Optional[list[str]] = None
+    prepared: ml_eda.Prepared, unused: Optional[list[str]] = None,
+    texts: Optional[list[str]] = None
 ) -> list[str]:
     """
-    前処理した後に学習に使う列に残る, 欠損のある数値の列を返す関数
+    前処理した後に学習に使う列に残る, 欠損のある数値か文の列を返す関数
 
     ml_eda.prepare の注意 (「… に欠損が残っています」) と同じく, 正解の
-    付いた分割 (train, valid, test) で見る. 数値でない列は prepared_text
-    で知らせるので含めない
+    付いた分割 (train, valid, test) で見る. 文として学ぶ列のほかの数値でない列
+    は, prepared_text で知らせるので含めない
 
     Parameters
     ----------
@@ -2824,6 +2842,8 @@ def prepared_missing(
         前処理の結果
     unused: Optional[list[str]] = None
         式で組み立てる問題の, 式で使わない列 (他の問題では None)
+    texts: Optional[list[str]] = None
+        式で組み立てる問題の, 文として学ぶ列
 
     Returns
     ----------
@@ -2836,7 +2856,7 @@ def prepared_missing(
     ]
     names = [
         name for name in checked_features(prepared, unused)
-        if numeric_column(frames[0][name])
+        if (name in (texts or []) or numeric_column(frames[0][name]))
         and any(bool(frame[name].isna().any()) for frame in frames)
     ]
 
@@ -3120,8 +3140,9 @@ def feature_issues(
         else:
             data, data_key = loaded
         task, answered = source_task(source), source_series(source)
-        unused = unused_columns(source_problem(source))
-        key = text_key(data_key, recipe, task, answered, unused)
+        problem = source_problem(source)
+        unused, texts = unused_columns(problem), text_columns(problem)
+        key = text_key(data_key, recipe, task, answered, unused, texts)
         cached: Optional[dict[str, Any]] = TEXT_CACHE.get(key)
         if cached is None:
             if data is None:
@@ -3129,8 +3150,8 @@ def feature_issues(
             try:
                 prepared = ml_eda.prepare(data, recipe, read_items=False)
                 cached = {
-                    "names": prepared_text(prepared, unused),
-                    "missing": prepared_missing(prepared, unused),
+                    "names": prepared_text(prepared, unused, texts),
+                    "missing": prepared_missing(prepared, unused, texts),
                     "decisive": decisive_used(
                         data, data_key, recipe, prepared, task
                     ),
@@ -3205,6 +3226,7 @@ def preview(
     result: dict[str, Any]
         前と後の行数, 列, 先頭の行, 足した列と消えた列,
         upto が全ての手順なら学習に使う列, 数値でない列, 欠損の残る列,
+        式で組み立てる問題の文として学ぶ列 (written_columns),
         目的変数を決める列 (decisive_columns), 問題から始めたデータなら
         問題の相手をまとめる列 (problem_group. 決めていなければ None),
         系列を分ける列の問い (series. 聞くことが無ければ None), 式で使う値の
@@ -3224,12 +3246,15 @@ def preview(
             # 学習に使う列に残る数値でない列 (書き出しを押せなくする. 進み
             # でも使うので, 読み込みに使った鍵でキャッシュする)
             # 画像などの表の列は式で使えないので見ない
-            unused = unused_columns(source_problem(source))
+            problem = source_problem(source)
+            unused, texts = unused_columns(problem), text_columns(problem)
             idle = unused if data.kind in FEATURE_KINDS else None
-            result["text_columns"] = prepared_text(prepared, idle)
+            result["text_columns"] = prepared_text(prepared, idle, texts)
             # 学習に使う列に残る欠損 (数値でない列と同じく書き出しを押せなく
             # する. 学習の loss が nan になるため)
-            result["missing_columns"] = prepared_missing(prepared, idle)
+            result["missing_columns"] = prepared_missing(prepared, idle, texts)
+            # 文として学ぶ列 (欠けた値の直し方に補完を勧めない)
+            result["written_columns"] = texts
             # 式で使う値の単位を変える手順 (求めた値の単位も変わることを伝える)
             result["unit_changes"] = [] if unused is None else unit_changes(
                 prepared.recipe, data.kind, unused
@@ -3253,14 +3278,16 @@ def preview(
             question = series_question(data, body.recipe, answered)
             result["series"] = question
             TEXT_CACHE.put(
-                text_key(data_key, body.recipe, task, answered, unused),
+                text_key(
+                    data_key, body.recipe, task, answered, unused, texts
+                ),
                 {"names": result["text_columns"],
                  "missing": result["missing_columns"],
                  "decisive": result["decisive_columns"],
                  "series": refused_series(question)}
             )
             result["features"] = prepared.features
-            result["notes"] = prepared.notes
+            result["notes"] = fitting_notes(prepared.notes, texts)
             # 分割の後に分かる気付き (分割をまたぐグループや画像の重なり)
             result["findings"] = prepared.findings
             result["splits"] = {
@@ -3458,7 +3485,8 @@ def export(
     Returns
     ----------
     result: dict[str, Any]
-        書き出した場所と dataset.yaml の中身と, モデルを組むときの数
+        書き出した場所と dataset.yaml の中身と, モデルを組むときの数 (文と
+        して学ぶ列があれば None. 入力の長さは学習のコードが決めるため)
 
     Raises
     ----------
@@ -3492,9 +3520,10 @@ def export(
             422, message_of(error, "書き出しに失敗しました")
         ) from error
     store.write_recipe(source_id, ml_eda.load_recipe(body.recipe))
+    written = text_columns(source_problem(source))
     result = {
         "path": str(target), "info": to_json(info),
-        "hints": model_hints(target, info),
+        "hints": None if written else model_hints(target, info),
     }
 
     return result
