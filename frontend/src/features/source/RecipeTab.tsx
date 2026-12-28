@@ -58,6 +58,7 @@ import {
   UPLIFT_KINDS,
   UPLIFT_OUTCOMES,
   upliftOf,
+  graphSnippet,
   usageSnippet,
   withOutcome,
   withPriceRole,
@@ -2155,15 +2156,17 @@ export function RecipeTab({
               )}
               <p className="text-xs text-ink-3">学習のプロジェクトの学習スクリプトでの使い方:</p>
               <pre className="relative overflow-auto rounded bg-surface-2 p-2 text-xs">
-                {usageSnippet(
-                  exporter.data.path,
-                  (exporter.data.info.splits as Record<string, unknown> | undefined) ?? {},
-                  media,
-                  exportedAnomaly !== null,
-                  exportedUplift !== null,
-                  exportedPrice !== null,
-                  exportedDemand !== null,
-                )}
+                {kind === 'graph'
+                  ? graphSnippet(exporter.data.path, exporter.data.info.unit)
+                  : usageSnippet(
+                      exporter.data.path,
+                      (exporter.data.info.splits as Record<string, unknown> | undefined) ?? {},
+                      media,
+                      exportedAnomaly !== null,
+                      exportedUplift !== null,
+                      exportedPrice !== null,
+                      exportedDemand !== null,
+                    )}
               </pre>
             </div>
           )}

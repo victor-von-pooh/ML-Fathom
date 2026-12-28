@@ -1,9 +1,16 @@
 import { useQuery } from '@tanstack/react-query'
 import { AlertTriangle, Database, Upload } from 'lucide-react'
+import { Fragment } from 'react'
 import { Link } from 'react-router'
 
 import { useApi } from '../../api/client'
-import type { ItemsDataset, TableDataset, UnreadableDataset, DatasetSummary } from '../../api/types'
+import type {
+  DatasetSummary,
+  GraphDataset,
+  ItemsDataset,
+  TableDataset,
+  UnreadableDataset,
+} from '../../api/types'
 import { Card, EmptyState, ErrorBox, PageHeader, Spinner } from '../../components/common'
 import { stepText } from '../../lib/entrySteps'
 import { formatNumber } from '../../lib/format'
@@ -253,6 +260,63 @@ function ItemsCard({ item }: { item: ItemsDataset }) {
   )
 }
 
+/** 1 枚の頂点か辺の数 (グラフごとに違えば, 最小から最大) */
+function sizeText([low, high]: [number, number]): string {
+  return low === high ? formatNumber(low) : `${formatNumber(low)}〜${formatNumber(high)}`
+}
+
+/** バージョン 5 (頂点と辺でできたグラフ) */
+function GraphCard({ item }: { item: GraphDataset }) {
+  const columns = [
+    { label: '頂点ごとの値', names: item.columns.node },
+    { label: '辺ごとの値', names: item.columns.edge },
+    { label: 'グラフごとの値', names: item.columns.graph },
+  ].filter(({ names }) => names.length > 0)
+  return (
+    <Card
+      landmark={false}
+      title={<span className="font-mono">{item.name}</span>}
+      actions={
+        <span className="flex gap-1">
+          {item.project !== undefined && <Badge>学習のプロジェクト</Badge>}
+          <Badge>{`バージョン ${String(item.format_version)} · ${kindName('graph')}`}</Badge>
+        </span>
+      }
+    >
+      <dl className="grid grid-cols-[7rem_minmax(0,1fr)] gap-1 text-sm">
+        <dt className="text-ink-3">分割</dt>
+        <dd>
+          {item.unit === 'whole'
+            ? '分けない (1 枚のグラフを毎回全て使う)'
+            : splitText(item.splits, ' 枚')}
+        </dd>
+        <dt className="text-ink-3">1 枚の大きさ</dt>
+        <dd>
+          頂点 {sizeText(item.nodes)} 個、辺 {sizeText(item.edges)} 本
+        </dd>
+        {columns.map(({ label, names }) => (
+          <Fragment key={label}>
+            <dt className="text-ink-3">{label}</dt>
+            <dd className="font-mono break-words">{names.join('、')}</dd>
+          </Fragment>
+        ))}
+        {item.notes.length > 0 && (
+          <>
+            <dt className="text-ink-3">注意</dt>
+            <dd>
+              {item.notes.map((note) => (
+                <p key={note}>{note}</p>
+              ))}
+            </dd>
+          </>
+        )}
+        <ProjectRow item={item} />
+        <Footer item={item} />
+      </dl>
+    </Card>
+  )
+}
+
 /** 読めないもの (知らないバージョン, 壊れたもの). 一覧から消さずに理由を出す */
 function UnreadableCard({ item }: { item: UnreadableDataset }) {
   return (
@@ -294,9 +358,9 @@ export function DatasetsPage() {
         title="書き出したデータセット"
         subtitle={
           <span
-            title={`${datasetFormName('table')}は load_dataset、${datasetFormName('items')} (バージョン 2, 3) は load_items で読み込めます`}
+            title={`${datasetFormName('table')}と${kindName('graph')}は load_dataset、${datasetFormName('items')} (バージョン 2, 3) は load_items で読み込めます`}
           >
-            {datasetFormName('table')}と{datasetFormName('items')}
+            {datasetFormName('table')}、{datasetFormName('items')}、{kindName('graph')}
             は、学習のプロジェクトの学習スクリプトで読み込めます ({datasetFormName('group')}
             は分析用です)。
           </span>
@@ -325,6 +389,8 @@ export function DatasetsPage() {
             <TableCard key={item.path} item={item} />
           ) : item.form === 'items' ? (
             <ItemsCard key={item.path} item={item} />
+          ) : item.form === 'graph' ? (
+            <GraphCard key={item.path} item={item} />
           ) : (
             <UnreadableCard key={item.path} item={item} />
           ),

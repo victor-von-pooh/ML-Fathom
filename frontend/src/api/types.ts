@@ -1304,15 +1304,30 @@ export interface ItemsDataset extends DatasetBase {
   model_error: string | null
 }
 
+/** バージョン 5 (頂点と辺でできたグラフ. load_dataset で読む) */
+export interface GraphDataset extends DatasetBase {
+  form: 'graph'
+  /** 1 件が何か (グラフ 1 枚か, 分けない 1 枚の全体) */
+  unit: 'graph' | 'whole'
+  /** 分割ごとのグラフの枚数 (分けないなら空) */
+  splits: Record<string, number>
+  /** 1 枚の頂点と辺の数の, 最小と最大 */
+  nodes: [number, number]
+  edges: [number, number]
+  /** 書き出した列の名前 (頂点, 辺, グラフごと) */
+  columns: { node: string[]; edge: string[]; graph: string[] }
+  notes: string[]
+}
+
 /** 読めないデータセット (知らないバージョン, 壊れたもの) */
 export interface UnreadableDataset extends DatasetBase {
   form: 'unreadable'
-  /** バージョン 1, 2, 3 の他のバージョン */
+  /** ML-EDA が読めるバージョンの他のバージョン */
   unknown_version: boolean
   error: string
 }
 
-export type DatasetSummary = TableDataset | ItemsDataset | UnreadableDataset
+export type DatasetSummary = TableDataset | ItemsDataset | GraphDataset | UnreadableDataset
 
 /** ファイルの組の書き出しに共通の設定 */
 export interface PairExportBase {

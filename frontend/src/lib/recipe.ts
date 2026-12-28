@@ -459,6 +459,25 @@ export function untargetedDraft(draft: Recipe | null, saved: Recipe | null): Rec
   return withUnlabeled(base, 'drop')
 }
 
+/** 書き出したグラフのデータセットを, 学習のコードで読む書き方 (1 件が何かで読む関数が違う) */
+export function graphSnippet(path: string, unit: unknown): string {
+  const snippet = [
+    'from ml_eda import load_dataset',
+    '',
+    `dataset = load_dataset("${path}")`,
+    ...(unit === 'whole'
+      ? [
+          'values = dataset.whole()',
+          '# 名前から値. 辺の両端の頂点の番号は values["src"] と values["dst"]',
+        ]
+      : [
+          'values = dataset.joined("train")',
+          '# 名前から入れ物. values["src"][[0, 1]] で, 選んだグラフをつなげた値を受け取る',
+        ]),
+  ].join('\n')
+  return snippet
+}
+
 /**
  * 書き出したデータセットを ML-Found の学習スクリプトで読む例.
  * 検証用と unlabeled の行は, その分割がある場合だけ. 異常の検知は, 学習用が

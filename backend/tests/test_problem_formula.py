@@ -13,6 +13,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from ml_fathom.app import create_app
+from ml_fathom.datasets import dataset_summary
 from ml_fathom.formula import CONTENT_NAMES
 
 # テストで使うトークン
@@ -198,14 +199,16 @@ def write_waves(path: Path) -> Path:
     return path
 
 
-def write_roads(path: Path) -> Path:
+def write_roads(path: Path, towns: int = 12) -> Path:
     """
-    町ごとに大きさの違う道の網 (12 枚) を書く関数
+    町ごとに大きさの違う道の網を書く関数
 
     Parameters
     ----------
     path: Path
         書く場所
+    towns: int = 12
+        町の数 (網の枚数)
 
     Returns
     ----------
@@ -214,7 +217,7 @@ def write_roads(path: Path) -> Path:
     """
     path.mkdir()
     nodes, edges = ["町,交差点,道のり"], ["町,始点,終点,長さ"]
-    for town in range(12):
+    for town in range(towns):
         for index in range(4 + town % 3):
             nodes.append(f"町{town},{index},{index * 1.5}")
             if index:
@@ -378,6 +381,46 @@ def test_graphs_are_exported(client: TestClient, tmp_path: Path) -> None:
     assert done.json()["hints"] is None
     assert done.json()["info"]["kind"] == "graph"
     assert progress(client)["state"] == "done"
+
+
+def test_named_graphs_are_listed(client: TestClient, tmp_path: Path) -> None:
+    """
+    グラフのデータを名前を付けて書き出せ, 一覧に分割と大きさと列が並ぶ
+    """
+    source = write_roads(tmp_path / "roads")
+    found = start(client, save_formula(tmp_path, ROADS, source))["source"]
+    base = f"/api/sources/{found['id']}"
+    recipe = client.get(f"{base}/recipe").json()
+    recipe["split"] = {"method": "random", "valid": 0.2, "test": 0.2}
+    done = client.post(f"{base}/export",
+                       json={"recipe": recipe, "name": "roads"})
+    assert done.status_code == 200, done.text
+    assert done.json()["hints"] is None
+
+    [listed] = client.get("/api/datasets").json()
+    assert listed["form"] == "graph" and listed["unit"] == "graph"
+    assert listed["splits"] == {"train": 4, "valid": 4, "test": 4}
+    assert listed["nodes"] == [4, 6] and listed["edges"] == [3, 5]
+    assert listed["columns"] == {
+        "node": ["道のり"], "edge": ["長さ"], "graph": []
+    }
+
+
+def test_undivided_graph_is_listed(tmp_path: Path) -> None:
+    """
+    分けずに書き出した 1 枚のグラフは, 分割を空にして一覧に並べる
+    """
+    data = ml_eda.load_data(write_roads(tmp_path / "roads", 1))
+    ml_eda.export_dataset(data, {
+        "format_version": 1, "unit": "whole", "nodes": ["道のり"],
+        "edges": [], "graphs": [], "split": {"method": "none"}
+    }, tmp_path / "one")
+    listed = dataset_summary(tmp_path / "one")
+    assert listed is not None
+    assert listed["form"] == "graph" and listed["unit"] == "whole"
+    assert listed["splits"] == {}
+    assert listed["nodes"] == [4, 4] and listed["edges"] == [3, 3]
+    assert listed["columns"]["edge"] == []
 
 
 def test_problem_without_data_needs_no_analysis(
