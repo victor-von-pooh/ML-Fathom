@@ -700,6 +700,54 @@ describe('決めてほしいこと', () => {
     expect(ids({ ...image, recipe: ready, profile: plain })).toEqual([])
   })
 
+  test('組の配列は, 種類と件が件の多さだけで決まったときだけ, 入れ替えて読み直すかを先に聞く', () => {
+    const finding = (severity: 'warning' | 'info'): Finding => ({
+      severity,
+      code: 'array_kinds_swapped',
+      message: 'alpha、bravo は、配列の種類の名前ですか。',
+      columns: [],
+    })
+    const profile = (severity: 'warning' | 'info', swap: Record<string, string> | null) =>
+      profileOf({}, [finding(severity)], {
+        summary: {
+          kind: 'array',
+          rows: 4,
+          roles: {},
+          has_items: true,
+          array_kinds: { names: ['alpha', 'bravo'], swap },
+        },
+      })
+    const runs = {
+      ...base,
+      kind: 'array',
+      target: 'target',
+      recipe: { ...recipe, item_steps: [{ op: 'standardize_array' }] },
+      options: { folders: 'pair', target: 'bravo', follow_links: true },
+    }
+    const [decision] = findDecisions({
+      ...runs,
+      profile: profile('warning', { folders: 'pair_file' }),
+    })
+    expect(decision!.message).toBe('alpha、bravo は、配列の種類の名前ですか。')
+    expect(decision!.choices.map((choice) => choice.action)).toEqual([
+      { kind: 'source', options: { folders: 'pair_file', follow_links: true } },
+      { kind: 'dismiss' },
+    ])
+    const [named] = findDecisions({ ...runs, profile: profile('warning', { input: 'push' }) })
+    expect(named!.choices[0]!.action).toEqual({
+      kind: 'source',
+      options: { folders: 'pair', input: 'push', follow_links: true },
+    })
+    expect(ids({ ...runs, profile: profile('info', { folders: 'pair_file' }) })).toEqual([])
+    expect(
+      ids({
+        ...runs,
+        profile: profile('warning', { folders: 'pair_file' }),
+        decided: new Set([decision!.id]),
+      }),
+    ).toEqual([])
+  })
+
   test('組の画像は, 大きさがそろっていれば何も聞かず, そろっていなければ正規化の無い手順を作る', () => {
     const items = { kind: 'image', count: 9, sizes: [{ width: 32, height: 32, count: 9 }] }
     const pairs = {

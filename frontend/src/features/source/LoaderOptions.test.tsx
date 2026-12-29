@@ -309,8 +309,77 @@ test('フォルダの分け方を組にして読み直す', async () => {
     '既定',
     'クラス',
     '組',
+    '組 (フォルダごとに種類が違う)',
+    '組 (ファイル名ごとに種類が違う)',
   ])
   fireEvent.change(field, { target: { value: 'pair' } })
   fireEvent.click(screen.getByRole('button', { name: '読み込み直す' }))
   await waitFor(() => expect(update).toHaveBeenCalledWith('s1', { options: { folders: 'pair' } }))
+})
+
+/** 組として読んだ配列のフォルダの設定を開く */
+function openKinds(options: Record<string, unknown>, kinds = true) {
+  const update = vi.spyOn(api, 'updateSource').mockResolvedValue(SOURCE)
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  render(
+    <QueryClientProvider client={client}>
+      <LoaderOptions
+        source={{ ...SOURCE, loader: 'array_folder', kind: 'array', options }}
+        loader={{
+          ...LOADER,
+          name: 'array_folder',
+          kind: 'array',
+          options: { folders: '分け方', input: '入力', target: '正解' },
+        }}
+        arrays={['force', 'heat', 'moved']}
+        kinds={kinds}
+      />
+    </QueryClientProvider>,
+  )
+  fireEvent.click(screen.getByRole('button', { name: '読み込みの設定' }))
+  return update
+}
+
+test('組として読んだ配列は, 入力と正解を種類の名前から選んで読み直す', async () => {
+  const update = openKinds({ folders: 'pair' })
+  const input = screen.getByLabelText('入力の配列')
+  expect(Array.from(input.querySelectorAll('option')).map((item) => item.textContent)).toEqual([
+    '既定',
+    'force',
+    'heat',
+    'moved',
+  ])
+  expect(
+    screen.getByText(/「フォルダの分け方」「入力の配列」「正解の配列」を変えると/),
+  ).toBeInTheDocument()
+  fireEvent.change(screen.getByLabelText('正解の配列'), { target: { value: 'moved' } })
+  fireEvent.click(screen.getByRole('button', { name: '読み込み直す' }))
+  await waitFor(() =>
+    expect(update).toHaveBeenCalledWith('s1', { options: { folders: 'pair', target: 'moved' } }),
+  )
+})
+
+test('組の分け方を変えると, 選んであった種類を外し, 戻すと選び直した形に戻る', async () => {
+  const update = openKinds({ folders: 'pair', input: 'force', target: 'moved' })
+  const folders = screen.getByLabelText('フォルダの分け方')
+  const target = screen.getByLabelText('正解の配列')
+  fireEvent.change(folders, { target: { value: 'pair_file' } })
+  expect(target).toHaveValue('')
+  expect(Array.from(target.querySelectorAll('option')).map((item) => item.textContent)).toEqual([
+    '既定',
+  ])
+  expect(screen.getByText(/入力と正解の配列は、読み込み直した後に選びます。/)).toBeInTheDocument()
+  fireEvent.change(folders, { target: { value: 'pair' } })
+  expect(target).toHaveValue('moved')
+  fireEvent.change(folders, { target: { value: 'pair_file' } })
+  fireEvent.click(screen.getByRole('button', { name: '読み込み直す' }))
+  await waitFor(() =>
+    expect(update).toHaveBeenCalledWith('s1', { options: { folders: 'pair_file' } }),
+  )
+})
+
+test('組として読んでいない配列のフォルダでは, 正解の配列は表の列の名前を書く', () => {
+  openKinds({}, false)
+  expect(screen.getByLabelText('正解の配列').tagName).toBe('INPUT')
+  expect(screen.getByText(/データの件数と列が変わるので/)).toBeInTheDocument()
 })

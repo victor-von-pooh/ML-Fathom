@@ -413,6 +413,29 @@ export function findDecisions({
     })
   }
 
+  // 組として読んだ配列のフォルダの, 種類の名前と件の名前が, 名前と値からは決まらず, 件の多さだけで
+  // 選んだもの. 取り違えると 1 件の中身が全て変わるので先に聞く. 選んであった入力と正解の種類の名前は,
+  // 読み直した後には無いので外す
+  const swapped = codes('array_kinds_swapped').find((item) => item.severity === 'warning')
+  const swap = profile.summary.array_kinds?.swap
+  if (swapped && swap) {
+    const rest = Object.fromEntries(
+      Object.entries(options).filter(([key]) => key !== 'input' && key !== 'target'),
+    )
+    found.push({
+      id: `array_kinds:${profile.summary.array_kinds!.names.join('|')}`,
+      title: '配列の種類の名前と、件の名前を取り違えているかもしれません',
+      message: swapped.message,
+      choices: [
+        {
+          label: '種類と件を入れ替えて読み直す',
+          action: { kind: 'source', options: { ...rest, ...swap } },
+        },
+        keep,
+      ],
+    })
+  }
+
   // 目的の列 (数値の配列は列を選ばない. 正解の配列は読み込みの設定で選ぶ. ロボットの実演のように
   // レシピが正解の列の並びを持つときも選ばない. 別の列を選ぶと ML-EDA がエラーにする)
   // 組の相手 (きれいな画像や元の音) を書き出すときも, 相手が正解になるので選ばない

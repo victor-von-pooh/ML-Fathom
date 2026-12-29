@@ -4,6 +4,7 @@
 """
 import io
 import wave
+from collections.abc import Callable
 from pathlib import Path
 
 import ml_eda
@@ -207,6 +208,43 @@ def test_ask_when_folders_look_like_pairs(
     assert "pairable_files" not in codes(client, sid)
     recipe = client.get(f"/api/sources/{sid}/recipe").json()
     assert recipe["task"] == "classification"
+
+
+@pytest.mark.parametrize("write", [write_pictures, write_sounds])
+def test_other_ways_of_pairs(
+    client: TestClient, tmp_path: Path, write: Callable[[Path], Path]
+) -> None:
+    """
+    フォルダごとに種類が違うと決めても組として読めるか. 分け方を変えると, 保存した
+    レシピを初めに戻すか. 置き方に合わない分け方は, 理由を返すか
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        pytest が用意する一時ディレクトリ
+    write: Callable[[Path], Path]
+        画像か音声のフォルダを書く関数
+
+    Returns
+    ----------
+    None
+    """
+    base = "/api/sources/" + client.post("/api/sources", json={
+        "path": str(write(tmp_path / "data")), "options": {"folders": "pair"}
+    }).json()["id"]
+    recipe = client.get(f"{base}/recipe").json()
+    client.put(f"{base}/recipe", json={"recipe": {
+        **recipe, "split": {**recipe["split"], "seed": 7}
+    }})
+    changed = client.patch(base, json={"options": {"folders": "pair_folder"}})
+    assert changed.status_code == 200, changed.text
+    assert client.get(f"{base}/recipe").json() == recipe
+    rows = client.get(f"{base}/profile").json()["summary"]["rows"]
+    assert rows == COUNT
+    refused = client.patch(base, json={"options": {"folders": "pair_file"}})
+    assert refused.status_code == 422
 
 
 def test_partner_can_be_seen(client: TestClient, tmp_path: Path) -> None:

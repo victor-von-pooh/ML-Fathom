@@ -35,12 +35,18 @@ const AXIS_CHOICES: [string, string][] = [
 ]
 const AXIS_KEYS = new Set(['input_axis', 'target_axis'])
 
-// 画像と音声のフォルダの分け方の選び方 (ML-EDA の FOLDER_WAYS と同じ値と名前). フォルダの名前を
-// クラスにするか, 同じ名前のファイルを組にするか
+// 画像と音声と配列のフォルダの分け方の選び方 (ML-EDA の FOLDER_WAYS と同じ値と名前). フォルダの
+// 名前をクラスにするか, 名前の 1 か所だけが違うファイルを組にするか. 組は違う所を推定し, 推定が違った
+// ときに, 続く 2 つから選ぶ
 const FOLDER_CHOICES: [string, string][] = [
   ['class', 'クラス'],
   ['pair', '組'],
+  ['pair_folder', '組 (フォルダごとに種類が違う)'],
+  ['pair_file', '組 (ファイル名ごとに種類が違う)'],
 ]
+
+// 入力と正解にする配列の設定
+const ARRAY_KEYS = new Set(['input', 'target'])
 
 // 真と偽に読む文字 (ML-EDA の option_flag と同じ. 大文字と小文字, 前後の空白は区別しない)
 const TRUE_WORDS = new Set(['true', '1', 'yes', 'on'])
@@ -101,13 +107,16 @@ export function LoaderOptions({
   loader,
   sheets = [],
   arrays = [],
+  kinds = false,
 }: {
   source: Source
   loader?: LoaderInfo
   /** Excel のシートの名前 (分析の概要から. 数の名前のシートを番号と取り違えない) */
   sheets?: string[]
-  /** .npz の入力と正解に選べる配列の名前 (分析の結果の items の candidates) */
+  /** 入力と正解に選べる配列の名前 (分析の結果の items の candidates) */
   arrays?: string[]
+  /** 配列のフォルダを組として読んだか (arrays が配列の種類の名前になる) */
+  kinds?: boolean
 }) {
   const api = useApi()
   const queryClient = useQueryClient()
@@ -161,17 +170,26 @@ export function LoaderOptions({
     },
   })
   if (keys.length === 0) return null
+  // 組の分け方を変えたら, 今の種類の名前は読み直した後には無いことがあるので, 選んであった名前を
+  // 外し, 読み込み直してから選んでもらう
+  const regrouped = kinds && texts.folders !== initial.folders
+  const change = (key: string, value: string) => {
+    const next = { ...texts, [key]: value }
+    if (kinds && key === 'folders') {
+      for (const name of ARRAY_KEYS) {
+        const kept = initial[name] ?? ''
+        if (arrays.includes(kept)) next[name] = value === initial.folders ? kept : ''
+      }
+    }
+    setTexts(next)
+  }
   // 選ぶ形の設定の選択肢 (数値の配列の入力と正解の配列の名前, チャンネルの軸, フォルダの分け方).
   // 無ければ文字で書く
   const choicesOf = (key: string): [string, string][] | null => {
     if (AXIS_KEYS.has(key)) return AXIS_CHOICES
     if (key === 'folders') return FOLDER_CHOICES
-    if (
-      (key === 'input' || key === 'target') &&
-      loader?.name === 'array_file' &&
-      arrays.length > 0
-    ) {
-      return arrays.map((name) => [name, name])
+    if (ARRAY_KEYS.has(key) && (loader?.name === 'array_file' || kinds) && arrays.length > 0) {
+      return regrouped ? [] : arrays.map((name) => [name, name])
     }
     return null
   }
@@ -222,7 +240,9 @@ export function LoaderOptions({
           )}
           {keys.includes('folders') && (
             <p className="text-xs text-ink-3">
-              {`「${optionName('folders')}」を変えると、データの件数と列が変わるので、保存したレシピは初めのレシピに戻ります。`}
+              {kinds
+                ? `「${optionName('folders')}」「${optionName('input')}」「${optionName('target')}」を変えると、学習に使う配列が変わるので、保存したレシピは初めのレシピに戻ります。${regrouped ? '入力と正解の配列は、読み込み直した後に選びます。' : ''}`
+                : `「${optionName('folders')}」を変えると、データの件数と列が変わるので、保存したレシピは初めのレシピに戻ります。`}
             </p>
           )}
           {keys.map((key, index) => (
@@ -240,7 +260,7 @@ export function LoaderOptions({
                     value={texts[key] ?? ''}
                     autoFocus={index === 0}
                     aria-describedby={`${id}-${key}-help`}
-                    onChange={(event) => setTexts({ ...texts, [key]: event.target.value })}
+                    onChange={(event) => change(key, event.target.value)}
                     className="h-8 w-full rounded border border-line bg-surface px-2 font-mono text-sm"
                   >
                     <option value="">既定</option>
@@ -257,7 +277,7 @@ export function LoaderOptions({
                     value={texts[key] ?? ''}
                     autoFocus={index === 0}
                     aria-describedby={`${id}-${key}-help`}
-                    onChange={(event) => setTexts({ ...texts, [key]: event.target.value })}
+                    onChange={(event) => change(key, event.target.value)}
                     className="h-8 w-full rounded border border-line bg-surface px-2 font-mono text-sm"
                   >
                     <option value="">既定</option>
@@ -269,7 +289,10 @@ export function LoaderOptions({
                     {/* 保存した選択肢に無い値も, 選んだまま見せる (読み込みが理由を返す) */}
                     {!['', ...choicesOf(key)!.map(([value]) => value)].includes(
                       initial[key] ?? '',
-                    ) && <option value={initial[key]}>{initial[key]}</option>}
+                    ) &&
+                      !(regrouped && arrays.includes(initial[key] ?? '')) && (
+                        <option value={initial[key]}>{initial[key]}</option>
+                      )}
                   </select>
                 ) : (
                   <input
@@ -277,7 +300,7 @@ export function LoaderOptions({
                     value={texts[key] ?? ''}
                     autoFocus={index === 0}
                     aria-describedby={`${id}-${key}-help`}
-                    onChange={(event) => setTexts({ ...texts, [key]: event.target.value })}
+                    onChange={(event) => change(key, event.target.value)}
                     className="h-8 w-full rounded border border-line bg-surface px-2 font-mono text-sm"
                   />
                 )}
