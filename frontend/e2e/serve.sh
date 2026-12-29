@@ -235,6 +235,41 @@ for index in range(12):
     )
 PY
 
+# 写真と深度の組の見本 (深度は 16 ビットのミリメートル. 測れなかった所は 65535.
+# カメラの位置のファイルに, 写真と深度の場所を書く)
+uv run python - "$WORK/rooms" <<'PY'
+import json
+import sys
+from pathlib import Path
+
+import numpy as np
+from PIL import Image
+
+root = Path(sys.argv[1])
+rng = np.random.default_rng(0)
+for name in ("photo", "depth"):
+    (root / name).mkdir(parents=True)
+frames = []
+for index in range(12):
+    far = rng.integers(500, 4000, (24, 24), dtype=np.uint16)
+    far[4:8, 4:8] = 65535
+    Image.fromarray(far).save(root / "depth" / f"{index:03d}.png")
+    Image.fromarray(rng.integers(0, 256, (24, 24, 3), dtype=np.uint8)).save(
+        root / "photo" / f"{index:03d}.png"
+    )
+    pose = np.eye(4)
+    pose[0, 3] = index / 10
+    frames.append({
+        "file_path": f"photo/{index:03d}.png",
+        "depth_file_path": f"depth/{index:03d}.png",
+        "transform_matrix": pose.tolist(),
+    })
+(root / "transforms.json").write_text(json.dumps({
+    "fl_x": 24.0, "fl_y": 24.0, "cx": 12.0, "cy": 12.0, "w": 24, "h": 24,
+    "frames": frames,
+}))
+PY
+
 # 外を指すリンクを持つ音声のディレクトリ (中の 1 件と, 外の音声へのリンク.
 # 既定では読まず, 読み込みの設定 follow_links で読む)
 mkdir -p "$WORK/linked"

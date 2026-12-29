@@ -1,4 +1,4 @@
-import { writeFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 
 import { expect, test, type Page } from '@playwright/test'
@@ -833,6 +833,47 @@ test('フォルダに分けた画像の組は, 組として読み直すと, 相�
   await expect(page.getByText(/^書き出しました/)).toBeVisible({ timeout: 20_000 })
   await expect(page.getByText('入力 clean の形')).toBeVisible()
   await expect(page.getByText('[バッチ, 3, 24, 24]')).toHaveCount(2)
+})
+
+test('深度の画像の組では, 測れなかった所の印と単位を, 書き出す材料の欄で変えられる', async ({
+  page,
+}) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'データを登録' }).first().click()
+  await page.getByLabel('フォルダのパス').fill(path.resolve(import.meta.dirname, '.work', 'rooms'))
+  await page.getByRole('button', { name: '移動' }).click()
+  await page.getByRole('button', { name: 'このフォルダを選ぶ' }).click()
+  // 撮影 1 回をまとめて読むのではなく, 写真 1 枚を 1 件として読む
+  await page.getByLabel('読み込み', { exact: true }).selectOption('image_folder')
+  await page.getByRole('button', { name: '登録', exact: true }).click()
+  await expect(page.getByText(/^組の相手/)).toBeVisible({ timeout: 20_000 })
+
+  // 分析が決めた印の数と, メートルにする倍率が, 欄に入っている
+  await openRecipe(page)
+  const missing = page.getByRole('textbox', { name: 'depth の測れなかった所の印' })
+  await expect(missing).toHaveValue('65535')
+  const scale = page.getByRole('textbox', { name: 'depth の掛ける数' })
+  await expect(scale).toHaveValue('0.001')
+  await scale.fill('0.0005')
+  await expectFitsNarrowHere(page)
+
+  // 使えない値では, どの手順の何を直すかを伝えて書き出さない
+  await missing.fill('なし')
+  await page.getByLabel('データセットの名前').fill('rooms-depth')
+  await page.getByRole('button', { name: '学習用に書き出す' }).click()
+  await expect(
+    page.getByText('「元の数のまま使う」の「測れなかった所の印」は、数 (65535 など)').first(),
+  ).toBeVisible({ timeout: 20_000 })
+  await missing.fill('')
+  await page.getByRole('button', { name: '学習用に書き出す' }).click()
+  await expect(page.getByText(/^書き出しました/)).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByText('入力 depth の形')).toBeVisible()
+  const recipe = readFileSync(
+    path.resolve(import.meta.dirname, '.work', 'home', 'datasets', 'rooms-depth', 'recipe.yaml'),
+    'utf-8',
+  )
+  expect(recipe).toContain('scale: 0.0005')
+  expect(recipe).not.toContain('missing')
 })
 
 test('音声を登録し, 種類の名前と, 1 件ずつの再生と波形を見る', async ({ page }) => {

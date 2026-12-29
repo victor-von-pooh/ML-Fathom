@@ -97,6 +97,7 @@ import { MaterialsCard } from './MaterialsCard'
 import { ModelHintsView } from './ModelHintsView'
 import { PriceRows } from './PriceRows'
 import { PriceSummaryCard } from './PriceSummaryCard'
+import { StepParamInput } from './StepParamInput'
 import { TargetStepsCard } from './TargetStepsCard'
 import { TokenizerTable } from './TokenizerTable'
 import {
@@ -111,23 +112,6 @@ import { UpliftSummaryCard } from './UpliftSummaryCard'
 import { useUpliftSummary } from './useUpliftSummary'
 import { useShortPath } from '../../lib/useShortPath'
 import { projectKey } from '../../lib/progress'
-
-/** 手順の引数の値を, 入力の文字にする */
-function toText(value: unknown): string {
-  if (value === undefined) return ''
-  if (typeof value === 'string') return value
-  return YAML.stringify(value, { flow: true } as never).trim()
-}
-
-/** 入力の文字を, YAML として値にする (読めなければ文字のまま) */
-function fromText(text: string): unknown {
-  if (text.trim() === '') return undefined
-  try {
-    return YAML.parse(text) as unknown
-  } catch {
-    return text
-  }
-}
 
 /** 列の指定 (auto か列の名前の並び) を選ぶ欄 */
 function ColumnsField({
@@ -290,22 +274,13 @@ function StepEditor({
                     onChange={(value) => onChange({ ...step, [name]: value })}
                   />
                 ) : (
-                  // 欄は作ったときの値を持ち続けるので, 「店 で分ける」のように欄の外で値が
-                  // 変わったら作り直す. 古い値のままだと, 欄に触れただけで手順を書き戻すため
-                  <input
-                    key={toText(step[name])}
+                  <StepParamInput
                     id={id}
+                    step={step}
+                    name={name}
                     disabled={fixedName}
-                    aria-describedby={fromTarget ? `${id}-fixed` : undefined}
-                    defaultValue={toText(step[name])}
-                    onBlur={(event) => {
-                      const value = fromText(event.target.value)
-                      const next = { ...step }
-                      if (value === undefined) delete next[name]
-                      else next[name] = value
-                      onChange(next)
-                    }}
-                    className="h-7 w-full rounded border border-line bg-surface px-2 font-mono text-xs disabled:opacity-60"
+                    describedBy={fromTarget ? `${id}-fixed` : undefined}
+                    onChange={onChange}
                   />
                 )}
                 {fromTarget ? (
@@ -1996,6 +1971,7 @@ export function RecipeTab({
           profile={profile}
           recipe={recipe}
           choices={partners}
+          infos={itemSteps}
           onChange={update}
         />
       )}

@@ -98,3 +98,23 @@ export function withAligned(recipe: Recipe, column: string, align: boolean): Rec
     ),
   }
 }
+
+/** 材料だけにかける手順の 1 つを変えたレシピ (index は材料の手順の位置) */
+export function withMaterialStep(
+  recipe: Recipe,
+  column: string,
+  index: number,
+  step: RecipeStep,
+): Recipe {
+  return {
+    ...recipe,
+    materials: (recipe.materials ?? []).map((item) =>
+      item.column === column
+        ? {
+            ...item,
+            item_steps: (item.item_steps ?? []).map((one, at) => (at === index ? step : one)),
+          }
+        : item,
+    ),
+  }
+}

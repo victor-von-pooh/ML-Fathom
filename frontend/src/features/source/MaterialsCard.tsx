@@ -1,13 +1,69 @@
-import type { Material, Profile, Recipe } from '../../api/types'
+import type { ItemStepInfo, Material, Profile, Recipe, RecipeStep } from '../../api/types'
 import { Card } from '../../components/common'
-import { withAligned, withMaterial } from '../../lib/materials'
+import { withAligned, withMaterial, withMaterialStep } from '../../lib/materials'
 import { kindName } from '../../lib/names'
-import { stepName } from '../../lib/stepNames'
+import { paramName, stepName } from '../../lib/stepNames'
+import { StepParamInput } from './StepParamInput'
 
 // 件と相手の大きさをそろえる 1 件ごとの前処理 (ML-EDA の ALIGNED_STEPS と同じ)
 const ALIGNED: Record<string, string[]> = {
   image: ['resize'],
   audio: ['resample', 'mix_channels', 'fix_length'],
+}
+
+/** 材料だけにかける手順と, その引数の欄 (大きさをそろえる手順は, 件の手順のほうで変える) */
+function MaterialSteps({
+  item,
+  infos,
+  onChange,
+}: {
+  /** 書き出す材料の 1 つ */
+  item: Material
+  infos: ItemStepInfo[]
+  onChange: (index: number, step: RecipeStep) => void
+}) {
+  return (
+    <ol className="mt-2 space-y-2 pl-6" aria-label={`${item.name} だけにかける 1 件ごとの前処理`}>
+      {(item.item_steps ?? []).map((step, index) => {
+        const info = infos.find((one) => one.op === step.op && one.kind === item.kind)
+        return (
+          <li key={`${index}-${step.op}`} className="rounded border border-line p-2">
+            <p className="text-xs">
+              <span className="font-semibold" title={step.op}>
+                {stepName(step.op)}
+              </span>
+              <span className="ml-2 text-ink-3">{info?.description}</span>
+            </p>
+            <div className="mt-1 grid grid-cols-[minmax(0,1fr)] gap-2 sm:grid-cols-[9rem_minmax(0,1fr)]">
+              {Object.entries(info?.params ?? {}).map(([name, description]) => {
+                const id = `material-${item.column}-${index}-${name}`
+                return (
+                  <div key={name} className="contents">
+                    <label htmlFor={id} title={name} className="pt-1 text-xs text-ink-2">
+                      {paramName(name, step.op)}
+                    </label>
+                    <div>
+                      <StepParamInput
+                        id={id}
+                        step={step}
+                        name={name}
+                        label={`${item.name} の${paramName(name, step.op)}`}
+                        describedBy={`${id}-about`}
+                        onChange={(next) => onChange(index, next)}
+                      />
+                      <p id={`${id}-about`} className="mt-0.5 text-[11px] text-ink-3">
+                        {description}
+                      </p>
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          </li>
+        )
+      })}
+    </ol>
+  )
 }
 
 /**
@@ -19,6 +75,7 @@ export function MaterialsCard({
   profile,
   recipe,
   choices,
+  infos,
   onChange,
 }: {
   /** データの種類 */
@@ -27,6 +84,8 @@ export function MaterialsCard({
   recipe: Recipe
   /** 足せるもの (partnerChoices) */
   choices: Material[]
+  /** 1 件ごとの前処理の一覧 (引数の名前と説明を引く) */
+  infos: ItemStepInfo[]
   onChange: (recipe: Recipe) => void
 }) {
   const chosen = (item: Material) =>
@@ -71,6 +130,15 @@ export function MaterialsCard({
                   </span>
                 </label>
               )}
+              {current?.item_steps?.length ? (
+                <MaterialSteps
+                  item={current}
+                  infos={infos}
+                  onChange={(index, step) =>
+                    onChange(withMaterialStep(recipe, item.column!, index, step))
+                  }
+                />
+              ) : null}
             </li>
           )
         })}
