@@ -1817,7 +1817,8 @@ def carry_recipe(request: Request, body: ProblemCarry) -> dict[str, Any]:
 
 
 def reading_mark(
-    load: dict[str, Any], loader: str, options: Optional[dict[str, Any]] = None
+    load: dict[str, Any], loader: str,
+    options: Optional[dict[str, Any]] = None, read_by: Optional[str] = None
 ) -> dict[str, Any]:
     """
     問題の設定の読み方の記録を作る関数
@@ -1837,6 +1838,9 @@ def reading_mark(
         登録した読み込みの設定. 問題の答えから決めた設定 (DERIVED_OPTIONS.
         文の列) をここから写す. 画面が, 触っていない文の列を変えた項目と
         数えないため (読み方の比べでは, この設定を除く)
+    read_by: Optional[str] = None
+        登録した読み込みの名前 (データの分析の画面で変えて残したもの. None なら
+        loader と同じ)
 
     Returns
     ----------
@@ -1844,7 +1848,9 @@ def reading_mark(
         loader (問題の設定の読み込み. 無ければ None), used_loader (問題の
         設定の読み方で使った読み込み), options (問題の設定の読み込みの設定
         と, 問題の答えから決めた設定), decided (DERIVED_OPTIONS のうち,
-        問題の設定が決めていた設定の名前. 答えが無くなったことに気付くため)
+        問題の設定が決めていた設定の名前. 答えが無くなったことに気付くため),
+        noted (通知を求めたときに登録した読み込み loader と設定 options. 後
+        で設定を変えたら, 画面が通知を古いものとして折りたたむ)
     """
     # JSON に書けない値は文字にそろえる
     given = dict(load.get("options") or {})
@@ -1856,6 +1862,9 @@ def reading_mark(
         "used_loader": loader,
         "options": json.loads(json.dumps(given, default=str)),
         "decided": decided_options(load),
+        "noted": {"loader": read_by or loader, "options": json.loads(
+            json.dumps(given if options is None else options, default=str)
+        )},
     }
 
     return mark
@@ -2277,7 +2286,7 @@ def reread_problem(request: Request, source_id: str) -> dict[str, Any]:
     changes = {
         "loader": loader, "options": options,
         "kind": data.kind, "problem_notes": notes,
-        "problem_load": reading_mark(load, problem_loader, options),
+        "problem_load": reading_mark(load, problem_loader, options, loader),
         "target": target if target in columns else recipe.get("target"),
     }
     updated = get_store(request).update(source_id, changes)

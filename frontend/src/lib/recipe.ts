@@ -9,6 +9,7 @@ import type {
   UpliftOutcome,
   UpliftSplits,
 } from '../api/types'
+import { sameContent } from './same'
 import { paramName, stepName } from './stepNames'
 
 /** 目的の列の欠けた行の扱い (ML-EDA の split.unlabeled. normal は異常の検知だけ) */
@@ -629,7 +630,7 @@ export function changedItems(draft: Recipe | null, saved: Recipe | null): number
   for (const key of keys) {
     const a = (draft as unknown as Record<string, unknown>)[key]
     const b = (saved as unknown as Record<string, unknown>)[key]
-    if (JSON.stringify(a ?? null) !== JSON.stringify(b ?? null)) count += 1
+    if (!sameContent(a, b)) count += 1
   }
   return count
 }

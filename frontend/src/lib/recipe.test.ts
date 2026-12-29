@@ -523,6 +523,9 @@ test('changedItems は保存したレシピと違う頭の項目を数える', (
   expect(changedItems(null, saved)).toBe(0)
   expect(changedItems(saved, null)).toBe(0)
   expect(changedItems({ ...saved }, saved)).toBe(0)
+  // 分割の項目の並び順だけが違っても, 変えたとは数えない
+  const split = Object.fromEntries(Object.entries(saved.split).reverse()) as Recipe['split']
+  expect(changedItems({ ...saved, split }, saved)).toBe(0)
   expect(
     changedItems(
       { ...saved, steps: [{ op: 'standardize' }], split: { method: 'time', valid: 0.2 } },

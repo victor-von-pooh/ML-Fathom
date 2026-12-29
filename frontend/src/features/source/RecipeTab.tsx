@@ -481,6 +481,7 @@ export function RecipeTab({
   options,
   problem,
   problemNotes = [],
+  problemNotesOutdated = false,
   textTarget = false,
   formula = false,
   stale = false,
@@ -508,6 +509,8 @@ export function RecipeTab({
   problem?: string | null
   /** 問題の設定から始めたときの通知 */
   problemNotes?: string[]
+  /** その通知の後に, 読み込みの設定を変えたか */
+  problemNotesOutdated?: boolean
   /** 始めた問題が正解が文の問題か (正解の文の列を分類と推定せず, 正解の文の手順を求める) */
   textTarget?: boolean
   /** 始めた問題が式で組み立てる問題か (目的変数を使わない) */
@@ -2200,6 +2203,7 @@ export function RecipeTab({
         <ProblemCard
           sourceId={sourceId}
           notes={problemNotes}
+          outdated={problemNotesOutdated}
           recipe={pending.recipe}
           latest={recipe}
           profile={profile}
