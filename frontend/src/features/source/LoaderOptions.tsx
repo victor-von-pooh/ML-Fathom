@@ -25,7 +25,7 @@ const NUMERIC = new Set(['header', 'sheet'])
 const DEMONSTRATION_LOADER = 'lerobot'
 
 // 真偽を選ぶ設定 (空は読み込みの既定. 取り違えた文字を送らないように選ばせる)
-const BOOLEAN = new Set(['digest', 'follow_links'])
+const BOOLEAN = new Set(['digest', 'follow_links', 'split_frames'])
 
 // チャンネルの軸の設定 (数値の配列. ML-EDA の input_axis と target_axis) の選び方. 値と画面の名前
 const AXIS_CHOICES: [string, string][] = [
