@@ -561,6 +561,11 @@ export interface Profile {
      * 見分けたもの). 正解の音声の無いデータは空. 画面は列の名前を文字で書かずにこれで見分ける
      */
     target_audio_columns?: string[]
+    /**
+     * 1 件に 2 種類以上の配列がそろう組として読んだ, 数値の配列のフォルダの種類の名前と, 種類と件を
+     * 入れ替えて読む設定 (入れ替えては読めなければ null). 組として読んでいないデータは null
+     */
+    array_kinds?: { names: string[]; swap: Record<string, string> | null } | null
   }
   overview: Overview
   columns: Record<string, ColumnInfo>

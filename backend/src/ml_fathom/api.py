@@ -23,6 +23,7 @@ from ml_eda import ITEM_STEPS, frame_view
 from pydantic import BaseModel, Field
 
 from ml_fathom import finder
+from ml_fathom.array_kinds import kind_columns, kinds_view
 from ml_fathom.array_target import (
     array_item,
     array_names,
@@ -1983,11 +1984,13 @@ def update_source(
     if updated is None:
         raise HTTPException(404, f"データ {source_id} が見つかりません。")
 
-    # ロボットの実演で正解か入力の列が変わるか, 画像か音声のフォルダの分け方が
-    # 変わると, 保存したレシピの列が合わなくなる. 保存したものを消し, 分析の
-    # 下書きから始め直す
+    # ロボットの実演で正解か入力の列が変わるか, フォルダの分け方が変わるか, 組と
+    # して読んだ配列の入力か正解を選び直すと, 保存したレシピの列が合わなくなる.
+    # 保存したものを消し, 分析の下書きから始め直す
     if demonstration_columns(source) != demonstration_columns(merged) or (
         folder_way(source) != folder_way(merged)
+    ) or (
+        "options" in changes and array_columns(source) != array_columns(merged)
     ):
         get_store(request).remove_recipe(source_id)
 
@@ -1996,7 +1999,7 @@ def update_source(
 
 def folder_way(source: dict[str, Any]) -> str:
     """
-    画像か音声のフォルダの分け方 (クラスか組) の設定を返す関数
+    画像か音声か配列のフォルダの分け方 (クラスか組) の設定を返す関数
 
     Parameters
     ----------
@@ -2011,6 +2014,32 @@ def folder_way(source: dict[str, Any]) -> str:
     way = str((source.get("options") or {}).get("folders") or "class")
 
     return way
+
+
+def array_columns(source: dict[str, Any]) -> Optional[tuple[Any, ...]]:
+    """
+    組として読んだ数値の配列の, 入力と正解と残りの種類の並びを返す関数
+
+    Parameters
+    ----------
+    source: dict[str, Any]
+        登録したデータ
+
+    Returns
+    ----------
+    columns: Optional[tuple[Any, ...]]
+        並び (kind_columns). 数値の配列でないか, 組として読んでいないか, 読めなけ
+        れば None
+    """
+    if source.get("kind") != "array":
+        return None
+    try:
+        columns = kind_columns(load_source(source))
+    except HTTPException:
+        # 設定が合わずに読めなくなっていたデータを直すとき
+        columns = None
+
+    return columns
 
 
 def demonstration_columns(
@@ -2116,8 +2145,8 @@ def get_profile(
     ----------
     result: dict[str, Any]
         概要 (summary. ML-EDA の Data.summary に, 区間の列の名前
-        segments_column と正解の音声の列の名前 target_audio_columns を
-        足したもの) と ml_eda.profile の結果
+        segments_column, 正解の音声の列の名前 target_audio_columns, 組として
+        読んだ配列の種類 array_kinds を足したもの) と ml_eda.profile の結果
 
     Raises
     ----------
@@ -2148,6 +2177,7 @@ def get_profile(
     summary = to_json(data.summary())
     summary["segments_column"] = segments_column(data)
     summary["target_audio_columns"] = target_audio_columns(data)
+    summary["array_kinds"] = kinds_view(data)
     result = {"summary": summary, **analysis}
     PROFILE_CACHE.put(key, result)
 
