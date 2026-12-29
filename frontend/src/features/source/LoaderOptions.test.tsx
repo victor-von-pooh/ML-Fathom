@@ -30,11 +30,11 @@ const LOADER: LoaderInfo = {
   description: '画像',
 }
 
-function renderOptions(source: Source) {
+function renderOptions(source: Source, loader = LOADER) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
     <QueryClientProvider client={client}>
-      <LoaderOptions source={source} loader={LOADER} />
+      <LoaderOptions source={source} loader={loader} />
     </QueryClientProvider>,
   )
 }
@@ -51,6 +51,22 @@ test('follow_links を選んで真偽の値で読み直す', async () => {
   fireEvent.click(screen.getByRole('button', { name: '読み込み直す' }))
   await waitFor(() =>
     expect(update).toHaveBeenCalledWith('s1', { options: { follow_links: true } }),
+  )
+})
+
+test('計算の時刻を並べた配列を時刻ごとに分けるかを, 文字で書かずに選べる', async () => {
+  const update = vi.spyOn(api, 'updateSource').mockResolvedValue(SOURCE)
+  renderOptions(
+    { ...SOURCE, loader: 'array_folder', kind: 'array' },
+    { ...LOADER, name: 'array_folder', kind: 'array', options: { split_frames: '時刻で分けるか' } },
+  )
+  fireEvent.click(screen.getByRole('button', { name: '読み込みの設定' }))
+  const field = screen.getByRole('combobox')
+  expect(field).toHaveAccessibleDescription('時刻で分けるか')
+  fireEvent.change(field, { target: { value: 'true' } })
+  fireEvent.click(screen.getByRole('button', { name: '読み込み直す' }))
+  await waitFor(() =>
+    expect(update).toHaveBeenCalledWith('s1', { options: { split_frames: true } }),
   )
 })
 
