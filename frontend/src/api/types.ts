@@ -521,6 +521,30 @@ export interface DemonstrationsInfo {
   recommended: Partial<Recipe>
 }
 
+/** グラフごとの, 頂点か辺の数の広がり */
+export interface Spread {
+  min: number
+  median: number
+  mean: number
+  max: number
+  total: number
+}
+
+/** 頂点と辺の表の分析 (ML-EDA の describe_graphs のうち, 画面で使うもの) */
+export interface GraphsInfo {
+  /** グラフの枚数 */
+  count: number
+  /** 全てのグラフが同じ表を使うもの (total はグラフの枚数だけ重ねて数えた数) */
+  shared: ('nodes' | 'edges')[]
+  nodes: Spread
+  edges: Spread
+  /** 頂点と辺の値の列ごとの統計. 行が多いと見本で求め, count が見本の行の数になる */
+  node_columns: Record<string, ColumnInfo>
+  edge_columns: Record<string, ColumnInfo>
+  /** 同じ 2 つの頂点を同じ向きに結ぶ辺の, 余分な行の数と, うち値も同じ行の数 */
+  repeated_edges: { rows: number; same_values: number }
+}
+
 export interface Profile {
   summary: {
     kind: string
@@ -546,6 +570,8 @@ export interface Profile {
   timeseries: TimeSeriesInfo | null
   items?: ItemsInfo | null
   demonstrations?: DemonstrationsInfo | null
+  /** 頂点と辺の表の分析 (グラフのデータだけ) */
+  graphs?: GraphsInfo
   /** 異常の正解の数 (task に anomaly を渡した表と時系列だけ. 他は null) */
   anomaly?: AnomalyProfile | null
   findings: Finding[]
