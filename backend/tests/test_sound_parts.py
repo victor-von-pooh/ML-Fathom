@@ -7,11 +7,13 @@ import wave
 from pathlib import Path
 
 import ml_eda
+import ml_quest
 import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 from ml_eda.names import OPTION_NAMES
 from test_file_pairs import RATE, client, codes  # noqa: F401
+from test_problem_formula import save_formula, start
 
 from ml_fathom.sound_parts import SECONDS_OPTION, fitted_split
 
@@ -103,6 +105,47 @@ def test_split_follows_recordings(
     assert client.get(f"{place}/recipe").json()["split"] == recipe["split"]
     client.patch(place, json={"options": {}})
     assert client.get(f"{place}/recipe").json() == saved
+
+
+def test_split_follows_reading_of_problem(
+    client: TestClient, tmp_path: Path  # noqa: F811
+) -> None:
+    """
+    問題の設定で区間に分ける読み方に変えて分析に戻ると, 読み直したときに, 保存したレ
+    シピの分割も録音ごとになる. 気付きと通知の文と, 実際の分割が食い違わない
+    """
+    root = write_recordings(tmp_path / "songs", 6, ("mix", "voice"))
+    path = save_formula(tmp_path, {
+        "names": "D: モデル audio -> voice と同じ",
+        "terms": "差: mean(abs(D(audio) - voice))"
+    }, root)
+    place = f"/api/sources/{start(client, path)['source']['id']}"
+    recipe = client.get(f"{place}/recipe").json()
+    assert recipe["split"]["method"] == "random"
+    recipe["split"]["valid"] = 0.4
+    client.put(f"{place}/recipe", json={"recipe": recipe})
+
+    problem = ml_quest.load_problem(path / "problem.yaml")
+    whole = dict(problem["data"]["options"])
+    for options, method, words in [
+        ({**whole, SECONDS_OPTION: 0.25}, "group",
+         "録音を短い区間に分ける読み方に変わったので、分割を「無作為」から「グループご"
+         "と」 (列 file) に変えました。"),
+        ({**whole, SECONDS_OPTION: 0.5}, "group", None),
+        (whole, "random",
+         "録音を区間に分けない読み方に変わったので、分割を「グループごと」 (列 file) "
+         "から「無作為」に変えました。")
+    ]:
+        problem["data"]["options"] = options
+        ml_quest.save_problem(problem, path)
+        assert client.get(f"{place}/problem/reading").json()["changed"]
+        reread = client.post(f"{place}/problem/reread")
+        assert reread.status_code == 200, reread.text
+        change = reread.json()["split"]
+        assert (change and change["note"]) == words
+        split = client.get(f"{place}/recipe").json()["split"]
+        assert split["method"] == method and split["valid"] == 0.4
+        assert ("file" in split.values()) == (method == "group")
 
 
 @pytest.mark.parametrize("count, wanted", [

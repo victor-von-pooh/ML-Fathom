@@ -459,6 +459,17 @@ export function untargetedDraft(draft: Recipe | null, saved: Recipe | null): Rec
   return withUnlabeled(base, 'drop')
 }
 
+/**
+ * 保存したレシピの分割が before から after に替わったときの編集中のレシピ. 分け方と使う列が
+ * before と同じなら, 使う人が選んだものではないので after にし, 割合などの他の設定は残す.
+ * 違えば, 使う人が選んだ分割なのでそのまま返す
+ */
+export function withSplit(draft: Recipe, before: Recipe['split'], after: Recipe['split']): Recipe {
+  const { method, column, time, ...rest } = draft.split
+  if (method !== before.method || column !== before.column || time !== before.time) return draft
+  return { ...draft, split: { ...after, ...rest } }
+}
+
 /** 書き出したグラフのデータセットを, 学習のコードで読む書き方 (1 件が何かで読む関数が違う) */
 export function graphSnippet(path: string, unit: unknown): string {
   const snippet = [

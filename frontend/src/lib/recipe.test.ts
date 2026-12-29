@@ -18,6 +18,7 @@ import {
   itemLimitErrors,
   splitLabel,
   untargetedDraft,
+  withSplit,
   postTreatmentColumns,
   priceBlockedColumns,
   priceOf,
@@ -103,6 +104,24 @@ test('目的変数を外すと, 編集中か保存したレシピから split.un
   expect(untargetedDraft(null, recipe)).toBeNull()
   expect(untargetedDraft(recipe, kept)).toBeNull()
   expect(untargetedDraft(null, null)).toBeNull()
+})
+
+test('保存したレシピの分割が替わっても, 使う人が編集中に選んだ分割は替えない', () => {
+  const before = { method: 'random', valid: 0.2, test: 0, seed: 0 }
+  const after = { method: 'group', column: 'file', valid: 0.2, test: 0, seed: 0 }
+  const edited: Recipe = { ...recipe, split: { ...before, valid: 0.4, unlabeled: 'keep' } }
+  expect(withSplit(edited, before, after).split).toEqual({
+    method: 'group',
+    column: 'file',
+    valid: 0.4,
+    test: 0,
+    seed: 0,
+    unlabeled: 'keep',
+  })
+  const chosen: Recipe = { ...recipe, split: { ...after, column: 'speaker' } }
+  expect(withSplit(chosen, before, after)).toBe(chosen)
+  // 区間に分けなくなったときも, 選んだ列でまとめる分割は残す
+  expect(withSplit(chosen, after, before)).toBe(chosen)
 })
 
 test('使い方の例は, ある分割だけを読む', () => {

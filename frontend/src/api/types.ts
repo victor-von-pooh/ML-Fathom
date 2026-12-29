@@ -39,6 +39,8 @@ export interface ProblemReread {
   source: Source
   /** 始めたときの通知を求め直したもの */
   notes: string[]
+  /** 録音を区間に分けるかが変わって替えた, 保存したレシピの分割と, 画面の文 (替えなければ null) */
+  split: { before: Recipe['split']; after: Recipe['split']; note: string } | null
 }
 
 /** ML-Quest がプロジェクトを作ったときの記録 (問題の設定の project) */

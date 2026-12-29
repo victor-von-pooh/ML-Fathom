@@ -57,7 +57,7 @@ from ml_fathom.parts import part_index, project_records, started_as
 from ml_fathom.samples import sample_target, write_samples
 from ml_fathom.segment_target import target_segments
 from ml_fathom.series import as_names, series_question, series_refusal
-from ml_fathom.sound_parts import fitted_split, parts_changed
+from ml_fathom.sound_parts import fitted_split, parts_changed, split_change
 from ml_fathom.store import SourceStore
 from ml_fathom.text_target import target_text, text_target_at
 from ml_fathom.trajectories import (
@@ -2000,7 +2000,9 @@ def update_source(
     return source_view(updated)
 
 
-def follow_parts(request: Request, source: dict[str, Any]) -> None:
+def follow_parts(
+    request: Request, source: dict[str, Any]
+) -> Optional[dict[str, Any]]:
     """
     保存したレシピの分割を, 録音を区間に分けるかに合わせて書き直す関数
 
@@ -2015,19 +2017,26 @@ def follow_parts(request: Request, source: dict[str, Any]) -> None:
 
     Returns
     ----------
-    None
+    change: Optional[dict[str, Any]]
+        替えた分割の before と after と, 画面の文 note (替えなければ None)
     """
     store = get_store(request)
     recipe = store.read_recipe(source["id"])
     if recipe is None or not isinstance(recipe.get("split"), dict):
-        return
+        return None
     columns = [str(name) for name in load_source(source).frame.columns]
     split = fitted_split(
         recipe["split"], recommended_recipe(request, source).get("split"),
         columns
     )
+    change = None
     if split != recipe["split"]:
         store.write_recipe(source["id"], {**recipe, "split": split})
+        change = split_change(
+            recipe["split"], split, source.get("options") or {}
+        )
+
+    return change
 
 
 def folder_way(source: dict[str, Any]) -> str:

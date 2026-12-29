@@ -51,8 +51,7 @@
     "coarsen_array": "格子を粗くする",
     "segment_frames": "区間を刻みごとのクラスに変換",
     "align_audio": "正解の音声を入力にそろえる",
-    "align_array": "正解の配列をそろえる",
-    "coarsen_array": "格子を粗くする"
+    "align_array": "正解の配列をそろえる"
   },
   "params": {
     "columns": "列",
@@ -108,9 +107,7 @@
     "revision": "モデルのリビジョン",
     "language": "言語",
     "task": "課題",
-    "step": "刻みの秒",
-    "cells": "1 つにまとめる点の数",
-    "target_cells": "正解で 1 つにまとめる点の数"
+    "step": "刻みの秒"
   },
   "step_params": {
     "impute": {
@@ -229,11 +226,7 @@
     "from_column": "辺の始まりの列",
     "to_column": "辺の終わりの列",
     "node_column": "頂点の名前の列",
-    "graph_column": "グラフの番号の列",
-    "split_seconds": "録音を分ける長さ (秒)",
-    "split_overlap": "録音の区間を重ねる長さ (秒)",
-    "split_frames": "先頭の軸を時刻として分ける",
-    "goal": "目標の写真にするカメラ"
+    "graph_column": "グラフの番号の列"
   },
   "splits": {
     "random": "無作為",
