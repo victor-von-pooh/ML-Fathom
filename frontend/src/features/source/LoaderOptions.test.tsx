@@ -413,3 +413,72 @@ test('録音を分ける長さを入れて読み直す. 推論で使う重ねる
   fireEvent.click(screen.getByRole('button', { name: '読み込みの設定' }))
   expect(screen.getByLabelText('録音の区間を重ねる長さ (秒)')).toHaveValue('0.5')
 })
+
+/** 1 つの .npz の設定を開く */
+function openPacked(
+  options: Record<string, unknown>,
+  kinds: boolean,
+  arrays = ['force', 'heat', 'moved'],
+) {
+  const update = vi.spyOn(api, 'updateSource').mockResolvedValue({
+    ...SOURCE,
+    loader: 'array_file',
+    kind: 'array',
+  })
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  client.setQueryData(['recipe', 's1'], { task: 'regression' })
+  render(
+    <QueryClientProvider client={client}>
+      <LoaderOptions
+        source={{ ...SOURCE, loader: 'array_file', kind: 'array', options }}
+        loader={{
+          ...LOADER,
+          name: 'array_file',
+          kind: 'array',
+          options: { input: '入力', target: '正解', extra_arrays: '残りも読むか' },
+        }}
+        arrays={arrays}
+        kinds={kinds}
+      />
+    </QueryClientProvider>,
+  )
+  fireEvent.click(screen.getByRole('button', { name: '読み込みの設定' }))
+  return { update, client }
+}
+
+test('1 つの .npz の残りの配列も読むかを真偽で選び, 読み直すと前のレシピを出さない', async () => {
+  const { update, client } = openPacked({ input: 'force' }, false)
+  const field = screen.getByLabelText('残りの配列も読む')
+  expect(field.tagName).toBe('SELECT')
+  expect(screen.getByText(/「残りの配列も読む」を true にすると/)).toHaveTextContent(
+    '保存したレシピは初めのレシピに戻ります。',
+  )
+  fireEvent.change(field, { target: { value: 'true' } })
+  fireEvent.click(screen.getByRole('button', { name: '読み込み直す' }))
+  // 文字の "true" ではなく真偽で送る
+  await waitFor(() =>
+    expect(update).toHaveBeenCalledWith('s1', { options: { input: 'force', extra_arrays: true } }),
+  )
+  await waitFor(() => expect(client.getQueryData(['recipe', 's1'])).toBeUndefined())
+})
+
+test('残りの配列も読んだ .npz では, 入力と正解を選び直すとレシピが戻ることも伝える', async () => {
+  const { update } = openPacked({ extra_arrays: true, input: 'force', target: 'moved' }, true)
+  expect(screen.getByLabelText('残りの配列も読む')).toHaveValue('true')
+  expect(
+    screen.getByText(/「残りの配列も読む」「入力の配列」「正解の配列」を変えると/),
+  ).toBeInTheDocument()
+  fireEvent.change(screen.getByLabelText('正解の配列'), { target: { value: 'heat' } })
+  fireEvent.click(screen.getByRole('button', { name: '読み込み直す' }))
+  await waitFor(() =>
+    expect(update).toHaveBeenCalledWith('s1', {
+      options: { extra_arrays: true, input: 'force', target: 'heat' },
+    }),
+  )
+})
+
+test('配列が 1 つだけのファイルでは, 残りの配列とレシピの説明を出さない', () => {
+  openPacked({}, false, ['force'])
+  expect(screen.getByLabelText('残りの配列も読む')).toBeInTheDocument()
+  expect(screen.queryByText(/初めのレシピに戻ります/)).toBeNull()
+})

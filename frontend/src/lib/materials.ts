@@ -1,4 +1,5 @@
 import type { Material, Profile, Recipe, RecipeStep } from '../api/types'
+import { MEAN, RAW_STEP, RESIZE_STEP } from './stepChoices'
 
 /** 画面で見比べられる相手 (画像か音声) の種類 */
 const SEEN_KINDS = ['image', 'audio']
@@ -89,14 +90,71 @@ export function withMaterial(
   return { ...others, steps, ...(rest.length > 0 && { materials: rest }) }
 }
 
-/** 材料の大きさを, 件と同じ手順でそろえるかを変えたレシピ */
-export function withAligned(recipe: Recipe, column: string, align: boolean): Recipe {
-  return {
-    ...recipe,
-    materials: (recipe.materials ?? []).map((item) =>
-      item.column === column ? { ...item, align } : item,
-    ),
-  }
+/** 大きさをそろえる手順 (無ければ undefined) */
+function resizeOf(steps: RecipeStep[] | undefined): RecipeStep | undefined {
+  return (steps ?? []).filter((step) => step.op === RESIZE_STEP).at(-1)
+}
+
+/**
+ * 件と同じ大きさに, 測れた画素の平均で縮める材料か. 件の手順を写す align では縮め方を選べない
+ * (ML-EDA が写さない) ので, 材料だけの手順に件と同じ大きさを書いて表す
+ */
+export function shrinksByMean(recipe: Recipe, material: Material): boolean {
+  const [shared, own] = [resizeOf(recipe.item_steps), resizeOf(material.item_steps)]
+  if (material.align || !shared || own?.method !== MEAN) return false
+  return own.width === shared.width && own.height === shared.height
+}
+
+/** 縮め方を選べる材料か (元の数で使う画像で, 件に大きさをそろえる手順があるとき) */
+export function canShrink(recipe: Recipe, material: Material): boolean {
+  const raw = (material.item_steps ?? []).some((step) => step.op === RAW_STEP)
+  return raw && resizeOf(recipe.item_steps) !== undefined
+}
+
+/** 自分の大きさをそろえる手順を外した材料 */
+function withoutSize(item: Material): Material {
+  return { ...item, item_steps: item.item_steps!.filter((step) => step.op !== RESIZE_STEP) }
+}
+
+/** 件と同じ大きさに, 測れた画素の平均で縮める材料 */
+function sizedByMean(item: Material, shared: RecipeStep): Material {
+  const kept = withoutSize(item)
+  const step = { ...shared, method: MEAN }
+  return { ...kept, align: false, item_steps: [...kept.item_steps!, step] }
+}
+
+/**
+ * 材料の大きさを件とそろえるかと, 縮め方を変えたレシピ
+ *
+ * @param recipe - 今のレシピ
+ * @param column - 材料の列
+ * @param align - 件と同じ大きさにそろえるか
+ * @param mean - 測れた画素の平均で縮めるか (canShrink の材料だけ)
+ */
+export function withAligned(recipe: Recipe, column: string, align: boolean, mean = false): Recipe {
+  const materials = (recipe.materials ?? []).map((item) => {
+    if (item.column !== column) return item
+    if (align && mean) return sizedByMean(item, resizeOf(recipe.item_steps)!)
+    return { ...(shrinksByMean(recipe, item) ? withoutSize(item) : item), align }
+  })
+  return { ...recipe, materials }
+}
+
+/**
+ * 件の大きさを変えたときに, 件と同じ大きさに平均で縮める材料の大きさも合わせたレシピ.
+ * 件の大きさをそろえる手順を消したときは, 材料も縮めない
+ *
+ * @param before - 変える前のレシピ
+ * @param after - 変えた後のレシピ
+ */
+export function followSize(before: Recipe, after: Recipe): Recipe {
+  const shared = resizeOf(after.item_steps)
+  if (!after.materials?.some((item) => shrinksByMean(before, item))) return after
+  const materials = after.materials.map((item) => {
+    if (!shrinksByMean(before, item)) return item
+    return shared ? sizedByMean(item, shared) : { ...withoutSize(item), align: true }
+  })
+  return { ...after, materials }
 }
 
 /** 材料だけにかける手順の 1 つを変えたレシピ (index は材料の手順の位置) */

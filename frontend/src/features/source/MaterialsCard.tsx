@@ -1,9 +1,19 @@
 import type { ItemStepInfo, Material, Profile, Recipe, RecipeStep } from '../../api/types'
 import { Card } from '../../components/common'
-import { withAligned, withMaterial, withMaterialStep } from '../../lib/materials'
+import {
+  canShrink,
+  shrinksByMean,
+  withAligned,
+  withMaterial,
+  withMaterialStep,
+} from '../../lib/materials'
 import { kindName } from '../../lib/names'
+import { MEAN, RESIZE_STEP, paramAbout, stepChoice } from '../../lib/stepChoices'
 import { paramName, stepName } from '../../lib/stepNames'
-import { StepParamInput } from './StepParamInput'
+import { ChoiceSelect, StepParamInput } from './StepParamInput'
+
+/** 画像の縮め方の引数 */
+const SHRINK = 'method'
 
 // 件と相手の大きさをそろえる 1 件ごとの前処理 (ML-EDA の ALIGNED_STEPS と同じ)
 const ALIGNED: Record<string, string[]> = {
@@ -11,20 +21,61 @@ const ALIGNED: Record<string, string[]> = {
   audio: ['resample', 'mix_channels', 'fix_length'],
 }
 
-/** 材料だけにかける手順と, その引数の欄 (大きさをそろえる手順は, 件の手順のほうで変える) */
+/** 件と同じ大きさにそろえるときの, 元の数で使う画像の縮め方を選ぶ欄 */
+function ShrinkField({
+  item,
+  mean,
+  onChange,
+}: {
+  /** 書き出す材料の 1 つ */
+  item: Material
+  /** 測れた画素の平均で縮めるか */
+  mean: boolean
+  onChange: (mean: boolean) => void
+}) {
+  const id = `material-${item.column}-shrink`
+  const choice = stepChoice(RESIZE_STEP, SHRINK)!
+  return (
+    <div className="mt-2 grid grid-cols-[minmax(0,1fr)] gap-2 pl-6 sm:grid-cols-[9rem_minmax(0,1fr)]">
+      <label htmlFor={id} title={SHRINK} className="pt-1 text-xs text-ink-2">
+        {paramName(SHRINK, RESIZE_STEP)}
+      </label>
+      <div>
+        <ChoiceSelect
+          id={id}
+          choice={choice}
+          value={mean ? MEAN : undefined}
+          label={`${item.name} の${paramName(SHRINK, RESIZE_STEP)}`}
+          describedBy={`${id}-about`}
+          onChange={(value) => onChange(value === MEAN)}
+        />
+        <p id={`${id}-about`} className="mt-0.5 text-[11px] text-ink-3">
+          {choice.about}
+        </p>
+      </div>
+    </div>
+  )
+}
+
+/** 材料だけにかける手順と, その引数の欄 (件とそろえる大きさは, 件の手順のほうで変える) */
 function MaterialSteps({
   item,
+  shared,
   infos,
   onChange,
 }: {
   /** 書き出す材料の 1 つ */
   item: Material
+  /** 件と同じ大きさに縮める手順を持つか (上の欄で選ぶので, ここには出さない) */
+  shared: boolean
   infos: ItemStepInfo[]
   onChange: (index: number, step: RecipeStep) => void
 }) {
   return (
     <ol className="mt-2 space-y-2 pl-6" aria-label={`${item.name} だけにかける 1 件ごとの前処理`}>
       {(item.item_steps ?? []).map((step, index) => {
+        if (shared && step.op === RESIZE_STEP) return null
+        const before = item.item_steps!.slice(0, index)
         const info = infos.find((one) => one.op === step.op && one.kind === item.kind)
         return (
           <li key={`${index}-${step.op}`} className="rounded border border-line p-2">
@@ -47,12 +98,13 @@ function MaterialSteps({
                         id={id}
                         step={step}
                         name={name}
+                        before={before}
                         label={`${item.name} の${paramName(name, step.op)}`}
                         describedBy={`${id}-about`}
                         onChange={(next) => onChange(index, next)}
                       />
                       <p id={`${id}-about`} className="mt-0.5 text-[11px] text-ink-3">
-                        {description}
+                        {paramAbout(step.op, name, description, before)}
                       </p>
                     </div>
                   </div>
@@ -100,6 +152,8 @@ export function MaterialsCard({
       <ul className="space-y-2">
         {choices.map((item) => {
           const current = chosen(item)
+          const mean = current !== undefined && shrinksByMean(recipe, current)
+          const together = mean || (current?.align ?? false)
           return (
             <li key={item.column} className="rounded-lg border border-line px-3 py-2 text-sm">
               <label className="flex items-center gap-2">
@@ -118,7 +172,7 @@ export function MaterialsCard({
                   <input
                     type="checkbox"
                     className="mt-0.5"
-                    checked={current.align ?? false}
+                    checked={together}
                     onChange={(event) =>
                       onChange(withAligned(recipe, item.column!, event.target.checked))
                     }
@@ -130,9 +184,17 @@ export function MaterialsCard({
                   </span>
                 </label>
               )}
+              {current && together && canShrink(recipe, current) && (
+                <ShrinkField
+                  item={current}
+                  mean={mean}
+                  onChange={(next) => onChange(withAligned(recipe, item.column!, true, next))}
+                />
+              )}
               {current?.item_steps?.length ? (
                 <MaterialSteps
                   item={current}
+                  shared={mean}
                   infos={infos}
                   onChange={(index, step) =>
                     onChange(withMaterialStep(recipe, item.column!, index, step))

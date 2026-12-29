@@ -10,6 +10,7 @@ import type {
   UpliftSplits,
 } from '../api/types'
 import { sameContent } from './same'
+import { MEAN, meanBlocked } from './stepChoices'
 import { paramName, stepName } from './stepNames'
 
 /** 目的の列の欠けた行の扱い (ML-EDA の split.unlabeled. normal は異常の検知だけ) */
@@ -600,12 +601,19 @@ export function withItemStep(steps: RecipeStep[], op: string): RecipeStep[] {
 
 /**
  * バージョン 1 のレシピの中身の手順で, 引数の上限 (`GET /api/info` の item_steps の limits) を
- * 超えた値の理由の並び. 数でない値や上限の無い引数は ML-EDA が確かめるので見ない
+ * 超えた値と, 前の手順を動かして選べなくなった縮め方の理由の並び. 数でない値や上限の無い引数は
+ * ML-EDA が確かめるので見ない
  */
 export function itemLimitErrors(steps: RecipeStep[], infos: ItemStepInfo[]): string[] {
   const errors: string[] = []
   steps.forEach((step, index) => {
     const info = infos.find((item) => item.op === step.op)
+    const blocked = meanBlocked(step.op, steps.slice(0, index))
+    if (step.method === MEAN && blocked) {
+      errors.push(
+        `1 件ごとの前処理の手順 ${index + 1} (${stepName(step.op)}) の${paramName('method', step.op)}を選び直してください。${blocked}`,
+      )
+    }
     for (const [name, highest] of Object.entries(info?.limits ?? {})) {
       const value = step[name]
       if (typeof value === 'number' && value > highest) {

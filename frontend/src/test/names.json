@@ -89,6 +89,7 @@
     "height": "高さ",
     "scale": "掛ける数",
     "missing": "測れなかった所の印",
+    "fill": "測れなかった所の扱い",
     "points": "点の数",
     "seed": "乱数のシード",
     "rate": "標本化の周波数",
@@ -127,6 +128,9 @@
     },
     "coarsen_array": {
       "method": "まとめ方"
+    },
+    "resize": {
+      "method": "元の数の縮め方"
     }
   },
   "types": {
@@ -213,6 +217,7 @@
     "split_seconds": "録音を分ける長さ (秒)",
     "split_overlap": "録音の区間を重ねる長さ (秒)",
     "min_confidence": "深度の信頼度の下限",
+    "extra_arrays": "残りの配列も読む",
     "input": "入力の配列",
     "target": "正解の配列",
     "input_axis": "入力のチャンネルの軸",

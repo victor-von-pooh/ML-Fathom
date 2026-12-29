@@ -1,15 +1,20 @@
-// 書き出す材料の欄: 材料だけにかける手順の引数を見て変えられることと, 手順の無い材料の見た目
+// 書き出す材料の欄: 材料だけにかける手順の引数を見て変えられることと, 手順の無い材料の見た目,
+// 測れなかった所のある深度の埋め方と縮め方
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { useState } from 'react'
 import { expect, test } from 'vitest'
 
-import type { ItemStepInfo, Material, Profile, Recipe } from '../../api/types'
+import type { ItemStepInfo, Material, Profile, Recipe, RecipeStep } from '../../api/types'
 import { MaterialsCard } from './MaterialsCard'
 
 const RAW: ItemStepInfo = {
   op: 'raw_values',
   kind: 'image',
-  params: { scale: '元の数に掛ける数', missing: '測れなかった所の印に使っている元の数' },
+  params: {
+    scale: '元の数に掛ける数',
+    missing: '測れなかった所の印に使っている元の数',
+    fill: 'zero か near',
+  },
   description: '元の数で使う',
   fits: false,
   limits: {},
@@ -37,7 +42,7 @@ const PROFILE = {
 } as unknown as Profile
 
 /** 欄を描いて, 今のレシピを読む関数を返す */
-function renderCard(materials: Material[]): () => Recipe {
+function renderCard(materials: Material[], items: RecipeStep[] = []): () => Recipe {
   let latest: Recipe = {
     format_version: 1,
     target: null,
@@ -45,6 +50,7 @@ function renderCard(materials: Material[]): () => Recipe {
     steps: [],
     split: { method: 'random' },
     materials,
+    item_steps: items,
   }
   function Holder() {
     const [recipe, setRecipe] = useState(latest)
@@ -107,4 +113,56 @@ test('一覧に無い手順の材料では, 手順の名前だけを出す', () 
   const list = screen.getByRole('list', { name: 'depth だけにかける 1 件ごとの前処理' })
   expect(within(list).getByText('later_step')).toBeInTheDocument()
   expect(within(list).queryByRole('textbox')).toBeNull()
+})
+
+test('測れなかった所の扱いは名前から選び, 既定に戻すと手順から消える', () => {
+  const recipe = renderCard([DEPTH])
+  const fill = screen.getByRole('combobox', { name: 'depth の測れなかった所の扱い' })
+  expect(fill).toHaveValue('zero')
+  expect(
+    within(fill)
+      .getAllByRole('option')
+      .map((item) => item.textContent),
+  ).toEqual(['0 のまま (既定)', '周りの測れた値で埋める'])
+  // 正解や 3D の点には使わない方がよいことを, 選ぶ欄の説明に書く
+  expect(fill).toHaveAccessibleDescription(
+    /深度を正解にするときと、深度から 3D の点を求めるときは、既定のままにしてください。/,
+  )
+  const steps = () => recipe().materials?.[0]?.item_steps
+  fireEvent.change(fill, { target: { value: 'near' } })
+  expect(steps()).toEqual([{ ...DEPTH.item_steps![0], fill: 'near' }])
+  fireEvent.change(fill, { target: { value: 'zero' } })
+  expect(steps()).toEqual(DEPTH.item_steps)
+})
+
+test('写真と同じ大きさに平均で縮めると選べ, 選び直すか, そろえるのをやめると消える', () => {
+  const size = { op: 'resize', width: 32, height: 24 }
+  const recipe = renderCard([DEPTH, SHARP], [size])
+  // 元の数で使わない相手では選べない
+  expect(screen.queryByRole('combobox', { name: 'sharp の元の数の縮め方' })).toBeNull()
+  const shrink = () => screen.getByRole('combobox', { name: 'depth の元の数の縮め方' })
+  expect(shrink()).toHaveValue('nearest')
+  fireEvent.change(shrink(), { target: { value: 'mean' } })
+  expect(recipe().materials).toEqual([
+    { ...DEPTH, align: false, item_steps: [...DEPTH.item_steps!, { ...size, method: 'mean' }] },
+    SHARP,
+  ])
+  // 写真と同じ大きさのままなので, そろえる印は付いたまま. 大きさの欄は写真の手順だけに出す
+  expect(shrink()).toHaveValue('mean')
+  const together = screen.getByRole('checkbox', { name: /depth にも同じ値でかける/ })
+  expect(together).toBeChecked()
+  const list = screen.getByRole('list', { name: 'depth だけにかける 1 件ごとの前処理' })
+  expect(within(list).getAllByRole('listitem')).toHaveLength(1)
+  fireEvent.change(shrink(), { target: { value: 'nearest' } })
+  expect(recipe().materials).toEqual([DEPTH, SHARP])
+
+  fireEvent.change(shrink(), { target: { value: 'mean' } })
+  fireEvent.click(together)
+  expect(recipe().materials).toEqual([{ ...DEPTH, align: false }, SHARP])
+  expect(screen.queryByRole('combobox', { name: 'depth の元の数の縮め方' })).toBeNull()
+})
+
+test('写真の大きさをそろえる手順が無ければ, 縮め方は出さない', () => {
+  renderCard([DEPTH])
+  expect(screen.queryByRole('combobox', { name: 'depth の元の数の縮め方' })).toBeNull()
 })
