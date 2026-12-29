@@ -393,6 +393,50 @@ test('書き出した後は, nextStage が null ならボタンを出さない',
   expect(screen.queryByRole('button', { name: /の段階へ/ })).toBeNull()
 })
 
+const LOST = '「格子を粗くする」で、入力の細かい変化が 97% 消えました。'
+
+test('学習のプロジェクトへ書き出した結果の下に注意を並べ, 注意が無ければ見出しも出さない', async () => {
+  vi.spyOn(api, 'groupProblem').mockResolvedValue(linked(null))
+  const exporter = vi
+    .spyOn(api, 'exportProject')
+    .mockResolvedValue({ ...EXPORTED, notes: [LOST, '画像の無い領域が 1 件あり、除きました。'] })
+  renderTab()
+  const button = await screen.findByRole('button', { name: '学習のプロジェクトへ書き出す' })
+  fireEvent.click(button)
+  await confirmExport()
+  expect(await screen.findByText('書き出しの注意:')).toBeVisible()
+  expect(screen.getByText(LOST)).toBeVisible()
+  expect(screen.getByText(/画像の無い領域が 1 件/)).toBeVisible()
+
+  exporter.mockResolvedValue({ ...EXPORTED, notes: [] })
+  fireEvent.click(button)
+  await confirmExport()
+  await waitFor(() => expect(screen.queryByText('書き出しの注意:')).toBeNull())
+  expect(await screen.findByText(/学習のプロジェクトへ書き出しました/)).toBeVisible()
+})
+
+test('名前を付けて書き出した結果の下にも注意を並べ, 数値でない列の注意は列の種類に合わせて言う', async () => {
+  vi.spyOn(api, 'exportDataset').mockResolvedValue({
+    path: '/work/datasets/表',
+    info: { format_version: 2, splits: {}, entries: {} },
+    notes: [LOST, '列 city は数値ではありません (str)。学習の前に「日時の分解」を足してください。'],
+  })
+  const profile = {
+    ...PROFILE,
+    columns: { ...PROFILE.columns, city: { dtype: 'str', type: 'categorical' } },
+  } as unknown as Profile
+  renderTab({}, PLACE, null, 'table', RECIPE, undefined, [], null, undefined, profile)
+  vi.spyOn(window, 'confirm').mockReturnValue(true)
+  fireEvent.click(await screen.findByRole('button', { name: '学習用に書き出す' }))
+  expect(await screen.findByText('書き出しの注意:')).toBeVisible()
+  expect(screen.getByText(LOST)).toBeVisible()
+  expect(
+    screen.getByText(
+      '列 city は数値ではありません。「ワンホットエンコード」か「ラベルエンコード」の手順を足してください。',
+    ),
+  ).toBeVisible()
+})
+
 /** 書き出す前の確認のダイアログで, 書き出すと答える */
 async function confirmExport() {
   fireEvent.click(

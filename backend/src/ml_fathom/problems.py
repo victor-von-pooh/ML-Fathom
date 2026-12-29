@@ -49,7 +49,12 @@ from ml_fathom.audio_target import (
 from ml_fathom.carried import UNFIT, Laid, lay_recipe, refused, tidy
 from ml_fathom.datasets import items_model
 from ml_fathom.demand import DEMAND_KINDS
-from ml_fathom.formula import listed, missing_advice, text_columns
+from ml_fathom.formula import (
+    fitting_notes,
+    listed,
+    missing_advice,
+    text_columns,
+)
 from ml_fathom.groups import (
     MAX_COLUMNS,
     MAX_GROUPS,
@@ -5493,9 +5498,9 @@ def export_project(
     Returns
     ----------
     result: dict[str, Any]
-        書き出した場所と dataset.yaml の中身と, モデルを組むときの数 (文と
-        して学ぶ列があるか, グラフなら None. 入力の形は学習のコードが決め
-        るため)
+        書き出した場所と dataset.yaml の中身と, 書き出しの注意 (notes) と,
+        モデルを組むときの数 (文として学ぶ列があるか, グラフなら None. 入力
+        の形は学習のコードが決めるため)
 
     Raises
     ----------
@@ -5594,8 +5599,17 @@ def export_project(
         store, problem, path, recipe_version(store.read_recipe(source_id)),
         load=load_version(source), source_id=source_id
     )
+    # 表では, 学習を止める列 (数値でないか欠けた値が残る列) を上で断ったので,
+    # 残る列は学習のコードが扱うか, 使わない. 手順を勧める注意は返さない
+    settled = [
+        item["name"] for item in info.get("features") or []
+    ] if data.kind in FEATURE_KINDS else []
     result = {
-        "path": str(target), "info": to_json(info), "hints": hints,
+        "path": str(target), "info": to_json(info),
+        "notes": fitting_notes(
+            info.get("notes") or [], text_columns(problem), settled
+        ),
+        "hints": hints,
     }
 
     return result

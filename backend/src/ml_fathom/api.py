@@ -2860,6 +2860,41 @@ def checked_features(
     return names
 
 
+def settled_columns(
+    problem: Optional[dict[str, Any]], kind: str, task: Optional[str],
+    features: list[str]
+) -> list[str]:
+    """
+    問題から始めた表で, 数値でなくても欠けた値が残っても学習できる列を返す関数
+
+    checked_features が見ない列と同じ. この列に手順を勧める注意は出さない
+
+    Parameters
+    ----------
+    problem: Optional[dict[str, Any]]
+        問題の設定 (問題から始めていないか, 読めなければ None)
+    kind: str
+        データの種類
+    task: Optional[str]
+        レシピのタスク
+    features: list[str]
+        学習に使う列
+
+    Returns
+    ----------
+    names: list[str]
+        列の名前 (式で組み立てる問題では式で使わない列, 目的変数の無い他の
+        問題では学習に使う列の全て. 問題から始めていなければ空)
+    """
+    if problem is None or kind not in FEATURE_KINDS:
+        return []
+    unused = unused_columns(problem)
+    if unused is not None:
+        return unused
+
+    return features if task == "none" else []
+
+
 def prepared_text(
     prepared: ml_eda.Prepared, unused: Optional[list[str]] = None,
     texts: Optional[list[str]] = None
@@ -3354,7 +3389,12 @@ def preview(
                  "series": refused_series(question)}
             )
             result["features"] = prepared.features
-            result["notes"] = fitting_notes(prepared.notes, texts)
+            result["notes"] = fitting_notes(
+                prepared.notes, texts, settled_columns(
+                    problem, data.kind, prepared.recipe.get("task"),
+                    prepared.features
+                )
+            )
             # 分割の後に分かる気付き (分割をまたぐグループや画像の重なり)
             result["findings"] = prepared.findings
             result["splits"] = {
@@ -3553,9 +3593,9 @@ def export(
     Returns
     ----------
     result: dict[str, Any]
-        書き出した場所と dataset.yaml の中身と, モデルを組むときの数 (文と
-        して学ぶ列があるか, グラフのデータなら None. 入力の形は学習のコー
-        ドが決めるため)
+        書き出した場所と dataset.yaml の中身と, 書き出しの注意 (notes. 前処理
+        の試しと同じ文) と, モデルを組むときの数 (文として学ぶ列があるか, グ
+        ラフのデータなら None. 入力の形は学習のコードが決めるため)
 
     Raises
     ----------
@@ -3591,9 +3631,16 @@ def export(
     store.write_recipe(source_id, ml_eda.load_recipe(body.recipe))
 
     # グラフは, モデルに何を入れるかを式で決めるので求めない
-    unknown = text_columns(source_problem(source)) or data.kind == "graph"
+    problem = source_problem(source)
+    texts = text_columns(problem)
+    unknown = texts or data.kind == "graph"
+    settled = settled_columns(
+        problem, data.kind, info.get("task"),
+        [item["name"] for item in info.get("features") or []]
+    )
     result = {
         "path": str(target), "info": to_json(info),
+        "notes": fitting_notes(info.get("notes") or [], texts, settled),
         "hints": None if unknown else model_hints(target, info),
     }
 

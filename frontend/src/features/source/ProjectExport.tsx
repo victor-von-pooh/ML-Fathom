@@ -13,6 +13,7 @@ import { useExportVariant } from '../../lib/exportVariant'
 import { AnomalyRows } from './AnomalyRows'
 import { ExportConfirm } from './ExportConfirm'
 import { DemandRows } from './DemandRows'
+import { ExportNotes } from './ExportNotes'
 import { ModelHintsView } from './ModelHintsView'
 import { PriceRows } from './PriceRows'
 import { UpliftRows } from './UpliftRows'
@@ -339,6 +340,7 @@ export function ProjectExport({
             学習のプロジェクトへ書き出しました: {projectRelative(done.path, data.project)}
           </p>
           <PlaceDetails path={done.path} />
+          <ExportNotes notes={done.notes} />
           {doneAnomaly && <AnomalyRows summary={doneAnomaly} />}
           {doneUplift && <UpliftRows summary={doneUplift} />}
           {donePrice && <PriceRows summary={donePrice} />}

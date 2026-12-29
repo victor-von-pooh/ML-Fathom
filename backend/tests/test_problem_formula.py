@@ -365,6 +365,29 @@ def test_complex_array_keeps_its_values(
     assert values and all(np.allclose(np.abs(item), 5) for item in values)
 
 
+@pytest.mark.parametrize("extra", [True, False])
+def test_notes_are_told_after_export(
+    client: TestClient, tmp_path: Path, extra: bool
+) -> None:
+    """
+    書き出さなかった配列などの注意を, 学習のプロジェクトへの書き出しと名前を付
+    けた書き出しの両方の結果で返す. 注意が無ければ空
+    """
+    source = write_waves(tmp_path / "waves.npz")
+    if extra:
+        arrays = dict(np.load(source))
+        np.savez(source, **arrays, heat=np.zeros((40, 3), "float32"))
+    found = start(client, save_formula(tmp_path, WAVES, source))["source"]
+    base = f"/api/sources/{found['id']}"
+    recipe = client.get(f"{base}/recipe").json()
+    for path, body in (("export_project", {}), ("export", {"name": "waves"})):
+        done = client.post(f"{base}/{path}", json={"recipe": recipe, **body})
+        assert done.status_code == 200, done.text
+        told = done.json()["notes"]
+        assert told == done.json()["info"]["notes"]
+        assert ["heat" in note for note in told] == [True] * extra
+
+
 def test_graphs_are_exported(client: TestClient, tmp_path: Path) -> None:
     """
     グラフのデータを使う式の問題も書き出せ, 段階が済みになる. モデルに何を入
@@ -482,6 +505,12 @@ def test_missing_value_of_unused_column_is_allowed(
     assert seen.json()["missing_columns"] == []
     done = client.post(f"{base}/export_project", json={"recipe": recipe})
     assert done.status_code == 200, done.text
+    # 式で使わない列の欠けた値を埋めるよう勧める注意は, どこでも出さない
+    named = client.post(f"{base}/export",
+                        json={"recipe": recipe, "name": "stores"})
+    assert any("客数" in note for note in done.json()["info"]["notes"])
+    for shown in (seen, done, named):
+        assert shown.json()["notes"] == []
 
 
 def test_category_used_in_formula_needs_encoding(
@@ -512,6 +541,7 @@ def test_category_used_in_formula_needs_encoding(
     frame = ml_eda.load_dataset(done.json()["path"]).frames["train"]
     assert sorted(frame["地区"].unique()) == [0, 1, 2]
     assert set(frame["店名"]) == {"甲店", "乙店"}
+    assert done.json()["notes"] == []
     assert progress(client)["state"] == "done"
 
 
@@ -544,6 +574,7 @@ def test_talks_are_exported_as_written(
     named = client.post(f"{base}/export",
                         json={"recipe": recipe, "name": "talks"})
     assert named.json()["hints"] is None
+    assert named.json()["notes"] == done.json()["notes"] == []
 
 
 @pytest.mark.parametrize("formulas, weight, missing, others", [
