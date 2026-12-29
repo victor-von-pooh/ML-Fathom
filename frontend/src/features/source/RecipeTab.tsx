@@ -89,6 +89,7 @@ import { AnomalyRows } from './AnomalyRows'
 import { DemandFields } from './DemandFields'
 import { DemandRows } from './DemandRows'
 import { DemandSummaryCard } from './DemandSummaryCard'
+import { ExportNotes } from './ExportNotes'
 import { GroupDecide } from './GroupDecide'
 import { ProblemCard } from './ProblemCard'
 import { ProjectExport } from './ProjectExport'
@@ -2136,6 +2137,9 @@ export function RecipeTab({
                   {short(exporter.data.path)}
                 </span>
               </p>
+              <ExportNotes
+                notes={adviseNotes(exporter.data.notes ?? [], profile.columns, decisions)}
+              />
               {exportedAnomaly && <AnomalyRows summary={exportedAnomaly} />}
               {exportedUplift && <UpliftRows summary={exportedUplift} />}
               {exportedPrice && <PriceRows summary={exportedPrice} />}

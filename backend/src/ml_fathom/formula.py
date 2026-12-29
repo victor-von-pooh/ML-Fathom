@@ -83,23 +83,32 @@ def text_columns(problem: Optional[dict[str, Any]]) -> list[str]:
     return columns
 
 
-def fitting_notes(notes: list[str], texts: list[str]) -> list[str]:
+def fitting_notes(
+    notes: list[str], texts: list[str],
+    settled: Optional[list[str]] = None
+) -> list[str]:
     """
-    前処理の注意から, 文として学ぶ列を数にするよう勧める文を除く関数
+    前処理の注意から, そのままでよい列に手順を勧める文を除く関数
 
     Parameters
     ----------
     notes: list[str]
         ML-EDA の前処理の注意
     texts: list[str]
-        文として学ぶ列 (text_columns の結果)
+        文として学ぶ列 (text_columns の結果). 数にするよう勧める文を除く
+    settled: Optional[list[str]] = None
+        数でなくても, 欠けた値が残ってもよい列 (使わない列か, 学習のコードが
+        扱う列). 欠けた値を埋めるよう勧める文も除く
 
     Returns
     ----------
     fitting: list[str]
         残りの注意 (元の順)
     """
-    heads = tuple(f"列 {name} は数値ではありません (" for name in texts)
+    fine = settled or []
+    heads = tuple(
+        f"列 {name} は数値ではありません (" for name in [*texts, *fine]
+    ) + tuple(f"列 {name} に欠損が残っています (" for name in fine)
     fitting = [note for note in notes if not note.startswith(heads)]
 
     return fitting

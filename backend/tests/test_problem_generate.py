@@ -271,6 +271,7 @@ def test_generate_table(client: TestClient, tmp_path: Path) -> None:
     assert preview.status_code == 200, preview.text
     assert "city" in preview.json()["features"]
     assert preview.json()["text_columns"] == []
+    assert not any("city" in note for note in preview.json()["notes"])
     step = client.get(
         "/api/progress", params={"problem": problem_id}
     ).json()["next"]
@@ -280,6 +281,7 @@ def test_generate_table(client: TestClient, tmp_path: Path) -> None:
     # (検証用の分割付き) を, 文字の列を残したまま書き出す
     exported = client.post(f"{url}/export_project", json={"recipe": recipe})
     assert exported.status_code == 200, exported.text
+    assert not any("city" in note for note in exported.json()["notes"])
     place = Path(exported.json()["path"])
     assert place == config_dataset(project)
     dataset = ml_eda.load_dataset(place)
