@@ -824,7 +824,10 @@ test('フォルダに分けた画像の組は, 組として読み直すと, 相�
   await (await tab(page, '中身を見る')).click()
   const partner = page.getByAltText('clean: clean/000.png')
   await expect(partner).toBeVisible()
-  expect(await partner.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0)
+  // 絵は枠が出た後に届くので, 読み終わって幅が決まるまで待つ
+  await expect
+    .poll(() => partner.evaluate((image: HTMLImageElement) => image.naturalWidth))
+    .toBeGreaterThan(0)
   await expectFitsNarrowHere(page)
 
   // 手順も目的変数も足さずに, 2 つの画像を同じ形で書き出す
