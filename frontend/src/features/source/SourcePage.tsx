@@ -1,5 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useCallback, useEffect, useState } from 'react'
+import { Fragment, useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 
 import { useApi } from '../../api/client'
@@ -17,8 +17,9 @@ import {
   type VerdictLevel,
 } from '../../components/common'
 import { readDraft, useRecipeDraft, writeDraft } from '../../lib/drafts'
-import { formatBytes, formatCount } from '../../lib/format'
+import { formatBytes } from '../../lib/format'
 import { kindName, levelBadgeName } from '../../lib/names'
+import { graphValues, profileFacts, valueNames } from '../../lib/profileFacts'
 import { ANOMALY_KINDS, untargetedDraft } from '../../lib/recipe'
 import { STAGE_NAMES, belongsToProject, hasUnknownPart, useStage } from '../../lib/stage'
 import { UnknownPartBanner } from '../sources/UnknownPart'
@@ -378,30 +379,13 @@ export function SourcePage() {
           {profile.error && <ErrorBox live={false} error={profile.error} />}
           {data && (
             <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] sm:gap-x-6">
-              <div>
-                <dt className="text-[13px] text-ink-2">行</dt>
-                <dd className="text-xl font-semibold tabular-nums">
-                  {formatCount(data.overview.rows)}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-[13px] text-ink-2">列</dt>
-                <dd className="text-xl font-semibold tabular-nums">
-                  {formatCount(data.overview.columns)}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-[13px] text-ink-2">欠損したセル</dt>
-                <dd className="text-xl font-semibold tabular-nums">
-                  {formatCount(data.overview.missing_cells)}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-[13px] text-ink-2">重複した行</dt>
-                <dd className="text-xl font-semibold tabular-nums">
-                  {formatCount(data.overview.duplicate_rows)}
-                </dd>
-              </div>
+              {profileFacts(data).map(({ label, value, note }) => (
+                <div key={label}>
+                  <dt className="text-[13px] text-ink-2">{label}</dt>
+                  <dd className="text-xl font-semibold tabular-nums">{value}</dd>
+                  {note && <dd className="text-[13px] break-words text-ink-2">{note}</dd>}
+                </div>
+              ))}
               <div>
                 <dt className="text-[13px] text-ink-2">気付き</dt>
                 <dd className="flex flex-col items-start gap-1 pt-1">
@@ -427,6 +411,19 @@ export function SourcePage() {
                   )}
                 </dd>
               </div>
+            </dl>
+          )}
+          {data?.graphs && (
+            <dl
+              aria-label="値として読んだ列"
+              className="mt-4 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-sm [&>dd]:break-words [&>dt]:whitespace-nowrap"
+            >
+              {graphValues(data, data.graphs).map(({ part, columns }) => (
+                <Fragment key={part}>
+                  <dt className="text-ink-2">{part}の値</dt>
+                  <dd>{valueNames(columns)}</dd>
+                </Fragment>
+              ))}
             </dl>
           )}
           {loaderFirst && <div className="mt-4">{loaderBlock}</div>}
