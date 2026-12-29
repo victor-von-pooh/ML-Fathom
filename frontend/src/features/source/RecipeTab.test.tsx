@@ -581,6 +581,56 @@ test('音声で分析から手順を作れないときは, 手で足す逃げ道
   expect(screen.getByRole('combobox', { name: /追加する 1 件ごとの前処理/ })).toBeInTheDocument()
 })
 
+/** 1 件ごとの前処理の手順を, 並びの順の番号と名前で返す */
+function itemOrder(): string[] {
+  const card = screen.getByRole('region', { name: '1 件ごとの前処理' })
+  return within(card)
+    .getAllByRole('button', { name: /^手順 \d+ の前と後を見る$/ })
+    .map((button) => button.textContent ?? '')
+}
+
+test('格子を粗くする手順を足すと標準化の前に入り, 保存してある並びは変えない', async () => {
+  const info = (op: string) => ({ op, kind: 'array', params: {}, description: '', limits: {} })
+  const extra = {
+    itemSteps: ['standardize_array', 'coarsen_array'].map(info),
+  } as unknown as Partial<ComponentProps<typeof RecipeTab>>
+  const scale = { op: 'standardize_array' }
+  const coarse = { op: 'coarsen_array', cells: 2 }
+  const draw = (items: Recipe['item_steps']) =>
+    renderTab(
+      {},
+      PLACE,
+      null,
+      'array',
+      { ...RECIPE, item_steps: items },
+      undefined,
+      [],
+      null,
+      undefined,
+      PROFILE,
+      extra,
+    )
+  // 後ろに置いて保存したレシピは, そのままの並びで出す
+  draw([scale, coarse])
+  await screen.findByRole('combobox', { name: /追加する 1 件ごとの前処理/ })
+  expect(itemOrder()).toEqual([
+    expect.stringMatching(/^1配列の標準化/),
+    expect.stringMatching(/^2/),
+  ])
+  cleanup()
+
+  draw([scale])
+  const picks = await screen.findByRole('combobox', { name: /追加する 1 件ごとの前処理/ })
+  fireEvent.change(picks, { target: { value: 'coarsen_array' } })
+  const card = screen.getByRole('region', { name: '1 件ごとの前処理' })
+  fireEvent.click(within(card).getByRole('button', { name: '足す' }))
+  expect(itemOrder()[1]).toMatch(/^2配列の標準化/)
+  const save = vi.spyOn(api, 'saveRecipe').mockResolvedValue(RECIPE)
+  fireEvent.click(screen.getByRole('button', { name: 'レシピを保存' }))
+  await waitFor(() => expect(save).toHaveBeenCalled())
+  expect(save.mock.calls[0]![1].item_steps).toEqual([{ op: 'coarsen_array' }, scale])
+})
+
 /** 正解の文の手順の説明 (API の info の target_steps) */
 const TARGET_INFO = {
   op: 'pretrained_tokenizer',

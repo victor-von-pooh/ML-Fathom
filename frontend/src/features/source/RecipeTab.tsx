@@ -62,6 +62,7 @@ import {
   graphSnippet,
   materialsSnippet,
   usageSnippet,
+  withItemStep,
   withOutcome,
   withPriceRole,
   withRowId,
@@ -1957,7 +1958,7 @@ export function RecipeTab({
               icon={Plus}
               disabled={!addingItem}
               onClick={() => {
-                setItems([...items, { op: addingItem }])
+                setItems(withItemStep(items, addingItem))
                 setAddingItem('')
               }}
             >
