@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
 
 import { api } from '../../api/client'
@@ -297,4 +297,36 @@ test('格子を粗くした立体は, 前の切り口と同じ場所が後の何
   fireEvent.change(slider, { target: { value: '7' } })
   expect(await screen.findByText('前と同じ場所です (軸 1 の位置 3 / 3)。')).toBeInTheDocument()
   expect(call).toHaveBeenLastCalledWith('s1', recipe, 8, { channel: 0, slice: [7] })
+})
+
+test('形を変えない手順では, 切り口を読み直す間も同じ場所の案内を出さない', async () => {
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
+  const volume: ArrayViewData = {
+    ...field(0, 1),
+    channels: ['x0'],
+    shape: [1, 8, 2, 2],
+    slice: [0],
+  }
+  const call = vi
+    .spyOn(api, 'itemPreview')
+    .mockResolvedValueOnce({
+      fit_rows: 20,
+      items: [{ index: 3, label: 'y[3]', shape: volume.shape, before: volume, after: volume }],
+    })
+    // 2 回目の返事は来ないまま
+    .mockReturnValueOnce(new Promise(() => {}))
+  const recipe: Recipe = { ...RECIPE, item_steps: [{ op: 'standardize_array' }] }
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <ItemPreviewCard sourceId="s1" kind="array" recipe={recipe} />
+    </QueryClientProvider>,
+  )
+  fireEvent.click(screen.getByRole('button', { name: '数件で試す' }))
+  fireEvent.change(await screen.findByRole('slider'), { target: { value: '5' } })
+  await waitFor(() =>
+    expect(call).toHaveBeenLastCalledWith('s1', recipe, 8, { channel: 0, slice: [5] }),
+  )
+  expect(screen.getByText('5 / 7')).toBeInTheDocument()
+  expect(screen.getByRole('group', { name: '後の濃淡' })).toBeInTheDocument()
+  expect(screen.queryByText(/前と同じ場所です/)).not.toBeInTheDocument()
 })

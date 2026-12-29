@@ -261,9 +261,12 @@ function AudioPair({ items }: { items: ItemPreviewItem[] }) {
   )
 }
 
-/** 格子を粗くして切り口の番号が前と変わったときの, 後の図の切り口 (同じなら無し) */
-function placeNote(after: ArrayViewData, slice: number[]) {
-  if (!after.slice || after.slice.every((at, axis) => at === slice[axis])) return undefined
+/**
+ * 格子を粗くして切り口の番号が前と変わったときの, 後の図の切り口 (同じなら無し). スライダーの番号は
+ * 図より先に変わるので, 同じ結果の中の番号どうしを比べる
+ */
+function placeNote(before: ArrayViewData, after: ArrayViewData) {
+  if (!after.slice || after.slice.every((at, axis) => at === before.slice?.[axis])) return undefined
   const names = axisNames(after.shape)
   const places = sliceSizes(after.shape).map(
     (size, axis) => `${names[axis + 1]} の位置 ${after.slice?.[axis]} / ${size - 1}`,
@@ -309,7 +312,7 @@ function ArrayPair({
             title: '後',
             data: after,
             channel: view.channel,
-            note: placeNote(after, slice),
+            note: placeNote(before, after),
           },
         ]}
       />
