@@ -631,6 +631,57 @@ test('格子を粗くする手順を足すと標準化の前に入り, 保存し
   expect(save.mock.calls[0]![1].item_steps).toEqual([{ op: 'coarsen_array' }, scale])
 })
 
+test('平均の縮め方は, 元の数にする手順を前に置くと選べ, 後ろに動かすと選び直すよう伝える', async () => {
+  const info = (op: string, params: Record<string, string>) => ({
+    op,
+    kind: 'image',
+    params,
+    description: '',
+    limits: {},
+  })
+  const extra = {
+    itemSteps: [
+      info('resize', { width: '幅', height: '高さ', method: 'nearest か mean' }),
+      info('raw_values', { fill: 'zero か near' }),
+    ],
+  } as unknown as Partial<ComponentProps<typeof RecipeTab>>
+  const size = { op: 'resize', width: 8, height: 8 }
+  renderTab(
+    {},
+    PLACE,
+    null,
+    'image',
+    { ...RECIPE, item_steps: [size, { op: 'raw_values' }] },
+    undefined,
+    [],
+    null,
+    undefined,
+    PROFILE,
+    extra,
+  )
+  const card = await screen.findByRole('region', { name: '1 件ごとの前処理' })
+  const shrink = () => within(card).getByRole('combobox', { name: '元の数の縮め方' })
+  const mean = () => within(shrink()).getByRole('option', { name: '測れた画素だけを平均する' })
+  const reason = /この手順より前に「元の数のまま使う」を置くと選べます。/
+  expect(mean()).toBeDisabled()
+  expect(shrink()).toHaveAccessibleDescription(reason)
+
+  fireEvent.click(within(card).getByRole('button', { name: '手順 2 を上へ' }))
+  expect(mean()).toBeEnabled()
+  expect(shrink()).toHaveAccessibleDescription(/^深度のように元の数で使う画像の大きさを変えるとき/)
+  fireEvent.change(shrink(), { target: { value: 'mean' } })
+  expect(shrink()).toHaveValue('mean')
+  expect(within(card).queryByText(/選び直してください/)).toBeNull()
+
+  fireEvent.click(within(card).getByRole('button', { name: '手順 1 を下へ' }))
+  expect(within(card).getByText(/元の数の縮め方を選び直してください/)).toHaveTextContent(reason)
+  fireEvent.change(shrink(), { target: { value: 'nearest' } })
+  const save = vi.spyOn(api, 'saveRecipe').mockResolvedValue(RECIPE)
+  fireEvent.click(screen.getByRole('button', { name: 'レシピを保存' }))
+  await waitFor(() => expect(save).toHaveBeenCalled())
+  expect(save.mock.calls[0]![1].item_steps).toEqual([size, { op: 'raw_values' }])
+})
+
 /** 正解の文の手順の説明 (API の info の target_steps) */
 const TARGET_INFO = {
   op: 'pretrained_tokenizer',

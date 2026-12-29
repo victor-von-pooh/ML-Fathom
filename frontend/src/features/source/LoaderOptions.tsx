@@ -25,7 +25,10 @@ const NUMERIC = new Set(['header', 'sheet'])
 const DEMONSTRATION_LOADER = 'lerobot'
 
 // 真偽を選ぶ設定 (空は読み込みの既定. 取り違えた文字を送らないように選ばせる)
-const BOOLEAN = new Set(['digest', 'follow_links', 'split_frames'])
+const BOOLEAN = new Set(['digest', 'extra_arrays', 'follow_links', 'split_frames'])
+
+// 1 つの .npz の, 入力と正解のほかの配列も 1 件ごとに読む設定 (フォルダの組と同じ読み方になる)
+const EXTRA_ARRAYS = 'extra_arrays'
 
 // 録音を区間に分ける長さの設定. 分けるかが変わると, 保存したレシピの分割も替わる
 const SOUND_PARTS = 'split_seconds'
@@ -122,7 +125,7 @@ export function LoaderOptions({
   sheets?: string[]
   /** 入力と正解に選べる配列の名前 (分析の結果の items の candidates) */
   arrays?: string[]
-  /** 配列のフォルダを組として読んだか (arrays が配列の種類の名前になる) */
+  /** 1 件に 2 種類以上の配列がそろう組として読んだか (arrays が配列の種類の名前になる) */
   kinds?: boolean
 }) {
   const api = useApi()
@@ -173,7 +176,11 @@ export function LoaderOptions({
         predicate: (query) => query.queryKey[0] === 'sources' || query.queryKey[1] === source.id,
       })
       // 列の変わったデータに前のレシピを当てないように, 読み直すまで前のレシピを出さない
-      if (updated.loader === DEMONSTRATION_LOADER || keys.includes('folders')) {
+      if (
+        updated.loader === DEMONSTRATION_LOADER ||
+        keys.includes('folders') ||
+        keys.includes(EXTRA_ARRAYS)
+      ) {
         void queryClient.resetQueries({ queryKey: ['recipe', source.id] })
       }
       onProgressChange()
@@ -254,6 +261,13 @@ export function LoaderOptions({
               {kinds
                 ? `「${optionName('folders')}」「${optionName('input')}」「${optionName('target')}」を変えると、学習に使う配列が変わるので、保存したレシピは初めのレシピに戻ります。${regrouped ? '入力と正解の配列は、読み込み直した後に選びます。' : ''}`
                 : `「${optionName('folders')}」を変えると、データの件数と列が変わるので、保存したレシピは初めのレシピに戻ります。`}
+            </p>
+          )}
+          {keys.includes(EXTRA_ARRAYS) && (kinds || arrays.length > 1) && (
+            <p className="text-xs text-ink-3">
+              {kinds
+                ? `「${optionName(EXTRA_ARRAYS)}」「${optionName('input')}」「${optionName('target')}」を変えると、学習に使う配列が変わるので、保存したレシピは初めのレシピに戻ります。`
+                : `「${optionName(EXTRA_ARRAYS)}」を true にすると、入力と正解のほかの配列も 1 件ごとに書き出し、学習の式で一緒に使えます。学習に使う配列が変わるので、保存したレシピは初めのレシピに戻ります。`}
             </p>
           )}
           {keys.includes(SOUND_PARTS) && (

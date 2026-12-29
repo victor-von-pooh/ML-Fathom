@@ -1,6 +1,6 @@
 """
-数値の配列のフォルダを, 1 件に 2 種類以上の配列がそろう組として読むとき (力, 形, 温
-度から動いた量を求める計算など) のテスト
+数値の配列のフォルダか 1 つの .npz を, 1 件に 2 種類以上の配列がそろう組として読むと
+き (力, 形, 温度から動いた量を求める計算など) のテスト
 """
 from pathlib import Path
 from typing import Any
@@ -71,6 +71,33 @@ def change(client: TestClient, sid: str, **options: Any) -> dict[str, Any]:
     summary: dict[str, Any] = profile["summary"]
 
     return summary
+
+
+def saved(client: TestClient, sid: str) -> bool:
+    """
+    前に保存したレシピが残っているかを返し, 印を付けて保存し直す関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    sid: str
+        データの ID
+
+    Returns
+    ----------
+    kept: bool
+        残っているか (印は分割の乱数の種)
+    """
+    place = f"/api/sources/{sid}/recipe"
+    recipe = client.get(place).json()
+    kept = bool(recipe["split"].get("seed") == 7)
+    done = client.put(place, json={"recipe": {
+        **recipe, "split": {**recipe["split"], "seed": 7}
+    }})
+    assert done.status_code == 200, done.text
+
+    return kept
 
 
 @pytest.mark.parametrize("place", [
@@ -193,26 +220,98 @@ def test_choosing_other_kinds_starts_the_recipe_again(
     root = write_runs(tmp_path / "runs", "{kind}/{run}.npy",
                       [f"{run:04}" for run in range(RUNS)])
     sid = add_source(client, root)["id"]
-    base = f"/api/sources/{sid}"
     chosen = {"folders": "pair", "input": "push", "target": "bend"}
     change(client, sid, **chosen)
 
-    def saved() -> bool:
-        recipe = client.get(f"{base}/recipe").json()
-        kept = recipe["split"].get("seed") == 7
-        done = client.put(f"{base}/recipe", json={"recipe": {
-            **recipe, "split": {**recipe["split"], "seed": 7}
-        }})
-        assert done.status_code == 200, done.text
-
-        return kept
-
-    assert not saved()
+    assert not saved(client, sid)
     # 使う配列の変わらない設定だけを変えても, 同じ列のまま
     change(client, sid, **chosen, follow_links=True)
-    assert saved()
+    assert saved(client, sid)
     change(client, sid, **{**chosen, "target": "warm"})
-    assert not saved()
+    assert not saved(client, sid)
     change(client, sid, **{**chosen, "target": "warm",
                            "folders": "pair_folder"})
-    assert not saved()
+    assert not saved(client, sid)
+
+
+def write_packed(path: Path) -> Path:
+    """
+    4 種類の配列を, 1 つの .npz に書く関数 (左上の値は write_runs と同じ)
+
+    Parameters
+    ----------
+    path: Path
+        書くファイル
+
+    Returns
+    ----------
+    path: Path
+        書いたファイル. 件の数の違う, 格子の点の場所 spots も入れる
+    """
+    ramp = np.zeros((8, 8), dtype=np.float32)
+    ramp[1:] = np.arange(8) / 8
+    runs = np.arange(RUNS, dtype=np.float32)[:, None, None]
+    np.savez(path, spots=np.zeros((2, 8, 8), dtype=np.float32), **{
+        kind: runs + order + ramp
+        for order, kind in enumerate(("push", "thick", "warm", "bend"))
+    })
+
+    return path
+
+
+def test_packed_arrays_are_exported_together(
+    client: TestClient, tmp_path: Path
+) -> None:
+    """
+    1 つの .npz の残りの配列も読む設定を選ぶと, フォルダの組と同じように, 入力と正解
+    を選び直して書き出せるか. 使う配列が変わったときだけ, 保存したレシピを消すか
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    sid = add_source(client, write_packed(tmp_path / "runs.npz"),
+                     input="push", target="bend")["id"]
+    base = f"/api/sources/{sid}"
+    apart = client.get(f"{base}/profile").json()
+    assert apart["summary"]["array_kinds"] is None
+    assert "materials" not in client.get(f"{base}/recipe").json()
+
+    assert not saved(client, sid)
+    chosen = {"extra_arrays": True, "input": "push", "target": "warm"}
+    summary = change(client, sid, **chosen)
+    assert summary["rows"] == RUNS
+    assert summary["array_kinds"] == {
+        "names": ["push", "thick", "bend", "warm"], "swap": None
+    }
+    assert not saved(client, sid)
+    change(client, sid, **chosen, input_axis="none")
+    assert saved(client, sid)
+    change(client, sid, **{**chosen, "target": "bend"})
+    assert not saved(client, sid)
+    recipe = client.get(f"{base}/recipe").json()
+    assert [item["name"] for item in recipe["materials"]] == ["thick", "warm"]
+    done = client.post(f"{base}/export", json={
+        "recipe": recipe, "name": "runs", "out_dir": str(tmp_path / "out")
+    })
+    assert done.status_code == 200, done.text
+    # 同じ計算の配列どうしが 1 件に並ぶか (種類ごとに, 計算の番号を足した値)
+    dataset = ml_eda.load_dataset(done.json()["path"])
+    arrays, (_, answer) = dataset.materials("train"), dataset.arrays("train")
+    numbers = arrays["thick"][:, 0, 0] - 1
+    assert {*numbers.tolist()} < {*range(RUNS)}
+    assert np.allclose(arrays["warm"][:, 0, 0], numbers + 2)
+    assert np.allclose(np.reshape(answer, (len(numbers), -1))[:, 0],
+                       numbers + 3)
+
+    # 残りの配列を読まない読み方に戻しても, 前の材料の入ったレシピは残らない
+    change(client, sid, input="push", target="bend")
+    assert not saved(client, sid)
+    assert "materials" not in client.get(f"{base}/recipe").json()

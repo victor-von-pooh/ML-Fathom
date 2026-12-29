@@ -113,6 +113,10 @@ PAIR_STEPS: dict[str, dict[str, tuple[str, tuple[str, ...]]]] = {
     },
 }
 
+# 上の項目では選べない引数. 元の数の縮め方は, 元の数にする手順と組で使うもので, フ
+# ァイルに残す項目に書くと ML-EDA がエラーにする
+PAIR_UNUSED: dict[str, tuple[str, ...]] = {"resize": ("method",)}
+
 # 中身の手順の引数の上限 (手順を中身にかける前に確かめる. 大きすぎる値で
 # 手元の計算機の記憶を使い切らないように. 同じ名前の引数はどの手順でも
 # 同じ上限. 画像の辺は 4096 画素, 点の数は 100 万点, 音声の標本化の周波数
@@ -637,7 +641,14 @@ def pair_steps() -> dict[str, dict[str, list[dict[str, Any]]]]:
         steps[form] = {}
         for entry, (kind, ops) in entries.items():
             steps[form][entry] = [
-                {**item, "required": list(ITEM_STEPS[item["op"]].required)}
+                {
+                    **item,
+                    "params": {
+                        name: text for name, text in item["params"].items()
+                        if name not in PAIR_UNUSED.get(item["op"], ())
+                    },
+                    "required": list(ITEM_STEPS[item["op"]].required),
+                }
                 for item in described
                 if item["kind"] == kind and item["op"] in ops
             ]

@@ -2,6 +2,7 @@ import { expect, test } from 'vitest'
 
 import type { Profile, Recipe } from '../api/types'
 import {
+  followSize,
   hasPartner,
   partnerChoices,
   plainPair,
@@ -59,4 +60,26 @@ test('ロボットの実演の 2 台目からのカメラは, 画像でも組の
   // 同じ材料でも, 実演でなければ組の相手
   expect(hasPartner(recipe, 'image', PROFILE)).toBe(true)
   expect(plainPair(recipe, 'image', PROFILE)).toBe(true)
+})
+
+test('平均で縮める材料の大きさは, 件の大きさを変えると一緒に変わり, 別の大きさのものは変えない', () => {
+  const raw = { op: 'raw_values', scale: 0.001 }
+  const far = { ...SHARP, name: 'far', column: 'far', align: true, item_steps: [raw] }
+  const size = { op: 'resize', width: 32, height: 24 }
+  const own = { ...size, width: 64, method: 'mean' }
+  const near = { ...far, name: 'near', column: 'near', align: false, item_steps: [raw, own] }
+  const base: Recipe = { ...RECIPE, item_steps: [size], materials: [far, near, SHARP] }
+  const chosen = withAligned(base, 'far', true, true)
+  const wide = { ...size, width: 48 }
+  const changed = followSize(chosen, { ...chosen, item_steps: [wide, { op: 'normalize' }] })
+  expect(changed.materials).toEqual([
+    { ...far, align: false, item_steps: [raw, { ...wide, method: 'mean' }] },
+    near,
+    SHARP,
+  ])
+  // 大きさをそろえる手順を消すと, 材料も縮めない. 書き直せば, 写真と同じ値で縮める
+  expect(followSize(changed, { ...changed, item_steps: [] }).materials).toEqual([far, near, SHARP])
+  // 平均で縮める材料が無ければ, 渡したレシピのまま
+  const plain = { ...base, item_steps: [wide] }
+  expect(followSize(base, plain)).toBe(plain)
 })

@@ -838,7 +838,7 @@ test('フォルダに分けた画像の組は, 組として読み直すと, 相�
   await expect(page.getByText('[バッチ, 3, 24, 24]')).toHaveCount(2)
 })
 
-test('深度の画像の組では, 測れなかった所の印と単位を, 書き出す材料の欄で変えられる', async ({
+test('深度の画像の組では, 測れなかった所の印と単位, 埋め方と縮め方を, 書き出す材料の欄で変えられる', async ({
   page,
 }) => {
   await page.goto('/')
@@ -858,6 +858,17 @@ test('深度の画像の組では, 測れなかった所の印と単位を, 書�
   const scale = page.getByRole('textbox', { name: 'depth の掛ける数' })
   await expect(scale).toHaveValue('0.001')
   await scale.fill('0.0005')
+
+  // 測れなかった所を埋め, 写真と同じ大きさに, 測れた画素の平均で縮める. 写真の側では平均を選べない
+  const items = page.getByRole('region', { name: '1 件ごとの前処理', exact: true })
+  await items.getByRole('combobox', { name: '追加する 1 件ごとの前処理' }).selectOption('resize')
+  await items.getByRole('button', { name: '足す', exact: true }).click()
+  await items.getByLabel('幅', { exact: true }).fill('8')
+  await items.getByLabel('高さ', { exact: true }).fill('8')
+  const photo = items.getByRole('combobox', { name: '元の数の縮め方' })
+  await expect(photo.getByRole('option', { name: '測れた画素だけを平均する' })).toBeDisabled()
+  await page.getByRole('combobox', { name: 'depth の測れなかった所の扱い' }).selectOption('near')
+  await page.getByRole('combobox', { name: 'depth の元の数の縮め方' }).selectOption('mean')
   await expectFitsNarrowHere(page)
 
   // 使えない値では, どの手順の何を直すかを伝えて書き出さない
@@ -877,6 +888,8 @@ test('深度の画像の組では, 測れなかった所の印と単位を, 書�
   )
   expect(recipe).toContain('scale: 0.0005')
   expect(recipe).not.toContain('missing')
+  expect(recipe).toContain('fill: near')
+  expect(recipe.match(/method: mean/g)).toHaveLength(1)
 })
 
 test('音声を登録し, 種類の名前と, 1 件ずつの再生と波形を見る', async ({ page }) => {

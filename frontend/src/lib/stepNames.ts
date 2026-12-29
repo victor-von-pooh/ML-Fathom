@@ -2,6 +2,7 @@ import YAML from 'yaml'
 
 import type { RecipeStep } from '../api/types'
 import { paramName } from './names'
+import { choiceName } from './stepChoices'
 
 // 手順と引数, 読み込みと読み込みの設定の名前はバックエンドが返す表から引く (names.ts). 呼ぶ側は
 // ここから読んでよい
@@ -37,7 +38,10 @@ export function stepSummary(step: RecipeStep): string {
         : valueText(target)
   const others = Object.entries(rest)
     .filter(([, value]) => value !== undefined && value !== null)
-    .map(([name, value]) => `${paramName(name, step.op)} ${valueText(value)}`)
+    .map(
+      ([name, value]) =>
+        `${paramName(name, step.op)} ${choiceName(step.op, name, value) ?? valueText(value)}`,
+    )
     .join(', ')
   if (!head) return others
   return others ? `${head} (${others})` : head

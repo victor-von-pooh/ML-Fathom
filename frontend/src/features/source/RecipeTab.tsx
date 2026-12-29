@@ -22,7 +22,7 @@ import type {
 import { describedBy } from '../../components/common-utils'
 import { Button, Card, ErrorBox, FieldError, Spinner } from '../../components/common'
 import { actionsText } from '../../lib/demonstrations'
-import { hasPartner, partnerChoices, plainPair } from '../../lib/materials'
+import { followSize, hasPartner, partnerChoices, plainPair } from '../../lib/materials'
 import { defaultDatasetName, formatNumber } from '../../lib/format'
 import { outcomeName, splitMethodName, taskName, unlabeledName } from '../../lib/names'
 import {
@@ -81,6 +81,7 @@ import {
   type AfterSteps,
 } from '../../lib/suggest'
 import { STAGE_NAMES, useMainVariant, useStage } from '../../lib/stage'
+import { paramAbout } from '../../lib/stepChoices'
 import { paramName, stepName, stepSummary } from '../../lib/stepNames'
 import { type Unsettled, unsettledParts } from '../../lib/settled'
 import { useDecided } from '../../lib/useDecided'
@@ -180,6 +181,7 @@ function ColumnsField({
 function StepEditor({
   step,
   index,
+  before = [],
   info,
   columns,
   target,
@@ -192,6 +194,8 @@ function StepEditor({
 }: {
   step: RecipeStep
   index: number
+  /** この手順より前の手順 (選べない値のある引数で使う) */
+  before?: RecipeStep[]
   info: StepInfo | undefined
   columns: string[]
   target?: string | null
@@ -280,8 +284,9 @@ function StepEditor({
                     id={id}
                     step={step}
                     name={name}
+                    before={before}
                     disabled={fixedName}
-                    describedBy={fromTarget ? `${id}-fixed` : undefined}
+                    describedBy={fromTarget ? `${id}-fixed` : `${id}-about`}
                     onChange={onChange}
                   />
                 )}
@@ -290,7 +295,9 @@ function StepEditor({
                     {`目的変数 ${target} から作るので、名前は付けられません (空にしてください)。目的変数 ${target} の値を書き換えます。別の名前の列にすると、同じ行の正解が学習に使う列に入るためです。`}
                   </p>
                 ) : (
-                  <p className="mt-0.5 text-[11px] text-ink-3">{description}</p>
+                  <p id={`${id}-about`} className="mt-0.5 text-[11px] text-ink-3">
+                    {paramAbout(step.op, name, description, before)}
+                  </p>
                 )}
               </div>
             </div>
@@ -868,7 +875,7 @@ export function RecipeTab({
   if (recipe === null) return inDecide(<Spinner />)
 
   const update = (next: Recipe) => {
-    setDraft(next)
+    setDraft(followSize(recipe, next))
     save.reset()
     exporter.reset()
   }
@@ -1898,6 +1905,7 @@ export function RecipeTab({
                 key={`item-${index}-${step.op}`}
                 step={step}
                 index={index}
+                before={items.slice(0, index)}
                 count={items.length}
                 info={kindSteps.find((item) => item.op === step.op)}
                 columns={[]}
