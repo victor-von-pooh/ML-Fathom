@@ -57,6 +57,7 @@ from ml_fathom.parts import part_index, project_records, started_as
 from ml_fathom.samples import sample_target, write_samples
 from ml_fathom.segment_target import target_segments
 from ml_fathom.series import as_names, series_question, series_refusal
+from ml_fathom.sound_parts import fitted_split, parts_changed
 from ml_fathom.store import SourceStore
 from ml_fathom.text_target import target_text, text_target_at
 from ml_fathom.trajectories import (
@@ -1993,8 +1994,40 @@ def update_source(
         "options" in changes and array_columns(source) != array_columns(merged)
     ):
         get_store(request).remove_recipe(source_id)
+    elif parts_changed(source, merged):
+        follow_parts(request, updated)
 
     return source_view(updated)
+
+
+def follow_parts(request: Request, source: dict[str, Any]) -> None:
+    """
+    保存したレシピの分割を, 録音を区間に分けるかに合わせて書き直す関数
+
+    ほかの手順は, 使う人が決めたまま残す
+
+    Parameters
+    ----------
+    request: Request
+        リクエスト
+    source: dict[str, Any]
+        設定を変えた後のデータの登録
+
+    Returns
+    ----------
+    None
+    """
+    store = get_store(request)
+    recipe = store.read_recipe(source["id"])
+    if recipe is None or not isinstance(recipe.get("split"), dict):
+        return
+    columns = [str(name) for name in load_source(source).frame.columns]
+    split = fitted_split(
+        recipe["split"], recommended_recipe(request, source).get("split"),
+        columns
+    )
+    if split != recipe["split"]:
+        store.write_recipe(source["id"], {**recipe, "split": split})
 
 
 def folder_way(source: dict[str, Any]) -> str:
@@ -2617,8 +2650,8 @@ def recommended_recipe(
         target_steps). ロボットの実演は, demonstrations の recommended (task,
         まとめた行動の列を並べた targets, steps, 実演ごとの split, 1 件ごとの
         前処理 item_steps, 他の入力 materials). 画像か音声の組は, 相手を並べた
-        materials と, 相手の無い件を除く steps. 他の種類, 正解の配列の無い
-        数値の配列と, 分析できないときは空
+        materials と, 相手の無い件を除く steps. 区間に分けた録音は, 録音ごとの
+        split も. 他の種類, 正解の配列の無い数値の配列と, 分析できないときは空
     """
     if source.get("loader") == DEMONSTRATION_LOADER:
         part = "demonstrations"
@@ -2631,16 +2664,23 @@ def recommended_recipe(
     # 分析していれば読み直さない. 組の無い画像と音声では, 分析を待たせない.
     # 実演もカメラの画像を持つが, 相手ではなく入力なので, 組として扱わない
     paired = part == "items" and source.get("kind") in ("image", "audio")
+    split = False
     try:
-        if paired and not load_source(source).source.get("paired_files"):
-            return {}
+        if paired:
+            record = load_source(source).source
+            split = bool(record.get("sound_split"))
+            if not split and not record.get("paired_files"):
+                return {}
         profile = get_profile(request, source["id"])
     except HTTPException:
         return {}
     found = (profile.get(part) or {}).get("recommended")
     recommended: dict[str, Any] = found if isinstance(found, dict) else {}
     if paired:
-        recommended = partner_recipe(recommended)
+        recommended = {**partner_recipe(recommended), **(
+            {"split": recommended["split"]}
+            if split and "split" in recommended else {}
+        )}
 
     return recommended
 

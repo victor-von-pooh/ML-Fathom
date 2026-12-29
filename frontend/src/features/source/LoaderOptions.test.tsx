@@ -383,3 +383,33 @@ test('組として読んでいない配列のフォルダでは, 正解の配列
   expect(screen.getByLabelText('正解の配列').tagName).toBe('INPUT')
   expect(screen.getByText(/データの件数と列が変わるので/)).toBeInTheDocument()
 })
+
+test('録音を分ける長さを入れて読み直す. 推論で使う重ねる長さは出さない', async () => {
+  const update = vi.spyOn(api, 'updateSource').mockResolvedValue(SOURCE)
+  const loader = {
+    ...LOADER,
+    options: { split_seconds: '分ける長さの説明', split_overlap: '重ねる長さの説明' },
+  }
+  const show = (source: Source) => (
+    <QueryClientProvider client={new QueryClient()}>
+      <LoaderOptions source={source} loader={loader} />
+    </QueryClientProvider>
+  )
+  const { unmount } = render(show(SOURCE))
+  fireEvent.click(screen.getByRole('button', { name: '読み込みの設定' }))
+  expect(
+    screen.getByText(/保存したレシピの分割が 1 件ずつなら、録音ごとに変わります/),
+  ).toBeInTheDocument()
+  expect(screen.queryByLabelText('録音の区間を重ねる長さ (秒)')).toBeNull()
+  fireEvent.change(screen.getByLabelText('録音を分ける長さ (秒)'), { target: { value: '2' } })
+  fireEvent.click(screen.getByRole('button', { name: '読み込み直す' }))
+  await waitFor(() =>
+    expect(update).toHaveBeenCalledWith('s1', { options: { split_seconds: '2' } }),
+  )
+  unmount()
+
+  // 設定に書いてあれば, 外せるように出す
+  render(show({ ...SOURCE, options: { split_overlap: 0.5 } }))
+  fireEvent.click(screen.getByRole('button', { name: '読み込みの設定' }))
+  expect(screen.getByLabelText('録音の区間を重ねる長さ (秒)')).toHaveValue('0.5')
+})
