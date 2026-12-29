@@ -23,6 +23,9 @@ from ml_fathom.array_view import array_view
 # 正解の配列の手順の名前 (ML-EDA の target_steps の 1 つ)
 ARRAY_STEP = "align_array"
 
+# 格子を粗くする手順の名前 (ML-EDA の item_steps の 1 つ)
+COARSE_STEP = "coarsen_array"
+
 # 配列のどちらの側か
 Side = Literal["input", "target"]
 
@@ -178,7 +181,7 @@ def array_item(data: ml_eda.Data, index: int, side: Side) -> np.ndarray:
 
 def array_pairs(
     data: ml_eda.Data, items: list[dict[str, Any]], channel: int,
-    picked: Optional[list[int]]
+    picked: Optional[list[int]], steps: list[dict[str, Any]]
 ) -> list[dict[str, Any]]:
     """
     1 件ごとの前処理の前と後を, 画面で描く辞書の並びにする関数
@@ -192,7 +195,9 @@ def array_pairs(
     channel: int
         見せるチャンネルの番号
     picked: Optional[list[int]]
-        空間が 3 次元以上のときの切り口 (省略は全て 0)
+        空間が 3 次元以上のときの, 前の配列の切り口 (省略は全て 0)
+    steps: list[dict[str, Any]]
+        ML-EDA の preview_items の steps (当てはめた手順)
 
     Returns
     ----------
@@ -204,20 +209,57 @@ def array_pairs(
     ValueError
         チャンネルか切り口が範囲の外の場合
     """
-    # 前処理は形もチャンネルも変えないので, 入力のチャンネルの名前を使う
+    # 前処理はチャンネルを変えないので, 入力のチャンネルの名前を使う
     names = array_names(data, "input")
-    pairs = [
-        {
+    pairs = []
+    for item in items:
+        before = array_view(item["before"], names, channel, picked)
+        pairs.append({
             "index": item["index"],
             "label": item["label"],
             "shape": [int(size) for size in np.shape(item["after"])],
-            "before": array_view(item["before"], names, channel, picked),
-            "after": array_view(item["after"], names, channel, picked),
-        }
-        for item in items
-    ]
+            "before": before,
+            "after": array_view(
+                item["after"], names, channel,
+                same_place(before["slice"], np.shape(item["after"]), steps)
+            ),
+        })
 
     return pairs
+
+
+def same_place(
+    picked: Optional[list[int]], shape: tuple[int, ...],
+    steps: list[dict[str, Any]]
+) -> Optional[list[int]]:
+    """
+    前の配列の切り口と同じ場所を見せる, 後の配列の切り口を返す関数
+
+    Parameters
+    ----------
+    picked: Optional[list[int]]
+        前の配列の切り口 (空間が 2 次元までなら None)
+    shape: tuple[int, ...]
+        後の配列の形 (チャンネル, 空間の軸...)
+    steps: list[dict[str, Any]]
+        当てはめた手順
+
+    Returns
+    ----------
+    place: Optional[list[int]]
+        選んだ点を含む, 粗くした格子の点の位置 (格子を粗くする手順が無ければ,
+        前の配列と同じ切り口)
+    """
+    cells = next((step["state"]["cells"] for step in steps
+                  if step.get("op") == COARSE_STEP), None)
+    if picked is None or cells is None:
+        return picked
+
+    # 割り切れない軸の終わりの点は使わないので, 最後の点を見せる
+    place = [min(at // cell, size - 1)
+             for at, cell, size in zip(picked, cells, shape[1:], strict=False)]
+
+    return place
 
 
 def check_array_start(

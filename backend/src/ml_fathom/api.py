@@ -3434,10 +3434,11 @@ def item_preview(
             if last.get("op") == "pretrained_feature_extractor" else None
         )
         if data.kind == "array":
-            # 前処理は形を変えないので, 前も後も同じチャンネルと切り口を見せる
+            # 前も後も, 同じチャンネルの同じ場所の切り口を見せる
             return {
                 "items": array_pairs(
-                    data, result["items"], body.channel, body.slice
+                    data, result["items"], body.channel, body.slice,
+                    result["steps"]
                 ),
                 "fit_rows": result["fit_rows"],
             }

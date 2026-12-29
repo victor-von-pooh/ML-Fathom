@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 from ml_fathom.app import create_app
 from ml_fathom.array_target import (
     array_item,
+    array_pairs,
     check_array_start,
     target_array,
     target_array_column,
@@ -364,6 +365,35 @@ def test_item_preview_shows_before_and_after_per_channel(
     bad = client.post(url, json={"recipe": recipe, "count": 2, "channel": 3})
     assert bad.status_code == 422
     assert "チャンネル 3 がありません" in bad.json()["detail"]
+
+
+def test_coarse_volume_shows_the_same_place(tmp_path: Path) -> None:
+    # 格子を粗くした後は, 選んだ点を含む点の切り口を見せる. 前の番号のままだと,
+    # 奥の切り口を選んだときに範囲の外で止まり, 手前でも違う場所を見せる
+    volume = np.arange(9.0)[:, None, None] * np.ones((1, 9, 4, 4))
+    path = write_arrays(
+        tmp_path / "volumes.npz", x=np.stack([volume] * 4),
+        y=np.stack([volume] * 4)
+    )
+    data = ml_eda.load_data(path, "array_file")
+    coarse = volume[:, :8].reshape(1, 4, 2, 4, 4).mean(axis=2)
+    items = [{"index": 0, "label": "y[0]", "before": volume, "after": coarse}]
+    steps = [{"op": "coarsen_array", "cells": [2, 1, 1],
+              "state": {"cells": [2, 1, 1], "method": "mean"}}]
+    # 5 番目の点は, 粗くした後の 2 番目 (4 と 5 の平均) に入る. 割り切れずに余っ
+    # た終わりの点では, 最後の点を見せる
+    for picked, place, value in (([5], [2], 4.5), ([8], [3], 6.5)):
+        (pair,) = array_pairs(data, items, 0, picked, steps)
+        assert pair["shape"] == [1, 4, 4, 4]
+        assert pair["before"]["slice"] == picked
+        assert pair["before"]["values"][0][0] == picked[0]
+        assert pair["after"]["slice"] == place
+        assert pair["after"]["values"][0][0] == value
+
+    # 形を変えない手順では, 前と同じ番号のまま
+    items[0]["after"] = volume
+    (pair,) = array_pairs(data, items, 0, [8], [{"op": "standardize_array"}])
+    assert pair["after"]["slice"] == [8]
 
 
 def test_export_returns_target_array_hints(
