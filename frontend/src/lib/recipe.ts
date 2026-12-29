@@ -571,6 +571,21 @@ export function splitLabel(name: string): string {
   return name === 'unlabeled' ? 'unlabeled (正解なし)' : name
 }
 
+/** 足すときに, 決まった手順の前に入れる 1 件ごとの前処理 (足す手順: 前に入れる相手) */
+const BEFORE: Record<string, string> = { coarsen_array: 'standardize_array' }
+
+/**
+ * 1 件ごとの前処理に手順を 1 つ足した並び. ふつうは最後に足す
+ *
+ * 格子を粗くする手順は, 配列の標準化があればその前に入れる. 粗くした後の値で平均とばらつきを
+ * 決めるため. もとの手順の並びは変えない
+ */
+export function withItemStep(steps: RecipeStep[], op: string): RecipeStep[] {
+  const found = steps.findIndex((step) => step.op === BEFORE[op])
+  const at = found < 0 ? steps.length : found
+  return [...steps.slice(0, at), { op }, ...steps.slice(at)]
+}
+
 /**
  * バージョン 1 のレシピの中身の手順で, 引数の上限 (`GET /api/info` の item_steps の limits) を
  * 超えた値の理由の並び. 数でない値や上限の無い引数は ML-EDA が確かめるので見ない

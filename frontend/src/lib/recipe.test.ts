@@ -28,6 +28,7 @@ import {
   materialsSnippet,
   usageSnippet,
   withDemandPeriod,
+  withItemStep,
   withDemandRole,
   withOutcome,
   withPriceRole,
@@ -517,4 +518,13 @@ test('グラフの読み方の例は, 1 枚を 1 件にしたか, 分けない�
   expect(graphSnippet('/data/roads', 'graph')).toContain('dataset.joined("train")')
   expect(graphSnippet('/data/roads', 'whole')).toContain('dataset.whole()')
   expect(graphSnippet('/data/roads', 'whole')).not.toContain('tensors')
+})
+
+test('格子を粗くする手順は標準化の前に入れ, ほかの手順と標準化の無いレシピでは最後に足す', () => {
+  const scale = { op: 'standardize_array' }
+  const coarse = { op: 'coarsen_array', cells: 2 }
+  expect(withItemStep([scale], 'coarsen_array')).toEqual([{ op: 'coarsen_array' }, scale])
+  expect(withItemStep([], 'coarsen_array')).toEqual([{ op: 'coarsen_array' }])
+  expect(withItemStep([coarse], 'standardize_array')).toEqual([coarse, scale])
+  expect(withItemStep([scale, coarse], 'resize')).toEqual([scale, coarse, { op: 'resize' }])
 })
