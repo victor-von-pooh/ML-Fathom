@@ -13,7 +13,12 @@ import type {
   Recipe,
 } from '../../api/types'
 import { ArrayCompare, type ArraySelection } from '../../components/array-view'
-import { clampSlice, sliceSizes, type ArrayViewData } from '../../components/array-view-utils'
+import {
+  axisNames,
+  clampSlice,
+  sliceSizes,
+  type ArrayViewData,
+} from '../../components/array-view-utils'
 import { Button, Card, ErrorBox, Spinner } from '../../components/common'
 import { formatCount, formatNumber } from '../../lib/format'
 import { revisionLabel } from '../../lib/pretrained'
@@ -256,9 +261,19 @@ function AudioPair({ items }: { items: ItemPreviewItem[] }) {
   )
 }
 
+/** 格子を粗くして切り口の番号が前と変わったときの, 後の図の切り口 (同じなら無し) */
+function placeNote(after: ArrayViewData, slice: number[]) {
+  if (!after.slice || after.slice.every((at, axis) => at === slice[axis])) return undefined
+  const names = axisNames(after.shape)
+  const places = sliceSizes(after.shape).map(
+    (size, axis) => `${names[axis + 1]} の位置 ${after.slice?.[axis]} / ${size - 1}`,
+  )
+  return `前と同じ場所です (${places.join('、')})。`
+}
+
 /**
  * 数値の配列の前と後 (選んだ 1 件). 前は元の単位, 後は手順をかけた値なので, 色の範囲はそれぞれの
- * 範囲で塗る. チャンネルと切り口は前と後で同じものを見せ, 選び直すと呼び出し側が試し直す
+ * 範囲で塗る. 前と後で同じチャンネルの同じ場所を見せ, 選び直すと呼び出し側が試し直す
  */
 function ArrayPair({
   items,
@@ -289,7 +304,13 @@ function ArrayPair({
             slice,
             onSelect: onView,
           },
-          { key: 'after', title: '後', data: after, channel: view.channel, slice },
+          {
+            key: 'after',
+            title: '後',
+            data: after,
+            channel: view.channel,
+            note: placeNote(after, slice),
+          },
         ]}
       />
     </div>

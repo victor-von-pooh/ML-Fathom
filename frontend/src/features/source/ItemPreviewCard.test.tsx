@@ -258,3 +258,43 @@ test('数値の配列は前と後を並べ, チャンネルを選び直すと同
   expect(await screen.findByText('値の範囲 0.01 から 0.02')).toBeInTheDocument()
   expect(call).toHaveBeenLastCalledWith('s1', recipe, 8, { channel: 1, slice: [] })
 })
+
+test('格子を粗くした立体は, 前の切り口と同じ場所が後の何番目かを伝える', async () => {
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
+  const volume = (size: number, place: number): ArrayViewData => ({
+    ...field(0, 1),
+    channels: ['x0'],
+    shape: [1, size, 2, 2],
+    slice: [place],
+  })
+  const call = vi
+    .spyOn(api, 'itemPreview')
+    .mockImplementation(async (_id, _recipe, _count, view) => {
+      const place = view?.slice[0] ?? 0
+      return {
+        fit_rows: 20,
+        items: [
+          {
+            index: 3,
+            label: 'y[3]',
+            shape: [1, 4, 2, 2],
+            before: volume(8, place),
+            after: volume(4, Math.floor(place / 2)),
+          },
+        ],
+      }
+    })
+  const recipe: Recipe = { ...RECIPE, item_steps: [{ op: 'coarsen_array', cells: [2, 1, 1] }] }
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <ItemPreviewCard sourceId="s1" kind="array" recipe={recipe} />
+    </QueryClientProvider>,
+  )
+  fireEvent.click(screen.getByRole('button', { name: '数件で試す' }))
+  const slider = await screen.findByRole('slider')
+  // 番号が同じ間は, 何も足さない
+  expect(screen.queryByText(/前と同じ場所です/)).not.toBeInTheDocument()
+  fireEvent.change(slider, { target: { value: '7' } })
+  expect(await screen.findByText('前と同じ場所です (軸 1 の位置 3 / 3)。')).toBeInTheDocument()
+  expect(call).toHaveBeenLastCalledWith('s1', recipe, 8, { channel: 0, slice: [7] })
+})
