@@ -48,10 +48,10 @@
     "pretrained_feature_extractor": "既製のモデルの特徴の抽出",
     "pretrained_image_processor": "既製のモデルの画像の前処理",
     "standardize_array": "配列の標準化",
+    "coarsen_array": "格子を粗くする",
     "segment_frames": "区間を刻みごとのクラスに変換",
     "align_audio": "正解の音声を入力にそろえる",
-    "align_array": "正解の配列をそろえる",
-    "coarsen_array": "格子を粗くする"
+    "align_array": "正解の配列をそろえる"
   },
   "params": {
     "columns": "列",
@@ -95,6 +95,8 @@
     "method": "補間の方法",
     "channels": "チャンネルの数",
     "seconds": "長さの秒数",
+    "cells": "1 つにまとめる点の数",
+    "target_cells": "正解で 1 つにまとめる点の数",
     "align": "残す位置",
     "max_tokens": "語彙の上限",
     "min_count": "最小の出現数",
@@ -105,9 +107,7 @@
     "revision": "モデルのリビジョン",
     "language": "言語",
     "task": "課題",
-    "step": "刻みの秒",
-    "cells": "1 つにまとめる点の数",
-    "target_cells": "正解で 1 つにまとめる点の数"
+    "step": "刻みの秒"
   },
   "step_params": {
     "impute": {
@@ -210,23 +210,23 @@
     "digest": "中身のハッシュを求める",
     "follow_links": "外を指すリンクの先も読む",
     "folders": "フォルダの分け方",
+    "split_seconds": "録音を分ける長さ (秒)",
+    "split_overlap": "録音の区間を重ねる長さ (秒)",
     "min_confidence": "深度の信頼度の下限",
     "input": "入力の配列",
     "target": "正解の配列",
     "input_axis": "入力のチャンネルの軸",
     "target_axis": "正解のチャンネルの軸",
+    "split_frames": "先頭の軸を時刻として分ける",
     "chunk": "まとめて出す行動の歩数",
     "episode_end": "実演の終わりで足りない行動",
     "every": "何行おきに使うか",
     "cameras": "使うカメラ",
+    "goal": "目標の写真にするカメラ",
     "from_column": "辺の始まりの列",
     "to_column": "辺の終わりの列",
     "node_column": "頂点の名前の列",
-    "graph_column": "グラフの番号の列",
-    "split_seconds": "録音を分ける長さ (秒)",
-    "split_overlap": "録音の区間を重ねる長さ (秒)",
-    "split_frames": "先頭の軸を時刻として分ける",
-    "goal": "目標の写真にするカメラ"
+    "graph_column": "グラフの番号の列"
   },
   "splits": {
     "random": "無作為",

@@ -4,6 +4,7 @@ import { afterEach, expect, test, vi } from 'vitest'
 
 import { ApiError, api } from '../../api/client'
 import type { ProblemCheck, Recipe, Source } from '../../api/types'
+import { clearDraft, readDraft, writeDraft } from '../../lib/drafts'
 import { projectKey } from '../../lib/progress'
 import { ProblemCard } from './ProblemCard'
 import { ProblemReading } from './ProblemReading'
@@ -56,6 +57,7 @@ test('問題の設定で読み方が変わっていれば, 開いたときに自
       options: { derive: [{ name: 'umbrella', column: 'rain', compare: '>=', value: '5' }] },
     },
     notes: [],
+    split: null,
   })
   renderReading()
   expect(
@@ -97,7 +99,7 @@ test('開いた直後の書き出し先の取得が読み直しと重なって�
   vi.spyOn(api, 'rereadProblem').mockImplementation(
     () =>
       new Promise((resolve) => {
-        finishReread = () => resolve({ source: SOURCE, notes: [] })
+        finishReread = () => resolve({ source: SOURCE, notes: [], split: null })
       }),
   )
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -120,6 +122,29 @@ test('開いた直後の書き出し先の取得が読み直しと重なって�
   expect(fetchPlace).toHaveBeenCalledTimes(2)
 })
 
+test('録音を区間に分けて分割が替わったら伝え, 編集中のレシピの分割も, 選んでいなければ替える', async () => {
+  const before = { method: 'random', valid: 0.15, test: 0.15, seed: 0 }
+  const after = { ...before, method: 'group', column: 'file' }
+  const note =
+    '録音を短い区間に分ける読み方に変わったので、分割を「無作為」から「グループごと」 (列 file) に変えました。'
+  vi.spyOn(api, 'problemReading')
+    .mockResolvedValueOnce({ changed: true })
+    .mockResolvedValue({ changed: false })
+  vi.spyOn(api, 'rereadProblem').mockResolvedValue({
+    source: SOURCE,
+    notes: [],
+    split: { before, after, note },
+  })
+  const steps = [{ op: 'drop_duplicates' }]
+  writeDraft('s1', { ...RECIPE, steps, split: { ...before, valid: 0.3 } })
+  renderReading()
+  expect(
+    await screen.findByText(new RegExp(`残しています。${note.replace(/[()]/g, '\\$&')}$`)),
+  ).toBeTruthy()
+  expect(readDraft('s1')).toEqual({ ...RECIPE, steps, split: { ...after, valid: 0.3 } })
+  clearDraft('s1')
+})
+
 test('開いたまま 2 回目に読み方が変わっても, また自動で読み直す', async () => {
   const reading = vi
     .spyOn(api, 'problemReading')
@@ -127,7 +152,9 @@ test('開いたまま 2 回目に読み方が変わっても, また自動で読
     .mockResolvedValueOnce({ changed: false })
     .mockResolvedValueOnce({ changed: true })
     .mockResolvedValue({ changed: false })
-  const reread = vi.spyOn(api, 'rereadProblem').mockResolvedValue({ source: SOURCE, notes: [] })
+  const reread = vi
+    .spyOn(api, 'rereadProblem')
+    .mockResolvedValue({ source: SOURCE, notes: [], split: null })
   const client = renderReading()
   await waitFor(() => expect(reading).toHaveBeenCalledTimes(2))
   expect(reread).toHaveBeenCalledTimes(1)
@@ -162,7 +189,7 @@ test('自動の読み直しに失敗したら, 前の読み方のままと伝え
   const reread = vi
     .spyOn(api, 'rereadProblem')
     .mockRejectedValueOnce(new ApiError(422, '目的変数 umbrella がデータにありません。'))
-    .mockResolvedValue({ source: SOURCE, notes: [] })
+    .mockResolvedValue({ source: SOURCE, notes: [], split: null })
   renderReading()
   expect(await screen.findByText('目的変数 umbrella がデータにありません。')).toBeTruthy()
   expect(

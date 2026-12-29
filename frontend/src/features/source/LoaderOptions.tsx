@@ -27,6 +27,13 @@ const DEMONSTRATION_LOADER = 'lerobot'
 // 真偽を選ぶ設定 (空は読み込みの既定. 取り違えた文字を送らないように選ばせる)
 const BOOLEAN = new Set(['digest', 'follow_links', 'split_frames'])
 
+// 録音を区間に分ける長さの設定. 分けるかが変わると, 保存したレシピの分割も替わる
+const SOUND_PARTS = 'split_seconds'
+
+// 学習に使うデータでは決めない設定. 録音の区間を重ねるのは, 学習したモデルの答えを 1 本の音につなぐとき
+// だけで, 学習で重ねても同じ音が増えるだけになる (設定に書いてあれば, 外せるように出す)
+const INFERENCE_ONLY = new Set(['split_overlap'])
+
 // チャンネルの軸の設定 (数値の配列. ML-EDA の input_axis と target_axis) の選び方. 値と画面の名前
 const AXIS_CHOICES: [string, string][] = [
   ['none', '無い'],
@@ -132,7 +139,11 @@ export function LoaderOptions({
   // header を隠すのは, ML-EDA が表に整える読み方で読むときだけ (作る列だけなら header は効く)
   const given = csv && shapeGiven(source.options)
   const keys = Object.keys(loader?.options ?? {}).filter(
-    (key) => !READ_AS.has(key) && !(csv && SHAPED.has(key)) && !(given && key === 'header'),
+    (key) =>
+      !READ_AS.has(key) &&
+      !(csv && SHAPED.has(key)) &&
+      !(given && key === 'header') &&
+      !(INFERENCE_ONLY.has(key) && source.options[key] === undefined),
   )
   const initial = Object.fromEntries(keys.map((key) => [key, toText(key, source.options[key])]))
   const [open, setOpen] = useState(false)
@@ -243,6 +254,11 @@ export function LoaderOptions({
               {kinds
                 ? `「${optionName('folders')}」「${optionName('input')}」「${optionName('target')}」を変えると、学習に使う配列が変わるので、保存したレシピは初めのレシピに戻ります。${regrouped ? '入力と正解の配列は、読み込み直した後に選びます。' : ''}`
                 : `「${optionName('folders')}」を変えると、データの件数と列が変わるので、保存したレシピは初めのレシピに戻ります。`}
+            </p>
+          )}
+          {keys.includes(SOUND_PARTS) && (
+            <p className="text-xs text-ink-3">
+              {`「${optionName(SOUND_PARTS)}」に秒数を入れると、長い録音を短い区間に分けて、1 区間を 1 件として学習できます。保存したレシピの分割が 1 件ずつなら、録音ごとに変わります。`}
             </p>
           )}
           {keys.map((key, index) => (

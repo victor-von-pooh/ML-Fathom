@@ -531,7 +531,8 @@ def test_category_used_in_formula_needs_encoding(
     assert "式で使う列 (地区)" in refused.json()["detail"]
     assert "「ラベルエンコード」" in refused.json()["detail"]
     assert "学習できる形" not in refused.json()["detail"]
-    client.put(f"{base}/recipe", json=recipe)
+    saved = client.put(f"{base}/recipe", json={"recipe": recipe})
+    assert saved.status_code == 200, saved.text
     ahead = progress(client)["next"]
     assert "地区" in ahead["detail"] and "「ラベルエンコード」" in ahead["detail"]
 

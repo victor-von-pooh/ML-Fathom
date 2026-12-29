@@ -30,6 +30,7 @@ from ml_fathom.api import (
     export_message,
     feature_issues,
     find_source,
+    follow_parts,
     get_store,
     load_keyed,
     load_source,
@@ -84,6 +85,7 @@ from ml_fathom.reactions import (
 )
 from ml_fathom.segment_target import check_segments_start, target_segments
 from ml_fathom.series import SERIES_STEPS, as_names
+from ml_fathom.sound_parts import parts_changed
 from ml_fathom.store import SourceStore
 from ml_fathom.text_target import (
     kind_refusal,
@@ -2191,9 +2193,11 @@ def reread_problem(request: Request, source_id: str) -> dict[str, Any]:
     """
     問題の設定で変わった読み方で, 登録したデータを読み直す関数
 
-    保存したレシピと, ブラウザの編集中のレシピは変えない. データの分析の
-    画面で変えた読み方は, kept_reading で残せるものを残す. 残すと読めない
-    か目的の列が無くなる場合は, 問題の設定の読み方に戻して通知を足す
+    保存したレシピと, ブラウザの編集中のレシピは変えない. ただし, 録音を区間
+    に分けるかが変わったときは, 保存したレシピの分割だけを合わせる (無作為のま
+    までは, 同じ録音の区間が学習用と検証用の両方に入る). データの分析の画面で
+    変えた読み方は, kept_reading で残せるものを残す. 残すと読めないか目的の列
+    が無くなる場合は, 問題の設定の読み方に戻して通知を足す
 
     Parameters
     ----------
@@ -2206,7 +2210,8 @@ def reread_problem(request: Request, source_id: str) -> dict[str, Any]:
     ----------
     reread: dict[str, Any]
         source (読み直した後のデータ), notes (始めたときの通知を求め直した
-        もの)
+        もの), split (替えた分割の before と after と, 画面の文 note. 替えな
+        ければ None)
 
     Raises
     ----------
@@ -2278,7 +2283,10 @@ def reread_problem(request: Request, source_id: str) -> dict[str, Any]:
     updated = get_store(request).update(source_id, changes)
     if updated is None:
         raise HTTPException(404, f"データ {source_id} が見つかりません。")
-    reread = {"source": source_view(updated), "notes": notes}
+    split = follow_parts(request, updated) if parts_changed(
+        source, updated
+    ) else None
+    reread = {"source": source_view(updated), "notes": notes, "split": split}
 
     return reread
 

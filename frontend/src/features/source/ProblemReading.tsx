@@ -4,6 +4,8 @@ import { useEffect, useRef } from 'react'
 import { useApi } from '../../api/client'
 import type { Source } from '../../api/types'
 import { Button, ErrorBox } from '../../components/common'
+import { readDraft, writeDraft } from '../../lib/drafts'
+import { withSplit } from '../../lib/recipe'
 import { useStage } from '../../lib/stage'
 
 // 読み直す前の文と, 自動の読み直しに失敗した後の文 (改行で文の間に空白が入らないよう,
@@ -16,7 +18,7 @@ const FAILED_TEXT =
 /**
  * 問題の設定でデータの読み方が変わったら, 新しい読み方で読み直す.
  * 開いたときに 1 度だけ自動で読み直し, できなければ理由とボタンを出す.
- * 保存したレシピと編集中の手順はそのまま残す
+ * 保存したレシピと編集中の手順はそのまま残す (録音を区間に分けるかが変わったときは, 分割だけを替える)
  */
 export function ProblemReading({ source }: { source: Source }) {
   const api = useApi()
@@ -31,7 +33,10 @@ export function ProblemReading({ source }: { source: Source }) {
   })
   const reread = useMutation({
     mutationFn: () => api.rereadProblem(source.id),
-    onSuccess: async () => {
+    onSuccess: async ({ split }) => {
+      // 編集中のレシピでも, 使う人が選んでいない分割は, 保存したレシピと同じものに替える
+      const draft = readDraft(source.id)
+      if (split && draft) writeDraft(source.id, withSplit(draft, split.before, split.after))
       // このデータの分析, 表, 前と後, 問題との比べ, 書き出し先の様子を全て読み直す
       // (編集中の手順は残す). 開いた直後は, 読み直しと同時に最初の取得が走っている.
       // 最初の取得の最中は invalidateQueries が取り直さずにその結果を待つので, 読み直す
@@ -78,7 +83,7 @@ export function ProblemReading({ source }: { source: Source }) {
   if (reread.isSuccess) {
     return (
       <p role="status" className="mb-4 text-sm text-good-text">
-        問題の設定で変えた読み方で、データを読み直しました。前処理の手順はそのまま残しています。
+        {`問題の設定で変えた読み方で、データを読み直しました。前処理の手順はそのまま残しています。${reread.data.split?.note ?? ''}`}
       </p>
     )
   }
