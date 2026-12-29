@@ -44,6 +44,11 @@ const LEVELS: Record<ProblemFinding['level'], { label: string; className: string
   info: { label: '通知', className: 'text-ink-2' },
 }
 
+/** 始めたときの通知をたたんだときの文 (今のデータの注意は, 分析の気付きが出す) */
+const OUTDATED_TEXT =
+  '読み込みの設定を変えたので、始めたときの通知は今のデータと合わないことがあります。' +
+  '今の注意は「気付き」を見てください。'
+
 /** 選ぶ問いの選択肢の名前 */
 const OPTIONS = {
   known: '予測の時点で分かる列にする',
@@ -62,6 +67,7 @@ type Picked = Exclude<ProblemChoice['options'][number], 'use'>
 export function ProblemCard({
   sourceId,
   notes = [],
+  outdated = false,
   recipe,
   latest,
   profile,
@@ -72,6 +78,8 @@ export function ProblemCard({
   sourceId: string
   /** 始めたときの ML-Quest の通知 (作るものの落とす列と欠損, 画像の大きさなど) */
   notes?: string[]
+  /** 通知の後に読み込みの設定を変えたか (今のデータと合わないことがあるので, たたんで出す) */
+  outdated?: boolean
   /** 編集中のレシピ (打つたびに試さないよう, 少し待ったもの) */
   recipe: Recipe | null
   /** 待つ前の最新の編集中のレシピ (反映するのはこれ) */
@@ -102,6 +110,13 @@ export function ProblemCard({
   })
   const data = check.data
   const choices = data?.choices ?? []
+  const noteList = (
+    <ul className="mt-1 list-disc pl-5 text-xs text-ink-2">
+      {notes.map((text) => (
+        <li key={text}>{text}</li>
+      ))}
+    </ul>
+  )
   // 問題の設定で読み方が変わったと分かったら, データの画面の上で読み直してもらう
   const rereadNeeded = data?.conflicts.some((item) => item.id === 'data.reading') ?? false
   useEffect(() => {
@@ -186,12 +201,20 @@ export function ProblemCard({
       <div inert={paused} className={clsx(paused && 'opacity-50')}>
         {notes.length > 0 && (
           <section aria-label="始めたときの通知" className="mb-3">
-            <h3 className="text-xs font-semibold text-ink-2">始めたときの通知</h3>
-            <ul className="mt-1 list-disc pl-5 text-xs text-ink-2">
-              {notes.map((text) => (
-                <li key={text}>{text}</li>
-              ))}
-            </ul>
+            {outdated ? (
+              <>
+                <p className="mb-1 text-xs text-ink-2">{OUTDATED_TEXT}</p>
+                <details className="text-xs text-ink-2">
+                  <summary className="cursor-pointer">始めたときの通知</summary>
+                  {noteList}
+                </details>
+              </>
+            ) : (
+              <>
+                <h3 className="text-xs font-semibold text-ink-2">始めたときの通知</h3>
+                {noteList}
+              </>
+            )}
           </section>
         )}
         {check.isPending && check.fetchStatus !== 'idle' && <Spinner label="問題と比べています" />}

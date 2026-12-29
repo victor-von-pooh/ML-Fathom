@@ -49,6 +49,7 @@ function renderCard(
   notes?: string[],
   onRecipe: (recipe: Recipe) => void = () => undefined,
   recipe: Recipe = RECIPE,
+  outdated = false,
 ) {
   const client = new QueryClient()
   render(
@@ -56,6 +57,7 @@ function renderCard(
       <ProblemCard
         sourceId="s1"
         notes={notes}
+        outdated={outdated}
         recipe={recipe}
         latest={recipe}
         onRecipe={onRecipe}
@@ -74,6 +76,18 @@ test('始めたときの通知を並べ, 食い違いが無ければ反映でき
   expect(call).toHaveBeenCalledWith('s1', RECIPE)
   const button = screen.getByRole('button', { name: '問題の設定に反映する' })
   expect((button as HTMLButtonElement).disabled).toBe(false)
+})
+
+test('通知の後に読み込みの設定を変えたら, 通知をたたみ, 消さずに開いて読めるようにする', () => {
+  vi.spyOn(api, 'checkProblem').mockResolvedValue(CHECKED)
+  const text = '分割は、グループごとにしてあります。'
+  renderCard([text], undefined, RECIPE, true)
+  const notes = screen.getByRole('region', { name: '始めたときの通知' })
+  expect(within(notes).getByText(/今の注意は「気付き」を見てください。/)).toBeTruthy()
+  const details = within(notes).getByText(text).closest('details') as HTMLDetailsElement
+  expect(details.open).toBe(false)
+  fireEvent.click(within(details).getByText('始めたときの通知'))
+  expect(details.open).toBe(true)
 })
 
 test('問題の設定の場所は, たたんだ「問題の設定の場所」の中に出す', async () => {

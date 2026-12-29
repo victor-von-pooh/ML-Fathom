@@ -1537,6 +1537,11 @@ def test_reread_changed_reading(client: TestClient, tmp_path: Path) -> None:
     assert updated["options"]["derive"][0]["value"] == "14"
     assert updated["options"]["sep"] == ","
     assert updated["options"]["time_column"] == "date"
+    # 通知も求め直したので, 画面で変えて残した設定があっても, 通知は今の読み方のもの
+    assert updated["problem_load"]["noted"] == {
+        "loader": updated["loader"], "options": updated["options"]
+    }
+    assert updated["problem_load"]["options"] != updated["options"]
     assert updated["target"] == "sales"
     assert busy_count(client, source["id"]) < before
     assert client.get(f"{url}/recipe").json() == saved

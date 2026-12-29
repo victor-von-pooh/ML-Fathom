@@ -43,7 +43,7 @@ import { useShortPath } from '../../lib/useShortPath'
 import { useDetailPane } from '../../lib/useDetailPane'
 import { seenPartners } from '../../lib/materials'
 import { loaderName } from '../../lib/stepNames'
-import { changedOptions } from '../../lib/options'
+import { changedOptions, notesOutdated } from '../../lib/options'
 
 type TabId =
   | 'overview'
@@ -550,6 +550,7 @@ export function SourcePage() {
           options={source.options}
           problem={source.problem}
           problemNotes={source.problem_notes ?? []}
+          problemNotesOutdated={notesOutdated(source)}
           textTarget={source.problem_text ?? false}
           formula={formula}
           stale={profile.isPlaceholderData}

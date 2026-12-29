@@ -25,8 +25,15 @@ export interface Source {
   problem_notes?: string[]
   /** プロジェクトへ書き出した場所 */
   project_dataset?: string | null
-  /** 問題の設定から始めたときの, 問題の設定の読み方 (options は問題の設定の読み込みの設定) */
-  problem_load?: { options?: Record<string, unknown> } | null
+  /**
+   * 問題の設定から始めたときの, 問題の設定の読み方 (options は問題の設定の読み込みの設定). noted は
+   * 通知 (problem_notes) を求めたときに登録した読み方 (前に始めたデータには無い)
+   */
+  problem_load?: {
+    options?: Record<string, unknown>
+    used_loader?: string
+    noted?: { loader?: string; options?: Record<string, unknown> }
+  } | null
 }
 
 /** 問題の設定でデータの読み方が変わったか */
