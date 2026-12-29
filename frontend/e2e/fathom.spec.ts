@@ -850,7 +850,7 @@ test('深度の画像の組では, 測れなかった所の印と単位を, 書�
 
   // 分析が決めた印の数と, メートルにする倍率が, 欄に入っている
   await openRecipe(page)
-  const missing = page.getByRole('textbox', { name: 'depth の測れなかった所の数' })
+  const missing = page.getByRole('textbox', { name: 'depth の測れなかった所の印' })
   await expect(missing).toHaveValue('65535')
   const scale = page.getByRole('textbox', { name: 'depth の掛ける数' })
   await expect(scale).toHaveValue('0.001')
@@ -862,7 +862,7 @@ test('深度の画像の組では, 測れなかった所の印と単位を, 書�
   await page.getByLabel('データセットの名前').fill('rooms-depth')
   await page.getByRole('button', { name: '学習用に書き出す' }).click()
   await expect(
-    page.getByText('「元の数のまま使う」の「測れなかった所の数」は、数 (65535 など)').first(),
+    page.getByText('「元の数のまま使う」の「測れなかった所の印」は、数 (65535 など)').first(),
   ).toBeVisible({ timeout: 20_000 })
   await missing.fill('')
   await page.getByRole('button', { name: '学習用に書き出す' }).click()

@@ -68,7 +68,7 @@ test('材料だけにかける手順の引数を欄に出し, 変えるか空に
   const recipe = renderCard([DEPTH, SHARP, POSE])
   const list = screen.getByRole('list', { name: 'depth だけにかける 1 件ごとの前処理' })
   expect(within(list).getByText('元の数のまま使う')).toBeInTheDocument()
-  const missing = within(list).getByRole('textbox', { name: 'depth の測れなかった所の数' })
+  const missing = within(list).getByRole('textbox', { name: 'depth の測れなかった所の印' })
   expect(missing).toHaveValue('65535')
   expect(missing).toHaveAccessibleDescription('測れなかった所の印に使っている元の数')
   const scale = within(list).getByRole('textbox', { name: 'depth の掛ける数' })
@@ -84,7 +84,7 @@ test('材料だけにかける手順の引数を欄に出し, 変えるか空に
     POSE,
   ])
   // 空にした後も欄は残り, 書き直せる
-  const emptied = screen.getByRole('textbox', { name: 'depth の測れなかった所の数' })
+  const emptied = screen.getByRole('textbox', { name: 'depth の測れなかった所の印' })
   fireEvent.change(emptied, { target: { value: '65535' } })
   fireEvent.blur(emptied)
   expect(recipe().materials?.[0]?.item_steps).toEqual([
@@ -99,7 +99,7 @@ test('手順の無い材料と, 書き出さない材料には, 手順の欄を�
 
   // 書き出す材料に足すと, 分析の下書きの値が入る
   fireEvent.click(screen.getByRole('checkbox', { name: /^depth/ }))
-  expect(screen.getByRole('textbox', { name: 'depth の測れなかった所の数' })).toHaveValue('65535')
+  expect(screen.getByRole('textbox', { name: 'depth の測れなかった所の印' })).toHaveValue('65535')
 })
 
 test('一覧に無い手順の材料では, 手順の名前だけを出す', () => {
