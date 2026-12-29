@@ -55,6 +55,10 @@ const FOLDER_CHOICES: [string, string][] = [
   ['pair_file', '組 (ファイル名ごとに種類が違う)'],
 ]
 
+// 数値の配列のフォルダだけの分け方 (全ての件を 1 つにまとめた .npy を, 配列ごとに置いたもの). 画像と音声の
+// 読み込みでは使えないので出さない
+const ARRAY_FOLDER_CHOICES: [string, string][] = [...FOLDER_CHOICES, ['stacked', 'まとめた配列']]
+
 // 入力と正解にする配列の設定
 const ARRAY_KEYS = new Set(['input', 'target'])
 
@@ -205,7 +209,9 @@ export function LoaderOptions({
   // 無ければ文字で書く
   const choicesOf = (key: string): [string, string][] | null => {
     if (AXIS_KEYS.has(key)) return AXIS_CHOICES
-    if (key === 'folders') return FOLDER_CHOICES
+    if (key === 'folders') {
+      return loader?.name === 'array_folder' ? ARRAY_FOLDER_CHOICES : FOLDER_CHOICES
+    }
     if (ARRAY_KEYS.has(key) && (loader?.name === 'array_file' || kinds) && arrays.length > 0) {
       return regrouped ? [] : arrays.map((name) => [name, name])
     }

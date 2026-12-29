@@ -378,6 +378,24 @@ test('組の分け方を変えると, 選んであった種類を外し, 戻す�
   )
 })
 
+test('数値の配列のフォルダでは, まとめた配列として読み直せる', async () => {
+  const update = openKinds({}, false)
+  const folders = screen.getByLabelText('フォルダの分け方')
+  expect(Array.from(folders.querySelectorAll('option')).map((item) => item.textContent)).toEqual([
+    '既定',
+    'クラス',
+    '組',
+    '組 (フォルダごとに種類が違う)',
+    '組 (ファイル名ごとに種類が違う)',
+    'まとめた配列',
+  ])
+  fireEvent.change(folders, { target: { value: 'stacked' } })
+  fireEvent.click(screen.getByRole('button', { name: '読み込み直す' }))
+  await waitFor(() =>
+    expect(update).toHaveBeenCalledWith('s1', { options: { folders: 'stacked' } }),
+  )
+})
+
 test('組として読んでいない配列のフォルダでは, 正解の配列は表の列の名前を書く', () => {
   openKinds({}, false)
   expect(screen.getByLabelText('正解の配列').tagName).toBe('INPUT')
