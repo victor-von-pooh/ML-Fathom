@@ -396,6 +396,29 @@ test('数値の配列のフォルダでは, まとめた配列として読み直
   )
 })
 
+test.each([
+  ['length_fill', ['その件の平均 (mean)', '0 (zero)', '端の値 (edge)'], 'zero'],
+  ['length_cut', ['先頭 (start)', '真ん中 (center)'], 'center'],
+])(
+  '長さの違う配列のそろえ方 %s を, 文字で書かずに選べる',
+  async (key: string, names: string[], value: string) => {
+    const update = vi.spyOn(api, 'updateSource').mockResolvedValue(SOURCE)
+    renderOptions(
+      { ...SOURCE, loader: 'array_folder', kind: 'array' },
+      { ...LOADER, name: 'array_folder', kind: 'array', options: { [key]: '説明' } },
+    )
+    fireEvent.click(screen.getByRole('button', { name: '読み込みの設定' }))
+    const field = screen.getByRole('combobox')
+    expect(Array.from(field.querySelectorAll('option')).map((item) => item.textContent)).toEqual([
+      '既定',
+      ...names,
+    ])
+    fireEvent.change(field, { target: { value } })
+    fireEvent.click(screen.getByRole('button', { name: '読み込み直す' }))
+    await waitFor(() => expect(update).toHaveBeenCalledWith('s1', { options: { [key]: value } }))
+  },
+)
+
 test('組として読んでいない配列のフォルダでは, 正解の配列は表の列の名前を書く', () => {
   openKinds({}, false)
   expect(screen.getByLabelText('正解の配列').tagName).toBe('INPUT')

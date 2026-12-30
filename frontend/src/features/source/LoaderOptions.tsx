@@ -59,6 +59,20 @@ const FOLDER_CHOICES: [string, string][] = [
 // 読み込みでは使えないので出さない
 const ARRAY_FOLDER_CHOICES: [string, string][] = [...FOLDER_CHOICES, ['stacked', 'まとめた配列']]
 
+// 件ごとに長さの違う配列をそろえるときの, 短い件の後ろの埋め方と, 長い件の残す所の選び方 (ML-EDA の
+// FILLS と CUTS と同じ値). データの気付きは「zero と書くと」のように値で直し方を伝えるので, 値も並べる
+const LENGTH_CHOICES: Record<string, [string, string][]> = {
+  length_fill: [
+    ['mean', 'その件の平均 (mean)'],
+    ['zero', '0 (zero)'],
+    ['edge', '端の値 (edge)'],
+  ],
+  length_cut: [
+    ['start', '先頭 (start)'],
+    ['center', '真ん中 (center)'],
+  ],
+}
+
 // 入力と正解にする配列の設定
 const ARRAY_KEYS = new Set(['input', 'target'])
 
@@ -205,10 +219,11 @@ export function LoaderOptions({
     }
     setTexts(next)
   }
-  // 選ぶ形の設定の選択肢 (数値の配列の入力と正解の配列の名前, チャンネルの軸, フォルダの分け方).
-  // 無ければ文字で書く
+  // 選ぶ形の設定の選択肢 (数値の配列の入力と正解の配列の名前, チャンネルの軸, 長さのそろえ方, フォルダの
+  // 分け方). 無ければ文字で書く
   const choicesOf = (key: string): [string, string][] | null => {
     if (AXIS_KEYS.has(key)) return AXIS_CHOICES
+    if (key in LENGTH_CHOICES) return LENGTH_CHOICES[key]!
     if (key === 'folders') {
       return loader?.name === 'array_folder' ? ARRAY_FOLDER_CHOICES : FOLDER_CHOICES
     }
