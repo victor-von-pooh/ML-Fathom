@@ -118,3 +118,44 @@ test('手前の点は、押した矢印キーの向きに動き、0 で元の向
   await redrawn(() => fireEvent.keyDown(canvas, { key: '0' }))
   expect(placeOf('front')).toEqual(start)
 })
+
+test('値があれば, 点の色より値の色を先に使い, 数でない値は灰色にする', async () => {
+  const fills: string[] = []
+  const context = {
+    fillStyle: '',
+    setTransform: () => {
+      fills.length = 0
+    },
+    fillRect() {
+      fills.push(this.fillStyle)
+    },
+  }
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(context as never)
+  const item = { ...CLOUD, values: [0, 5, 10, null, 0, 0], low: 0, high: 10 }
+  render(
+    <ThemeProvider>
+      <PointCloudView item={item} label="点群" shade="pressure" />
+    </ThemeProvider>,
+  )
+  await waitFor(() => expect(fills.length).toBeGreaterThan(5))
+  const dots = fills.slice(-6)
+  expect(dots.filter((color) => color === 'hsl(220 70% 50%)')).toHaveLength(3)
+  expect(new Set(dots)).toEqual(
+    new Set(['hsl(220 70% 50%)', 'hsl(120 70% 50%)', 'hsl(20 70% 50%)', 'hsl(0 0% 60%)']),
+  )
+  expect(screen.getByRole('img', { name: 'pressure の色。青が 0、赤が 10' })).toBeInTheDocument()
+
+  // 種類の番号は, 番号ごとの色にして, 点の数を並べる
+  const labels = [0, 2].map((label) => ({ label, count: label + 1 }))
+  const numbered = { ...item, values: [0, 2, 2, null, 0, 0], low: 0, high: 2, labels }
+  render(
+    <ThemeProvider>
+      <PointCloudView item={numbered} label="部位" shade="part" />
+    </ThemeProvider>,
+  )
+  await waitFor(() =>
+    expect(new Set(fills.slice(-6))).toEqual(new Set(['#2563eb', '#16a34a', 'hsl(0 0% 60%)'])),
+  )
+  const list = screen.getByRole('list', { name: 'part の番号ごとの点の数' })
+  expect(list).toHaveTextContent('番号 0: 1 点番号 2: 3 点')
+})

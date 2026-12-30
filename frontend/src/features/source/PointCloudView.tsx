@@ -2,7 +2,9 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react'
 
 import type { PointsItem } from '../../api/types'
 import { cssVar } from '../../lib/chartTheme'
+import { formatCount } from '../../lib/format'
 import { useTheme } from '../../lib/themeContext'
+import { formatArrayValue } from '../../components/array-view-utils'
 
 // 上下の回転の上限 (真上と真下で裏返らないように)
 const PITCH_LIMIT = 1.5
@@ -16,7 +18,42 @@ const VIEW = { width: 640, height: 420 }
 /** 中心を原点に, 最も遠い点を 1 にそろえた座標と, 点ごとの色 */
 interface Prepared {
   coords: Float32Array
+  /** 点ごとの値で色分けするか */
+  shaded: boolean
   colors: string[]
+}
+
+// 値の無い点の色 (ライトでもダークでも, 地と値の色の両方から見分けられる灰)
+const MISSING = 'hsl(0 0% 60%)'
+
+/** 0 から 1 の位置の色 (小さい方から青, 緑, 赤) */
+const toneAt = (t: number) => `hsl(${Math.round(220 - 200 * t)} 70% 50%)`
+
+/** 範囲の中の値の色 (範囲の幅が 0 なら真ん中) */
+const toneOf = (value: number, low: number, high: number) =>
+  toneAt(high > low ? (value - low) / (high - low) : 0.5)
+
+// 種類の番号の色 (番号の小さい順). 値の無い点と紛れるので, 灰は使わない
+const NUMBER_TONES = ['#2563eb', '#dc2626', '#16a34a', '#d97706', '#9333ea', '#0891b2', '#db2777']
+
+/** 種類の番号の色. 用意した色より番号が多ければ, 色相を大きくずらしながら足す */
+function numberTone(label: number): string {
+  const known = NUMBER_TONES[label]
+  if (known) return known
+  const hue = Math.round((((label * 137.5) % 360) + 360) % 360)
+  return `hsl(${hue} 65% ${label % 2 ? 38 : 58}%)`
+}
+
+/** 点の 1 辺 (画素). 多いほど小さくして重なりを減らし, 値で色分けする図では, 色を読めるように大きくする */
+function dotSize(count: number, shaded: boolean): number {
+  if (shaded) return count > 20000 ? 1.5 : count > 5000 ? 2 : count > 2000 ? 3 : 4
+  return count > 20000 ? 1 : count > 5000 ? 1.5 : 2
+}
+
+/** 点ごとの値の色 (種類の番号は番号ごとの色, ほかは大きさの色. 数でなければ灰) */
+function shadeOf(value: number | null, { labels, low, high }: PointsItem): string {
+  if (value === null) return MISSING
+  return labels ? numberTone(value) : toneOf(value, low ?? 0, high ?? 0)
 }
 
 /** 点を中心と大きさでそろえ, 色の文字を 1 度だけ作る */
@@ -45,22 +82,79 @@ function prepare(item: PointsItem): Prepared {
   const scale = radius || 1
   for (let i = 0; i < coords.length; i += 1) coords[i]! /= scale
 
-  // 色が無ければ高さで青から赤へ
+  // 色分けに使う値があればその値で, 無ければ点群の色で, それも無ければ高さで青から赤へ
   const colors: string[] = []
-  const source = item.colors
+  const { colors: source, values: shades } = item
   for (let i = 0; i < count; i += 1) {
-    if (source) {
+    if (shades) {
+      colors.push(shadeOf(shades[i] ?? null, item))
+    } else if (source) {
       colors.push(`rgb(${source[i * 3]},${source[i * 3 + 1]},${source[i * 3 + 2]})`)
     } else {
-      const t = high > low ? (values[i * 3 + 2]! - center[2]! - low) / (high - low) : 0.5
-      colors.push(`hsl(${Math.round(220 - 200 * t)} 70% 50%)`)
+      colors.push(toneOf(values[i * 3 + 2]! - center[2]!, low, high))
     }
   }
-  return { coords, colors }
+  return { coords, colors, shaded: shades !== undefined }
 }
 
-/** 点群の 3D 表示 (ドラッグで回し, ホイールで拡大する. 色が無ければ高さで色付け) */
-export function PointCloudView({ item, label }: { item: PointsItem; label: string }) {
+/** 値で色分けした図の, 色と値の対応 */
+function ShadeBar({ item, name }: { item: PointsItem; name: string }) {
+  if (item.low === null || item.low === undefined || item.high === null || item.high === undefined)
+    return <p className="mt-2 text-xs text-ink-3">{`${name} に、数の値がありません。`}</p>
+  const stops = [0, 0.25, 0.5, 0.75, 1].map(toneAt).join(', ')
+  const missing = item.values?.includes(null) ?? false
+  const told = missing && <p className="mt-1 text-ink-3">灰色の点は、値が数ではありません。</p>
+  if (item.labels) {
+    return (
+      <div className="mt-2 text-xs text-ink-2">
+        <ul aria-label={`${name} の番号ごとの点の数`} className="flex flex-wrap gap-3">
+          {item.labels.map(({ label, count }) => (
+            <li key={label} className="flex items-center gap-1 tabular-nums">
+              <span
+                aria-hidden
+                className="inline-block size-3 rounded-sm"
+                style={{ backgroundColor: numberTone(label) }}
+              />
+              番号 {label}: {formatCount(count)} 点
+            </li>
+          ))}
+        </ul>
+        {told}
+      </div>
+    )
+  }
+  return (
+    <div className="mt-2 max-w-[640px] text-xs text-ink-2">
+      <div
+        role="img"
+        aria-label={`${name} の色。青が ${formatArrayValue(item.low)}、赤が ${formatArrayValue(item.high)}`}
+        className="h-2 rounded"
+        style={{ background: `linear-gradient(to right, ${stops})` }}
+      />
+      <div className="mt-0.5 flex justify-between tabular-nums">
+        <span>{formatArrayValue(item.low)}</span>
+        <span className="font-mono">{name}</span>
+        <span>{formatArrayValue(item.high)}</span>
+      </div>
+      {told}
+    </div>
+  )
+}
+
+/**
+ * 点群の 3D 表示 (ドラッグで回し, ホイールで拡大する). item に点ごとの値があれば値で, 無ければ点群の色
+ * で, それも無ければ高さで色付け
+ */
+export function PointCloudView({
+  item,
+  label,
+  shade,
+}: {
+  item: PointsItem
+  label: string
+  /** 色分けに使う値の名前 (item に値があるときだけ) */
+  shade?: string
+}) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const [angles, setAngles] = useState({ yaw: 0.6, pitch: 0.4 })
   const [zoom, setZoom] = useState(1)
@@ -165,9 +259,10 @@ export function PointCloudView({ item, label }: { item: PointsItem; label: strin
           }
         }}
       />
+      {item.values && <ShadeBar item={item} name={shade ?? '値'} />}
       <p id={helpId} className="mt-1 text-xs text-ink-3">
         ドラッグか矢印キーで回し、ホイールか + と - で拡大、0 で元に戻す。
-        色が無い点群は高さで色付け。
+        {!item.values && '色が無い点群は高さで色付け。'}
       </p>
     </div>
   )
@@ -194,7 +289,7 @@ function clampZoom(value: number) {
  */
 function draw(
   context: CanvasRenderingContext2D,
-  { coords, colors }: Prepared,
+  { coords, colors, shaded }: Prepared,
   angles: { yaw: number; pitch: number },
   zoom: number,
   width: number,
@@ -223,7 +318,7 @@ function draw(
   const order = new Uint32Array(count)
   for (let i = 0; i < count; i += 1) order[i] = i
   order.sort((a, b) => depths[b]! - depths[a]!)
-  const size = count > 20000 ? 1 : count > 5000 ? 1.5 : 2
+  const size = dotSize(count, shaded)
   let last = ''
   for (const i of order) {
     const color = colors[i]!

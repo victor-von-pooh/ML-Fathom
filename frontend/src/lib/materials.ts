@@ -1,35 +1,53 @@
 import type { Material, Profile, Recipe, RecipeStep } from '../api/types'
 import { MEAN, RAW_STEP, RESIZE_STEP } from './stepChoices'
 
-/** 画面で見比べられる相手 (画像か音声) の種類 */
+/** 組の相手を画面で見比べられる件 (画像か音声) の種類 */
 const SEEN_KINDS = ['image', 'audio']
 
+/** 件と並べて見せられる相手の種類 (数値の配列は, 絵や音として見せられない) */
+const PARTNER_KINDS = [...SEEN_KINDS, 'pointcloud']
+
+/** 点群の 1 点ずつの値 (面の圧力や温度など) の材料か */
+const isPointValues = (material: Material) => material.kind === 'array' && material.align === true
+
 /**
- * 画像か音声の 1 件ごとに組にしたもの (相手の画像と音声, 数値の配列). 書き出す材料に選べる
+ * 画像か音声の 1 件ごとに組にしたもの (相手の画像と音声と点群, 数値の配列) か, 点群の 1 点ずつの値.
+ * 書き出す材料に選べる
  *
  * @param kind - データの種類
  * @param profile - 分析の結果
  */
 export function partnerChoices(kind: string, profile: Profile): Material[] {
-  if (!SEEN_KINDS.includes(kind)) return []
+  if (!PARTNER_KINDS.includes(kind)) return []
   return profile.items?.recommended?.materials ?? []
 }
 
-/** 組にしたもののうち, 見本に並べて見せる画像か音声 (写真と音の組のように, 件と種類が違ってもよい) */
+/** 組にしたもののうち, 見本に並べて見せる画像か音声か点群 (写真と音の組のように, 件と種類が違ってもよい) */
 export function seenPartners(kind: string, profile: Profile): Material[] {
   return partnerChoices(kind, profile).filter(
-    (item) => SEEN_KINDS.includes(item.kind) && item.column,
+    (item) => PARTNER_KINDS.includes(item.kind) && item.column,
   )
 }
 
+/** 点群の図を色分けできる, 1 点ずつの値 (点群でなければ空) */
+export function pointValues(kind: string, profile: Profile): Material[] {
+  if (kind !== 'pointcloud') return []
+  return partnerChoices(kind, profile).filter((item) => isPointValues(item) && item.column)
+}
+
 /**
- * レシピの材料に, 組の相手の画像か音声 (きれいな画像, 元の音, 写真と同じ所で録った音など) があるか
+ * レシピの材料に, 正解にできる相手 (きれいな画像, 元の音, 写真と同じ所で録った音, 写真の物の点群, 点群
+ * の 1 点ずつの値など) があるか
  *
  * ロボットの実演の 2 台目からのカメラは, 同じ画像でも相手ではなく入力なので数えない
  */
 export function hasPartner(recipe: Recipe, kind: string, profile: Profile): boolean {
-  if (!SEEN_KINDS.includes(kind) || profile.demonstrations) return false
-  return (recipe.materials ?? []).some((material) => SEEN_KINDS.includes(material.kind))
+  if (profile.demonstrations) return false
+  const materials = recipe.materials ?? []
+  if (kind === 'pointcloud') return materials.some(isPointValues)
+  return (
+    SEEN_KINDS.includes(kind) && materials.some((material) => PARTNER_KINDS.includes(material.kind))
+  )
 }
 
 /**
@@ -44,11 +62,11 @@ export function keepsValues(recipe: Recipe, kind: string, profile: Profile): boo
 }
 
 /**
- * 組の画像か音声を, 手順無しでそのまま書き出せるか
+ * 組の画像か音声か点群を, 手順無しでそのまま書き出せるか
  *
  * 組では, 片方だけの値を変えないように, 手順を足さずに書き出せるようにする. 大きさ, 色の形式, 音声の
- * 長さなどがそろっていなければ, そろえる手順が要るので false. 件と種類の違う相手には件の手順がかから
- * ないので, その材料だけの手順でもうそろえてあれば, 相手がそろっていなくてもよい
+ * 長さ, 点群の点の数などがそろっていなければ, そろえる手順が要るので false. 件と種類の違う相手には件の
+ * 手順がかからないので, その材料だけの手順でもうそろえてあれば, 相手がそろっていなくてもよい
  */
 export function plainPair(recipe: Recipe, kind: string, profile: Profile): boolean {
   if (!keepsValues(recipe, kind, profile)) return false
@@ -63,6 +81,7 @@ export function plainPair(recipe: Recipe, kind: string, profile: Profile): boole
     kinds(items?.sample_rates) > 1 ||
     kinds(items?.channels) > 1 ||
     (items?.duration ? items.duration.min !== items.duration.max : false) ||
+    profile.findings.some((item) => kind === 'pointcloud' && item.code === 'mixed_points') ||
     profile.findings.some(
       (item) =>
         ['paired_shapes', 'paired_rates'].includes(item.code) &&

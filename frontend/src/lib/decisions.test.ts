@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 
-import type { ColumnInfo, Finding, Profile, Recipe } from '../api/types'
+import type { ColumnInfo, Finding, Profile, Recipe, RecipeStep } from '../api/types'
 import {
   addDrop,
   autoLag,
@@ -778,6 +778,47 @@ describe('決めてほしいこと', () => {
     expect(decision!.id).toBe('items')
     const { action } = decision!.choices[0]!
     expect(JSON.stringify(action)).toContain('"op":"normalize"')
+  })
+
+  test('写真と点群の組は, 写真と音の組と同じように聞き, 点の数の違う点群は何も聞かない', () => {
+    const size = { width: 32, height: 32, count: 9 }
+    const items = { kind: 'image', count: 9, sizes: [size] }
+    const asked = (kind: string, item_steps: RecipeStep[], more: (typeof size)[] = []) => {
+      const sizes = { ...items, sizes: [size, ...more] }
+      const uneven = { code: 'paired_shapes', columns: ['side'] } as unknown as Finding
+      const materials = [{ name: 'side', kind, column: 'side', item_steps }]
+      return ids({
+        ...base,
+        kind: 'image',
+        target: null,
+        recipe: { ...recipe, task: 'none', materials },
+        profile: profileOf({ width: column('numeric') }, [uneven], { items: sizes }),
+      })
+    }
+    const cloud = [{ op: 'sample_points', points: 64 }]
+    expect(asked('pointcloud', cloud)).toEqual([])
+    expect(asked('audio', [{ op: 'fix_length', seconds: 1 }])).toEqual([])
+    // 写真の大きさが違えば, どちらの組でも写真をそろえる手順だけを聞く
+    const wide = { ...size, width: 48 }
+    expect(asked('pointcloud', cloud, [wide])).toEqual(['items'])
+    expect(asked('audio', [{ op: 'fix_length', seconds: 1 }], [wide])).toEqual(['items'])
+  })
+
+  test('点群と点ごとの値の組は, 点の数がそろっていれば何も聞かず, 違えばそろえる手順だけを聞く', () => {
+    const items = { kind: 'pointcloud', count: 9 }
+    const valued = {
+      ...recipe,
+      task: 'none',
+      materials: [{ name: 'pressure', kind: 'array', column: 'pressure', align: true }],
+    }
+    const columns = { points: { ...column('numeric'), median: 300 } }
+    const cloud = { ...base, kind: 'pointcloud', target: null, recipe: valued }
+    expect(ids({ ...cloud, profile: profileOf(columns, [], { items }) })).toEqual([])
+    const mixed = { code: 'mixed_points', columns: ['points'] } as unknown as Finding
+    const uneven = profileOf(columns, [mixed], { items })
+    expect(ids({ ...cloud, profile: uneven })).toEqual(['items'])
+    // 値を材料から外すと, 今までどおり目的変数を聞く
+    expect(ids({ ...cloud, recipe, profile: uneven })).toEqual(['target', 'items'])
   })
 
   test('音声は 1 件ごとの前処理が無ければ, 読めない件を除いて形をそろえる手順を作る', () => {

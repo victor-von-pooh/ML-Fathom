@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeAll, expect, test, vi } from 'vitest'
 
 import { api } from '../../api/client'
@@ -216,6 +216,62 @@ test('写真の一覧で, 組の相手の点群を押すと, 写真と並べて 
   expect(dialog.getByAltText('photo/2')).toHaveAttribute('src', '/api/sources/s1/items/2')
   fireEvent.click(dialog.getByRole('button', { name: '閉じる' }))
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+})
+
+test('点群の図を, 選んだ点ごとの値で色分けし, 1 点の値が 2 つ以上なら見せる数を選べる', async () => {
+  const cloud = { count: 2, points: [0, 0, 0, 1, 0, 0], colors: null }
+  const plain = vi.spyOn(api, 'item').mockResolvedValue(cloud)
+  const shaded = vi
+    .spyOn(api, 'shadedPoints')
+    .mockImplementation((_id, _index, column) =>
+      Promise.resolve(
+        column === 'pressure'
+          ? { ...cloud, values: [1.5, null], low: 1.5, high: 1.5, shape: [] }
+          : { ...cloud, values: [0, 20], low: 0, high: 20, shape: [2, 3] },
+      ),
+    )
+  const values = ['pressure', 'stress'].map((name) => ({
+    name,
+    kind: 'array',
+    column: name,
+    align: true,
+  }))
+  renderTab(
+    'pointcloud',
+    {
+      total: 1,
+      offset: 0,
+      columns: ['path', 'points'].map((name) => ({ name, dtype: 'object' })),
+      rows: [['shape/0.ply', 2]],
+      index: [0],
+    },
+    null,
+    values,
+  )
+  fireEvent.click(await screen.findByText('shape/0.ply'))
+  expect(
+    await screen.findByRole('img', { name: 'pressure の色。青が 1.5、赤が 1.5' }),
+  ).toBeInTheDocument()
+  expect(screen.getByText('灰色の点は、値が数ではありません。')).toBeInTheDocument()
+  expect(shaded).toHaveBeenLastCalledWith('s1', 0, 'pressure', null)
+  expect(screen.queryByLabelText('見せる数')).not.toBeInTheDocument()
+
+  fireEvent.change(screen.getByLabelText('色で見せる値'), { target: { value: 'stress' } })
+  expect(
+    await screen.findByRole('img', { name: 'stress の色。青が 0、赤が 20' }),
+  ).toBeInTheDocument()
+  const parts = screen.getByLabelText('見せる数')
+  expect(within(parts).getAllByRole('option')).toHaveLength(7)
+  fireEvent.change(parts, { target: { value: '4' } })
+  expect(within(parts).getByRole('option', { name: '2 行 2 列の値' })).toHaveProperty(
+    'selected',
+    true,
+  )
+  await waitFor(() => expect(shaded).toHaveBeenLastCalledWith('s1', 0, 'stress', 4))
+
+  fireEvent.change(screen.getByLabelText('色で見せる値'), { target: { value: '' } })
+  expect(await screen.findByText(/色が無い点群は高さで色付け/)).toBeInTheDocument()
+  expect(plain).toHaveBeenCalledWith('s1', 0)
 })
 
 test('音声の一覧で, 選んだ音声の下に組の相手の写真を出し, 相手の無い件では無いことを出す', async () => {

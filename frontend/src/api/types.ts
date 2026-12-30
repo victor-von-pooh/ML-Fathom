@@ -1566,6 +1566,15 @@ export interface PointsItem {
   count: number
   points: number[]
   colors: number[] | null
+  /** 色分けに使う, 点と同じ順の値 (選んだときだけ. 数でなければ null) */
+  values?: (number | null)[]
+  /** 全ての点の値の最小と最大 (数の値が無ければ null) */
+  low?: number | null
+  high?: number | null
+  /** 種類の番号とみなせる値の, 番号ごとの点の数 (大きさのある値では null) */
+  labels?: { label: number; count: number }[] | null
+  /** 1 点の値の軸 (1 つの数なら空, 3 つの値なら [3], 行列なら [3, 3]) */
+  shape?: number[]
 }
 
 /** 中身の手順の前と後の音声 (先頭の決まった秒の波形と, 再生用の WAVE の data URL) */

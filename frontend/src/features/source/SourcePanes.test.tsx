@@ -393,3 +393,22 @@ test('③ のタブを見ているときに行き先が ?tab=export に替わる
   expect(await fold(/^詳しく見る/)).toHaveAttribute('aria-expanded', 'true')
   expect(screen.getByRole('tab', { name: 'グループ分け' })).toHaveAttribute('aria-selected', 'true')
 })
+
+test('点群に点ごとの値があれば, 読めた値の名前を要点に出す', async () => {
+  const source: Source = { ...SOURCE, kind: 'pointcloud', loader: 'pointclouds', target: null }
+  const values = ['pressure', 'stress'].map((name) => ({
+    name,
+    kind: 'array',
+    column: name,
+    align: true,
+  }))
+  const profile = {
+    ...PROFILE,
+    summary: { ...PROFILE.summary, kind: 'pointcloud', has_items: true },
+    items: { recommended: { materials: values } },
+  } as unknown as Profile
+  renderPage('/sources/s1', source, profile, [], { ...RECIPE, target: null })
+  const line = await screen.findByText(/^点ごとの値/)
+  expect(line).toHaveTextContent('点ごとの値 pressure、stress (点と同じ順に並ぶ値。')
+  expect(screen.queryByText(/^組の相手/)).not.toBeInTheDocument()
+})
