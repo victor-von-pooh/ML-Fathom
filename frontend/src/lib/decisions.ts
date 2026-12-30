@@ -315,10 +315,14 @@ function groupAndDrop(recipe: Recipe, column: string): Recipe {
 /**
  * 目的の列の候補 (よくある名前, 無ければ後ろの方の数値かカテゴリの列). 正解の文を選ぶ
  * とき (中身のあるデータでタスクを決めないレシピ) は, 文の列を先に, 次にカテゴリの列
- * (短い文の少ない件は, 文の列でもカテゴリと推定されるため)
+ * (短い文の少ない件は, 文の列でもカテゴリと推定されるため). 学習用とテスト用などの分け方を
+ * 書いた列は, 当てる値ではないので出さない
  */
 function targetCandidates(profile: Profile, sentences = false): string[] {
-  const reserved = new Set(Object.values(profile.overview.roles ?? {}))
+  const reserved = new Set([
+    ...Object.values(profile.overview.roles ?? {}),
+    ...(profile.splits ?? []).map(({ column }) => column),
+  ])
   if (sentences) {
     const pick = (type: string) =>
       Object.entries(profile.columns)

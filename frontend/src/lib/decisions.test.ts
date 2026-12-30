@@ -70,6 +70,37 @@ describe('決めてほしいこと', () => {
     )
   })
 
+  test('分け方を書いた列は, 目的変数の候補に出さない', () => {
+    const splits: WrittenSplit[] = [
+      {
+        column: 'subset',
+        counts: { train: 80, test: 20 },
+        split: { method: 'given', column: 'subset' },
+      },
+    ]
+    const columns = {
+      memo: column('text'),
+      load: column('numeric'),
+      shape: column('categorical'),
+      subset: column('categorical'),
+    }
+    /** 目的変数の候補のボタンの名前 */
+    const labels = (more: Partial<Profile>, textTarget = false) =>
+      findDecisions({
+        ...base,
+        profile: profileOf(columns, [], more),
+        recipe,
+        target: null,
+        textTarget,
+      })
+        .find((item) => item.id === 'target')!
+        .choices.map((choice) => choice.label)
+    expect(labels({ splits })).toEqual(['shape', 'load', '目的なしで進める'])
+    expect(labels({ splits }, true)).toEqual(['memo', 'shape', '目的なしで進める'])
+    // 部品が分け方の列を返さなければ, いつもの候補
+    expect(labels({})).toEqual(['subset', 'shape', 'load', '目的なしで進める'])
+  })
+
   test('正解が文の問題なら, 正解の文の列を文の列から先に候補にする', () => {
     const profile = profileOf({
       path: column('categorical'),
