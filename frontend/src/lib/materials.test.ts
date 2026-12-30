@@ -7,6 +7,7 @@ import {
   keepsValues,
   partnerChoices,
   plainPair,
+  pointValues,
   seenPartners,
   withAligned,
   withMaterial,
@@ -37,6 +38,42 @@ test('組にしたものは画像と音声だけで選べ, 見本に出すのは
   expect(seenPartners('audio', PROFILE)).toEqual([SHARP])
   // 数値の配列の下書きは, 材料を持っていても選ばせない (レシピに初めから入るため)
   expect(partnerChoices('array', PROFILE)).toEqual([])
+})
+
+test('写真と組にした点群も, 見本に並べ, 正解にできる相手として扱う', () => {
+  const scan = { name: 'scan', kind: 'pointcloud', column: 'scan', item_steps: [] }
+  const profile = {
+    items: { kind: 'image', recommended: { materials: [DEPTH, scan] } },
+    findings: [],
+  } as unknown as Profile
+  expect(seenPartners('image', profile)).toEqual([scan])
+  const recipe: Recipe = { ...RECIPE, materials: [scan] }
+  expect(hasPartner(recipe, 'image', profile)).toBe(true)
+  expect(plainPair(recipe, 'image', profile)).toBe(true)
+  expect(pointValues('image', profile)).toEqual([])
+})
+
+test('点群の点ごとの値は材料に選べ, 正解にもできる. 点の数が違えば, そろえる手順を求める', () => {
+  const pressure = { name: 'pressure', kind: 'array', column: 'pressure', align: true }
+  const camera = { name: 'camera', kind: 'array', column: 'camera' }
+  const cloudOf = (codes: string[]) =>
+    ({
+      items: { kind: 'pointcloud', recommended: { materials: [pressure, camera] } },
+      findings: codes.map((code) => ({ code, columns: [] })),
+    }) as unknown as Profile
+  const even = cloudOf([])
+  expect(partnerChoices('pointcloud', even)).toEqual([pressure, camera])
+  expect(pointValues('pointcloud', even)).toEqual([pressure])
+  expect(seenPartners('pointcloud', even)).toEqual([])
+  const recipe: Recipe = { ...RECIPE, materials: [pressure] }
+  expect(hasPartner(recipe, 'pointcloud', even)).toBe(true)
+  expect(plainPair(recipe, 'pointcloud', even)).toBe(true)
+  expect(plainPair(recipe, 'pointcloud', cloudOf(['mixed_points']))).toBe(false)
+  expect(plainPair({ ...recipe, target: 'label' }, 'pointcloud', even)).toBe(false)
+  // 点ごとの値でない配列だけなら, 今までどおり目的変数と手順を求める
+  const other: Recipe = { ...RECIPE, materials: [camera] }
+  expect(hasPartner(other, 'pointcloud', even)).toBe(false)
+  expect(plainPair(other, 'pointcloud', even)).toBe(false)
 })
 
 test('材料に足すと, 相手の無い件を除く手順も足し, 外すと元のレシピに戻る', () => {

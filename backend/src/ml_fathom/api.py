@@ -2417,7 +2417,8 @@ def get_rows(
 def get_item(
     request: Request, source_id: str, index: int,
     size: Optional[int] = Query(None, ge=16, le=2048),
-    column: Optional[str] = None
+    column: Optional[str] = None, shade: Optional[str] = None,
+    part: Optional[int] = Query(None, ge=0)
 ) -> Response:
     """
     画像や点群など, 1 件の中身を返す関数
@@ -2434,6 +2435,10 @@ def get_item(
         画像を縮める長い辺の画素数 (一覧の小さな表示用)
     column: Optional[str] = None
         件と組にした画像か音声を返すときの, その場所の列
+    shade: Optional[str] = None
+        点群の点を色分けする, 点ごとの値の配列の場所の列
+    part: Optional[int] = Query(None, ge=0)
+        1 点の値が 2 つ以上のときに, 色分けに使う値の番号 (省略は, 二乗の和の平方根)
 
     Returns
     ----------
@@ -2443,7 +2448,7 @@ def get_item(
     data = load_source(find_source(request, source_id))
     if not 0 <= index < len(data.frame):
         raise HTTPException(404, f"行 {index} が見つかりません。")
-    response = item_response(data, index, size, column)
+    response = item_response(data, index, size, column, shade, part)
 
     return response
 
@@ -2719,25 +2724,30 @@ def recommended_recipe(
         まとめた行動の列を並べた targets, steps, 実演ごとの split, 1 件ごとの
         前処理 item_steps, 他の入力 materials). 画像か音声の組は, 相手を並べた
         materials と, 相手の無い件を除く steps. 区間に分けた録音は, 録音ごとの
-        split も. 他の種類, 正解の配列の無い数値の配列と, 分析できないときは空
+        split も. 点群と点ごとの値の組は, 値を並べた materials と steps. 他の種類,
+        正解の配列の無い数値の配列と, 分析できないときは空
     """
     if source.get("loader") == DEMONSTRATION_LOADER:
         part = "demonstrations"
-    elif source.get("kind") in ("array", "image", "audio"):
+    elif source.get("kind") in ("array", "image", "audio", "pointcloud"):
         part = "items"
     else:
         return {}
 
     # 分析の結果は目的の列と読み込みごとにキャッシュしているので, 画面が先に
-    # 分析していれば読み直さない. 組の無い画像と音声では, 分析を待たせない.
+    # 分析していれば読み直さない. 組の無い画像と音声と点群では, 分析を待たせない.
     # 実演もカメラの画像を持つが, 相手ではなく入力なので, 組として扱わない
-    paired = part == "items" and source.get("kind") in ("image", "audio")
+    paired = part == "items" and source.get("kind") != "array"
     split = False
     try:
         if paired:
             record = load_source(source).source
             split = bool(record.get("sound_split"))
-            if not split and not record.get("paired_files"):
+            linked = record.get("paired_files") if (
+                source["kind"] != "pointcloud"
+            ) else [item for item in record.get("paired_arrays") or []
+                    if item.get("along")]
+            if not split and not linked:
                 return {}
         profile = get_profile(request, source["id"])
     except HTTPException:
@@ -2755,12 +2765,13 @@ def recommended_recipe(
 
 def partner_recipe(recommended: dict[str, Any]) -> dict[str, Any]:
     """
-    画像か音声の分析の下書きから, 組の相手の画像と音声と点群だけを初めから入れ
-    るレシピを返す関数
+    分析の下書きから, 組の相手の画像と音声と点群と, 点群の 1 点ずつの値だけを
+    初めから入れるレシピを返す関数
 
-    1 件ごとの数値の配列は, フォルダに置いてあるだけで組になるので, 使うかを
-    画面で選んでもらう. 画像と音声と点群の相手は, 組として読むことを選んだか, 正
-    解の表に書いたものなので, 初めから入れる
+    ほかの 1 件ごとの数値の配列は, フォルダに置いてあるだけで組になるので, 使うか
+    を画面で選んでもらう. 画像と音声と点群の相手は, 組として読むことを選んだか, 正
+    解の表に書いたものなので, 初めから入れる. 点ごとの値は, 点と同じ数だけ並べて置
+    いたものなので, 初めから入れる
 
     Parameters
     ----------
@@ -2770,10 +2781,11 @@ def partner_recipe(recommended: dict[str, Any]) -> dict[str, Any]:
     Returns
     ----------
     recipe: dict[str, Any]
-        materials と steps (組の相手の画像と音声と点群が無ければ空)
+        materials と steps (初めから入れるものが無ければ空)
     """
     materials = [item for item in recommended.get("materials") or []
-                 if item["kind"] in ("image", "audio", "pointcloud")]
+                 if item["kind"] in ("image", "audio", "pointcloud")
+                 or item["kind"] == "array" and item.get("align")]
     if not materials:
         return {}
     columns = {item["column"] for item in materials}

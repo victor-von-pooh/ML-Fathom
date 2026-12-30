@@ -4,11 +4,11 @@ import { Play, Rotate3d, Square } from 'lucide-react'
 import { useState } from 'react'
 
 import { useApi } from '../../api/client'
-import type { PointsItem, Profile, Source } from '../../api/types'
+import type { Material, PointsItem, Profile, Source } from '../../api/types'
 import { Button, Card, Dialog, ErrorBox, Spinner, StatTile } from '../../components/common'
 import { formatArrayValue } from '../../components/array-view-utils'
 import { formatCount, formatNumber } from '../../lib/format'
-import { partnerChoices } from '../../lib/materials'
+import { pointValues, seenPartners } from '../../lib/materials'
 import { parseSegments, segmentText } from '../../lib/segments'
 import { isComplex } from '../../lib/targetSteps'
 import { useDebounced } from '../../lib/useDebounced'
@@ -24,41 +24,144 @@ const PAGE = { image: 48, text: 30, pointcloud: 20, capture: 20, audio: 30, arra
   number
 >
 
-// 一覧で件と並べて見せる, 組の相手の種類 (数値の配列は, 絵や音として見せられない)
-const PARTNER_KINDS = ['image', 'audio', 'pointcloud']
-
 // 一覧の画像の長い辺 (画素)
 const THUMBNAIL = 256
 
-/** 1 つの点群を読んで 3D で描く */
-function PointCloudItem({
+/** 1 点の値の, 選んだ番号の呼び方 (3 つの値なら「2 番目の値」, 行列なら「1 行 2 列の値」) */
+function partName(shape: number[], part: number): string {
+  if (shape.length !== 2) return `${part + 1} 番目の値`
+  const columns = shape[1]!
+  return `${Math.floor(part / columns) + 1} 行 ${(part % columns) + 1} 列の値`
+}
+
+/**
+ * 1 つの点群の図と, 点の色分けに使う点ごとの値を選ぶ欄
+ *
+ * 値と点の順が合っているかを見られるように, 初めから先頭の値で色分けする. 1 点の値が 2 つ以上なら, どの
+ * 値を見せるかも選べる
+ */
+function ShadedCloud({
   sourceId,
   index,
-  partner,
+  choices,
 }: {
   sourceId: string
   index: number
-  /** 組の相手の点群を出すときの, 場所の列と図の名前 */
-  partner?: { column: string; label: string }
+  /** 色分けに使える値 (無ければ欄を出さない) */
+  choices: Material[]
+}) {
+  const api = useApi()
+  const [column, setColumn] = useState(choices[0]?.column ?? '')
+  const [part, setPart] = useState<number | null>(null)
+  const item = useQuery({
+    queryKey: ['item', sourceId, index, 'shade', column, part],
+    queryFn: () =>
+      column
+        ? api.shadedPoints(sourceId, index, column, part)
+        : api.item<PointsItem>(sourceId, index),
+    // 見せる数を選び直す間も, 選ぶ欄を消さない
+    placeholderData: keepPreviousData,
+  })
+  const shape = item.data?.shape ?? []
+  const parts = shape.reduce((product, size) => product * size, 1)
+  const field = 'h-8 min-w-0 rounded border border-line bg-surface px-2'
+  return (
+    <>
+      {choices.length > 0 && (
+        <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+          <label className="flex items-center gap-2">
+            <span className="shrink-0 text-ink-3">色で見せる値</span>
+            <select
+              value={column}
+              onChange={(event) => {
+                setColumn(event.target.value)
+                setPart(null)
+              }}
+              className={field}
+            >
+              {choices.map((choice) => (
+                <option key={choice.column} value={choice.column}>
+                  {choice.name}
+                </option>
+              ))}
+              <option value="">選ばない</option>
+            </select>
+          </label>
+          {column && parts > 1 && (
+            <label className="flex items-center gap-2">
+              <span className="shrink-0 text-ink-3">見せる数</span>
+              <select
+                value={part ?? ''}
+                onChange={(event) =>
+                  setPart(event.target.value === '' ? null : Number(event.target.value))
+                }
+                className={field}
+              >
+                <option value="">大きさ (二乗の和の平方根)</option>
+                {Array.from({ length: parts }, (_, at) => (
+                  <option key={at} value={at}>
+                    {partName(shape, at)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+        </div>
+      )}
+      <CloudFigure
+        item={item.isPlaceholderData ? undefined : item.data}
+        error={item.error}
+        label={`${index} 番目の点群`}
+        shade={choices.find((choice) => choice.column === column)?.name}
+      />
+    </>
+  )
+}
+
+/** 組の相手の点群を読んで 3D で描く */
+function PartnerCloudItem({
+  sourceId,
+  index,
+  column,
+  label,
+}: {
+  sourceId: string
+  index: number
+  /** 相手の場所の列 */
+  column: string
+  label: string
 }) {
   const api = useApi()
   const item = useQuery({
-    queryKey: ['item', sourceId, index, partner?.column],
-    queryFn: () =>
-      partner
-        ? api.partner<PointsItem>(sourceId, index, partner.column)
-        : api.item<PointsItem>(sourceId, index),
+    queryKey: ['item', sourceId, index, column],
+    queryFn: () => api.partner<PointsItem>(sourceId, index, column),
   })
-  if (item.isPending) return <Spinner label="点群を読み込み中" />
-  if (item.error) return <ErrorBox error={item.error} />
+  return <CloudFigure item={item.data} error={item.error} label={label} />
+}
+
+/** 点の数と, 点群の図 (読み終わるまでは, 読み込み中の印) */
+function CloudFigure({
+  item,
+  error,
+  label,
+  shade,
+}: {
+  item: PointsItem | undefined
+  error: Error | null
+  label: string
+  /** 色分けに使う値の名前 */
+  shade?: string
+}) {
+  if (error) return <ErrorBox error={error} />
+  if (!item) return <Spinner label="点群を読み込み中" />
   return (
     <div>
       <p className="mb-2 text-xs text-ink-3">
-        点 {formatCount(item.data.count)} 個
-        {item.data.points.length / 3 < item.data.count &&
-          ` (表示は ${formatCount(item.data.points.length / 3)} 個。間引きと、座標が数でない点を除きます)`}
+        点 {formatCount(item.count)} 個
+        {item.points.length / 3 < item.count &&
+          ` (表示は ${formatCount(item.points.length / 3)} 個。間引きと、座標が数でない点を除きます)`}
       </p>
-      <PointCloudView item={item.data} label={partner?.label ?? `${index} 番目の点群`} />
+      <PointCloudView item={item} label={label} shade={shade} />
     </div>
   )
 }
@@ -232,10 +335,11 @@ function PartnerCloud({
             </div>
             <div>
               <p className="mb-2 font-mono text-xs break-all text-ink-3">{place}</p>
-              <PointCloudItem
+              <PartnerCloudItem
                 sourceId={sourceId}
                 index={index}
-                partner={{ column, label: `${name}: ${place}` }}
+                column={column}
+                label={`${name}: ${place}`}
               />
             </div>
           </div>
@@ -302,9 +406,7 @@ export function SamplesTab({ source, profile }: { source: Source; profile: Profi
   const data = rows.data
   const items = profile.items
   // 件と組にした画像か音声か点群 (きれいな画像, 元の音など). 件と並べて, 組が合っているかを見られるように
-  const partners = partnerChoices(kind, profile).filter(
-    (item) => PARTNER_KINDS.includes(item.kind) && item.column,
-  )
+  const partners = seenPartners(kind, profile)
   // 区間の表から読んだ区間の列 (区間の表の無いフォルダは null)
   const segmentsColumn = profile.summary.segments_column ?? null
   // 列の位置 (行の値を名前で取り出すため)
@@ -544,7 +646,11 @@ export function SamplesTab({ source, profile }: { source: Source; profile: Profi
             {selected === null ? (
               <p className="text-sm text-ink-3">左の一覧から選ぶと、3D で表示します。</p>
             ) : (
-              <PointCloudItem sourceId={source.id} index={selected} />
+              <ShadedCloud
+                sourceId={source.id}
+                index={selected}
+                choices={pointValues(kind, profile)}
+              />
             )}
           </Card>
         </div>

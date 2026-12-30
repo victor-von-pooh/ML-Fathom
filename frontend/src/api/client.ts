@@ -206,6 +206,11 @@ export function createApi(base: string, part: string | null = null) {
     },
     itemUrl: (id: string, index: number) => `${base}/sources/${id}/items/${index}`,
     item: <T>(id: string, index: number) => call<T>(`${base}/sources/${id}/items/${index}`),
+    /** 1 件の点群と, 色分けに使う点ごとの値 (part は 1 点の値の番号. null は大きさ) */
+    shadedPoints: (id: string, index: number, shade: string, part: number | null) => {
+      const search = new URLSearchParams({ shade, ...(part !== null && { part: String(part) }) })
+      return call<PointsItem>(`${base}/sources/${id}/items/${index}?${search.toString()}`)
+    },
     itemAudioUrl: (id: string, index: number) => `${base}/sources/${id}/items/${index}/audio`,
     /** 件と組にした画像か音声 (column は相手の場所の列) */
     partnerUrl: (id: string, index: number, column: string) =>

@@ -21,6 +21,10 @@ PUBLIC = {
 # ML-Studio の TODO.md. 公開されたら置き換えて消す)
 WAITING: set[str] = {"ml_quest.verdict.LEVEL_BADGES"}
 
+# 公開されたが, 組のライブラリの今のバージョンにはまだ無いかもしれない名前
+# (バージョンを上げたら消す)
+NEWER: set[str] = {"ml_eda.read_cloud_values"}
+
 
 def private_names(tree: ast.AST) -> set[str]:
     """
@@ -93,7 +97,11 @@ def test_only_public_names() -> None:
         name for name in found
         if not any(other.startswith(name + ".") for other in found)
     }
-    assert found == WAITING
+    ahead = {
+        name for name in NEWER
+        if name.split(".")[1] not in PUBLIC[name.split(".")[0]]
+    }
+    assert found == WAITING | ahead
 
 
 def test_private_names_found() -> None:

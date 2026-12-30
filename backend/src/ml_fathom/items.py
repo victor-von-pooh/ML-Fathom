@@ -12,7 +12,14 @@ from fastapi import HTTPException
 from fastapi.responses import JSONResponse, Response
 from ml_eda import read_image
 
+from ml_fathom.array_view import to_cells
 from ml_fathom.unexpected import message_of
+
+# 点群のファイルの中に書いた値の, 組の記録の layout
+CLOUD_LAYOUT = "cloud"
+
+# 色で見分ける種類の番号の数の上限
+MAX_LABELS = 50
 
 # 点群として返す点の数の上限 (多い場合は間引く)
 MAX_POINTS = 50_000
@@ -110,9 +117,153 @@ def read_partner(data: ml_eda.Data, index: int, column: str) -> Any:
     return item
 
 
+def read_point_values(
+    data: ml_eda.Data, index: int, column: str
+) -> np.ndarray:
+    """
+    点群と組にした, 1 点ずつの値 (面の圧力や温度など) を読む関数
+
+    Parameters
+    ----------
+    data: ml_eda.Data
+        読み込んだデータ
+    index: int
+        行の位置
+    column: str
+        値の配列の場所の列
+
+    Returns
+    ----------
+    values: np.ndarray
+        (点の数, 1 点の値の軸...) の配列 (複素数は大きさ)
+
+    Raises
+    ----------
+    HTTPException
+        点ごとの値の列でない場合と読めない場合は 422, その件に値が無い場合は 404
+    """
+    # 読み込みが点ごとの値とみなした列だけを受け付ける
+    records = {
+        item["column"]: item for item in data.source.get("paired_arrays") or []
+        if item.get("along")
+    }
+    if column not in records:
+        raise HTTPException(422, f"列 {column} は点ごとの値の列ではありません。")
+    place = data.frame[column].iloc[index]
+    if not isinstance(place, str):
+        raise HTTPException(404, f"この件に、組になる {column} はありません。")
+
+    # 読み込んだ後にリンクに替わっていても, フォルダの外のファイルは返さない
+    root = Path(data.source.get("root") or data.source["path"])
+    root = (root.parent if root.is_file() else root).resolve()
+    # 点群のファイルの中の値は, 場所の後ろに値の名前が付く (shape/000.ply/pressure)
+    inside = records[column]["place"] if (
+        records[column]["layout"] == CLOUD_LAYOUT
+    ) else None
+    path = (root / place.removesuffix(f"/{inside}")).resolve()
+    if not path.is_relative_to(root):
+        raise HTTPException(422, f"{place} は、データのフォルダの外を指しています。")
+    try:
+        array = np.load(path, allow_pickle=False) if inside is None else (
+            ml_eda.read_cloud_values(path, inside)
+        )
+    except Exception as error:
+        raise HTTPException(422, message_of(
+            error, "読み込みに失敗しました", f"読めませんでした: {error}"
+        )) from error
+    values: np.ndarray = np.atleast_1d(
+        np.abs(array) if np.iscomplexobj(array) else array
+    ).astype(np.float64)
+
+    return values
+
+
+def number_counts(values: np.ndarray) -> Optional[list[dict[str, int]]]:
+    """
+    種類の番号とみなせる値の, 番号ごとの点の数を返す関数
+
+    Parameters
+    ----------
+    values: np.ndarray
+        点ごとの数 (数でない値は無いこと)
+
+    Returns
+    ----------
+    labels: Optional[list[dict[str, int]]]
+        label と count (番号の小さい順). 整数でない値があるか, 番号が多すぎて色で見分
+        けられなければ None (大きさのある値として色分けする)
+    """
+    if not values.size or (values != np.round(values)).any():
+        return None
+    found, counts = np.unique(values, return_counts=True)
+    labels = [
+        {"label": int(label), "count": int(count)}
+        for label, count in zip(found, counts, strict=True)
+    ] if len(found) <= MAX_LABELS else None
+
+    return labels
+
+
+def shade_body(
+    cloud: Any, values: np.ndarray, part: Optional[int],
+    limit: int = MAX_POINTS
+) -> dict[str, Any]:
+    """
+    点群の点を色分けする値を, 画面で描く点と同じ順に並べる関数
+
+    Parameters
+    ----------
+    cloud: Any
+        点群 (points_body に渡すもの)
+    values: np.ndarray
+        (点の数, 1 点の値の軸...) の値
+    part: Optional[int]
+        使う値の番号 (行列の値は行ごとに数える. None なら, 1 点の値が 1 つならその値, 2
+        つ以上なら, 二乗の和の平方根)
+    limit: int = MAX_POINTS
+        返す点の数の上限 (points_body と同じように間引く)
+
+    Returns
+    ----------
+    body: dict[str, Any]
+        values (描く点ごとの値. 数でなければ None), low と high (全ての点の最小と最大.
+        数の値が無ければ None), labels (種類の番号とみなせる値なら, 番号ごとの点の数. ほ
+        かは None), shape (1 点の値の軸. 1 つの数なら空)
+
+    Raises
+    ----------
+    HTTPException
+        値の数が点の数と違う場合と, 番号が範囲の外の場合は 422
+    """
+    points = np.asarray(cloud["points"], dtype=np.float32)[:, :3]
+    if len(values) != len(points):
+        raise HTTPException(
+            422, f"値の数 {len(values):,} が、点の数 {len(points):,} と違います。"
+        )
+    table = values.reshape(len(values), -1)[np.isfinite(points).all(axis=1)]
+    parts = table.shape[1]
+    if part is not None and not 0 <= part < parts:
+        raise HTTPException(422, f"1 点の値は {parts} 個です。")
+    chosen = np.linalg.norm(table, axis=1) if part is None and parts > 1 else (
+        table[:, part or 0]
+    )
+    known = chosen[np.isfinite(chosen)]
+    step = max(1, math.ceil(len(chosen) / limit))
+    ends = [known.min(), known.max()] if len(known) else [np.nan, np.nan]
+    low, high = to_cells(np.array(ends))
+    # 2 つ以上の値をまとめた大きさは, 整数でも番号ではない
+    labels = None if part is None and parts > 1 else number_counts(known)
+    body = {"values": to_cells(chosen[::step]), "low": low, "high": high,
+            "labels": labels,
+            "shape": [*values.shape[1:]] if parts > 1 else []}
+
+    return body
+
+
 def item_response(
     data: ml_eda.Data, index: int, size: Optional[int] = None,
-    column: Optional[str] = None
+    column: Optional[str] = None, shade: Optional[str] = None,
+    part: Optional[int] = None
 ) -> Response:
     """
     1 件の中身を画面で見られる形にして返す関数
@@ -127,11 +278,16 @@ def item_response(
         画像を縮める長い辺の画素数 (None なら元の大きさ)
     column: Optional[str] = None
         組の相手の場所の列 (None なら件そのもの)
+    shade: Optional[str] = None
+        点群の件に, 色分けに使う値を添えるときの, 点ごとの値の配列の場所の列
+    part: Optional[int] = None
+        1 点の値が 2 つ以上のときに, 色分けに使う値の番号 (shade_body を参照)
 
     Returns
     ----------
     response: Response
-        画像は PNG, 点群は点と色の JSON, 文は JSON, 音声は波形の JSON
+        画像は PNG, 点群は点と色の JSON (shade があれば shade_body も), 文は JSON, 音
+        声は波形の JSON
 
     Raises
     ----------
@@ -167,7 +323,10 @@ def item_response(
     if kind == "image":
         response = png_response(item, size)
     elif kind == "pointcloud":
-        response = points_response(item)
+        response = points_response(item) if shade is None else JSONResponse({
+            **points_body(item),
+            **shade_body(item, read_point_values(data, index, shade), part)
+        })
     elif kind == "capture":
         try:
             response = JSONResponse(capture_body(data, index, item))

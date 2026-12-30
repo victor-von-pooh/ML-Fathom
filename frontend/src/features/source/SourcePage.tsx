@@ -3,6 +3,7 @@ import { Fragment, useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 
 import { useApi } from '../../api/client'
+import type { Material } from '../../api/types'
 import { tabPanelProps } from '../../components/common-utils'
 import {
   Button,
@@ -41,7 +42,7 @@ import { ReactionsView } from './ReactionsView'
 import { TrajectoryView } from './TrajectoryView'
 import { useShortPath } from '../../lib/useShortPath'
 import { useDetailPane } from '../../lib/useDetailPane'
-import { seenPartners } from '../../lib/materials'
+import { pointValues, seenPartners } from '../../lib/materials'
 import { loaderName } from '../../lib/stepNames'
 import { changedOptions, notesOutdated } from '../../lib/options'
 
@@ -68,6 +69,36 @@ const LEVEL_BADGE_KEYS: Record<VerdictLevel, string> = {
   caution: 'unclear',
   bad: 'bad',
   unknown: 'unknown',
+}
+
+/** 1 件ごとに組にしたものの名前の行. 種類が kind と違うものには, 種類も添える */
+function PairedNames({
+  title,
+  items,
+  kind,
+  unit,
+}: {
+  title: string
+  items: Material[]
+  kind: string
+  /** 組の数え方か, 値の並び方の文 */
+  unit: string
+}) {
+  return (
+    <p className="mt-2 text-sm">
+      {title}{' '}
+      {items.map((item, index) => (
+        <span key={item.name}>
+          {index > 0 && '、'}
+          <span className="font-mono font-semibold">{item.name}</span>
+          {item.kind !== kind && ` (${kindName(item.kind)})`}
+        </span>
+      ))}{' '}
+      <span className="text-xs text-ink-2">
+        ({unit}書き出すものは「調整する」の「書き出す材料」で選びます)
+      </span>
+    </p>
+  )
 }
 
 /** このデータの良し悪しのバッジ (語は ML-Quest の LEVEL_BADGES から読む) */
@@ -269,6 +300,7 @@ export function SourcePage() {
   }
   const data = profile.data
   const partners = data && source ? seenPartners(source.kind, data) : []
+  const values = data && source ? pointValues(source.kind, data) : []
   const warnings = data?.findings.filter((item) => item.severity === 'warning').length ?? 0
   const items: TabItem<Exclude<TabId, 'recipe' | 'export'>>[] = [
     // 注意の気付きをタブの上に出している間は, タブに件数を出さない (タブの中に一覧が無いため)
@@ -363,19 +395,20 @@ export function SourcePage() {
             />
           )}
           {partners.length > 0 && (
-            <p className="mt-2 text-sm">
-              組の相手{' '}
-              {partners.map((item, index) => (
-                <span key={item.name}>
-                  {index > 0 && '、'}
-                  <span className="font-mono font-semibold">{item.name}</span>
-                  {item.kind !== source.kind && ` (${kindName(item.kind)})`}
-                </span>
-              ))}{' '}
-              <span className="text-xs text-ink-2">
-                (1 行が 1 組。書き出すものは「調整する」の「書き出す材料」で選びます)
-              </span>
-            </p>
+            <PairedNames
+              title="組の相手"
+              items={partners}
+              kind={source.kind}
+              unit="1 行が 1 組。"
+            />
+          )}
+          {values.length > 0 && (
+            <PairedNames
+              title="点ごとの値"
+              items={values}
+              kind="array"
+              unit="点と同じ順に並ぶ値。"
+            />
           )}
           {profile.isPending && !data && <p className="text-sm text-ink-3">分析しています。</p>}
           {profile.error && <ErrorBox live={false} error={profile.error} />}
