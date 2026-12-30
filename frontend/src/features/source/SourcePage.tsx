@@ -369,6 +369,7 @@ export function SourcePage() {
                 <span key={item.name}>
                   {index > 0 && '、'}
                   <span className="font-mono font-semibold">{item.name}</span>
+                  {item.kind !== source.kind && ` (${kindName(item.kind)})`}
                 </span>
               ))}{' '}
               <span className="text-xs text-ink-2">

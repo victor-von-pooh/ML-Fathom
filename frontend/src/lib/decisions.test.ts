@@ -767,6 +767,19 @@ describe('決めてほしいこと', () => {
     })
   })
 
+  test('写真と音の組は, 目的変数が無ければ何も聞かず, あれば写真の正規化も勧める', () => {
+    const items = { kind: 'image', count: 9, sizes: [{ width: 32, height: 32, count: 9 }] }
+    const mixed = { ...recipe, task: 'none', materials: [{ name: 'sound', kind: 'audio' }] }
+    const profile = profileOf({ width: column('numeric') }, [], { items })
+    const pairs = { ...base, kind: 'image', target: null, recipe: mixed, profile }
+    expect(ids(pairs)).toEqual([])
+    const labelled = { ...pairs, target: 'label', recipe: { ...mixed, target: 'label' } }
+    const [decision] = findDecisions(labelled)
+    expect(decision!.id).toBe('items')
+    const { action } = decision!.choices[0]!
+    expect(JSON.stringify(action)).toContain('"op":"normalize"')
+  })
+
   test('音声は 1 件ごとの前処理が無ければ, 読めない件を除いて形をそろえる手順を作る', () => {
     const items = {
       kind: 'audio',

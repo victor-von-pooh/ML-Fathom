@@ -7,7 +7,7 @@ import type {
   RecipeStep,
   SeriesQuestion,
 } from '../api/types'
-import { hasPartner, plainPair } from './materials'
+import { hasPartner, keepsValues, plainPair } from './materials'
 import { looksLikeDatetime } from './recipe'
 import { autoItemSteps, autoRecipe, ITEM_KINDS, unreadableFilter } from './suggest'
 import { STAGE_NAMES } from './stage'
@@ -56,7 +56,7 @@ export function withAutoItems(recipe: Recipe, kind: string, profile: Profile): R
     steps: filter && !has ? [filter, ...recipe.steps] : recipe.steps,
     // 組の画像では, 値をそのままにする (片方だけを正規化すると, 組どうしの値を比べられないため)
     item_steps: autoItemSteps(kind, profile).filter(
-      (step) => step.op !== 'normalize' || !hasPartner(recipe, kind, profile),
+      (step) => step.op !== 'normalize' || !keepsValues(recipe, kind, profile),
     ),
   }
 }
