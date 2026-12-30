@@ -13,6 +13,7 @@ import type {
   ProjectPlace,
   Recipe,
   StepInfo,
+  WrittenSplit,
 } from '../../api/types'
 import type { StageValue } from '../../lib/stage'
 import { Shell } from '../../test/stage'
@@ -1613,6 +1614,85 @@ test('時系列として読んだデータでも, 時刻で分けない分割に
   await waitFor(() => expect(api.preview).toHaveBeenCalled())
   expect(vi.mocked(api.preview).mock.calls.at(-1)![1].split).toEqual(split)
   expect(screen.queryByText(/の指定を外しました/)).toBeNull()
+})
+
+test('列に書いた分け方を選ぶと, 割合の代わりに分け方の列を選ぶ欄を出し, 戻すと列の指定も外す', async () => {
+  const taken = { method: 'random', valid: 0.2, seed: 0 } as const
+  const splits: WrittenSplit[] = [
+    {
+      column: 'part',
+      counts: { train: 6, test: 4 },
+      split: { method: 'given', column: 'part', from_train: taken },
+    },
+    {
+      column: 'fold',
+      counts: { train: 5, valid: 2, test: 3 },
+      split: { method: 'given', column: 'fold' },
+    },
+  ]
+  const recipeOf = () => vi.mocked(api.preview).mock.calls.at(-1)![1]
+  const draw = (profile: Profile, recipe: Recipe = RECIPE) =>
+    renderTab({}, PLACE, null, 'table', recipe, undefined, [], null, undefined, profile)
+  draw({ ...PROFILE, splits })
+  const method = await screen.findByRole('combobox', { name: '分割' })
+  fireEvent.change(method, { target: { value: 'given' } })
+  const picked = screen.getByRole('combobox', { name: '分け方の列' })
+  expect(picked).toHaveValue('part')
+  expect(picked).toHaveAccessibleDescription('学習用 6 件、テスト用 4 件')
+  expect(screen.queryByLabelText('テスト用の割合')).toBeNull()
+
+  // 検証用が無ければ, 学習用から取る割合と, 同じ側に入れるグループの列を選べる
+  const ratio = screen.getByLabelText('検証用の割合')
+  expect(ratio).toHaveValue(0.2)
+  expect(ratio).toHaveAccessibleDescription(/学習用からこの割合を取ります。テスト用の行は/)
+  fireEvent.change(ratio, { target: { value: '0.3' } })
+  await waitFor(() => expect(recipeOf().split.from_train).toEqual({ ...taken, valid: 0.3 }))
+  const group = screen.getByRole('combobox', { name: /^グループの列/ })
+  expect(within(group).queryByRole('option', { name: 'part' })).toBeNull()
+  fireEvent.change(group, { target: { value: 'spend' } })
+  await waitFor(() =>
+    expect(recipeOf().split.from_train).toEqual({
+      method: 'group',
+      column: 'spend',
+      valid: 0.3,
+      seed: 0,
+    }),
+  )
+  fireEvent.change(group, { target: { value: '' } })
+  fireEvent.change(ratio, { target: { value: '0.4' } })
+  await waitFor(() => expect(recipeOf().split.from_train).toEqual({ ...taken, valid: 0.4 }))
+  fireEvent.change(ratio, { target: { value: '0' } })
+  expect(ratio).toHaveAccessibleDescription(/^検証用が無いと、/)
+  expect(screen.queryByLabelText(/グループの列/)).toBeNull()
+
+  // 検証用が書いてある列では, 学習用から取らない
+  fireEvent.change(picked, { target: { value: 'fold' } })
+  expect(screen.queryByLabelText('検証用の割合')).toBeNull()
+  expect(picked).toHaveAccessibleDescription('学習用 5 件、検証用 2 件、テスト用 3 件')
+  await waitFor(() =>
+    expect(recipeOf().split).toMatchObject({ method: 'given', column: 'fold', valid: 0.2 }),
+  )
+  expect(recipeOf().split.from_train).toBeUndefined()
+  expect(recipeOf().steps).toEqual([{ op: 'drop_columns', columns: ['part', 'fold'] }])
+  fireEvent.change(method, { target: { value: 'group' } })
+  await waitFor(() => expect(recipeOf().split.method).toBe('group'))
+  expect(recipeOf().split.column).toBeUndefined()
+  cleanup()
+  clearDraft('s1')
+
+  // 分け方を書いた列が無ければ選べない. 部品が分け方の列を返さなければ出さない
+  draw({ ...PROFILE, splits: [] })
+  expect(await screen.findByRole('option', { name: /と書いた列が無い/ })).toBeDisabled()
+  cleanup()
+  draw(PROFILE)
+  const plain = await screen.findByRole('combobox', { name: '分割' })
+  expect(within(plain).queryByRole('option', { name: /^given/ })).toBeNull()
+  cleanup()
+
+  // 問題から始めたレシピが選んでいれば, 候補が分からなくても, 選んだまま出す
+  draw(PROFILE, { ...RECIPE, split: { method: 'given', column: 'part' } })
+  expect(await screen.findByRole('combobox', { name: '分け方の列' })).toHaveValue('part')
+  expect(screen.getByRole('combobox', { name: '分割' })).toHaveValue('given')
 })
 
 test('正解の列の並びを持つレシピでは, まとめた行動を出し, 正解の列を壊す手順の候補とタスクを出さない', async () => {

@@ -5,6 +5,7 @@ import { Card } from '../../components/common'
 import {
   canShrink,
   fittedNotes,
+  isOptional,
   shrinksByMean,
   withAligned,
   withMaterial,
@@ -117,6 +118,11 @@ export function MaterialsCard({
                 <span className="font-mono">{item.name}</span>
                 <span className="text-xs text-ink-3">{kindName(item.kind)}</span>
               </label>
+              {!current && isOptional(profile, item) && (
+                <p className="mt-1 pl-6 text-xs text-ink-3">
+                  選ぶまで書き出しません。理由は、分析の気付きにあります。
+                </p>
+              )}
               {current && item.kind === kind && aligned && (
                 <label className="mt-1 flex items-start gap-2 pl-6 text-xs text-ink-2">
                   <input

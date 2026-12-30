@@ -4,6 +4,7 @@ import type { Profile, Recipe } from '../api/types'
 import {
   followSize,
   hasPartner,
+  isOptional,
   keepsValues,
   partnerChoices,
   plainPair,
@@ -74,6 +75,27 @@ test('点群の点ごとの値は材料に選べ, 正解にもできる. 点の�
   const other: Recipe = { ...RECIPE, materials: [camera] }
   expect(hasPartner(other, 'pointcloud', even)).toBe(false)
   expect(plainPair(other, 'pointcloud', even)).toBe(false)
+})
+
+test('初めの材料に入っていない値も選べ, 選ぶと, 値の無い件を除く手順も足す', () => {
+  const pressure = { name: 'pressure', kind: 'array', column: 'pressure', align: true }
+  const heat = { ...pressure, name: 'heat', column: 'heat' }
+  const filter = { op: 'filter_rows', column: 'heat', compare: 'notna' }
+  const profile = {
+    items: {
+      kind: 'pointcloud',
+      recommended: { materials: [pressure] },
+      optional: { materials: [heat], steps: [filter] },
+    },
+    findings: [],
+  } as unknown as Profile
+  expect(partnerChoices('pointcloud', profile)).toEqual([pressure, heat])
+  expect(pointValues('pointcloud', profile)).toEqual([pressure, heat])
+  expect([pressure, heat].map((item) => isOptional(profile, item))).toEqual([false, true])
+  const added = withMaterial(RECIPE, profile, heat, true)
+  expect(added.materials).toEqual([heat])
+  expect(added.steps[0]).toEqual(filter)
+  expect(withMaterial(added, profile, heat, false)).toEqual(RECIPE)
 })
 
 test('材料に足すと, 相手の無い件を除く手順も足し, 外すと元のレシピに戻る', () => {

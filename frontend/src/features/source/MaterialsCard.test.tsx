@@ -208,3 +208,16 @@ test('写真と組にした音の長さをそろえる手順では, 切る件の
   expect(recipe().materials![0]!.item_steps).toEqual([{ op: 'fix_length', seconds: 3 }])
   expect(screen.queryByText('長い 4 件は…')).not.toBeInTheDocument()
 })
+
+test('初めの材料に入っていないものは, 選ぶまで書き出さないことと, 理由のある所を伝える', () => {
+  const heat: Material = { name: 'heat', kind: 'array', column: 'heat', align: true }
+  const profile = {
+    ...PROFILE,
+    items: { ...PROFILE.items, optional: { materials: [heat] } },
+  } as Profile
+  const recipe = renderCard([], [], profile, [POSE, heat])
+  expect(screen.getAllByText(/選ぶまで書き出しません/)).toHaveLength(1)
+  fireEvent.click(screen.getByRole('checkbox', { name: /heat/ }))
+  expect(recipe().materials).toEqual([heat])
+  expect(screen.queryByText(/選ぶまで書き出しません/)).not.toBeInTheDocument()
+})

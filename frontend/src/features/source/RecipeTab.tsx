@@ -28,6 +28,7 @@ import { readMarks, writeMarks } from '../../lib/besideMarks'
 import { followSize, hasPartner, partnerChoices, plainPair } from '../../lib/materials'
 import { defaultDatasetName, formatNumber } from '../../lib/format'
 import { outcomeName, splitMethodName, taskName, unlabeledName } from '../../lib/names'
+import { GIVEN, writtenSplits } from '../../lib/givenSplit'
 import {
   adviseNotes,
   confirmUndecided,
@@ -35,6 +36,7 @@ import {
   undecidedNote,
   undecidedRecords,
   withAutoItems,
+  withGivenSplit,
 } from '../../lib/decisions'
 import {
   ANOMALY_KINDS,
@@ -96,6 +98,7 @@ import { DemandFields } from './DemandFields'
 import { DemandRows } from './DemandRows'
 import { DemandSummaryCard } from './DemandSummaryCard'
 import { ExportNotes } from './ExportNotes'
+import { GivenSplitFields } from './GivenSplitFields'
 import { GroupDecide } from './GroupDecide'
 import { ProblemCard } from './ProblemCard'
 import { ProjectExport } from './ProjectExport'
@@ -962,6 +965,9 @@ export function RecipeTab({
   // 予測では使えない (ML-EDA の load_recipe が止める)
   const grouped = ['group', 'group_time', 'stratified_group'].includes(recipe.split.method)
   const stratifiable = !['regression', 'forecasting'].includes(recipe.task)
+  // 列に書いた分け方で分けるか. 今の部品が分け方の列を返さなくても, 選んであれば出す
+  const given = recipe.split.method === GIVEN
+  const written = writtenSplits(profile, target)
   // 異常の検知は表と時系列だけで, 分割は無作為だけ (ML-EDA の異常の検知の表の決まり)
   const anomaly = recipe.task === 'anomaly'
   const anomalyKind = ANOMALY_KINDS.includes(kind)
@@ -1269,9 +1275,15 @@ export function RecipeTab({
             aria-describedby={splitDescribed}
             value={recipe.split.method}
             onChange={(event) => {
+              if (event.target.value === GIVEN) {
+                update(withGivenSplit(recipe, kind, written[0]!))
+                return
+              }
               const split: Recipe['split'] = { ...recipe.split, method: event.target.value }
-              // 分けないときはグループの列の欄を出さないので, 隠れたまま残さない
-              if (split.method === 'none') delete split.column
+              // 分けないときはグループの列の欄を出さないので, 隠れたまま残さない. 分け方の列は, グルー
+              // プの列には使えない
+              if (split.method === 'none' || given) delete split.column
+              delete split.from_train
               // 時刻の列の欄は時刻で分けるときだけ出す. 時系列として読まないなら, 空の欄に
               // 日時に見える最初の列を入れる
               if (!['time', 'group_time'].includes(split.method)) delete split.time
@@ -1327,6 +1339,18 @@ export function RecipeTab({
                 stratifiable ? 'クラスの割合を保つ' : '回帰と時系列では使えない'
               })`}
             </option>
+            {(profile.splits || given) && (
+              <option
+                value={GIVEN}
+                disabled={
+                  (written.length === 0 || anomaly || uplift || priced || demanded) && !given
+                }
+              >
+                {written.length > 0 || given
+                  ? splitMethodName(GIVEN)
+                  : `${splitMethodName(GIVEN)} (train、test などと書いた列が無い)`}
+              </option>
+            )}
             <option
               value="none"
               disabled={(anomaly || uplift || priced || demanded) && recipe.split.method !== 'none'}
@@ -1425,7 +1449,18 @@ export function RecipeTab({
               )}
             </>
           )}
-          {(['valid', 'test'] as const).map((key) => (
+          {/* 列に書いた分け方では, 全体の割合を決めない */}
+          {given && (
+            <GivenSplitFields
+              split={recipe.split}
+              written={written}
+              columns={columns}
+              formula={Boolean(formula)}
+              onColumn={(item) => update(withGivenSplit(recipe, kind, item))}
+              onChange={(split) => update({ ...recipe, split })}
+            />
+          )}
+          {(given ? [] : (['valid', 'test'] as const)).map((key) => (
             <div key={key} className="contents">
               <label htmlFor={`split-${key}`} className="text-ink-3">
                 {key === 'valid' ? '検証用の割合' : 'テスト用の割合'}
@@ -1453,7 +1488,7 @@ export function RecipeTab({
           {/* グループの列は group, group_time, stratified_group の分割に使い (要る), 他の分割では
                 分割をまたぐ重なりを確認する (任意)
                 (分けないときは重なりが無いので出さない) */}
-          {recipe.split.method !== 'none' && (
+          {recipe.split.method !== 'none' && !given && (
             <>
               <label htmlFor="split-column" className="text-ink-3">
                 グループの列
