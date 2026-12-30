@@ -1,6 +1,6 @@
 """
-画像どうし, 音声どうし, 写真と音のファイルの組を, クラスでなく組として読み直して
-書き出すことのテスト
+画像どうし, 音声どうし, 写真と音, 写真と点群のファイルの組を, クラスでなく組とし
+て読み直して書き出すことのテスト
 """
 import io
 import shutil
@@ -357,6 +357,63 @@ def test_partner_of_another_kind_can_be_seen(
         assert "音声のデータではありません" in heard.json()["detail"]
         # 件そのものは音声のまま
         assert client.get(f"{place}/1").json()["sample_rate"] == RATE
+
+
+def test_photo_and_cloud_pairs(client: TestClient, tmp_path: Path) -> None:
+    """
+    写真と点群の組で, 点群を点の並びの形で返すか. 点の数の違う点群を, 手順を足さ
+    ずに書き出せる初めのレシピになるか
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        pytest が用意する一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    kinds = pytest.importorskip(
+        "ml_eda.mixedkinds", reason="種類の違う組を読めない ML-EDA のため"
+    ).PARTNER_KINDS
+    if "pointcloud" not in kinds["image"]:
+        pytest.skip("写真と点群の組を読めない ML-EDA のため")
+    root = write_pictures(tmp_path / "pairs")
+    shutil.rmtree(root / "sharp")
+    (root / "scan").mkdir()
+    rng = np.random.default_rng(0)
+    for index in range(1, COUNT):
+        np.savetxt(root / "scan" / f"{index:03}.xyz",
+                   rng.random((40 + index, 3)))
+    source = client.post("/api/sources", json={
+        "path": str(root), "loader": "image_folder",
+        "options": {"folders": "pair"}
+    }).json()
+    sid = source["id"]
+    assert source["kind"] == "image"
+    place = f"/api/sources/{sid}/items"
+    seen = client.get(f"{place}/1", params={"column": "scan"})
+    assert seen.status_code == 200, seen.text
+    assert seen.json()["count"] == 41
+    assert len(seen.json()["points"]) == 41 * 3
+    # 件そのものは写真のまま. 相手の無い件は, 中身の代わりに理由を返す
+    assert client.get(f"{place}/1").headers["content-type"] == "image/png"
+    missing = client.get(f"{place}/0", params={"column": "scan"})
+    assert missing.status_code == 404
+
+    recipe = client.get(f"/api/sources/{sid}/recipe").json()
+    [material] = recipe["materials"]
+    assert (material["kind"], material["column"]) == ("pointcloud", "scan")
+    [step] = material["item_steps"]
+    assert step["op"] == "sample_points"
+    result = client.post(f"/api/sources/{sid}/export", json={
+        "recipe": recipe, "name": "clouds", "overwrite": False
+    })
+    assert result.status_code == 200, result.text
+    arrays = ml_eda.load_dataset(result.json()["path"]).materials("train")
+    assert arrays["scan"].shape[1:] == (step["points"], 3)
 
 
 def test_folder_ways_match_the_screen() -> None:

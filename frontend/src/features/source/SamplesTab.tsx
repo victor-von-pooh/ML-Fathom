@@ -1,14 +1,14 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import clsx from 'clsx'
-import { Play, Square } from 'lucide-react'
+import { Play, Rotate3d, Square } from 'lucide-react'
 import { useState } from 'react'
 
 import { useApi } from '../../api/client'
 import type { PointsItem, Profile, Source } from '../../api/types'
-import { Button, Card, ErrorBox, Spinner, StatTile } from '../../components/common'
+import { Button, Card, Dialog, ErrorBox, Spinner, StatTile } from '../../components/common'
 import { formatArrayValue } from '../../components/array-view-utils'
 import { formatCount, formatNumber } from '../../lib/format'
-import { seenPartners } from '../../lib/materials'
+import { partnerChoices } from '../../lib/materials'
 import { parseSegments, segmentText } from '../../lib/segments'
 import { isComplex } from '../../lib/targetSteps'
 import { useDebounced } from '../../lib/useDebounced'
@@ -24,15 +24,30 @@ const PAGE = { image: 48, text: 30, pointcloud: 20, capture: 20, audio: 30, arra
   number
 >
 
+// 一覧で件と並べて見せる, 組の相手の種類 (数値の配列は, 絵や音として見せられない)
+const PARTNER_KINDS = ['image', 'audio', 'pointcloud']
+
 // 一覧の画像の長い辺 (画素)
 const THUMBNAIL = 256
 
 /** 1 つの点群を読んで 3D で描く */
-function PointCloudItem({ sourceId, index }: { sourceId: string; index: number }) {
+function PointCloudItem({
+  sourceId,
+  index,
+  partner,
+}: {
+  sourceId: string
+  index: number
+  /** 組の相手の点群を出すときの, 場所の列と図の名前 */
+  partner?: { column: string; label: string }
+}) {
   const api = useApi()
   const item = useQuery({
-    queryKey: ['item', sourceId, index],
-    queryFn: () => api.item<PointsItem>(sourceId, index),
+    queryKey: ['item', sourceId, index, partner?.column],
+    queryFn: () =>
+      partner
+        ? api.partner<PointsItem>(sourceId, index, partner.column)
+        : api.item<PointsItem>(sourceId, index),
   })
   if (item.isPending) return <Spinner label="点群を読み込み中" />
   if (item.error) return <ErrorBox error={item.error} />
@@ -43,7 +58,7 @@ function PointCloudItem({ sourceId, index }: { sourceId: string; index: number }
         {item.data.points.length / 3 < item.data.count &&
           ` (表示は ${formatCount(item.data.points.length / 3)} 個。間引きと、座標が数でない点を除きます)`}
       </p>
-      <PointCloudView item={item.data} label={`${index} 番目の点群`} />
+      <PointCloudView item={item.data} label={partner?.label ?? `${index} 番目の点群`} />
     </div>
   )
 }
@@ -169,6 +184,67 @@ function PartnerSound({
   )
 }
 
+/**
+ * 一覧の 1 枚の画像の, 組の相手の点群 (相手の無い件では, 無いことを出す)
+ *
+ * 点群は一覧の幅では形が分からないので, 押すとダイアログで画像と並べて見せる. 点は開いたときに初めて
+ * 読む
+ */
+function PartnerCloud({
+  sourceId,
+  index,
+  column,
+  name,
+  place,
+  picture,
+  path,
+}: {
+  sourceId: string
+  index: number
+  /** 相手の場所の列 */
+  column: string
+  name: string
+  place: unknown
+  /** 件の画像の URL と場所 */
+  picture: string
+  path: string
+}) {
+  const [open, setOpen] = useState(false)
+  if (typeof place !== 'string') {
+    return <p className="py-1.5 text-center text-xs text-warning-text">相手がありません</p>
+  }
+  return (
+    <>
+      <Button
+        icon={Rotate3d}
+        aria-label={`${name}: ${place} を 3D で見る`}
+        onClick={() => setOpen(true)}
+        className="w-full"
+      >
+        3D
+      </Button>
+      {open && (
+        <Dialog title="組の画像と点群" onClose={() => setOpen(false)}>
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-2">
+            <div>
+              <p className="mb-2 font-mono text-xs break-all text-ink-3">{path}</p>
+              <Thumbnail src={picture} alt={path} reason={null} />
+            </div>
+            <div>
+              <p className="mb-2 font-mono text-xs break-all text-ink-3">{place}</p>
+              <PointCloudItem
+                sourceId={sourceId}
+                index={index}
+                partner={{ column, label: `${name}: ${place}` }}
+              />
+            </div>
+          </div>
+        </Dialog>
+      )}
+    </>
+  )
+}
+
 /** 件数の多い順に「値 (件数)」を並べる */
 function breakdown(counts: Record<string, number>, unit: string): string {
   return Object.entries(counts)
@@ -225,8 +301,10 @@ export function SamplesTab({ source, profile }: { source: Source; profile: Profi
   })
   const data = rows.data
   const items = profile.items
-  // 件と組にした画像か音声 (きれいな画像, 元の音など). 件と並べて, 組が合っているかを見られるように
-  const partners = seenPartners(kind, profile)
+  // 件と組にした画像か音声か点群 (きれいな画像, 元の音など). 件と並べて, 組が合っているかを見られるように
+  const partners = partnerChoices(kind, profile).filter(
+    (item) => PARTNER_KINDS.includes(item.kind) && item.column,
+  )
   // 区間の表から読んだ区間の列 (区間の表の無いフォルダは null)
   const segmentsColumn = profile.summary.segments_column ?? null
   // 列の位置 (行の値を名前で取り出すため)
@@ -373,6 +451,16 @@ export function SamplesTab({ source, profile }: { source: Source; profile: Profi
                           place={valueOf(row, partner.column!)}
                           playing={playing === `${index}:${partner.column}`}
                           onPlay={(on) => setPlaying(on ? `${index}:${partner.column}` : null)}
+                        />
+                      ) : partner.kind === 'pointcloud' ? (
+                        <PartnerCloud
+                          sourceId={source.id}
+                          index={index}
+                          column={partner.column!}
+                          name={partner.name}
+                          place={valueOf(row, partner.column!)}
+                          picture={api.itemUrl(source.id, index)}
+                          path={path}
                         />
                       ) : (
                         <Partner

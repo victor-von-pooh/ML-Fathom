@@ -71,7 +71,7 @@ def partner_kind(data: ml_eda.Data, column: str) -> str:
 
 def read_partner(data: ml_eda.Data, index: int, column: str) -> Any:
     """
-    件と組にした画像か音声を読む関数
+    件と組にした画像か音声か点群を読む関数
 
     Parameters
     ----------
@@ -85,7 +85,8 @@ def read_partner(data: ml_eda.Data, index: int, column: str) -> Any:
     Returns
     ----------
     item: Any
-        画像は画素の配列, 音声は samples と sample_rate の辞書
+        画像は画素の配列, 音声は samples と sample_rate の辞書, 点群は points
+        などの辞書
 
     Raises
     ----------
