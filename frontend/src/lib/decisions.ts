@@ -455,6 +455,30 @@ export function findDecisions({
     })
   }
 
+  // 選んであった目的変数の列が, もう無いとき. 表を直したときと, 部品が新しくなって列の読み方が変わった
+  // とき (学習用とテスト用のフォルダの名前を, クラスでなく分け方として読むなど). 分析は, 無い目的変数を
+  // 無しとして返す
+  if (
+    target &&
+    profile.target === null &&
+    !(target in profile.columns) &&
+    !recipe.targets &&
+    kind !== 'array'
+  ) {
+    found.push({
+      id: `target:lost:${target}`,
+      title: `目的変数の列「${target}」がありません`,
+      message: `前に選んだ列「${target}」が、今のデータにありません。ファイルを直したか、アプリの更新で読み方が変わったためです。外すまで書き出せません。`,
+      choices: [
+        {
+          label: '今の目的変数を外す',
+          primary: true,
+          action: { kind: 'source', target: null },
+        },
+      ],
+    })
+  }
+
   // 目的の列 (数値の配列は列を選ばない. 正解の配列は読み込みの設定で選ぶ. ロボットの実演のように
   // レシピが正解の列の並びを持つときも選ばない. 別の列を選ぶと ML-EDA がエラーにする)
   // 組の相手 (きれいな画像や元の音) を書き出すときも, 相手が正解になるので選ばない

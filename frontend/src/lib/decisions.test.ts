@@ -578,6 +578,19 @@ describe('決めてほしいこと', () => {
     expect(labels(recipe, 'customer_id').labels).toEqual(offered)
   })
 
+  test('選んであった目的変数の列が無くなっていたら, 外すかを聞く', () => {
+    const profile = profileOf({ x: column('numeric') }, [], { target: null })
+    const table = { ...base, profile, recipe }
+    const [decision] = findDecisions({ ...table, target: 'label' })
+    expect(decision!.title).toBe('目的変数の列「label」がありません')
+    expect(decision!.choices.map((choice) => choice.action)).toEqual([
+      { kind: 'source', target: null },
+    ])
+    // 列があるときと, 外した後は聞かない (外した後は, 今までどおり選ぶように聞く)
+    expect(ids({ ...table, target: 'x' })).toEqual([])
+    expect(ids({ ...table, target: null })).toEqual(['target'])
+  })
+
   test('分け方を書いた列があれば, そのとおりに分けるかを聞き, 選ぶと列を入力から外す', () => {
     const splits: WrittenSplit[] = [
       {
