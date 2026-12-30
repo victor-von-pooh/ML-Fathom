@@ -436,6 +436,25 @@ export function findDecisions({
     })
   }
 
+  // 組として読んだ画像か音声に, 種類の違うファイル (左右の写真と点群など) も並ぶが, 読んでいないとき.
+  // 組にするかをまだ選んでいないもの (info) は, 気付きに出すだけにして聞かない
+  const unread = codes('unread_partners').find((item) => item.severity === 'warning')
+  if (unread) {
+    found.push({
+      id: 'folders:all',
+      title: '読んでいない種類のファイルがあります',
+      message: unread.message,
+      choices: [
+        {
+          label: '全て 1 件にまとめて読み直す',
+          primary: true,
+          action: { kind: 'source', options: { ...options, folders: 'pair_all' } },
+        },
+        { label: 'このまま使う', action: { kind: 'dismiss' } },
+      ],
+    })
+  }
+
   // 組として読んだ配列のフォルダの, 種類の名前と件の名前が, 名前と値からは決まらず, 件の多さだけで
   // 選んだもの. 取り違えると 1 件の中身が全て変わるので先に聞く. 選んであった入力と正解の種類の名前は,
   // 読み直した後には無いので外す

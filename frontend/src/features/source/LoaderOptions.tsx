@@ -55,6 +55,10 @@ const FOLDER_CHOICES: [string, string][] = [
   ['pair_file', '組 (ファイル名ごとに種類が違う)'],
 ]
 
+// 画像か音声の組に, 種類の違うファイル (左右の写真と点群など) も全て足す分け方 (ML-EDA の EVERY_WAY と
+// EVERY_NAME と同じ値と名前). 前の版の ML-EDA には無いので, 設定の説明に値があるときだけ出す
+const EVERY_CHOICE: [string, string] = ['pair_all', '組 (種類の違うファイルも全て)']
+
 // 数値の配列のフォルダだけの分け方 (全ての件を 1 つにまとめた .npy を, 配列ごとに置いたもの). 画像と音声の
 // 読み込みでは使えないので出さない
 const ARRAY_FOLDER_CHOICES: [string, string][] = [...FOLDER_CHOICES, ['stacked', 'まとめた配列']]
@@ -225,7 +229,9 @@ export function LoaderOptions({
     if (AXIS_KEYS.has(key)) return AXIS_CHOICES
     if (key in LENGTH_CHOICES) return LENGTH_CHOICES[key]!
     if (key === 'folders') {
-      return loader?.name === 'array_folder' ? ARRAY_FOLDER_CHOICES : FOLDER_CHOICES
+      if (loader?.name === 'array_folder') return ARRAY_FOLDER_CHOICES
+      const every = loader?.options.folders?.includes(EVERY_CHOICE[0])
+      return every ? [...FOLDER_CHOICES, EVERY_CHOICE] : FOLDER_CHOICES
     }
     if (ARRAY_KEYS.has(key) && (loader?.name === 'array_file' || kinds) && arrays.length > 0) {
       return regrouped ? [] : arrays.map((name) => [name, name])

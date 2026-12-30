@@ -416,6 +416,54 @@ def test_photo_and_cloud_pairs(client: TestClient, tmp_path: Path) -> None:
     assert arrays["scan"].shape[1:] == (step["points"], 3)
 
 
+def test_two_photos_and_clouds(client: TestClient, tmp_path: Path) -> None:
+    """
+    写真どうしの組に点群も並ぶフォルダでは, 点群を読んでいないことを伝え, 種類の違う
+    ファイルも足す分け方で読み直すと, 3 つを 1 件にまとめて書き出せるか
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        pytest が用意する一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    every = getattr(ml_eda, "EVERY_WAY", None)
+    if every is None:
+        pytest.skip("種類の違うファイルも足す分け方の無い ML-EDA のため")
+    root = write_pictures(tmp_path / "views")
+    (root / "scan").mkdir()
+    rng = np.random.default_rng(0)
+    for index in range(COUNT):
+        np.savetxt(root / "scan" / f"{index:03}.xyz", rng.random((40, 3)))
+    sid = client.post("/api/sources", json={
+        "path": str(root), "loader": "image_folder",
+        "options": {"folders": "pair"}
+    }).json()["id"]
+    assert ml_eda.EVERY_NAME in codes(client, sid)["unread_partners"]
+    changed = client.patch(
+        f"/api/sources/{sid}", json={"options": {"folders": every}}
+    )
+    assert changed.status_code == 200, changed.text
+    assert "unread_partners" not in codes(client, sid)
+    recipe = client.get(f"/api/sources/{sid}/recipe").json()
+    assert {item["column"]: item["kind"] for item in recipe["materials"]} == {
+        "sharp": "image", "scan": "pointcloud"
+    }
+    result = client.post(f"/api/sources/{sid}/export", json={
+        "recipe": recipe, "name": "views", "overwrite": False
+    })
+    assert result.status_code == 200, result.text
+    arrays = ml_eda.load_dataset(result.json()["path"]).materials("train")
+    assert [arrays[name].shape[1:] for name in ("x", "sharp", "scan")] == [
+        (3, 8, 8), (3, 8, 8), (40, 3)
+    ]
+
+
 def test_folder_ways_match_the_screen() -> None:
     """
     画面が選択肢に出す「フォルダの分け方」の値と名前が, ML-EDA と同じか
@@ -433,5 +481,9 @@ def test_folder_ways_match_the_screen() -> None:
         "frontend/src/features/source/LoaderOptions.tsx"
     )
     text = screen.read_text(encoding="utf-8")
-    for value, name in ml_eda.FOLDER_WAYS.items():
+    ways = {**ml_eda.FOLDER_WAYS}
+    if hasattr(ml_eda, "EVERY_WAY"):
+        # 画像か音声の組に, 種類の違うファイルも足す分け方 (EVERY_CHOICE)
+        ways[ml_eda.EVERY_WAY] = ml_eda.EVERY_NAME
+    for value, name in ways.items():
         assert f"['{value}', '{name}']" in text
