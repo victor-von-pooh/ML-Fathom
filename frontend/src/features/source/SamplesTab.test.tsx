@@ -1,10 +1,23 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, within } from '@testing-library/react'
-import { afterEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeAll, expect, test, vi } from 'vitest'
 
 import { api } from '../../api/client'
 import type { Material, Profile, Rows, Source } from '../../api/types'
+import { ThemeProvider } from '../../lib/theme'
 import { SamplesTab } from './SamplesTab'
+
+beforeAll(() => {
+  // jsdom の dialog に無い開け閉めと, 大きさの変化の通知を補う
+  HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
+    this.setAttribute('open', '')
+  }
+  globalThis.ResizeObserver ??= class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  }
+})
 
 afterEach(() => {
   vi.restoreAllMocks()
@@ -28,7 +41,9 @@ function renderTab(
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
     <QueryClientProvider client={client}>
-      <SamplesTab source={source} profile={profile} />
+      <ThemeProvider>
+        <SamplesTab source={source} profile={profile} />
+      </ThemeProvider>
     </QueryClientProvider>,
   )
 }
@@ -177,6 +192,30 @@ test('写真の一覧で, 組の相手の音声を写真の下で聞け, 相手�
   expect(screen.getByText('再生できません')).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: /sound\/2/ })).not.toBeInTheDocument()
   expect(first).toBeInTheDocument()
+})
+
+test('写真の一覧で, 組の相手の点群を押すと, 写真と並べて 3D で見せる', async () => {
+  const read = vi
+    .spyOn(api, 'partner')
+    .mockResolvedValue({ count: 4, points: [0, 0, 0, 1, 0, 0, 0, 1, 0], colors: null })
+  const rows = mixedRows('image')
+  rows.columns[3]!.name = 'scan'
+  renderTab('image', rows, null, [
+    { name: 'scan', kind: 'pointcloud', column: 'scan', item_steps: [] },
+  ])
+  // 押すまで点を読まない
+  const button = await screen.findByRole('button', { name: 'scan: sound/2 を 3D で見る' })
+  expect(screen.getAllByText('相手がありません')).toHaveLength(1)
+  expect(read).not.toHaveBeenCalled()
+
+  fireEvent.click(button)
+  const dialog = within(screen.getByRole('dialog', { name: '組の画像と点群' }))
+  expect(await dialog.findByRole('img', { name: 'scan: sound/2' })).toBeInTheDocument()
+  expect(read).toHaveBeenCalledWith('s1', 2, 'scan')
+  expect(dialog.getByText(/^点 4 個/)).toBeInTheDocument()
+  expect(dialog.getByAltText('photo/2')).toHaveAttribute('src', '/api/sources/s1/items/2')
+  fireEvent.click(dialog.getByRole('button', { name: '閉じる' }))
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 })
 
 test('音声の一覧で, 選んだ音声の下に組の相手の写真を出し, 相手の無い件では無いことを出す', async () => {

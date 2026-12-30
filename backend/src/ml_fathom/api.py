@@ -2707,12 +2707,12 @@ def recommended_recipe(
 
 def partner_recipe(recommended: dict[str, Any]) -> dict[str, Any]:
     """
-    画像か音声の分析の下書きから, 組の相手の画像と音声だけを初めから入れる
-    レシピを返す関数
+    画像か音声の分析の下書きから, 組の相手の画像と音声と点群だけを初めから入れ
+    るレシピを返す関数
 
     1 件ごとの数値の配列は, フォルダに置いてあるだけで組になるので, 使うかを
-    画面で選んでもらう. 画像と音声の相手は, 組として読むことを選んだか, 正解の
-    表に書いたものなので, 初めから入れる
+    画面で選んでもらう. 画像と音声と点群の相手は, 組として読むことを選んだか, 正
+    解の表に書いたものなので, 初めから入れる
 
     Parameters
     ----------
@@ -2722,10 +2722,10 @@ def partner_recipe(recommended: dict[str, Any]) -> dict[str, Any]:
     Returns
     ----------
     recipe: dict[str, Any]
-        materials と steps (組の相手の画像と音声が無ければ空)
+        materials と steps (組の相手の画像と音声と点群が無ければ空)
     """
     materials = [item for item in recommended.get("materials") or []
-                 if item["kind"] in ("image", "audio")]
+                 if item["kind"] in ("image", "audio", "pointcloud")]
     if not materials:
         return {}
     columns = {item["column"] for item in materials}
