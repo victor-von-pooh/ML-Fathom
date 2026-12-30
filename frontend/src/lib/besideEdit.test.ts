@@ -283,6 +283,62 @@ test('手で作った手順の扱いを選び直しても, 手順は同じ位置
   expect(desk.off('段階').recipe).toEqual(apart)
 })
 
+test('中央値と平均で埋める手順は, 数に変える手順より後ろに入り, 外すと元に戻る', () => {
+  const zero = { op: 'impute', columns: ['揺れ'], strategy: 'constant', value: 0 }
+  const lost = { op: 'drop_missing', columns: ['揺れ'] }
+  const orders = [
+    ['median', 'mean'],
+    ['mean', 'median'],
+  ] as const
+  for (const hand of [lost, zero, filter('揺れ', 'notna')]) {
+    for (const order of orders) {
+      const start = withSteps(hand, filter('部屋', 'notna'))
+      const desk = new Desk(start).put('揺れ')
+      for (const missing of order) {
+        expect(desk.choose('揺れ', { missing }).steps).toEqual([
+          filter('部屋', 'notna'),
+          SHAKE.cast,
+          { op: 'impute', columns: ['揺れ'], strategy: missing, indicator: true },
+          standardize('揺れ'),
+        ])
+      }
+      expect(desk.off('揺れ').recipe).toEqual(start)
+    }
+  }
+
+  // 数に変える手順も手で作ってあり, 欠けた件を除く手順より後ろにあるとき
+  const start = withSteps(lost, cast('揺れ'), standardize('揺れ'))
+  const desk = new Desk(start).put('揺れ').choose('揺れ', { missing: 'median' })
+  expect(desk.steps.map((step) => step.op)).toEqual(['cast', 'impute', 'standardize'])
+  // 文字に変える手順を手で作ってあれば, 足したときに入れた数に変える手順より後ろ
+  desk.recipe = withSteps({ ...cast('揺れ'), to: 'str' }, lost)
+  desk.put('揺れ').choose('揺れ', { missing: 'mean' })
+  expect(desk.steps.map((step) => step.to ?? step.op)).toEqual([
+    'str',
+    'float',
+    'impute',
+    'standardize',
+  ])
+  // 件を除く手順は, 数に変える前でもよいので, 位置を変えない
+  desk.recipe = start
+  expect(desk.put('揺れ').choose('揺れ', { missing: 'drop' }).steps).toEqual(start.steps)
+})
+
+test('列を抜いた手順を手順の一覧で消しても, 外したときに, 全ての列にかける手順は変わらない', () => {
+  for (const [op, change] of [
+    ['drop_missing', { missing: 'median' }],
+    ['standardize', { scale: 'none' }],
+  ] as const) {
+    const all = op === 'standardize' ? { op, columns: 'auto' } : { op }
+    const start = withSteps(cast('揺れ', '段階'), { op, columns: ['揺れ', '段階'] }, all)
+    const desk = new Desk(start).put('揺れ').choose('揺れ', change)
+    const rest = { op, columns: ['段階'] }
+    expect(desk.steps).toContainEqual(rest)
+    desk.write(desk.steps.filter((step) => JSON.stringify(step) !== JSON.stringify(rest)))
+    expect(desk.off('揺れ').steps).toEqual([cast('揺れ', '段階'), all, { op, columns: ['揺れ'] }])
+  }
+})
+
 test('日時を分ける手順を手で作ってあれば, 分けた部分だけをそろえ, 欠けた件は分ける前に除く', () => {
   const split = { op: 'datetime_parts', columns: ['録音日'], parts: ['month', 'hour'] }
   const start = withSteps(split)
@@ -534,7 +590,7 @@ test('式で組み立てる問題では, 外した列を足し直すと, 初め�
   desk.recipe = draft
   desk.choose('揺れ', { missing: 'median' })
   const filled = { op: 'impute', columns: ['揺れ'], strategy: 'median' }
-  expect(desk.steps).toEqual([filled, cast('揺れ', '声の高さ')])
+  expect(desk.steps).toEqual([cast('揺れ', '声の高さ'), filled])
   expect(desk.off('揺れ').steps).toEqual([cast('声の高さ')])
 
   // 手で足した絞り込みが使う手順は残す
@@ -565,7 +621,12 @@ test('足した記録は, データごとにブラウザに保存し, 読めな�
   const failing = () => {
     throw new Error('保存できない')
   }
+  // 途中から保存できなくなっても, 前に保存した記録ではなく, 今の記録を読む
+  writeMarks('s1', { 段階: { put: [], taken: [] } })
   vi.spyOn(Storage.prototype, 'setItem').mockImplementation(failing)
+  writeMarks('s1', marks)
+  expect(readMarks('s1')).toEqual(marks)
+  vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(failing)
   vi.spyOn(Storage.prototype, 'getItem').mockImplementation(failing)
   writeMarks('s1', marks)
   expect(readMarks('s1')).toEqual(marks)

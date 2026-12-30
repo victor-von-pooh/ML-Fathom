@@ -205,7 +205,9 @@ function withName(
   // 残した手順が使い終わる前に, 列を削除しない
   if (step.op === 'drop_columns' && last > place) return steps.toSpliced(last + 1, 0, alone)
   const found = steps[place]
-  if (emptied || found?.op !== step.op) return steps.toSpliced(place + 1, 0, alone)
+  // 列を書かない手順 (全ての列にかける) に列を足すと, その列だけの手順に変わる
+  const listing = found?.op === step.op && Array.isArray(found.columns)
+  if (emptied || !listing) return steps.toSpliced(place + 1, 0, alone)
   const listed = [...columnsOf(found), name]
   const order = columnsOf(step)
   const columns = [
@@ -549,7 +551,8 @@ export function withColumnChoice(
   }).filter(handles)
 
   // 扱う手順が無ければ, 入れた手順の中の決まった所に入れる. ただし, 前からある手順がその列を使い終わ
-  // るまでは入れない. 欠けた値は, 元の列が無くなる手順 (日時を分けるなど) より前に扱う
+  // るまでは入れない. 欠けた値は, 元の列が無くなる手順 (日時を分けるなど) より前に扱う. 中央値と平均
+  // は, 文字で読んだ値を数に変えた後でないと求められない
   const roles = steps.map((step) => roleOf(step, name) ?? '')
   const gone = roles.findIndex((one) => role === 'missing' && ['parts', 'encode'].includes(one))
   const anchor = roles.includes(role) ? roles.indexOf(role) : gone
@@ -561,6 +564,8 @@ export function withColumnChoice(
     const usual = role === 'missing' && scaled >= 0 ? scaled : last < 0 ? steps.length : last + 1
     place = Math.max(usual, used + 1)
   }
+  const measured = 'missing' in change && ['median', 'mean'].includes(change.missing ?? '')
+  if (measured) place = Math.max(place, roles.lastIndexOf('cast') + 1)
   const early =
     anchor >= 0 &&
     (!own.has(anchor) ||

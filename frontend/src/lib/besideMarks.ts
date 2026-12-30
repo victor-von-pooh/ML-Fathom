@@ -9,6 +9,15 @@ function storageKey(id: string): string {
   return `ml-fathom:beside:${id}`
 }
 
+/** ブラウザに保存した記録を消す */
+function removeSaved(id: string): void {
+  try {
+    window.localStorage.removeItem(storageKey(id))
+  } catch {
+    // 保存できない環境では, 残っているものも無い
+  }
+}
+
 /** 1 列の記録の形か */
 function isMark(value: unknown): value is ColumnMark {
   const mark = value as ColumnMark | null
@@ -40,16 +49,13 @@ export function writeMarks(id: string, marks: ColumnMarks): void {
   try {
     window.localStorage.setItem(storageKey(id), JSON.stringify(marks))
   } catch {
-    // 保存できなくても, 開いている間は残る
+    // 保存できなくても, 開いている間は残る. 前に保存した記録は, 今の記録より先に読まれるので消す
+    removeSaved(id)
   }
 }
 
 /** データの登録を外したときに, 保存した記録も捨てる */
 export function clearMarks(id: string): void {
   opened.delete(id)
-  try {
-    window.localStorage.removeItem(storageKey(id))
-  } catch {
-    // 保存できない環境では, 残っているものも無い
-  }
+  removeSaved(id)
 }

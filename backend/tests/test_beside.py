@@ -304,6 +304,7 @@ def test_unread_numbers_note(
     assert f"{count} 件あります (例: {example})" in message
     assert "カンマや単位を取って、表の値を数だけに書き直して" in message
     assert "値が分からない件だけは、空にしてください" in message
+    assert "番号や名前の列なら、直さないでください" in message
 
 
 @pytest.mark.parametrize("values", [
@@ -312,6 +313,9 @@ def test_unread_numbers_note(
     [("10代", "20代", "30代", "不明")[number % 4] for number in range(36)],
     # 文字を付けた番号, 日時, 範囲
     [f"{number:03d}{chr(65 + number % 26)}" for number in range(36)],
+    [f"{number // 2:03d}{'AB'[number % 2]}" for number in range(36)],
+    [f"{number:03d}" for number in range(30)]
+    + [f"{number:03d}-2" for number in range(6)] + ["100 Hz"],
     [f"{number % 24}:{number + 10}" for number in range(36)],
     [f"{number}-{number + 5}" for number in range(30)] + ["12"] * 6,
     # 2 つの数を並べた列, 数から始まる文

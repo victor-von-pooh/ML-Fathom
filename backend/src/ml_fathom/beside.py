@@ -41,6 +41,9 @@ WRITTEN_NUMBER = re.compile(
 # 番号に文字を付けた列と分ける)
 FEW_UNITS = 3
 
+# 桁をそろえた番号 (001A). 数に直すと, 先頭の 0 が消えて別の番号になる
+PADDED_NUMBER = re.compile(r"\s*0\d")
+
 # ML-EDA の気付きの種類ごとの, 列を選ぶ前に読む文. ML-EDA の文は, もう学習に入っている
 # 列を削除するかを尋ねる文なので, 足すかを決める文に替える
 ADVICE = {
@@ -188,6 +191,8 @@ def unread_numbers(known: pd.Series) -> pd.Series:
     """
     plain = pd.to_numeric(known, errors="coerce").notna()
     unread = known[~plain]
+    if known.str.match(PADDED_NUMBER).any():
+        return unread.iloc[:0]
     found = unread.str.extract(WRITTEN_NUMBER)
     others = int(found["digits"].isna().sum())
     if others >= MOSTLY_NUMBERS * len(known):
@@ -253,6 +258,8 @@ def advice(
             f"(例: {shown})。このままでは数として使えません。数として使うには、"
             "カンマや単位を取って、表の値を数だけに書き直してください。値が分からない"
             "件だけは、空にしてください。直したら、データを読み込み直してください。"
+            "番号や名前の列なら、直さないでください。学習に使っても、値を覚えるだけで役"
+            "に立ちません。"
         )})
 
     return notes
