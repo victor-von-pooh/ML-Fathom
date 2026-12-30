@@ -47,20 +47,56 @@ export function keepsValues(recipe: Recipe, kind: string, profile: Profile): boo
  * 組の画像か音声を, 手順無しでそのまま書き出せるか
  *
  * 組では, 片方だけの値を変えないように, 手順を足さずに書き出せるようにする. 大きさ, 色の形式, 音声の
- * 長さなどがそろっていなければ, そろえる手順が要るので false
+ * 長さなどがそろっていなければ, そろえる手順が要るので false. 件と種類の違う相手には件の手順がかから
+ * ないので, その材料だけの手順でもうそろえてあれば, 相手がそろっていなくてもよい
  */
 export function plainPair(recipe: Recipe, kind: string, profile: Profile): boolean {
   if (!keepsValues(recipe, kind, profile)) return false
   const items = profile.items
   const kinds = (counts?: Record<string, number>) => Object.keys(counts ?? {}).length
+  const matched = (recipe.materials ?? [])
+    .filter((material) => material.kind !== kind && material.item_steps?.length)
+    .map((material) => material.column)
   const uneven =
     (items?.sizes?.length ?? 0) > 1 ||
     kinds(items?.modes) > 1 ||
     kinds(items?.sample_rates) > 1 ||
     kinds(items?.channels) > 1 ||
     (items?.duration ? items.duration.min !== items.duration.max : false) ||
-    profile.findings.some((item) => ['paired_shapes', 'paired_rates'].includes(item.code))
+    profile.findings.some(
+      (item) =>
+        ['paired_shapes', 'paired_rates'].includes(item.code) &&
+        !(item.columns.length > 0 && item.columns.every((column) => matched.includes(column))),
+    )
   return !uneven
+}
+
+// 件と種類の違う相手の, そろえる手順を伝える気付き
+const FITTED_FINDINGS = ['paired_shapes', 'paired_rates', 'paired_large']
+
+/**
+ * 件と種類の違う相手をそろえる手順の理由と, 切る件や無音を足す件の数の文 (分析の気付きから)
+ *
+ * 数は下書きの手順のときのものなので, 手順の値を変えた後は出さない
+ *
+ * @param kind - データの種類
+ * @param profile - 分析の結果
+ * @param draft - partnerChoices の 1 つ
+ * @param current - レシピに入っている, その材料
+ */
+export function fittedNotes(
+  kind: string,
+  profile: Profile,
+  draft: Material,
+  current: Material,
+): string[] {
+  if (draft.kind === kind || !current.item_steps?.length) return []
+  if (!same(current.item_steps, draft.item_steps)) return []
+  return profile.findings
+    .filter(
+      (item) => FITTED_FINDINGS.includes(item.code) && item.columns.includes(draft.column ?? ''),
+    )
+    .map((item) => item.message)
 }
 
 /** 相手の無い件を除く手順 (分析の下書きから. 要らなければ null) */

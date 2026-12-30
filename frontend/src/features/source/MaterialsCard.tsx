@@ -2,6 +2,7 @@ import type { ItemStepInfo, Material, Profile, Recipe, RecipeStep } from '../../
 import { Card } from '../../components/common'
 import {
   canShrink,
+  fittedNotes,
   shrinksByMean,
   withAligned,
   withMaterial,
@@ -191,6 +192,12 @@ export function MaterialsCard({
                   onChange={(next) => onChange(withAligned(recipe, item.column!, true, next))}
                 />
               )}
+              {current &&
+                fittedNotes(kind, profile, item, current).map((note) => (
+                  <p key={note} className="mt-1 pl-6 text-xs text-ink-2">
+                    {note}
+                  </p>
+                ))}
               {current?.item_steps?.length ? (
                 <MaterialSteps
                   item={current}
