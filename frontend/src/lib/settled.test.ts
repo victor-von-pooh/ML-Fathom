@@ -40,6 +40,10 @@ test('グループで分けるのにグループの列が無ければ済まな�
   expect(splitUnsettled(withSplit({ method: 'group' }), null)).not.toBeNull()
   expect(splitUnsettled(withSplit({ method: 'stratified_group' }), null)).not.toBeNull()
   expect(splitUnsettled(withSplit({ method: 'group', column: 'user' }), null)).toBeNull()
+  expect(splitUnsettled(withSplit({ method: 'given' }), null)).toContain(
+    'train、valid、test と書いた列',
+  )
+  expect(splitUnsettled(withSplit({ method: 'given', column: 'part' }), null)).toBeNull()
 })
 
 test('時刻で分けるのに時刻の列が無ければ済まない (時系列として読んでいれば済む)', () => {

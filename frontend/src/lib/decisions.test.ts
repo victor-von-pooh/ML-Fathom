@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 
-import type { ColumnInfo, Finding, Profile, Recipe, RecipeStep } from '../api/types'
+import type { ColumnInfo, Finding, Profile, Recipe, RecipeStep, WrittenSplit } from '../api/types'
 import {
   addDrop,
   autoLag,
@@ -10,6 +10,7 @@ import {
   toFreq,
   undecidedRecords,
   type Decision,
+  withGivenSplit,
 } from './decisions'
 import { autoItemSteps } from './suggest'
 
@@ -575,6 +576,73 @@ describe('決めてほしいこと', () => {
     )
     expect(labels(recipe, null).labels).toEqual(offered)
     expect(labels(recipe, 'customer_id').labels).toEqual(offered)
+  })
+
+  test('選んであった目的変数の列が無くなっていたら, 外すかを聞く', () => {
+    const profile = profileOf({ x: column('numeric') }, [], { target: null })
+    const table = { ...base, profile, recipe }
+    const [decision] = findDecisions({ ...table, target: 'label' })
+    expect(decision!.title).toBe('目的変数の列「label」がありません')
+    expect(decision!.choices.map((choice) => choice.action)).toEqual([
+      { kind: 'source', target: null },
+    ])
+    // 列があるときと, 外した後は聞かない (外した後は, 今までどおり選ぶように聞く)
+    expect(ids({ ...table, target: 'x' })).toEqual([])
+    expect(ids({ ...table, target: null })).toEqual(['target'])
+  })
+
+  test('分け方を書いた列があれば, そのとおりに分けるかを聞き, 選ぶと列を入力から外す', () => {
+    const splits: WrittenSplit[] = [
+      {
+        column: 'part',
+        counts: { train: 1200, test: 300 },
+        split: { method: 'given', column: 'part', from_train: { method: 'random', valid: 0.2 } },
+      },
+      {
+        column: 'fold',
+        counts: { train: 1000, valid: 200, test: 300 },
+        split: { method: 'given', column: 'fold' },
+      },
+    ]
+    const profile = profileOf({ x: column('numeric') }, [], { splits })
+    const table = { ...base, profile, recipe, target: 'x' }
+    const [decision] = findDecisions(table)
+    expect(decision!.id).toBe('split:given')
+    expect(decision!.message).toContain(
+      '列「part」 (学習用 1,200 件、テスト用 300 件) と列「fold」 (学習用 1,000 件、検証用 200 件、テスト用 300 件) に',
+    )
+    expect(decision!.message).toContain('検証用が無いので、学習用の一部を検証用にします。')
+    expect(decision!.choices.map((choice) => choice.label)).toEqual([
+      'part のとおりに分ける',
+      'fold のとおりに分ける',
+      'このまま',
+    ])
+    const { action } = decision!.choices[0]!
+    if (action.kind !== 'recipe') throw new Error('レシピを変える選択肢ではありません')
+    expect(action.recipe.split).toEqual({
+      method: 'given',
+      valid: 0.2,
+      column: 'part',
+      from_train: { method: 'random', valid: 0.2 },
+    })
+    expect(action.recipe.steps).toEqual([{ op: 'drop_columns', columns: ['part'] }])
+    expect(ids({ ...table, recipe: action.recipe })).toEqual([])
+
+    // 画像や点群では, 列は入力に入らないので, 列を削除する手順は足さない
+    const cloud = withGivenSplit(
+      { ...recipe, split: { method: 'time', time: 'day', from_train: { valid: 0.1 } } },
+      'audio',
+      splits[1]!,
+    )
+    expect(cloud).toEqual({ ...recipe, split: { method: 'given', column: 'fold' } })
+    // 分け方の決まったタスクと, 式で組み立てる問題では聞かない. 時系列でも, 時刻の順を勧めない
+    expect(ids({ ...table, recipe: { ...recipe, task: 'anomaly' } })).not.toContain('split:given')
+    expect(ids({ ...table, formula: true })).not.toContain('split:given')
+    expect(ids({ ...table, kind: 'timeseries', recipe: action.recipe })).not.toContain('split:time')
+    // 目的変数の列は, 分け方の列の候補にしない
+    expect(
+      ids({ ...table, profile: { ...profile, splits: [splits[0]!] }, target: 'part' }),
+    ).not.toContain('split:given')
   })
 
   test('時系列の分割, 偏ったクラスの分割, 時刻の欠損と過去の値の列', () => {

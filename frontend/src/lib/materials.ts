@@ -19,7 +19,13 @@ const isPointValues = (material: Material) => material.kind === 'array' && mater
  */
 export function partnerChoices(kind: string, profile: Profile): Material[] {
   if (!PARTNER_KINDS.includes(kind)) return []
-  return profile.items?.recommended?.materials ?? []
+  const { recommended, optional } = profile.items ?? {}
+  return [...(recommended?.materials ?? []), ...(optional?.materials ?? [])]
+}
+
+/** 初めの材料には入れていない, 選べば書き出せる組の配列か (理由は分析の気付きにある) */
+export function isOptional(profile: Profile, material: Material): boolean {
+  return (profile.items?.optional?.materials ?? []).some((item) => item.column === material.column)
 }
 
 /** 組にしたもののうち, 見本に並べて見せる画像か音声か点群 (写真と音の組のように, 件と種類が違ってもよい) */
@@ -120,10 +126,9 @@ export function fittedNotes(
 
 /** 相手の無い件を除く手順 (分析の下書きから. 要らなければ null) */
 function missingFilter(profile: Profile, material: Material): RecipeStep | null {
-  return (
-    (profile.items?.recommended?.steps ?? []).find((step) => step.column === material.column) ??
-    null
-  )
+  const { recommended, optional } = profile.items ?? {}
+  const steps = [...(recommended?.steps ?? []), ...(optional?.steps ?? [])]
+  return steps.find((step) => step.column === material.column) ?? null
 }
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)

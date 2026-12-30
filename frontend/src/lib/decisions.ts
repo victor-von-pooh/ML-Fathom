@@ -6,7 +6,9 @@ import type {
   Recipe,
   RecipeStep,
   SeriesQuestion,
+  WrittenSplit,
 } from '../api/types'
+import { GIVEN, givenSplit, sidesText, writtenSplits } from './givenSplit'
 import { hasPartner, keepsValues, plainPair } from './materials'
 import { looksLikeDatetime } from './recipe'
 import { autoItemSteps, autoRecipe, ITEM_KINDS, unreadableFilter } from './suggest'
@@ -119,6 +121,23 @@ export function addDrop(recipe: Recipe, column: string): Recipe {
     return rest.length ? [{ ...later, columns: rest }] : []
   })
   return { ...recipe, steps: [...steps.slice(0, index + 1), ...tail] }
+}
+
+/** 列の値がそのまま入力になる種類 (ほかの種類は 1 件ごとの中身が入力で, 列は使わない) */
+const COLUMN_KINDS = ['table', 'timeseries']
+
+/**
+ * 列に書いた分け方で分けるレシピ
+ *
+ * 表と時系列では, 分け方の列が入力に残らないように, 列を削除する手順も足す
+ *
+ * @param recipe - 今のレシピ
+ * @param kind - データの種類
+ * @param item - 分け方を書いた列
+ */
+export function withGivenSplit(recipe: Recipe, kind: string, item: WrittenSplit): Recipe {
+  const next = { ...recipe, split: givenSplit(recipe.split, item) }
+  return COLUMN_KINDS.includes(kind) ? addDrop(next, item.column) : next
 }
 
 /** 列を足してよい同じ種類の手順か (columns の他の引数が全て同じものだけ) */
@@ -436,6 +455,30 @@ export function findDecisions({
     })
   }
 
+  // 選んであった目的変数の列が, もう無いとき. 表を直したときと, 部品が新しくなって列の読み方が変わった
+  // とき (学習用とテスト用のフォルダの名前を, クラスでなく分け方として読むなど). 分析は, 無い目的変数を
+  // 無しとして返す
+  if (
+    target &&
+    profile.target === null &&
+    !(target in profile.columns) &&
+    !recipe.targets &&
+    kind !== 'array'
+  ) {
+    found.push({
+      id: `target:lost:${target}`,
+      title: `目的変数の列「${target}」がありません`,
+      message: `前に選んだ列「${target}」が、今のデータにありません。ファイルを直したか、アプリの更新で読み方が変わったためです。外すまで書き出せません。`,
+      choices: [
+        {
+          label: '今の目的変数を外す',
+          primary: true,
+          action: { kind: 'source', target: null },
+        },
+      ],
+    })
+  }
+
   // 目的の列 (数値の配列は列を選ばない. 正解の配列は読み込みの設定で選ぶ. ロボットの実演のように
   // レシピが正解の列の並びを持つときも選ばない. 別の列を選ぶと ML-EDA がエラーにする)
   // 組の相手 (きれいな画像や元の音) を書き出すときも, 相手が正解になるので選ばない
@@ -613,6 +656,38 @@ export function findDecisions({
 
   // 分割の方法
   const split = (method: string): Recipe => ({ ...recipe, split: { ...recipe.split, method } })
+  // 分け方が列に書いてあるのに, 別の分け方をしているとき (論文の結果と比べられなくなる). 分割の方法が
+  // 決まっているタスクでは使えない
+  const written = writtenSplits(profile, target)
+  if (
+    written.length > 0 &&
+    !formula &&
+    recipe.split.method !== GIVEN &&
+    !['anomaly', 'uplift', 'price', 'demand'].includes(recipe.task)
+  ) {
+    found.push({
+      id: 'split:given',
+      title: '分け方を書いた列があります',
+      message: `${written
+        .slice(0, 3)
+        .map((item) => `列「${item.column}」 (${sidesText(item)})`)
+        .join(
+          ' と',
+        )} に、分け方が書いてあります。書いてあるとおりに分けると、同じ分け方をした論文の結果と比べられます。${
+        written.some((item) => item.split.from_train)
+          ? '検証用が無いので、学習用の一部を検証用にします。テスト用の行はそのままです。'
+          : ''
+      }`,
+      choices: [
+        ...written.slice(0, 3).map((item, at): DecisionChoice => ({
+          label: `${item.column} のとおりに分ける`,
+          primary: at === 0,
+          action: { kind: 'recipe', recipe: withGivenSplit(recipe, kind, item) },
+        })),
+        keep,
+      ],
+    })
+  }
   // グループと時刻の組も時刻の順に分ける (後から現れた相手を検証用に) ので勧めない.
   // 異常の検知は無作為だけ, 効果を見積もると価格の最適化は層化だけ (ML-EDA の決まり) なので
   // 勧めない
@@ -620,7 +695,7 @@ export function findDecisions({
     kind === 'timeseries' &&
     !undivided &&
     !['anomaly', 'uplift', 'price'].includes(recipe.task) &&
-    !['time', 'group_time'].includes(recipe.split.method)
+    !['time', 'group_time', GIVEN].includes(recipe.split.method)
   ) {
     found.push({
       id: 'split:time',
@@ -665,7 +740,7 @@ export function findDecisions({
     kind === 'array' &&
     !undivided &&
     groupColumns.length > 0 &&
-    !['group', 'group_time', 'stratified_group'].includes(recipe.split.method)
+    !['group', 'group_time', 'stratified_group', GIVEN].includes(recipe.split.method)
   ) {
     found.push({
       id: 'split:array_group',

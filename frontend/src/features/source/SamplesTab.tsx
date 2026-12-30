@@ -8,7 +8,7 @@ import type { Material, PointsItem, Profile, Source } from '../../api/types'
 import { Button, Card, Dialog, ErrorBox, Spinner, StatTile } from '../../components/common'
 import { formatArrayValue } from '../../components/array-view-utils'
 import { formatCount, formatNumber } from '../../lib/format'
-import { pointValues, seenPartners } from '../../lib/materials'
+import { isOptional, pointValues, seenPartners } from '../../lib/materials'
 import { parseSegments, segmentText } from '../../lib/segments'
 import { isComplex } from '../../lib/targetSteps'
 import { useDebounced } from '../../lib/useDebounced'
@@ -37,21 +37,24 @@ function partName(shape: number[], part: number): string {
 /**
  * 1 つの点群の図と, 点の色分けに使う点ごとの値を選ぶ欄
  *
- * 値と点の順が合っているかを見られるように, 初めから先頭の値で色分けする. 1 点の値が 2 つ以上なら, どの
- * 値を見せるかも選べる
+ * 値と点の順が合っているかを見られるように, 書き出す材料に初めから入る値があれば, 初めからその色にする.
+ * 1 点の値が 2 つ以上なら, どの値を見せるかも選べる
  */
 function ShadedCloud({
   sourceId,
   index,
   choices,
+  initial,
 }: {
   sourceId: string
   index: number
   /** 色分けに使える値 (無ければ欄を出さない) */
   choices: Material[]
+  /** 初めに色分けに使う値の列 (無ければ点群の色か高さ) */
+  initial: string
 }) {
   const api = useApi()
-  const [column, setColumn] = useState(choices[0]?.column ?? '')
+  const [column, setColumn] = useState(initial)
   const [part, setPart] = useState<number | null>(null)
   const item = useQuery({
     queryKey: ['item', sourceId, index, 'shade', column, part],
@@ -407,6 +410,7 @@ export function SamplesTab({ source, profile }: { source: Source; profile: Profi
   const items = profile.items
   // 件と組にした画像か音声か点群 (きれいな画像, 元の音など). 件と並べて, 組が合っているかを見られるように
   const partners = seenPartners(kind, profile)
+  const shades = pointValues(kind, profile)
   // 区間の表から読んだ区間の列 (区間の表の無いフォルダは null)
   const segmentsColumn = profile.summary.segments_column ?? null
   // 列の位置 (行の値を名前で取り出すため)
@@ -649,7 +653,8 @@ export function SamplesTab({ source, profile }: { source: Source; profile: Profi
               <ShadedCloud
                 sourceId={source.id}
                 index={selected}
-                choices={pointValues(kind, profile)}
+                choices={shades}
+                initial={shades.find((item) => !isOptional(profile, item))?.column ?? ''}
               />
             )}
           </Card>

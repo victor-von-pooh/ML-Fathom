@@ -162,6 +162,14 @@ test('グループで分ける問題でグループの列が無ければ, 目的
   const profile = {
     ...PROFILE,
     columns: {
+      bought: {
+        type: 'boolean',
+        dtype: 'bool',
+        count: 10,
+        missing: 0,
+        missing_ratio: 0,
+        unique: 2,
+      },
       user: {
         type: 'categorical',
         dtype: 'object',

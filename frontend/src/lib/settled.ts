@@ -1,4 +1,5 @@
 import type { Recipe } from '../api/types'
+import { GIVEN } from './givenSplit'
 import { demandStepErrors, priceStepErrors } from './recipe'
 
 /**
@@ -19,8 +20,9 @@ export const GROUP_SPLITS = ['group', 'group_time', 'stratified_group']
 
 /**
  * 目的と分割の欄で, 既定のままでは ML-EDA が止める所 (欄の下のエラーと同じ判定) の理由の文.
- * グループで分けるのにグループの列が無い, 時刻で分けるのに時刻の列が無い (読み方が表のとき),
- * タスクと合わない分割, タスクに要る列 (処置の列, 値段の列, 商品の id と日付の列) が無い.
+ * グループで分けるのにグループの列が無い, 列に書いた分け方で分けるのに列が無い, 時刻で分けるのに時刻の
+ * 列が無い (読み方が表のとき), タスクと合わない分割, タスクに要る列 (処置の列, 値段の列, 商品の id と
+ * 日付の列) が無い.
  * 済むときは null
  */
 export function splitUnsettled(recipe: Recipe, timeRole: string | null | undefined): string | null {
@@ -28,6 +30,8 @@ export function splitUnsettled(recipe: Recipe, timeRole: string | null | undefin
   const task = recipe.task
   if (GROUP_SPLITS.includes(method) && !recipe.split.column)
     return 'グループごとに分けるので、同じグループの行が学習用と検証用に分かれないよう、グループの列を選んでください。'
+  if (method === GIVEN && !recipe.split.column)
+    return '列に書いた分け方で分けるので、train、valid、test と書いた列を選んでください。'
   if (
     task !== 'demand' &&
     ['time', 'group_time'].includes(method) &&

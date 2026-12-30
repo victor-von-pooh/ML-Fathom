@@ -58,7 +58,12 @@ from ml_fathom.parts import part_index, project_records, started_as
 from ml_fathom.samples import sample_target, write_samples
 from ml_fathom.segment_target import target_segments
 from ml_fathom.series import as_names, series_question, series_refusal
-from ml_fathom.sound_parts import fitted_split, parts_changed, split_change
+from ml_fathom.sound_parts import (
+    FIRST_SPLIT,
+    fitted_split,
+    parts_changed,
+    split_change,
+)
 from ml_fathom.store import SourceStore
 from ml_fathom.text_target import target_text, text_target_at
 from ml_fathom.trajectories import (
@@ -2688,7 +2693,8 @@ def get_recipe(request: Request, source_id: str) -> dict[str, Any]:
     """
     # 保存したものが無ければ, 目的の列だけを入れた空のレシピ. 数値の配列,
     # ロボットの実演, 画像か音声の組は, 分析が勧めるレシピを入れる (他の手順を
-    # 足さずに書き出せるため)
+    # 足さずに書き出せるため). 学習用とテスト用に分けて置いた件は, そのとおりに
+    # 分ける
     source = find_source(request, source_id)
     saved = get_store(request).read_recipe(source_id)
     if saved is not None:
@@ -2696,8 +2702,8 @@ def get_recipe(request: Request, source_id: str) -> dict[str, Any]:
     recipe: dict[str, Any] = {
         "format_version": 1, "target": source.get("target"),
         "task": "none", "steps": [],
-        "split": {"method": "random", "valid": 0.2, "test": 0.0, "seed": 0},
-        **recommended_recipe(request, source),
+        "split": dict(FIRST_SPLIT), **recommended_recipe(request, source),
+        **placed_split(source),
     }
 
     return recipe
@@ -2761,6 +2767,44 @@ def recommended_recipe(
         )}
 
     return recommended
+
+
+def placed_split(source: dict[str, Any]) -> dict[str, Any]:
+    """
+    学習用とテスト用に分けて置いた件を, 置いたとおりに分けるレシピの分割を返す関数
+
+    保存したレシピの分割は, 使う人が決めたものなので, 替えるときには使わない
+
+    Parameters
+    ----------
+    source: dict[str, Any]
+        登録したデータ
+
+    Returns
+    ----------
+    recipe: dict[str, Any]
+        split (フォルダの名前か, カメラの位置のファイルの名前から読んだ分け方の列で
+        分ける. 検証用が無ければ, 学習用から取る取り方も). 画像, 音声, 点群でないか,
+        分けて置いていないか, 読めなければ空
+    """
+    # 前のバージョンの ML-EDA は, 検証用の無い分け方で学習用から取れないので, 使わない.
+    # 実演もカメラの画像を持つが, 分割は実演ごとに決める
+    find = getattr(ml_eda, "written_splits", None)
+    if find is None or source.get("loader") == DEMONSTRATION_LOADER or (
+        source.get("kind") not in ("image", "audio", "pointcloud")
+    ):
+        return {}
+    try:
+        data = load_source(source)
+    except HTTPException:
+        return {}
+    placed = (data.source.get("folder_split") or {}).get("column") or (
+        data.source.get("cameras") or {}
+    ).get("split_column")
+    found = [item["split"] for item in find(data) if item["column"] == placed]
+    recipe = {"split": {**FIRST_SPLIT, **found[0]}} if found else {}
+
+    return recipe
 
 
 def partner_recipe(recommended: dict[str, Any]) -> dict[str, Any]:

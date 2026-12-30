@@ -581,6 +581,25 @@ export interface GraphsInfo {
   repeated_edges: { rows: number; same_values: number }
 }
 
+/** 書いてある分け方に検証用が無いとき, 学習用から検証用に取る取り方 */
+export interface TrainPart {
+  method?: 'random' | 'group' | 'time'
+  /** 学習用のうち, 検証用にする割合 */
+  valid?: number
+  seed?: number
+  /** 同じ側に入れるまとまりの列 (method が group のとき) */
+  column?: string
+  /** 時刻の列 (method が time のとき) */
+  time?: string
+}
+
+/** 分け方を書いた列と, 分割の名前 (train, valid, test) から件の数と, その列で分ける下書き */
+export interface WrittenSplit {
+  column: string
+  counts: Record<string, number>
+  split: { method: string; column: string; from_train?: TrainPart }
+}
+
 export interface Profile {
   summary: {
     kind: string
@@ -608,6 +627,8 @@ export interface Profile {
   }
   overview: Overview
   columns: Record<string, ColumnInfo>
+  /** 学習用とテスト用などの分け方を書いた列 (古い ML-EDA は返さない) */
+  splits?: WrittenSplit[]
   correlations: { columns: string[]; pearson: (number | null)[][]; spearman: (number | null)[][] }
   associations: { columns: string[]; cramers_v: (number | null)[][] }
   target: TargetInfo | null
@@ -728,6 +749,8 @@ export interface ItemsInfo {
     materials?: Material[]
     steps?: RecipeStep[]
   } | null
+  /** 既定の前処理には入れていないが, 選べば書き出せる組の配列と, それの無い件を除く手順 */
+  optional?: { materials: Material[]; steps?: RecipeStep[] }
 }
 
 /** 数値の配列の入力か正解の読み方 (ML-EDA の profile の items の input と target) */
@@ -853,6 +876,8 @@ export interface Recipe {
     column?: string
     /** 時刻の順に分ける日時の列 (時系列として読まない表と文で, 時刻で分けるときに使う) */
     time?: string
+    /** 列に書いた分け方に検証用が無いとき, 学習用から検証用に取る取り方 (無ければ取らない) */
+    from_train?: TrainPart
     /**
      * 目的の列の欠けた行を落とすか, unlabeled の分割に残すか, 正常と見なすか (無ければ落とす.
      * normal は異常の検知だけ)
