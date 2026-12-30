@@ -261,7 +261,8 @@ def save_formula(
         problem = ml_quest.attach_data(
             problem, str(source), copy_to=str(path / "data")
         )
-    for key, value in formulas.items():
+    # データに合わせて入る下書きのうち, ここで書かない欄は空にする
+    for key, value in {"uses": "", **formulas}.items():
         problem = ml_quest.answer(problem, f"{PART}.compose.{key}", value)
     for key, value in [(f"{PART}.baseline", "今の解き方"),
                        ("verification.success", "今の解き方より良い")]:
