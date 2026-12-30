@@ -1,4 +1,6 @@
-import type { ItemStepInfo, Material, Profile, Recipe, RecipeStep } from '../../api/types'
+import type { ReactNode } from 'react'
+
+import type { ItemStepInfo, Material, Profile, Recipe } from '../../api/types'
 import { Card } from '../../components/common'
 import {
   canShrink,
@@ -9,9 +11,10 @@ import {
   withMaterialStep,
 } from '../../lib/materials'
 import { kindName } from '../../lib/names'
-import { MEAN, RESIZE_STEP, paramAbout, stepChoice } from '../../lib/stepChoices'
+import { MEAN, RESIZE_STEP, stepChoice } from '../../lib/stepChoices'
 import { paramName, stepName } from '../../lib/stepNames'
-import { ChoiceSelect, StepParamInput } from './StepParamInput'
+import { MaterialSteps } from './MaterialSteps'
+import { ChoiceSelect } from './StepParamInput'
 
 /** 画像の縮め方の引数 */
 const SHRINK = 'method'
@@ -58,70 +61,9 @@ function ShrinkField({
   )
 }
 
-/** 材料だけにかける手順と, その引数の欄 (件とそろえる大きさは, 件の手順のほうで変える) */
-function MaterialSteps({
-  item,
-  shared,
-  infos,
-  onChange,
-}: {
-  /** 書き出す材料の 1 つ */
-  item: Material
-  /** 件と同じ大きさに縮める手順を持つか (上の欄で選ぶので, ここには出さない) */
-  shared: boolean
-  infos: ItemStepInfo[]
-  onChange: (index: number, step: RecipeStep) => void
-}) {
-  return (
-    <ol className="mt-2 space-y-2 pl-6" aria-label={`${item.name} だけにかける 1 件ごとの前処理`}>
-      {(item.item_steps ?? []).map((step, index) => {
-        if (shared && step.op === RESIZE_STEP) return null
-        const before = item.item_steps!.slice(0, index)
-        const info = infos.find((one) => one.op === step.op && one.kind === item.kind)
-        return (
-          <li key={`${index}-${step.op}`} className="rounded border border-line p-2">
-            <p className="text-xs">
-              <span className="font-semibold" title={step.op}>
-                {stepName(step.op)}
-              </span>
-              <span className="ml-2 text-ink-3">{info?.description}</span>
-            </p>
-            <div className="mt-1 grid grid-cols-[minmax(0,1fr)] gap-2 sm:grid-cols-[9rem_minmax(0,1fr)]">
-              {Object.entries(info?.params ?? {}).map(([name, description]) => {
-                const id = `material-${item.column}-${index}-${name}`
-                return (
-                  <div key={name} className="contents">
-                    <label htmlFor={id} title={name} className="pt-1 text-xs text-ink-2">
-                      {paramName(name, step.op)}
-                    </label>
-                    <div>
-                      <StepParamInput
-                        id={id}
-                        step={step}
-                        name={name}
-                        before={before}
-                        label={`${item.name} の${paramName(name, step.op)}`}
-                        describedBy={`${id}-about`}
-                        onChange={(next) => onChange(index, next)}
-                      />
-                      <p id={`${id}-about`} className="mt-0.5 text-[11px] text-ink-3">
-                        {paramAbout(step.op, name, description, before)}
-                      </p>
-                    </div>
-                  </div>
-                )
-              })}
-            </div>
-          </li>
-        )
-      })}
-    </ol>
-  )
-}
-
 /**
  * 画像か音声の 1 件ごとに組にしたもの (きれいな画像, 元の音, 数値の配列など) を, 書き出す材料に
- * 足したり外したりする欄
+ * 足したり外したりする欄. 一緒に置いた表の列の欄 (BesideColumns) は children で受け取る
  */
 export function MaterialsCard({
   kind,
@@ -129,6 +71,8 @@ export function MaterialsCard({
   recipe,
   choices,
   infos,
+  columnCount = 0,
+  children,
   onChange,
 }: {
   /** データの種類 */
@@ -139,18 +83,23 @@ export function MaterialsCard({
   choices: Material[]
   /** 1 件ごとの前処理の一覧 (引数の名前と説明を引く) */
   infos: ItemStepInfo[]
+  /** 足した表の列の数 */
+  columnCount?: number
+  children?: ReactNode
   onChange: (recipe: Recipe) => void
 }) {
   const chosen = (item: Material) =>
     (recipe.materials ?? []).find((material) => material.column === item.column)
-  const count = choices.filter(chosen).length
+  const count = choices.filter(chosen).length + columnCount
   const aligned = (ALIGNED[kind] ?? []).map((op) => `「${stepName(op)}」`).join('')
   return (
     <Card name="書き出す材料" title={`書き出す材料 (${count})`}>
-      <p className="mb-2 text-xs text-ink-3">
-        {`${kindName(kind)}の 1 件ごとに組にしたものです。選んだものは、${kindName(kind)}と一緒に書き出し、学習のコードにこの名前で届きます。学習の式では、入力としても正解としても使えます。`}
-      </p>
-      <ul className="space-y-2">
+      {choices.length > 0 && (
+        <p className="mb-2 text-xs text-ink-3">
+          {`${kindName(kind)}の 1 件ごとに組にしたものです。選んだものは、${kindName(kind)}と一緒に書き出し、学習のコードにこの名前で届きます。学習の式では、入力としても正解としても使えます。`}
+        </p>
+      )}
+      <ul className="space-y-2 not-last:mb-4 empty:hidden">
         {choices.map((item) => {
           const current = chosen(item)
           const mean = current !== undefined && shrinksByMean(recipe, current)
@@ -212,6 +161,7 @@ export function MaterialsCard({
           )
         })}
       </ul>
+      {children}
     </Card>
   )
 }

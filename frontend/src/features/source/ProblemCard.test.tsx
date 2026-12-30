@@ -1,10 +1,10 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
 
 import { api } from '../../api/client'
 import { Shell } from '../../test/stage'
-import type { ProblemCheck, Recipe } from '../../api/types'
+import type { ProblemCheck, ProjectPlace, Recipe } from '../../api/types'
 import { ProblemCard } from './ProblemCard'
 
 afterEach(() => {
@@ -542,4 +542,118 @@ test('正解が数値の配列の問題で書き出した後は, 1 件の正解�
   expect(within(section).getByText(/配列の正解を持っています/)).toBeTruthy()
   expect(within(section).getByText('[2, 32, 32]')).toBeTruthy()
   expect(within(section).getByText('平均 300, 0.01、標準偏差 11.5, 0.003')).toBeTruthy()
+})
+
+/** 表の列を材料に足した, 音声のレシピ */
+const COLUMN_RECIPE: Recipe = {
+  format_version: 1,
+  target: '話し方',
+  task: 'classification',
+  steps: [{ op: 'standardize', columns: ['声の高さ'] }],
+  split: { method: 'random', valid: 0.2, test: 0, seed: 0 },
+  materials: [{ name: 'pitch', kind: 'table', columns: ['声の高さ'] }],
+}
+
+/** 書き出し先の様子 */
+const PLACE: ProjectPlace = {
+  project: '/work/project',
+  dataset: '/work/project/data/dataset',
+  state: 'missing',
+  ready: true,
+  reason: null,
+  stale: false,
+  stale_summary: null,
+  code: { written: false, reflected: false },
+}
+
+/** ML-Studio の段階として, カードを描く */
+function renderStage(recipe: Recipe, onStageChange?: (stage: string) => void) {
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <Shell onStageChange={onStageChange}>
+        <ProblemCard
+          sourceId="s1"
+          recipe={recipe}
+          latest={recipe}
+          onRecipe={() => undefined}
+          onWritten={() => undefined}
+        />
+      </Shell>
+    </QueryClientProvider>,
+  )
+}
+
+/** 書き出し先の様子を読み終えて, 画面に出るまで待つ (出ないことを確かめる前に使う) */
+async function settle(place: { mock: { results: { value: unknown }[] } }) {
+  await act(async () => {
+    await place.mock.results.at(-1)!.value
+    await new Promise((resolve) => setTimeout(resolve, 20))
+  })
+}
+
+test('材料を足すと, 反映してから学習のコードを書き出し直すことを伝え, 反映すると, その場所へ移れる', async () => {
+  vi.spyOn(api, 'checkProblem').mockResolvedValue({ ...CHECKED, differs: true })
+  const place = vi.spyOn(api, 'project').mockResolvedValue(PLACE)
+  const write = vi.spyOn(api, 'writeProblem').mockResolvedValue({
+    recipe: COLUMN_RECIPE,
+    changes: [],
+    path: CHECKED.path,
+  } as unknown as Awaited<ReturnType<typeof api.writeProblem>>)
+  const onStageChange = vi.fn()
+  renderStage(COLUMN_RECIPE, onStageChange)
+  expect(await screen.findByText(/「問題の設定に反映する」を押してから/)).toBeInTheDocument()
+  // 反映する前に前の段階へ移ると, 反映を忘れるので, 移るボタンは出さない
+  expect(screen.queryByRole('button', { name: '問題の設定の段階へ' })).toBeNull()
+
+  place.mockResolvedValue({ ...PLACE, code: { written: false, reflected: true } })
+  fireEvent.click(screen.getByRole('button', { name: '問題の設定に反映する' }))
+  const text = await screen.findByText(/足した材料は使われません/)
+  expect(write).toHaveBeenCalledTimes(1)
+  expect(text.closest('[role="status"]')).not.toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: '問題の設定の段階へ' }))
+  expect(onStageChange).toHaveBeenCalledWith('problem')
+})
+
+test('ML-Fathom だけで開いたときは, 書き出し直すアプリの名前を伝え, 移るボタンを出さない', async () => {
+  vi.spyOn(api, 'checkProblem').mockResolvedValue({ ...CHECKED, differs: false })
+  vi.spyOn(api, 'project').mockResolvedValue({
+    ...PLACE,
+    code: { written: false, reflected: true },
+  })
+  renderStage(COLUMN_RECIPE)
+  expect(await screen.findByText(/ML-Pathfinder/)).toHaveTextContent('書き出し直してください。')
+  expect(screen.queryByRole('button', { name: /の段階へ/ })).toBeNull()
+})
+
+test('材料を足していないか, コードが合っているときは, 学習のコードの案内を出さない', async () => {
+  vi.spyOn(api, 'checkProblem').mockResolvedValue({ ...CHECKED, differs: false })
+  const place = vi.spyOn(api, 'project').mockResolvedValue(PLACE)
+  renderStage(RECIPE)
+  expect(await screen.findByText('問題との食い違いはありません。')).toBeInTheDocument()
+  await settle(place)
+  expect(screen.queryByText(/学習のコード/)).toBeNull()
+  cleanup()
+
+  place.mockResolvedValue({ ...PLACE, code: { written: true, reflected: true } })
+  renderStage(COLUMN_RECIPE)
+  expect(await screen.findByText('問題との食い違いはありません。')).toBeInTheDocument()
+  expect(place).toHaveBeenCalledTimes(2)
+  await settle(place)
+  expect(screen.queryByText(/学習のコード/)).toBeNull()
+})
+
+test('学習のコードを書き出せないレシピでは, 理由だけを出し, 書き出し直すようには伝えない', async () => {
+  const message = 'このレシピでは、学習のコードを書き出せません。'
+  vi.spyOn(api, 'checkProblem').mockResolvedValue({
+    ...CHECKED,
+    differs: true,
+    conflicts: [{ level: 'warning', id: 'data.code', message }],
+  })
+  const place = vi.spyOn(api, 'project').mockResolvedValue(PLACE)
+  renderStage(COLUMN_RECIPE)
+  expect(await screen.findByText(message)).toBeInTheDocument()
+  await settle(place)
+  expect(screen.queryByText(/書き出し直してください/)).toBeNull()
+  // 注意なので, 反映は止めない
+  expect(screen.getByRole('button', { name: '問題の設定に反映する' })).toBeEnabled()
 })

@@ -33,6 +33,7 @@ from ml_fathom.array_target import (
 )
 from ml_fathom.array_view import array_view, parse_slice
 from ml_fathom.audio_target import target_audio, target_audio_columns
+from ml_fathom.beside import beside_columns
 from ml_fathom.datasets import dataset_summary, items_model
 from ml_fathom.formula import (
     fitting_findings,
@@ -2236,6 +2237,53 @@ def get_profile(
 
     # 文として学ぶ列は問題の設定で変わるので, キャッシュした後に除く
     return {**result, "findings": fitting_findings(result["findings"], texts)}
+
+
+@router.get("/sources/{source_id}/beside")
+def get_beside(request: Request, source_id: str) -> dict[str, Any]:
+    """
+    画像や音声と一緒に置いた表の, 材料に足せる列を返す関数
+
+    分析の結果 (get_profile) と分けるのは, 文の区切り方を比べるのに時間がかかり, 材料を
+    選ぶ欄を開くまで要らないため
+
+    Parameters
+    ----------
+    request: Request
+        リクエスト
+    source_id: str
+        データの ID
+
+    Returns
+    ----------
+    result: dict[str, Any]
+        columns (列ごとの使い方. beside_columns の結果. 足せる列の無いデータでは空)
+
+    Raises
+    ----------
+    HTTPException
+        無い場合は 404, 読めない場合は 422
+    """
+    # 正解の列が変わると, 正解の漏れも変わる
+    source = find_source(request, source_id)
+    key = json.dumps(["beside", source_key(source), source.get("target")])
+    cached: Optional[dict[str, Any]] = PROFILE_CACHE.get(key)
+    if cached is not None:
+        return cached
+    data = load_source(source)
+    try:
+        columns = beside_columns(
+            data, source.get("target"), target_audio_columns(data)
+        )
+    except (ValueError, TypeError) as error:
+        raise HTTPException(422, message_of(
+            error, "表の列の分析に失敗しました",
+            f"表の列を分析できませんでした: {error}"
+        )) from error
+    result: dict[str, Any] = to_json({"columns": columns})
+    PROFILE_CACHE.put(key, result)
+
+    return result
 
 
 @router.get("/sources/{source_id}/trajectory")

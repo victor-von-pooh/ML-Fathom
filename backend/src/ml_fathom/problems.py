@@ -101,6 +101,7 @@ from ml_fathom.usage import (
     known_dropped,
     to_unknown,
 )
+from ml_fathom.written_code import code_materials, code_refusal
 
 # 頭なしの router (頭は mount する側が決める)
 router = APIRouter()
@@ -1291,9 +1292,10 @@ def checked_trial(
     レシピを問題の設定に試しに反映し, 学習に使う列の確認を足す関数
 
     ML-Quest の apply_recipe の結果に, 次のものを足す. 問題の設定で読み方が
-    変わったのに前の読み方で読んでいる (エラー), 目的変数を決める列を
-    学習に使う (エラー), 複数の系列を分けていない (エラー), 問題で分かる列を
-    レシピで削除している (選ぶ問い),
+    変わったのに前の読み方で読んでいる (エラー), 足した材料のせいで学習の
+    コードを書き出せない (注意), 目的変数を決める列を学習に使う (エラー),
+    複数の系列を分けていない (エラー), 問題で分かる列をレシピで削除している
+    (選ぶ問い),
     前の段が予測しない列を後ろの段で使う (注意). 目的変数を決める列は,
     分かる列に移す答えを選べなくする
 
@@ -1321,6 +1323,21 @@ def checked_trial(
     # 問題の設定で変えた読み方を, 前の読み方のデータで見逃さない (確認と
     # 反映の両方で止める)
     trial = trial_of(problem, recipe, source.get("kind"))
+    if recipe.get("materials"):
+        # データセットは書き出せるので止めない (コードを自分で書く人もいる)
+        plain = {key: value for key, value in recipe.items()
+                 if key != "materials"}
+        refusal = code_refusal(
+            trial_of(problem, plain, source.get("kind"))["problem"],
+            trial["problem"]
+        )
+        trial = trial if refusal is None else {**trial, "conflicts": [
+            *trial["conflicts"], {
+                "level": "warning", "id": "data.code",
+                "message": "このレシピでは、学習のコードを書き出せません。"
+                           f"{refusal}",
+            }
+        ]}
     if reading_changed(source):
         trial = {**trial, "conflicts": [{
             "level": "error", "id": "data.reading",
@@ -4049,15 +4066,21 @@ def get_project(request: Request, source_id: str) -> dict[str, Any]:
         project (プロジェクトの場所), dataset (書き出し先), state (missing,
         dataset, occupied. 書き出し先が無ければ None), ready (書き出せるか),
         reason (書き出せない理由), stale (書き出した後に問題の答えが変わった
-        か), stale_summary (古いときの文)
+        か), stale_summary (古いときの文). 前に書き出した学習のコードと比べ
+        られる問題では, code (コードと, 反映したレシピが材料を使うか.
+        code_materials の結果) も
     """
     # 記録と書き出し先の様子
     source, path, problem = linked_problem(request, source_id)
     single = is_rank(problem) or is_group(problem)
+    record = project_record(problem)
     result = with_stale(
-        request, project_place_checked(project_record(problem), single=single),
-        problem, path, single
+        request, project_place_checked(record, single=single), problem, path,
+        single
     )
+    code = code_materials(problem, path, (record or {}).get("path"))
+    if code is not None:
+        result["code"] = code
     # 問題の設定で読み方が変わった後は, 書き出しと同じ理由で断る
     if result["ready"] and reading_changed(source):
         result["ready"] = False

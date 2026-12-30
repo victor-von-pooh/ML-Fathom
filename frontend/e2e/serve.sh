@@ -700,6 +700,32 @@ problem = ml_quest.record_project(problem, project)
 ml_quest.save_problem(problem, work / "pathfinder" / "problems" / "fields")
 PY
 
+# ML-Pathfinder の保存場所に, 声の調子を種類に分ける問題の設定 (音声 40 個と, 声の高さなどの列
+# を書いた表 metadata.csv のフォルダを入れ, 列「話し方」を目的変数に答えた. 一から学ぶ問題で,
+# 学習のプロジェクトも書き出しておく). 音声と表は backend のテストと同じもの
+PYTHONPATH=tests uv run python - "$WORK" <<'PY'
+import sys
+from pathlib import Path
+
+import ml_quest
+from ml_quest import example_problem
+from voice_sample import write_voices
+
+work = Path(sys.argv[1])
+problem = ml_quest.attach_data(
+    example_problem("話した数字の聞き分け (既製の重みを元に学ぶ)"),
+    write_voices(work / "voices")
+)
+for key, value in [("method", "scratch"), ("target.column", "話し方")]:
+    problem = ml_quest.answer(problem, f"ml.parts.0.{key}", value)
+problem["name"] = "声の調子の問題"
+path = work / "pathfinder" / "problems" / "voices"
+project = work / "voices_project"
+ml_quest.make_project(problem, project, origin=path)
+problem = ml_quest.record_project(problem, project)
+ml_quest.save_problem(problem, path)
+PY
+
 # ロボットの実演の見本 (LeRobot の形のフォルダ. 箱を押す実演 8 本の, 2 台のカメラの動画, 手先の
 # 位置, 動く向きと指示の文). backend のテストと同じものを作る
 PYTHONPATH=tests uv run python - "$WORK/robot" <<'PY'
