@@ -82,6 +82,21 @@ test('写真と音の組は組として扱い, 目的変数があるときだけ
   expect(hasPartner({ ...RECIPE, materials: [DEPTH] }, 'image', PROFILE)).toBe(false)
 })
 
+test('種類の違う相手がそろっていなくても, その材料の手順でそろえてあれば, 件の手順を求めない', () => {
+  const uneven = (columns: string[]) =>
+    ({ ...PROFILE, findings: [{ code: 'paired_shapes', columns }] }) as unknown as Profile
+  const fixed = { ...SOUND, item_steps: [{ op: 'fix_length', seconds: 1 }] }
+  const mixed: Recipe = { ...RECIPE, materials: [fixed] }
+  expect(plainPair(mixed, 'image', uneven(['sound']))).toBe(true)
+  // 手順を持たない相手と, ほかの相手がそろっていないときは求める
+  expect(plainPair({ ...mixed, materials: [SOUND] }, 'image', uneven(['sound']))).toBe(false)
+  expect(plainPair(mixed, 'image', uneven(['sharp']))).toBe(false)
+  expect(plainPair(mixed, 'image', uneven([]))).toBe(false)
+  // 同じ種類の相手は, 件の手順でそろえる (色を直す手順が付いていても, 大きさはそろわない)
+  const colored = { ...SHARP, item_steps: [{ op: 'rgb' }] }
+  expect(plainPair({ ...RECIPE, materials: [colored] }, 'image', uneven(['sharp']))).toBe(false)
+})
+
 test('平均で縮める材料の大きさは, 件の大きさを変えると一緒に変わり, 別の大きさのものは変えない', () => {
   const raw = { op: 'raw_values', scale: 0.001 }
   const far = { ...SHARP, name: 'far', column: 'far', align: true, item_steps: [raw] }

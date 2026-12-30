@@ -20,6 +20,15 @@ const RAW: ItemStepInfo = {
   limits: {},
 }
 
+const LENGTH: ItemStepInfo = {
+  op: 'fix_length',
+  kind: 'audio',
+  params: { seconds: 'そろえる長さ (秒)' },
+  description: '決まった長さに切るか、0 (無音) で埋める',
+  fits: false,
+  limits: {},
+}
+
 const DEPTH: Material = {
   name: 'depth',
   kind: 'image',
@@ -42,7 +51,12 @@ const PROFILE = {
 } as unknown as Profile
 
 /** 欄を描いて, 今のレシピを読む関数を返す */
-function renderCard(materials: Material[], items: RecipeStep[] = []): () => Recipe {
+function renderCard(
+  materials: Material[],
+  items: RecipeStep[] = [],
+  profile: Profile = PROFILE,
+  choices: Material[] = [DEPTH, SHARP, POSE],
+): () => Recipe {
   let latest: Recipe = {
     format_version: 1,
     target: null,
@@ -58,10 +72,10 @@ function renderCard(materials: Material[], items: RecipeStep[] = []): () => Reci
     return (
       <MaterialsCard
         kind="image"
-        profile={PROFILE}
+        profile={profile}
         recipe={recipe}
-        choices={[DEPTH, SHARP, POSE]}
-        infos={[RAW]}
+        choices={choices}
+        infos={[RAW, LENGTH]}
         onChange={setRecipe}
       />
     )
@@ -165,4 +179,32 @@ test('写真と同じ大きさに平均で縮めると選べ, 選び直すか, �
 test('写真の大きさをそろえる手順が無ければ, 縮め方は出さない', () => {
   renderCard([DEPTH])
   expect(screen.queryByRole('combobox', { name: 'depth の元の数の縮め方' })).toBeNull()
+})
+
+test('写真と組にした音の長さをそろえる手順では, 切る件の数を欄に出し, 秒数を変えると出さない', () => {
+  const sound: Material = {
+    name: 'sound',
+    kind: 'audio',
+    column: 'sound',
+    item_steps: [{ op: 'fix_length', seconds: 1.5 }],
+  }
+  const profile = {
+    ...PROFILE,
+    findings: [
+      { severity: 'warning', code: 'paired_shapes', message: '長い 4 件は…', columns: ['sound'] },
+      { severity: 'warning', code: 'paired_missing', message: '相手が無い…', columns: ['sound'] },
+      { severity: 'warning', code: 'paired_shapes', message: '別の相手…', columns: ['sharp'] },
+    ],
+  } as unknown as Profile
+  const recipe = renderCard([sound, SHARP], [], profile, [sound, SHARP])
+  expect(screen.getByText('長い 4 件は…')).toBeInTheDocument()
+  expect(screen.queryByText('相手が無い…')).not.toBeInTheDocument()
+  // 写真と同じ種類の相手は, 写真の手順でそろえるので出さない
+  expect(screen.queryByText('別の相手…')).not.toBeInTheDocument()
+
+  // 数は下書きの秒数のときのもの
+  fireEvent.change(screen.getByLabelText('sound の長さの秒数'), { target: { value: '3' } })
+  fireEvent.blur(screen.getByLabelText('sound の長さの秒数'))
+  expect(recipe().materials![0]!.item_steps).toEqual([{ op: 'fix_length', seconds: 3 }])
+  expect(screen.queryByText('長い 4 件は…')).not.toBeInTheDocument()
 })
