@@ -131,3 +131,63 @@ test('組の相手の画像を件の下に並べ, 相手の無い件では無い
   expect(screen.getAllByText('相手がありません')).toHaveLength(1)
   expect(screen.queryByText('depth')).not.toBeInTheDocument()
 })
+
+/** 写真と音の組の 3 件 (2 件目は相手が無い) */
+function mixedRows(kind: 'image' | 'audio'): Rows {
+  const main = kind === 'image' ? 'photo' : 'sound'
+  const other = kind === 'image' ? 'sound' : 'photo'
+  const more = kind === 'image' ? ['width', 'height'] : ['duration', 'sample_rate']
+  return {
+    total: 3,
+    offset: 0,
+    columns: ['path', ...more, other].map((name) => ({ name, dtype: 'object' })),
+    rows: [
+      [`${main}/0`, 4, 4, `${other}/0`],
+      [`${main}/1`, 4, 4, null],
+      [`${main}/2`, 4, 4, `${other}/2`],
+    ],
+    index: [0, 1, 2],
+  }
+}
+
+test('写真の一覧で, 組の相手の音声を写真の下で聞け, 相手の無い件と再生できない件に理由を出す', async () => {
+  const { container } = renderTab('image', mixedRows('image'), null, [
+    { name: 'sound', kind: 'audio', column: 'sound', item_steps: [] },
+  ])
+  // 押すまで音を読まない
+  const first = await screen.findByRole('button', { name: 'sound: sound/0 を再生' })
+  expect(container.querySelector('audio')).toBeNull()
+  expect(screen.getAllByText('相手がありません')).toHaveLength(1)
+  fireEvent.click(first)
+  const heard = () =>
+    Array.from(container.querySelectorAll('audio'), (item) => item.getAttribute('src'))
+  expect(heard()).toEqual(['/api/sources/s1/items/0/audio?column=sound'])
+
+  // 別の件を鳴らすと, 前の件は止まる. 終わると, また鳴らせる
+  fireEvent.click(screen.getByRole('button', { name: 'sound: sound/2 を再生' }))
+  expect(heard()).toEqual(['/api/sources/s1/items/2/audio?column=sound'])
+  fireEvent.ended(container.querySelector('audio')!)
+  expect(heard()).toEqual([])
+  fireEvent.click(first)
+  fireEvent.click(screen.getByRole('button', { name: 'sound: sound/0 を停止' }))
+  expect(heard()).toEqual([])
+
+  fireEvent.click(screen.getByRole('button', { name: 'sound: sound/2 を再生' }))
+  fireEvent.error(container.querySelector('audio')!)
+  expect(screen.getByText('再生できません')).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: /sound\/2/ })).not.toBeInTheDocument()
+  expect(first).toBeInTheDocument()
+})
+
+test('音声の一覧で, 選んだ音声の下に組の相手の写真を出し, 相手の無い件では無いことを出す', async () => {
+  vi.spyOn(api, 'item').mockReturnValue(new Promise(() => undefined))
+  renderTab('audio', mixedRows('audio'), null, [
+    { name: 'photo', kind: 'image', column: 'photo', item_steps: [] },
+  ])
+  fireEvent.click(await screen.findByText('sound/0'))
+  const picture = await screen.findByAltText('photo: photo/0')
+  expect(picture).toHaveAttribute('src', '/api/sources/s1/items/0?column=photo')
+  fireEvent.click(screen.getByText('sound/1'))
+  expect(await screen.findByText('相手がありません')).toBeInTheDocument()
+  expect(screen.queryByAltText('photo: photo/0')).not.toBeInTheDocument()
+})

@@ -1,8 +1,9 @@
 """
-画像どうし, 音声どうしのファイルの組を, クラスでなく組として読み直して
+画像どうし, 音声どうし, 写真と音のファイルの組を, クラスでなく組として読み直して
 書き出すことのテスト
 """
 import io
+import shutil
 import wave
 from collections.abc import Callable
 from pathlib import Path
@@ -297,6 +298,65 @@ def test_partner_can_be_seen(client: TestClient, tmp_path: Path) -> None:
     assert client.get(
         f"{place}/audio", params={"column": "path"}
     ).status_code == 422
+
+
+@pytest.mark.parametrize("main", ["image", "audio"])
+def test_partner_of_another_kind_can_be_seen(
+    main: str, client: TestClient, tmp_path: Path
+) -> None:
+    """
+    写真と音の組で, 相手を件の種類でなく相手の種類の形で返すか. 画像の相手の音は
+    断り, 相手の無い件では無いことを伝えるか
+
+    Parameters
+    ----------
+    main: str
+        1 件ずつのデータにする種類
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        pytest が用意する一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    pytest.importorskip(
+        "ml_eda.mixedkinds", reason="種類の違う組を読めない ML-EDA のため"
+    )
+    root = write_pictures(tmp_path / "pairs")
+    # 先頭の音声を消して, 写真だけの件を作る (暗い写真の先頭の件は, 相手が無い)
+    write_sounds(root)
+    shutil.rmtree(root / "sharp")
+    shutil.rmtree(root / "voice")
+    (root / "mix" / "000.wav").unlink()
+    source = client.post("/api/sources", json={
+        "path": str(root), "loader": f"{main}_folder",
+        "options": {"folders": "pair"}
+    }).json()
+    assert source["kind"] == main
+    place = f"/api/sources/{source['id']}/items"
+    column = {"image": "mix", "audio": "dark"}[main]
+    seen = client.get(f"{place}/1", params={"column": column})
+    heard = client.get(f"{place}/1/audio", params={"column": column})
+    assert seen.status_code == 200, seen.text
+    if main == "image":
+        assert seen.json()["sample_rate"] == RATE
+        assert heard.headers["content-type"] == "audio/wav"
+        with wave.open(io.BytesIO(heard.content)) as stream:
+            assert stream.getnframes() == int(RATE * 0.1)
+        # 相手の無い件は, 中身の代わりに理由を返す
+        missing = client.get(f"{place}/0", params={"column": column})
+        assert missing.status_code == 404
+        # 件そのものは写真のまま
+        assert client.get(f"{place}/1").headers["content-type"] == "image/png"
+    else:
+        with Image.open(io.BytesIO(seen.content)) as picture:
+            assert picture.size == (8, 8)
+        assert heard.status_code == 422
+        assert "音声のデータではありません" in heard.json()["detail"]
+        # 件そのものは音声のまま
+        assert client.get(f"{place}/1").json()["sample_rate"] == RATE
 
 
 def test_folder_ways_match_the_screen() -> None:

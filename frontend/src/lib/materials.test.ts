@@ -4,6 +4,7 @@ import type { Profile, Recipe } from '../api/types'
 import {
   followSize,
   hasPartner,
+  keepsValues,
   partnerChoices,
   plainPair,
   seenPartners,
@@ -13,6 +14,7 @@ import {
 
 const SHARP = { name: 'sharp', kind: 'image', column: 'sharp', align: true, item_steps: [] }
 const DEPTH = { name: 'depth', kind: 'array', column: 'depth' }
+const SOUND = { name: 'sound', kind: 'audio', column: 'sound', item_steps: [] }
 const FILTER = { op: 'filter_rows', column: 'sharp', compare: 'notna' }
 
 const PROFILE = {
@@ -28,9 +30,11 @@ const RECIPE: Recipe = {
   split: { method: 'random' },
 }
 
-test('組にしたものは画像と音声だけで選べ, 見本に出すのは同じ種類の相手だけ', () => {
+test('組にしたものは画像と音声だけで選べ, 見本に出すのは画像と音声の相手だけ', () => {
   expect(partnerChoices('image', PROFILE)).toEqual([DEPTH, SHARP])
   expect(seenPartners('image', PROFILE)).toEqual([SHARP])
+  // 件と種類の違う相手も出す
+  expect(seenPartners('audio', PROFILE)).toEqual([SHARP])
   // 数値の配列の下書きは, 材料を持っていても選ばせない (レシピに初めから入るため)
   expect(partnerChoices('array', PROFILE)).toEqual([])
 })
@@ -60,6 +64,22 @@ test('ロボットの実演の 2 台目からのカメラは, 画像でも組の
   // 同じ材料でも, 実演でなければ組の相手
   expect(hasPartner(recipe, 'image', PROFILE)).toBe(true)
   expect(plainPair(recipe, 'image', PROFILE)).toBe(true)
+})
+
+test('写真と音の組は組として扱い, 目的変数があるときだけ写真を正規化してよい', () => {
+  const mixed: Recipe = { ...RECIPE, materials: [SOUND] }
+  expect(hasPartner(mixed, 'image', PROFILE)).toBe(true)
+  expect(keepsValues(mixed, 'image', PROFILE)).toBe(true)
+  expect(plainPair(mixed, 'image', PROFILE)).toBe(true)
+  // 目的変数があれば, 写真も音も入力
+  const labelled = { ...mixed, target: 'label' }
+  expect(hasPartner(labelled, 'image', PROFILE)).toBe(true)
+  expect(keepsValues(labelled, 'image', PROFILE)).toBe(false)
+  expect(plainPair(labelled, 'image', PROFILE)).toBe(false)
+  // 画像どうしの組は, 目的変数があっても値をそのままにする
+  expect(keepsValues({ ...labelled, materials: [SOUND, SHARP] }, 'image', PROFILE)).toBe(true)
+  // 数値の配列の相手だけなら, これまで通り写真の手順を勧める
+  expect(hasPartner({ ...RECIPE, materials: [DEPTH] }, 'image', PROFILE)).toBe(false)
 })
 
 test('平均で縮める材料の大きさは, 件の大きさを変えると一緒に変わり, 別の大きさのものは変えない', () => {

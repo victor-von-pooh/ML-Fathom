@@ -1,5 +1,6 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import clsx from 'clsx'
+import { Play, Square } from 'lucide-react'
 import { useState } from 'react'
 
 import { useApi } from '../../api/client'
@@ -114,6 +115,60 @@ function Partner({ src, name, place }: { src: string; name: string; place: unkno
   return <Thumbnail src={src} alt={`${name}: ${place}`} reason={null} />
 }
 
+/**
+ * 一覧の 1 枚の画像の, 組の相手の音声 (相手の無い件では, 無いことを出す)
+ *
+ * ブラウザの再生の部品は, 一覧の幅では再生のボタンが消えるので, 押すと鳴るボタンだけを出す. 音は
+ * 押したときに初めて読む
+ */
+function PartnerSound({
+  src,
+  name,
+  place,
+  playing,
+  onPlay,
+}: {
+  src: string
+  name: string
+  place: unknown
+  /** 今これを鳴らしているか (一覧で鳴らすのは 1 つだけ) */
+  playing: boolean
+  /** 鳴らし始めるか, 止める */
+  onPlay: (playing: boolean) => void
+}) {
+  const [failed, setFailed] = useState(false)
+  if (typeof place !== 'string' || failed) {
+    return (
+      <p className="py-1.5 text-center text-xs text-warning-text">
+        {failed ? '再生できません' : '相手がありません'}
+      </p>
+    )
+  }
+  return (
+    <>
+      <Button
+        icon={playing ? Square : Play}
+        aria-label={`${name}: ${place} を${playing ? '停止' : '再生'}`}
+        onClick={() => onPlay(!playing)}
+        className="w-full"
+      >
+        {playing ? '停止' : '再生'}
+      </Button>
+      {playing && (
+        <audio
+          autoPlay
+          src={src}
+          onEnded={() => onPlay(false)}
+          onError={() => {
+            setFailed(true)
+            onPlay(false)
+          }}
+        />
+      )}
+    </>
+  )
+}
+
 /** 件数の多い順に「値 (件数)」を並べる */
 function breakdown(counts: Record<string, number>, unit: string): string {
   return Object.entries(counts)
@@ -156,6 +211,13 @@ export function SamplesTab({ source, profile }: { source: Source; profile: Profi
   const [query, setQuery] = useState('')
   const search = useDebounced(query)
   const [selected, setSelected] = useState<number | null>(null)
+  // 一覧で鳴らしている組の相手の音声 (行と列の名前. 鳴らしていなければ null)
+  const [playing, setPlaying] = useState<string | null>(null)
+  // 一覧のページを替える (戻ったときに, 前に鳴らした音が鳴り出さないように止める)
+  const turn = (next: number) => {
+    setOffset(next)
+    setPlaying(null)
+  }
   const rows = useQuery({
     queryKey: ['rows', source.id, offset, search, page],
     queryFn: () => api.rows(source.id, { offset, limit: page, query: search }),
@@ -173,6 +235,8 @@ export function SamplesTab({ source, profile }: { source: Source; profile: Profi
     const at = position(name)
     return at >= 0 ? row[at] : undefined
   }
+  // 選んだ件の行 (今のページに無ければ undefined)
+  const chosen = selected === null ? undefined : data?.rows[data.index.indexOf(selected)]
   // 数値の配列は, 初めから先頭の件を並べて見せる (選ぶ前から入力と正解の絵が分かるように)
   const shown = kind === 'array' ? (selected ?? data?.index[0] ?? null) : selected
   return (
@@ -255,7 +319,7 @@ export function SamplesTab({ source, profile }: { source: Source; profile: Profi
           value={query}
           onChange={(event) => {
             setQuery(event.target.value)
-            setOffset(0)
+            turn(0)
             setSelected(null)
           }}
           placeholder="ラベルやファイルの名前で絞り込む"
@@ -269,12 +333,12 @@ export function SamplesTab({ source, profile }: { source: Source; profile: Profi
           </span>
         )}
         <div className="ml-auto flex gap-2">
-          <Button disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - page))}>
+          <Button disabled={offset === 0} onClick={() => turn(Math.max(0, offset - page))}>
             前へ
           </Button>
           <Button
             disabled={!data || offset + page >= data.total}
-            onClick={() => setOffset(offset + page)}
+            onClick={() => turn(offset + page)}
           >
             次へ
           </Button>
@@ -302,11 +366,21 @@ export function SamplesTab({ source, profile }: { source: Source; profile: Profi
                   {partners.map((partner) => (
                     <div key={partner.column} className="mt-1">
                       <p className="truncate font-mono text-xs text-ink-3">{partner.name}</p>
-                      <Partner
-                        src={`${api.partnerUrl(source.id, index, partner.column!)}&size=${THUMBNAIL}`}
-                        name={partner.name}
-                        place={valueOf(row, partner.column!)}
-                      />
+                      {partner.kind === 'audio' ? (
+                        <PartnerSound
+                          src={api.partnerAudioUrl(source.id, index, partner.column!)}
+                          name={partner.name}
+                          place={valueOf(row, partner.column!)}
+                          playing={playing === `${index}:${partner.column}`}
+                          onPlay={(on) => setPlaying(on ? `${index}:${partner.column}` : null)}
+                        />
+                      ) : (
+                        <Partner
+                          src={`${api.partnerUrl(source.id, index, partner.column!)}&size=${THUMBNAIL}`}
+                          name={partner.name}
+                          place={valueOf(row, partner.column!)}
+                        />
+                      )}
                     </div>
                   ))}
                   <figcaption className="mt-1 truncate text-xs" title={path}>
@@ -445,20 +519,25 @@ export function SamplesTab({ source, profile }: { source: Source; profile: Profi
                     className="mt-4 border-t border-line pt-3"
                   >
                     <h3 className="mb-1 font-mono text-sm">{partner.name}</h3>
-                    <AudioView
-                      sourceId={source.id}
-                      index={selected}
-                      partner={{ column: partner.column!, name: partner.name }}
-                    />
+                    {partner.kind === 'image' ? (
+                      <div className="max-w-80">
+                        <Partner
+                          src={api.partnerUrl(source.id, selected, partner.column!)}
+                          name={partner.name}
+                          place={chosen ? valueOf(chosen, partner.column!) : ''}
+                        />
+                      </div>
+                    ) : (
+                      <AudioView
+                        sourceId={source.id}
+                        index={selected}
+                        partner={{ column: partner.column!, name: partner.name }}
+                      />
+                    )}
                   </section>
                 ))}
                 <SelectedSegments
-                  value={(() => {
-                    const at = data.index.indexOf(selected)
-                    return at >= 0 && segmentsColumn
-                      ? valueOf(data.rows[at]!, segmentsColumn)
-                      : undefined
-                  })()}
+                  value={chosen && segmentsColumn ? valueOf(chosen, segmentsColumn) : undefined}
                 />
               </>
             )}

@@ -39,6 +39,36 @@ PLAY_CHANNELS = 2
 FEATURE_COLUMNS = 1024
 
 
+def partner_kind(data: ml_eda.Data, column: str) -> str:
+    """
+    件と組にしたファイルの種類を返す関数
+
+    Parameters
+    ----------
+    data: ml_eda.Data
+        読み込んだデータ
+    column: str
+        組の相手の場所の列
+
+    Returns
+    ----------
+    kind: str
+        種類 (写真と音の組のように, 件と違うことがある)
+
+    Raises
+    ----------
+    HTTPException
+        組の相手の列でない場合 (ほかの列に書いた場所のファイルを返さないため) は 422
+    """
+    # 読み込みが組にした列だけを受け付ける
+    kinds = {item["column"]: str(item["kind"])
+             for item in data.source.get("paired_files") or []}
+    if column not in kinds or data.file_loader is None:
+        raise HTTPException(422, f"列 {column} は組の相手の列ではありません。")
+
+    return kinds[column]
+
+
 def read_partner(data: ml_eda.Data, index: int, column: str) -> Any:
     """
     件と組にした画像か音声を読む関数
@@ -60,13 +90,9 @@ def read_partner(data: ml_eda.Data, index: int, column: str) -> Any:
     Raises
     ----------
     HTTPException
-        組の相手の列でない場合 (ほかの列に書いた場所のファイルを返さないため) と
-        読めない場合は 422, その件に相手が無い場合は 404
+        組の相手の列でない場合と読めない場合は 422, その件に相手が無い場合は 404
     """
-    # 読み込みが組にした列だけを受け付ける
-    paired = {item["column"] for item in data.source.get("paired_files") or []}
-    if column not in paired or data.file_loader is None:
-        raise HTTPException(422, f"列 {column} は組の相手の列ではありません。")
+    partner_kind(data, column)
     place = data.frame[column].iloc[index]
     if not isinstance(place, str):
         raise HTTPException(404, f"この件に、組になる {column} はありません。")
@@ -114,7 +140,8 @@ def item_response(
     """
     # 音声は先頭の決まった長さだけを読む (長い録音で大きな音を送らないため)
     response: Response
-    if data.kind == "audio":
+    kind = data.kind if column is None else partner_kind(data, column)
+    if kind == "audio":
         response = JSONResponse(
             audio_body(data, index, audio_clip(data, index)) if column is None
             else partner_audio(data, index, column)[1]
@@ -136,11 +163,11 @@ def item_response(
         raise HTTPException(422, message_of(
             error, "読み込みに失敗しました", f"読めませんでした: {error}"
         )) from error
-    if data.kind == "image":
+    if kind == "image":
         response = png_response(item, size)
-    elif data.kind == "pointcloud":
+    elif kind == "pointcloud":
         response = points_response(item)
-    elif data.kind == "capture":
+    elif kind == "capture":
         try:
             response = JSONResponse(capture_body(data, index, item))
         except Exception as error:
@@ -204,7 +231,7 @@ def partner_audio(
     Parameters
     ----------
     data: ml_eda.Data
-        音声のデータ
+        読み込んだデータ
     index: int
         行の位置
     column: str
@@ -408,10 +435,11 @@ def audio_response(
     Raises
     ----------
     HTTPException
-        音声のデータでない場合と, 読めない場合は 422
+        音声のデータか, 組の相手の音声でない場合と, 読めない場合は 422
     """
     # 先頭だけを読んで WAVE にする
-    if data.kind != "audio":
+    kind = data.kind if column is None else partner_kind(data, column)
+    if kind != "audio":
         raise HTTPException(422, "音声のデータではありません。")
     clip = audio_clip(data, index) if column is None else (
         partner_audio(data, index, column)[0]

@@ -15,19 +15,32 @@ export function partnerChoices(kind: string, profile: Profile): Material[] {
   return profile.items?.recommended?.materials ?? []
 }
 
-/** 組にしたもののうち, 見本に並べて見せる画像か音声 */
+/** 組にしたもののうち, 見本に並べて見せる画像か音声 (写真と音の組のように, 件と種類が違ってもよい) */
 export function seenPartners(kind: string, profile: Profile): Material[] {
-  return partnerChoices(kind, profile).filter((item) => item.kind === kind && item.column)
+  return partnerChoices(kind, profile).filter(
+    (item) => SEEN_KINDS.includes(item.kind) && item.column,
+  )
 }
 
 /**
- * レシピの材料に, 件と同じ種類の相手 (きれいな画像や元の音など) があるか
+ * レシピの材料に, 組の相手の画像か音声 (きれいな画像, 元の音, 写真と同じ所で録った音など) があるか
  *
  * ロボットの実演の 2 台目からのカメラは, 同じ画像でも相手ではなく入力なので数えない
  */
 export function hasPartner(recipe: Recipe, kind: string, profile: Profile): boolean {
   if (!SEEN_KINDS.includes(kind) || profile.demonstrations) return false
-  return (recipe.materials ?? []).some((material) => material.kind === kind)
+  return (recipe.materials ?? []).some((material) => SEEN_KINDS.includes(material.kind))
+}
+
+/**
+ * 件の値を正規化せずにそのままにするか
+ *
+ * 同じ種類の組では, 片方だけを正規化すると値を比べられない. 種類の違う組でも, 目的変数が無ければ件の方
+ * が正解になることがある (音から絵を作る課題など). 目的変数があれば, 件も相手も入力なので正規化してよい
+ */
+export function keepsValues(recipe: Recipe, kind: string, profile: Profile): boolean {
+  if (!hasPartner(recipe, kind, profile)) return false
+  return !recipe.target || recipe.materials!.some((material) => material.kind === kind)
 }
 
 /**
@@ -37,7 +50,7 @@ export function hasPartner(recipe: Recipe, kind: string, profile: Profile): bool
  * 長さなどがそろっていなければ, そろえる手順が要るので false
  */
 export function plainPair(recipe: Recipe, kind: string, profile: Profile): boolean {
-  if (!hasPartner(recipe, kind, profile)) return false
+  if (!keepsValues(recipe, kind, profile)) return false
   const items = profile.items
   const kinds = (counts?: Record<string, number>) => Object.keys(counts ?? {}).length
   const uneven =
