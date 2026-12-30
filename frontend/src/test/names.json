@@ -231,7 +231,10 @@
     "from_column": "辺の始まりの列",
     "to_column": "辺の終わりの列",
     "node_column": "頂点の名前の列",
-    "graph_column": "グラフの番号の列"
+    "graph_column": "グラフの番号の列",
+    "item_length": "そろえる長さ",
+    "length_fill": "足りない所の埋め方",
+    "length_cut": "長い件の残す所"
   },
   "splits": {
     "random": "無作為",
