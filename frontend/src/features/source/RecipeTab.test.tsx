@@ -908,7 +908,7 @@ test('画像の 1 件ごとの前処理が 0 個なら, 2 つの書き出しを�
   const project = await screen.findByRole('button', { name: '学習のプロジェクトへ書き出す' })
   const named = screen.getByRole('button', { name: '学習用に書き出す' })
   const reason =
-    '中身を配列にする手順がありません。「学習用の配列にする手順を作る」を押してから書き出してください'
+    '中身を配列にする手順がありません。「決めてほしいこと」の「分析から作る」を押してから書き出してください'
   const notes = await screen.findAllByText(reason)
   expect(notes).toHaveLength(2)
   for (const button of [project, named]) {
