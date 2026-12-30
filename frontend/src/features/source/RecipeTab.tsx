@@ -22,6 +22,9 @@ import type {
 import { describedBy } from '../../components/common-utils'
 import { Button, Card, ErrorBox, FieldError, Spinner } from '../../components/common'
 import { actionsText } from '../../lib/demonstrations'
+import { columnUse, hasBeside, lostColumns } from '../../lib/beside'
+import { followStep } from '../../lib/besideEdit'
+import { readMarks, writeMarks } from '../../lib/besideMarks'
 import { followSize, hasPartner, partnerChoices, plainPair } from '../../lib/materials'
 import { defaultDatasetName, formatNumber } from '../../lib/format'
 import { outcomeName, splitMethodName, taskName, unlabeledName } from '../../lib/names'
@@ -85,6 +88,7 @@ import { paramAbout } from '../../lib/stepChoices'
 import { paramName, stepName, stepSummary } from '../../lib/stepNames'
 import { type Unsettled, unsettledParts } from '../../lib/settled'
 import { useDecided } from '../../lib/useDecided'
+import { BesideColumns } from './BesideColumns'
 import { DecisionsCard } from './DecisionsCard'
 import { Findings } from './Findings'
 import { AnomalyRows } from './AnomalyRows'
@@ -687,6 +691,19 @@ export function RecipeTab({
     enabled: pending.recipe !== null && !graph,
     retry: false,
   })
+  // 画像や音声と一緒に置いた表の, 材料に足せる列 (文の区切り方を比べるので, 表のあるデータだけで読む).
+  // 材料に足した後で正解に選んだ列は, 外せるように出しておく
+  const besideReady = hasBeside(
+    kind,
+    profile,
+    recipe && target && columnUse(recipe, target) !== null ? null : target,
+  )
+  const beside = useQuery({
+    queryKey: ['beside', sourceId, target],
+    queryFn: () => api.beside(sourceId),
+    enabled: besideReady,
+    retry: false,
+  })
   // 学習できる形にする手順を作る押しボタンが使う (処置の後に決まる列の気付きがある)
   const upliftSummary = useUpliftSummary(sourceId, recipe, recipe?.task === 'uplift')
   // 要約が届くまで (失敗なら出ないまま) は, 処置の後に決まる列を落とせないので手順を作らせない
@@ -746,8 +763,12 @@ export function RecipeTab({
     const keyOf = (step: RecipeStep) =>
       JSON.stringify([step.op, step.columns ?? step.column ?? null])
     const present = new Set((recipe?.steps ?? []).map(keyOf))
+    // 材料に足した表の列の手順は「書き出す材料」の欄で決める. 分析は表の値を文字のまま見ているので,
+    // 数の列にも番号にする手順などを勧めてしまう
     return suggestSteps(
-      profile.findings,
+      profile.findings.filter(
+        ({ columns: [name] }) => !name || !recipe || columnUse(recipe, name) === null,
+      ),
       target,
       profile.columns,
       profile.overview.roles,
@@ -904,6 +925,19 @@ export function RecipeTab({
   // 無しで書き出す (文だけは, 番号の並びにする手順が要る)
   // 大きさのそろった組の画像と音声も, 片方だけの値を変えないように, 手順無しで書き出せる
   const partners = partnerChoices(kind, profile)
+  // 画像や音声と一緒に置いた表の列. 式で組み立てる問題では, 式で使う列だけ (ほかの列を足しても, 学習の
+  // コードは使わない)
+  const placed = ((besideReady && beside.data?.columns) || []).filter(
+    (column) => !formula || (defaultRecipe && columnUse(defaultRecipe, column.name) !== null),
+  )
+  // 表から無くなった列も, 外せるように出す (残っていると, 前処理も書き出しも失敗する)
+  const lost = lostColumns(kind, profile, recipe)
+  const columnsShown =
+    lost.length > 0 || (besideReady && (beside.data ? placed.length > 0 : !formula))
+  const added = placed.filter((column) => columnUse(recipe, column.name) !== null)
+  const marks = readMarks(sourceId)
+  // 今のレシピを試した結果か (打っている途中は, 前のレシピの結果が残る)
+  const fresh = JSON.stringify(pending.recipe) === JSON.stringify(recipe)
   const plainItems = (formula && kind !== 'text') || plainPair(recipe, kind, profile)
   // 中身の列を持つデータで中身の手順が無いと, 表の情報 (幅, 高さなど) だけが書き出されるので止める
   const emptyItems = media && items.length === 0 && !plainItems
@@ -1022,7 +1056,9 @@ export function RecipeTab({
   // ML-Studio の進みを読み直させる (保存するまで進みの「次にすること」が替わらないため)
   // (正解の列の並びを持つレシピでは作らない. 列の型から作る手順が正解の列まで入力として扱うため.
   // 式で組み立てる問題でも作らない. 標準化などで値の単位が変わり, 式の答えが変わるため)
-  const canMakeTrainable = !stale && upliftWait === null && !recipe.targets && !formula
+  // 材料に足した表の列でも作らない. 分析は表の値を文字のまま見ているので, 数の列を種類の列にしてしまう
+  const canMakeTrainable =
+    !stale && upliftWait === null && !recipe.targets && !formula && added.length === 0
   const trainableSteps = () =>
     autoRecipe(
       profile.columns,
@@ -1787,9 +1823,12 @@ export function RecipeTab({
               )}
               active={selected === index}
               onSelect={() => setSelected(selected === index ? null : index)}
-              onChange={(next) =>
+              onChange={(next) => {
+                // 表の列を足したときに入れた手順は, 直しても, 列を外すと外れるようにする
+                if (added.length > 0)
+                  writeMarks(sourceId, followStep({ recipe, marks }, index, next))
                 setSteps(recipe.steps.map((item, at) => (at === index ? next : item)))
-              }
+              }}
               onMove={(delta) => move(index, delta)}
               onRemove={() => {
                 setSelected(null)
@@ -1978,15 +2017,38 @@ export function RecipeTab({
           </div>
         </Card>
       )}
-      {partners.length > 0 && (
+      {(partners.length > 0 || columnsShown) && (
         <MaterialsCard
           kind={kind}
           profile={profile}
           recipe={recipe}
           choices={partners}
           infos={itemSteps}
+          columnCount={added.length + lost.length}
           onChange={update}
-        />
+        >
+          {beside.isPending && besideReady && <Spinner label="表の列を調べています" />}
+          {beside.error && <ErrorBox error={beside.error} />}
+          {(placed.length > 0 || lost.length > 0) && (
+            <BesideColumns
+              kind={kind}
+              recipe={recipe}
+              columns={placed}
+              lost={lost}
+              marks={marks}
+              draft={defaultRecipe ?? null}
+              plain={formula}
+              infos={itemSteps}
+              issue={fresh && finalPreview.error ? finalPreview.error.message : null}
+              onChange={(next, changed) => {
+                // 手順の数が変わるので, 途中の手順を選んだままにしない
+                setSelected(null)
+                if (changed) writeMarks(sourceId, changed)
+                update(next)
+              }}
+            />
+          )}
+        </MaterialsCard>
       )}
       {targetInfo && target && (targetFits || targetStepOf(recipe)) && (
         <TargetStepsCard
@@ -2057,12 +2119,14 @@ export function RecipeTab({
           <ProjectExport
             sourceId={sourceId}
             recipe={recipe}
+            checked={pending.recipe}
             reasons={reasons}
             emptyItemsReason={emptyItemsReason}
             textColumns={textColumns}
             missingColumns={missingColumns}
             writtenColumns={result?.written_columns}
             formula={formula}
+            columnsAdded={added.length > 0}
             decisiveColumns={decisive.map((item) => item.column)}
             seriesReason={series?.refused ? series.message : undefined}
             decisions={decisions}

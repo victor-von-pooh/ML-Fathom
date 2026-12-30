@@ -116,6 +116,11 @@ export interface ProjectPlace {
   stale: boolean
   /** 古いときの文 (何が変わったかと, 上書きして書き出し直すこと. 他は null) */
   stale_summary: string | null
+  /**
+   * 前に書き出した学習のコード (written) と, 反映したレシピ (reflected) が, 足した材料を使うか.
+   * 比べられないか, 比べなくてよい問題では無い
+   */
+  code?: { written: boolean; reflected: boolean }
 }
 
 /** 問題の設定の確認 (ML-Quest の check の形) */
@@ -473,6 +478,28 @@ export interface ColumnInfo {
   interval_seconds?: number | null
 }
 
+/** 表の列の使い方 (数, 種類, 文) */
+export type ColumnUse = 'number' | 'category' | 'text'
+
+/** 画像や音声と一緒に置いた表の列の, 材料としての使い方 (GET /sources/{id}/beside の 1 列) */
+export interface BesideColumn {
+  name: string
+  /** 数と日時を読み直して, 表のデータと同じ決まりで分析した結果 */
+  info: ColumnInfo
+  /** 選べる使い方 (初めの値が先. 足せない列では空) */
+  uses: ColumnUse[]
+  /** 文字で読んだ値を数か日時にする手順 (要らなければ null) */
+  cast: RecipeStep | null
+  /** 文として使うときの 1 件ごとの前処理 */
+  text_steps: RecipeStep[]
+  /** 初めの手順を決める気付き (値の偏りと, 表記のゆれ) */
+  findings: Finding[]
+  /** 足す前に読む知らせ */
+  notes: { code: string; message: string }[]
+  /** 足せない理由 (足せるなら null) */
+  reason: string | null
+}
+
 export interface Finding {
   severity: 'warning' | 'info'
   code: string
@@ -560,6 +587,8 @@ export interface Profile {
     rows: number
     roles: Record<string, string>
     has_items: boolean
+    /** 読み込みの記録. metadata は, 画像や音声と一緒に置いた表 (metadata.csv) から読んだ列 */
+    source?: { metadata?: { columns?: string[] } | null }
     /**
      * 音声のフォルダの区間の表 (segments.csv) から読んだ区間の列の名前 (ML-EDA の
      * SEGMENTS_COLUMN). 区間の表の無いデータは null. 画面は列の名前を文字で書かずにこれで見分ける

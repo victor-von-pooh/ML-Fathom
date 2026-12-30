@@ -5,6 +5,7 @@ import { Link } from 'react-router'
 
 import { useApi } from '../../api/client'
 import type { ProblemStarted, Source } from '../../api/types'
+import { clearMarks } from '../../lib/besideMarks'
 import { clearDraft } from '../../lib/drafts'
 import {
   Badge,
@@ -255,6 +256,7 @@ export function SourcesPage() {
     onSuccess: (_, id) => {
       // 登録を外したデータの編集中の手順も捨てる
       clearDraft(id)
+      clearMarks(id)
       samples.reset()
       // 問題から始めたデータは段階の次にすることの行き先なので, ML-Studio に進みを読み直してもらう
       onProgressChange()

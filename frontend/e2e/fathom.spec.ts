@@ -1981,6 +1981,104 @@ test('雑音を除く問題から始めると, 正解の音声の手順と音声
   await expect(page.getByText('[1, 64000]').first()).toBeVisible()
 })
 
+test('音声と一緒に置いた表の列を材料に足して反映すると, 書き出す入力が増え, 学習のコードを書き出し直すよう伝える', async ({
+  page,
+}) => {
+  page.on('dialog', (dialog) => void dialog.accept())
+
+  await page.goto('/')
+  await openProblemDialog(page)
+  const stored = page.getByRole('list', { name: '保存した問題' })
+  await stored.getByRole('button', { name: /声の調子の問題/ }).click()
+  await page.getByRole('button', { name: 'この問題から始める' }).click()
+  await expect(page.getByRole('heading', { name: '声の調子の問題', exact: true })).toBeVisible()
+  await openRecipe(page)
+  await page.getByRole('button', { name: '学習用の配列にする手順を作る' }).first().click()
+
+  // 正解の列は選べず, 数の列は標準化を選んだ状態で足す
+  const card = page.getByRole('region', { name: '書き出す材料' })
+  await expect(card.getByRole('checkbox', { name: /^話し方/ })).toBeDisabled({ timeout: 20_000 })
+  await expect(
+    card.getByText(/^別名の答え は、正解の 話し方 とほとんど同じ情報です。/),
+  ).toBeVisible()
+  await card.getByRole('checkbox', { name: /^声の高さ/ }).check()
+  await expect(card.getByRole('combobox', { name: '声の高さ の値のそろえ方' })).toHaveValue(
+    'standardize',
+  )
+  await card.getByRole('checkbox', { name: /^揺れ/ }).check()
+  await expect(card.getByRole('combobox', { name: '揺れ の欠けた値' })).toHaveValue('median')
+  await card.getByRole('checkbox', { name: /^感想/ }).check()
+  await expectFitsNarrowHere(page)
+
+  // 使えない名前は, ML-EDA の理由が欄の下に出る. 直すと消える
+  const name = card.getByRole('textbox', { name: '数と種類の列をまとめた材料の名前' })
+  await name.fill('高さ')
+  await expect(card.getByRole('status')).toContainText('高さ')
+  await name.fill('pitch')
+  await expect(card.getByRole('status')).toHaveCount(0)
+
+  // 反映すると, 前に書き出した学習のコードが古いことと, 書き出し直す場所を伝える
+  const problem = page.getByRole('region', { name: '問題', exact: true })
+  await expect(problem.getByText(/「問題の設定に反映する」を押してから/)).toBeVisible()
+  await problem.getByRole('button', { name: '問題の設定に反映する' }).click()
+  await expect(problem.getByText(/足した材料は使われません。.*ML-Pathfinder/)).toBeVisible()
+
+  // 書き出したデータの入力に, 足した材料が 1 つずつ増える (数の材料は, 2 つの列と, 欠けていた印の列)
+  await exportToProject(page)
+  await expect(page.getByText(/学習のプロジェクトへ書き出しました/)).toBeVisible({
+    timeout: 30_000,
+  })
+  const written = page.getByRole('region', { name: '学習のプロジェクトへ書き出す' })
+  await expect(written.getByRole('row', { name: /^入力 pitch の形 \[バッチ, 3\]/ })).toBeVisible()
+  await expect(written.getByRole('row', { name: /^入力 text の形/ })).toBeVisible()
+  await expect(written.getByText(/足した材料は使われません/)).toBeVisible()
+})
+
+test('手で作った絞り込みの列を材料に足しても件の数は変わらず, 開き直してから外すと元の手順に戻る', async ({
+  page,
+}) => {
+  await page.goto('/')
+  await openProblemDialog(page)
+  const stored = page.getByRole('list', { name: '保存した問題' })
+  await stored.getByRole('button', { name: /声の調子の問題/ }).click()
+  await page.getByRole('button', { name: 'この問題から始める' }).click()
+  await expect(page.getByRole('heading', { name: '声の調子の問題', exact: true })).toBeVisible()
+
+  // 「段階」を数にして, 1 の件を除く手順を保存しておく
+  const place = `/api/sources/${new URL(page.url()).pathname.split('/').at(-1)}/recipe`
+  const recipe = await (await page.request.get(place)).json()
+  recipe.steps = [
+    { op: 'cast', columns: ['段階'], to: 'float' },
+    { op: 'filter_rows', column: '段階', compare: '!=', value: 1 },
+    ...recipe.steps,
+  ]
+  const saved = await page.request.put(place, { data: { recipe } })
+  expect(saved.ok(), await saved.text()).toBe(true)
+  await page.reload()
+  await openRecipe(page)
+  const rows = page.getByText(/^行 \d+ → \d+$/)
+  await expect(rows).toBeVisible({ timeout: 20_000 })
+  const left = (await rows.innerText()).split(' → ')[1]!
+  expect(Number(left)).toBeLessThan(40)
+  const same = new RegExp(`→ ${left}$`)
+
+  const card = page.getByRole('region', { name: '書き出す材料' })
+  const all = page.getByRole('region', { name: '前処理の前と後' })
+  const steps = recipe.steps.length
+  await card.getByRole('checkbox', { name: /^段階/ }).check({ timeout: 20_000 })
+  const dirty = page.getByText(/^保存していない変更があります/)
+  await expect(dirty).toBeVisible()
+  await expect(all.getByText(`全ての手順の後 (${steps + 1} 手順)`)).toBeVisible()
+  await expect(all.getByText('前処理を試しています')).toHaveCount(0)
+  await expect(rows).toHaveText(same)
+
+  await page.reload()
+  await openRecipe(page)
+  await card.getByRole('checkbox', { name: /^段階/ }).uncheck({ timeout: 20_000 })
+  await expect(dirty).toHaveCount(0)
+  await expect(rows).toHaveText(same)
+})
+
 test('数値の配列を登録すると, 入力と正解の配列を並べて見て, 標準化の前と後を見て, 学習用に書き出せる', async ({
   page,
 }) => {

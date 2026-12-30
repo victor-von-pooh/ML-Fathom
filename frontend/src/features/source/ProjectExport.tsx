@@ -9,8 +9,10 @@ import { anomalyOf, demandOf, priceOf, upliftOf } from '../../lib/recipe'
 import { undecidedNote, undecidedRecords, type Decision } from '../../lib/decisions'
 import { describedBy } from '../../components/common-utils'
 import { nextStepText, STAGE_NAMES, useStage } from '../../lib/stage'
+import { useCodeAdvice } from '../../lib/useCodeAdvice'
 import { useExportVariant } from '../../lib/exportVariant'
 import { AnomalyRows } from './AnomalyRows'
+import { CodeNotice } from './CodeNotice'
 import { ExportConfirm } from './ExportConfirm'
 import { DemandRows } from './DemandRows'
 import { ExportNotes } from './ExportNotes'
@@ -57,6 +59,7 @@ function missingAdvice(missing: string[], written: string[]): string {
 export function ProjectExport({
   sourceId,
   recipe,
+  checked = recipe,
   onExported,
   reasons,
   emptyItemsReason,
@@ -64,6 +67,7 @@ export function ProjectExport({
   missingColumns = [],
   writtenColumns = [],
   formula = false,
+  columnsAdded = false,
   decisiveColumns = [],
   seriesReason,
   decisions = [],
@@ -73,6 +77,8 @@ export function ProjectExport({
 }: {
   sourceId: string
   recipe: Recipe
+  /** 問題の設定との食い違いを確かめるレシピ (打つたびに試さないよう, 少し待ったもの) */
+  checked?: Recipe | null
   onExported: () => void
   /** 書き出せない理由を並べた要素の id (理由があれば押せない) */
   reasons?: string
@@ -86,6 +92,8 @@ export function ProjectExport({
   writtenColumns?: string[]
   /** 式で組み立てる問題か (式の値が変わらないよう, 学習できる形にする手順はユーザーが選ぶ) */
   formula?: boolean
+  /** 画像や音声と一緒に置いた表の列を材料に足したか (直す所が「書き出す材料」の欄になる) */
+  columnsAdded?: boolean
   /** 学習に使う列のうち, 目的変数を決める列 (あれば押せず, 決めてほしいことへ導く) */
   decisiveColumns?: string[]
   /** 複数の系列を分けていなくて書き出せない理由の文 (あれば押せず, 決めてほしいことへ導く) */
@@ -114,7 +122,11 @@ export function ProjectExport({
     queryKey: projectKey(sourceId),
     queryFn: () => api.project(sourceId),
     retry: false,
+    // 学習のコードは別の画面で書き出し直すので, 戻ったときに読み直す
+    refetchOnWindowFocus: 'always',
   })
+  // 前に書き出した学習のコードが, 今の材料に合わないときの案内
+  const advice = useCodeAdvice(sourceId, place.data?.code, recipe, checked, paused)
   const exporter = useMutation({
     mutationFn: (body: { recipe: Recipe; overwrite: boolean }) =>
       api.exportProject(sourceId, body.recipe, body.overwrite, undecidedRecords(decisions)),
@@ -270,6 +282,8 @@ export function ProjectExport({
           <p id={textId} className="text-xs text-warning-text">
             {formula ? (
               `式で使う列 (${shownText}) は数値でないので書き出せません。カテゴリの列なら、下の「調整する」の手順に「ラベルエンコード」を足してください。文や日時の列は、そのままでは式で使えません。`
+            ) : columnsAdded ? (
+              `材料に足した表の列 (${shownText}) を数にする手順が無いので、書き出せません。下の「調整する」の「書き出す材料」で、その列の印をいったん外して、付け直してください。`
             ) : (
               <>
                 学習に使う列に数値でない列 ({shownText}) が残っているので書き出せません (
@@ -295,6 +309,8 @@ export function ProjectExport({
           <p id={missingId} className="text-xs text-warning-text">
             {formula ? (
               `式で使う列 (${shownMissing}) に欠けた値が残っているので書き出せません。${missingAdvice(missingColumns, writtenColumns)}`
+            ) : columnsAdded ? (
+              `材料に足した表の列 (${shownMissing}) に欠けた値が残っているので、書き出せません。下の「調整する」の「書き出す材料」で、その列の「欠けた値」の扱いを選んでください。`
             ) : (
               <>
                 学習に使う列 ({shownMissing}) に欠損が残っているので書き出せません (
@@ -355,8 +371,13 @@ export function ProjectExport({
               task={done.info.task}
             />
           )}
-          <p className="mt-2 text-xs text-ink-3">{nextStepText(stage)}</p>
-          {onStageChange && nextStage && (
+          {/* 学習のコードが古ければ, 次の段階へ進む前に書き出し直してもらう */}
+          {advice ? (
+            <CodeNotice advice={advice} />
+          ) : (
+            <p className="mt-2 text-xs text-ink-3">{nextStepText(stage)}</p>
+          )}
+          {!advice && onStageChange && nextStage && (
             <div className="mt-2">
               <Button onClick={() => onStageChange(nextStage)}>
                 {STAGE_NAMES[nextStage]}の段階へ

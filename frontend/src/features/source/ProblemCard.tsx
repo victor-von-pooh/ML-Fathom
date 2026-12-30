@@ -1,4 +1,4 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import clsx from 'clsx'
 import { Check, ClipboardList } from 'lucide-react'
 import { useEffect, useId, useState } from 'react'
@@ -21,7 +21,9 @@ import { PlaceDetails } from '../../components/PlaceDetails'
 import { autoLag, removeDrop } from '../../lib/decisions'
 import { formatNumber } from '../../lib/format'
 import { revisionLabel } from '../../lib/pretrained'
+import { projectKey } from '../../lib/progress'
 import { STAGE_NAMES, useStage } from '../../lib/stage'
+import { useCodeAdvice, useProblemCheck } from '../../lib/useCodeAdvice'
 import {
   AUDIO_STEP,
   DEFAULT_SEGMENT_STEP,
@@ -36,6 +38,7 @@ import {
   targetStepOf,
   targetTextRows,
 } from '../../lib/targetSteps'
+import { CodeNotice } from './CodeNotice'
 
 /** 食い違いの重大度の名前と色 */
 const LEVELS: Record<ProblemFinding['level'], { label: string; className: string }> = {
@@ -94,19 +97,18 @@ export function ProblemCard({
 }) {
   const api = useApi()
   const queryClient = useQueryClient()
-  const { onProgressChange } = useStage()
+  const stage = useStage()
+  const { onProgressChange } = stage
   const idBase = useId()
   const [picked, setPicked] = useState<Record<string, Picked>>({})
-  // 編集のたびにカードが消えないように, 確かめ直す間は前の結果を出す
-  const check = useQuery({
-    queryKey: ['problem-check', sourceId, JSON.stringify(recipe)],
-    queryFn: () => api.checkProblem(sourceId, recipe!),
-    // 役割の読み直しと同時に確かめないよう, 画面に戻ったときは確かめ直さず,
-    // 読み直しが済んで止めを外したときに確かめ直す (古くなった結果は外すと読み直す)
-    enabled: recipe !== null && !paused,
-    placeholderData: keepPreviousData,
+  const check = useProblemCheck(sourceId, recipe, !paused)
+  // 前に書き出した学習のコードが, 今の材料に合うか (書き出し先を読めない理由は, 書き出す欄に出る).
+  // コードは別の画面で書き出し直すので, 戻ったときに読み直す
+  const place = useQuery({
+    queryKey: projectKey(sourceId),
+    queryFn: () => api.project(sourceId),
     retry: false,
-    refetchOnWindowFocus: false,
+    refetchOnWindowFocus: 'always',
   })
   const data = check.data
   const choices = data?.choices ?? []
@@ -142,6 +144,8 @@ export function ProblemCard({
       void queryClient.invalidateQueries({ queryKey: ['preview', sourceId] })
       // 反映で問題の既定が替わるので, 「調整する」の欄の変えた項目の数の比べる先も読み直す
       void queryClient.invalidateQueries({ queryKey: ['problem_recipe', sourceId] })
+      // 反映で, 学習のコードを書き出し直す必要が出るかも変わる
+      void queryClient.invalidateQueries({ queryKey: projectKey(sourceId) })
       onWritten(result.recipe)
       // 答えで後ろの段階が要らないかも替わるので, ML-Studio に進みを読み直してもらう
       onProgressChange()
@@ -154,6 +158,7 @@ export function ProblemCard({
     },
   })
   const errors = data?.conflicts.filter((item) => item.level === 'error') ?? []
+  const advice = useCodeAdvice(sourceId, place.data?.code, latest, recipe, paused)
   const unanswered = choices.filter((choice) => !picked[choice.column])
   // 反映する差があるか (問題の設定が変わるか, 選ぶ問いがある). エラーの食い違いがあれば, 直すと反映できると伝える.
   // differs を返さない古い backend では, 今までどおり出す
@@ -333,6 +338,9 @@ export function ProblemCard({
               )}
             </>
           )}
+        </div>
+        <div role="status" className="mt-2 empty:hidden">
+          {advice && <CodeNotice advice={advice} />}
         </div>
       </div>
     </Card>
