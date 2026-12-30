@@ -186,7 +186,12 @@ function clampZoom(value: number) {
   return Math.max(ZOOM_RANGE[0], Math.min(ZOOM_RANGE[1], value))
 }
 
-/** 回した後の奥行きの順に, 奥から点を描く */
+/**
+ * 回した後の奥行きの順に, 奥から点を描く
+ *
+ * yaw を増やすと手前の点が右に, pitch を増やすと手前の点が下に動き, 上の面が見える
+ * (手前の点が, ドラッグした指と同じ向きに動く).
+ */
 function draw(
   context: CanvasRenderingContext2D,
   { coords, colors }: Prepared,
@@ -209,11 +214,11 @@ function draw(
     const x = coords[i * 3]!
     const y = coords[i * 3 + 1]!
     const z = coords[i * 3 + 2]!
-    const x1 = cy * x + sy * y
-    const y1 = -sy * x + cy * y
-    depths[i] = cp * y1 + sp * z
+    const x1 = cy * x - sy * y
+    const y1 = sy * x + cy * y
+    depths[i] = cp * y1 - sp * z
     xs[i] = width / 2 + x1 * scale
-    ys[i] = height / 2 - (-sp * y1 + cp * z) * scale
+    ys[i] = height / 2 - (sp * y1 + cp * z) * scale
   }
   const order = new Uint32Array(count)
   for (let i = 0; i < count; i += 1) order[i] = i
