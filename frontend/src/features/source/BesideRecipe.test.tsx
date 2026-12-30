@@ -342,3 +342,54 @@ test('材料に足した列の気付きから, 番号にする手順を勧めな
   fireEvent.click(await within(card).findByRole('checkbox', { name: /^声の高さ/ }))
   expect(await screen.findByRole('button', { name: '気付きから 1 手順を足す' })).toBeInTheDocument()
 })
+
+test('手で作った手順のあるレシピに列を足して画面を開き直しても, 外すと元のレシピに戻る', async () => {
+  vi.spyOn(api, 'beside').mockResolvedValue({ columns: [PITCH, ANSWER, ROOM] })
+  const infos = [
+    { op: 'minmax', params: { columns: '' }, description: '' },
+    { op: 'standardize', params: { columns: '' }, description: '' },
+  ] as unknown as StepInfo[]
+  const steps = [
+    ...RECIPE.steps,
+    { op: 'cast', columns: ['声の高さ'], to: 'float' },
+    { op: 'filter_rows', column: '声の高さ', compare: '>', value: 150 },
+  ]
+  const byHand = { ...RECIPE, steps }
+  const extra = { steps: infos }
+  renderTab({ recipe: byHand, extra })
+  const pitch = async () => within(await materials()).findByRole('checkbox', { name: /^声の高さ/ })
+  fireEvent.click(await pitch())
+  const dirty = '保存していない変更があります (タブを移っても、読み込み直しても残ります)'
+  expect(await screen.findByText(dirty)).toBeInTheDocument()
+  await waitFor(() =>
+    expect(vi.mocked(api.preview).mock.calls.at(-1)![1].steps).toEqual([
+      ...steps,
+      { op: 'standardize', columns: ['声の高さ'] },
+    ]),
+  )
+  // 入れた標準化の列を手順の一覧で書き直しても, 入れた手順として外れる
+  fireEvent.click(screen.getByRole('button', { name: '声の高さ を外す' }))
+  cleanup()
+
+  renderTab({ recipe: byHand, extra })
+  expect(await screen.findByText(dirty)).toBeInTheDocument()
+  fireEvent.click(await pitch())
+  await waitFor(() => expect(screen.queryByText(dirty)).toBeNull())
+})
+
+test.each([
+  ['列だけ', { metadata: { columns: ['話し方', '部屋'] } }],
+  ['表ごと', { metadata: null }],
+])('足した列が表から%s無くなっても, 外してから書き出せる', async (_, source) => {
+  vi.spyOn(api, 'beside').mockResolvedValue({ columns: [ANSWER, ROOM] })
+  const { 声の高さ: _pitch, ...columns } = PROFILE.columns
+  const summary = { ...PROFILE.summary, source }
+  renderTab({ recipe: ADDED, profile: { ...PROFILE, summary, columns } as Profile })
+  const card = await materials()
+  expect(within(card).getByText('書き出す材料 (1)')).toBeInTheDocument()
+  fireEvent.click(await within(card).findByRole('checkbox', { name: /^声の高さ/ }))
+  await waitFor(() => {
+    const [, recipe] = vi.mocked(api.preview).mock.calls.at(-1)!
+    expect(recipe).toEqual(RECIPE)
+  })
+})

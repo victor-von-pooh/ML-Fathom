@@ -12,6 +12,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { Listing, ProblemList, Source, StageProgress, StoredProblem } from './api/types'
+import { readMarks, writeMarks } from './lib/besideMarks'
 import { setNames } from './lib/names'
 import { ThemeProvider } from './lib/theme'
 import names from './test/names.json'
@@ -412,6 +413,8 @@ describe('StageApp', () => {
     })
     vi.stubGlobal('fetch', fetchMock)
     vi.stubGlobal('confirm', () => true)
+    // 表の列を足した記録も捨てる
+    writeMarks('s1', { 気温: { put: [], taken: [] } })
     renderStage({ project: 'aaaaaaaaaaaa' })
     await screen.findByRole('link', { name: '総菜の売上' })
     fireEvent.click(screen.getByRole('button', { name: '総菜の売上 の登録を外す' }))
@@ -423,6 +426,7 @@ describe('StageApp', () => {
       false,
     )
     expect(window.location.pathname).toBe('/data')
+    expect(readMarks('s1')).toEqual({})
   })
 
   it('問題の設定でデータを入れ直した (始めたデータのファイルが無い) ときは, 新しいデータで一度だけ自動で始め直す', async () => {

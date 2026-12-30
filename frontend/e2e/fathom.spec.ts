@@ -2034,6 +2034,51 @@ test('音声と一緒に置いた表の列を材料に足して反映すると, 
   await expect(written.getByText(/足した材料は使われません/)).toBeVisible()
 })
 
+test('手で作った絞り込みの列を材料に足しても件の数は変わらず, 開き直してから外すと元の手順に戻る', async ({
+  page,
+}) => {
+  await page.goto('/')
+  await openProblemDialog(page)
+  const stored = page.getByRole('list', { name: '保存した問題' })
+  await stored.getByRole('button', { name: /声の調子の問題/ }).click()
+  await page.getByRole('button', { name: 'この問題から始める' }).click()
+  await expect(page.getByRole('heading', { name: '声の調子の問題', exact: true })).toBeVisible()
+
+  // 「段階」を数にして, 1 の件を除く手順を保存しておく
+  const place = `/api/sources/${new URL(page.url()).pathname.split('/').at(-1)}/recipe`
+  const recipe = await (await page.request.get(place)).json()
+  recipe.steps = [
+    { op: 'cast', columns: ['段階'], to: 'float' },
+    { op: 'filter_rows', column: '段階', compare: '!=', value: 1 },
+    ...recipe.steps,
+  ]
+  const saved = await page.request.put(place, { data: { recipe } })
+  expect(saved.ok(), await saved.text()).toBe(true)
+  await page.reload()
+  await openRecipe(page)
+  const rows = page.getByText(/^行 \d+ → \d+$/)
+  await expect(rows).toBeVisible({ timeout: 20_000 })
+  const left = (await rows.innerText()).split(' → ')[1]!
+  expect(Number(left)).toBeLessThan(40)
+  const same = new RegExp(`→ ${left}$`)
+
+  const card = page.getByRole('region', { name: '書き出す材料' })
+  const all = page.getByRole('region', { name: '前処理の前と後' })
+  const steps = recipe.steps.length
+  await card.getByRole('checkbox', { name: /^段階/ }).check({ timeout: 20_000 })
+  const dirty = page.getByText(/^保存していない変更があります/)
+  await expect(dirty).toBeVisible()
+  await expect(all.getByText(`全ての手順の後 (${steps + 1} 手順)`)).toBeVisible()
+  await expect(all.getByText('前処理を試しています')).toHaveCount(0)
+  await expect(rows).toHaveText(same)
+
+  await page.reload()
+  await openRecipe(page)
+  await card.getByRole('checkbox', { name: /^段階/ }).uncheck({ timeout: 20_000 })
+  await expect(dirty).toHaveCount(0)
+  await expect(rows).toHaveText(same)
+})
+
 test('数値の配列を登録すると, 入力と正解の配列を並べて見て, 標準化の前と後を見て, 学習用に書き出せる', async ({
   page,
 }) => {

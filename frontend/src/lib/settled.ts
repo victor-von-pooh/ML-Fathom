@@ -15,7 +15,7 @@ export type Unsettled = {
 }
 
 /** グループの列で分ける分割 (列が要る) */
-const GROUP_SPLITS = ['group', 'group_time', 'stratified_group']
+export const GROUP_SPLITS = ['group', 'group_time', 'stratified_group']
 
 /**
  * 目的と分割の欄で, 既定のままでは ML-EDA が止める所 (欄の下のエラーと同じ判定) の理由の文.

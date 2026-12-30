@@ -1,9 +1,11 @@
 // 表の列の欄: 列を足して外す操作, 選べない理由と知らせ, 欠けた値と値のそろえ方, 材料の名前
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { useState } from 'react'
 import { expect, test } from 'vitest'
 
 import type { BesideColumn, ColumnInfo, Recipe } from '../../api/types'
+import { tableColumns } from '../../lib/beside'
+import type { Edited } from '../../lib/besideEdit'
 import { BesideColumns } from './BesideColumns'
 
 /** 列の分析 */
@@ -66,12 +68,14 @@ const RECIPE: Recipe = {
 /** 欄を描いて, 今のレシピを読む関数を返す */
 function renderColumns({
   columns = [PITCH, ANSWER, LEAK, SHAKE, NOTE, DAY],
+  lost = [],
   start = RECIPE,
   draft = null,
   plain = false,
   issue = null,
 }: {
   columns?: BesideColumn[]
+  lost?: string[]
   start?: Recipe
   draft?: Recipe | null
   plain?: boolean
@@ -79,18 +83,20 @@ function renderColumns({
 } = {}): () => Recipe {
   let latest = start
   function Holder() {
-    const [recipe, setRecipe] = useState(start)
+    const [{ recipe, marks }, setEdited] = useState<Edited>({ recipe: start, marks: {} })
     latest = recipe
     return (
       <BesideColumns
         kind="audio"
         recipe={recipe}
         columns={columns}
+        lost={lost.filter((name) => tableColumns(recipe).includes(name))}
+        marks={marks}
         draft={draft}
         plain={plain}
         infos={[]}
         issue={issue}
-        onChange={setRecipe}
+        onChange={(next, changed) => setEdited({ recipe: next, marks: changed ?? marks })}
       />
     )
   }
@@ -253,4 +259,49 @@ test('式で組み立てる問題では, 名前と, 値の単位を変える手�
   const name = screen.getByRole('textbox', { name: '数と種類の列をまとめた材料の名前' })
   expect(name).toHaveAttribute('readonly')
   expect(name).toHaveAccessibleDescription(/式で使う名前なので、変えられません/)
+})
+
+test('分割で同じ値の件をまとめている列は, 学習に使うと外れやすくなることを知らせ, 選べる', () => {
+  const split = { method: 'group', column: '声の高さ' }
+  const recipe = renderColumns({ start: { ...RECIPE, split } })
+  expect(box('声の高さ')).toHaveAccessibleDescription(/学習に無い値では外れやすくなります/)
+  expect(box('揺れ')).not.toHaveAccessibleDescription(/外れやすくなります/)
+  fireEvent.click(box('声の高さ'))
+  expect(recipe().materials?.[0]?.columns).toEqual(['声の高さ'])
+  cleanup()
+
+  // 列に印が残っていても, まとめて分けない分割では知らせない
+  renderColumns({ start: { ...RECIPE, split: { ...split, method: 'random' } } })
+  expect(box('声の高さ')).not.toHaveAccessibleDescription(/外れやすくなります/)
+})
+
+test('材料に足した後に表から無くなった列も, 理由を読んで外せる', () => {
+  const start: Recipe = {
+    ...RECIPE,
+    steps: [...RECIPE.steps, { op: 'standardize', columns: ['消えた列'] }],
+    materials: [{ name: 'columns', kind: 'table', columns: ['消えた列'] }],
+  }
+  const recipe = renderColumns({ columns: [], lost: ['消えた列'], start })
+  expect(box('消えた列')).toBeChecked()
+  expect(box('消えた列')).toHaveAccessibleDescription(
+    '表に見つからない列です。印を外してください。',
+  )
+  fireEvent.click(box('消えた列'))
+  expect(recipe()).toEqual(RECIPE)
+  expect(screen.queryByRole('checkbox')).toBeNull()
+})
+
+test('手で作った手順で種類にしている数の列は, 種類として足したことが分かり, 数に選び直せる', () => {
+  const encode = { op: 'label_encode', columns: ['声の高さ'] }
+  const start: Recipe = { ...RECIPE, steps: [...RECIPE.steps, encode] }
+  const recipe = renderColumns({ start })
+  fireEvent.click(box('声の高さ'))
+  const use = screen.getByRole('combobox', { name: '声の高さ の使い方' })
+  expect(use).toHaveValue('category')
+  expect(screen.getByText(/声の高さ を種類として扱う手順があります/)).toBeInTheDocument()
+  fireEvent.change(use, { target: { value: 'number' } })
+  expect(recipe().steps.some((step) => step.op === 'label_encode')).toBe(false)
+  expect(screen.queryByText(/種類として扱う手順があります/)).toBeNull()
+  fireEvent.click(box('声の高さ'))
+  expect(recipe()).toEqual(start)
 })

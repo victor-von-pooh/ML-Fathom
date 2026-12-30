@@ -9,7 +9,7 @@ import { anomalyOf, demandOf, priceOf, upliftOf } from '../../lib/recipe'
 import { undecidedNote, undecidedRecords, type Decision } from '../../lib/decisions'
 import { describedBy } from '../../components/common-utils'
 import { nextStepText, STAGE_NAMES, useStage } from '../../lib/stage'
-import { codeAdvice } from '../../lib/writtenCode'
+import { useCodeAdvice } from '../../lib/useCodeAdvice'
 import { useExportVariant } from '../../lib/exportVariant'
 import { AnomalyRows } from './AnomalyRows'
 import { CodeNotice } from './CodeNotice'
@@ -59,6 +59,7 @@ function missingAdvice(missing: string[], written: string[]): string {
 export function ProjectExport({
   sourceId,
   recipe,
+  checked = recipe,
   onExported,
   reasons,
   emptyItemsReason,
@@ -76,6 +77,8 @@ export function ProjectExport({
 }: {
   sourceId: string
   recipe: Recipe
+  /** 問題の設定との食い違いを確かめるレシピ (打つたびに試さないよう, 少し待ったもの) */
+  checked?: Recipe | null
   onExported: () => void
   /** 書き出せない理由を並べた要素の id (理由があれば押せない) */
   reasons?: string
@@ -119,7 +122,11 @@ export function ProjectExport({
     queryKey: projectKey(sourceId),
     queryFn: () => api.project(sourceId),
     retry: false,
+    // 学習のコードは別の画面で書き出し直すので, 戻ったときに読み直す
+    refetchOnWindowFocus: 'always',
   })
+  // 前に書き出した学習のコードが, 今の材料に合わないときの案内
+  const advice = useCodeAdvice(sourceId, place.data?.code, recipe, checked, paused)
   const exporter = useMutation({
     mutationFn: (body: { recipe: Recipe; overwrite: boolean }) =>
       api.exportProject(sourceId, body.recipe, body.overwrite, undecidedRecords(decisions)),
@@ -178,8 +185,6 @@ export function ProjectExport({
   const undecidedId = `project-undecided-${sourceId}`
   const pausedId = `project-paused-${sourceId}`
   const undecided = undecidedNote(decisions.length)
-  // 前に書き出した学習のコードが, 今の材料に合わないときの案内
-  const advice = codeAdvice(data.code, recipe, stage)
   // 決めていないことが残るか, 前に書き出したデータセットがあれば, 両方を 1 回のダイアログで
   // 確かめる. どちらも無ければすぐに書き出す
   const run = () => {

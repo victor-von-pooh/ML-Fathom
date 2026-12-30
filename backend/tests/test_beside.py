@@ -220,7 +220,7 @@ def test_column_notes(columns: dict[str, dict[str, Any]]) -> None:
     assert "50%" in columns["揺れ"]["notes"][0]["message"]
     assert codes_of(columns["人数"]) == ["mixed_numbers"]
     assert "1 件" in columns["人数"]["notes"][0]["message"]
-    assert "不明" in columns["人数"]["notes"][0]["message"]
+    assert "(例: 不明)" in columns["人数"]["notes"][0]["message"]
     for name in ("声の高さ", "部屋", "段階"):
         assert columns[name]["notes"] == []
 
@@ -251,6 +251,96 @@ def test_number_id_note() -> None:
     # 番号に, 感想のような文なら足せるとは言わない
     assert "感想" not in column["notes"][0]["message"]
     assert "値を覚えるだけ" in column["notes"][0]["message"]
+
+
+@pytest.mark.parametrize(("values", "count", "example"), [
+    # カンマ, 単位, 記号の付いた値の混ざった列
+    ([str(900 + number) for number in range(30)]
+     + ["1,290", "1290Hz", "<100", "約 50", "-3.5 度", "不明"], 6,
+     "1,290、1290Hz、<100"),
+    # 全ての値に, カンマか単位の付いた列
+    ([f"{1000 + number:,}" for number in range(36)], 36,
+     "1,000、1,001、1,002"),
+    ([f"1,{number // 2 % 3}00" for number in range(36)], 36,
+     "1,000、1,100、1,200"),
+    ([f"{number}.5 kg" for number in range(36)], 36,
+     "0.5 kg、1.5 kg、2.5 kg"),
+    ([f"{number} {('Hz', 'hz', 'ヘルツ')[number % 3]}"
+      for number in range(36)], 36, "0 Hz、1 hz、2 ヘルツ"),
+    # 全ての値に, 記号か符号の付いた列
+    ([f"¥{number}" for number in range(36)], 36, "¥0、¥1、¥2"),
+    ([f"約 {number}" for number in range(36)], 36, "約 0、約 1、約 2"),
+    ([f"-{number} 度" for number in range(36)], 36, "-0 度、-1 度、-2 度"),
+])
+def test_unread_numbers_note(
+    values: list[str], count: int, example: str
+) -> None:
+    """
+    数として読めない値のある数の列に, 値を消さずに, 数だけに書き直すよう
+    伝えることを確かめる関数
+
+    Parameters
+    ----------
+    values: list[str]
+        列の値
+    count: int
+        数として読めない値の件数
+    example: str
+        知らせに出す例
+
+    Returns
+    ----------
+    None
+    """
+    data = ml_eda.Data(
+        kind="audio", frame=pd.DataFrame({"高さ": values}),
+        source={"metadata": {"columns": ["高さ"]}}
+    )
+    [column] = beside_columns(data, None, [])
+    assert column["cast"] is None and column["reason"] is None
+    # 文として足すことは勧めない
+    assert codes_of(column) == ["mixed_numbers"]
+    message = column["notes"][0]["message"]
+    assert f"{count} 件あります (例: {example})" in message
+    assert "カンマや単位を取って、表の値を数だけに書き直して" in message
+    assert "値が分からない件だけは、空にしてください" in message
+
+
+@pytest.mark.parametrize("values", [
+    # 種類の名前
+    [f"{number % 3 + 1}組" for number in range(36)],
+    [("10代", "20代", "30代", "不明")[number % 4] for number in range(36)],
+    # 文字を付けた番号, 日時, 範囲
+    [f"{number:03d}{chr(65 + number % 26)}" for number in range(36)],
+    [f"{number % 24}:{number + 10}" for number in range(36)],
+    [f"{number}-{number + 5}" for number in range(30)] + ["12"] * 6,
+    # 2 つの数を並べた列, 数から始まる文
+    [f"{number},{number + 5}" for number in range(36)],
+    [f"{number} 回目の録音は、外の風の音が少し入っている"
+     for number in range(36)],
+    # 数の列に見えない列
+    [str(number) for number in range(18)] + ["不明"] * 18,
+    [f"店{number % 5}" for number in range(35)] + ["12"],
+])
+def test_no_unread_numbers_note(values: list[str]) -> None:
+    """
+    種類の名前や番号の列に, 数に書き直すよう伝えないことを確かめる関数
+
+    Parameters
+    ----------
+    values: list[str]
+        列の値
+
+    Returns
+    ----------
+    None
+    """
+    data = ml_eda.Data(
+        kind="audio", frame=pd.DataFrame({"列": values}),
+        source={"metadata": {"columns": ["列"]}}
+    )
+    [column] = beside_columns(data, None, [])
+    assert "mixed_numbers" not in codes_of(column)
 
 
 def test_leak_follows_target(voices: ml_eda.Data) -> None:

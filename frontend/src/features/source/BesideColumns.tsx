@@ -6,6 +6,7 @@ import {
   canLog,
   isDate,
   isDropped,
+  marksMissing,
   missingChoices,
   missingOf,
   scaleOf,
@@ -13,15 +14,19 @@ import {
   tableMaterial,
   textMaterial,
   columnUse,
-  withColumn,
-  withColumnChoice,
-  withMaterialName,
   type MissingChoice,
   type ScaleChoice,
 } from '../../lib/beside'
+import {
+  withColumn,
+  withColumnChoice,
+  withMaterialName,
+  type ColumnMarks,
+} from '../../lib/besideEdit'
 import { formatNumber } from '../../lib/format'
 import { withMaterialStep } from '../../lib/materials'
 import { kindName } from '../../lib/names'
+import { GROUP_SPLITS } from '../../lib/settled'
 import { MaterialSteps } from './MaterialSteps'
 
 /** 列の使い方の名前 */
@@ -126,7 +131,7 @@ function ColumnFields({
   recipe,
   plain,
   onUse,
-  onChange,
+  onChoose,
 }: {
   /** 欄の id の頭 */
   id: string
@@ -137,9 +142,12 @@ function ColumnFields({
   /** 式で組み立てる問題か (値の単位を変える手順を選ばせない) */
   plain: boolean
   onUse: (use: ColumnUse) => void
-  onChange: (recipe: Recipe) => void
+  /** 欠けた値の扱いか, 値のそろえ方を選び直す */
+  onChoose: (change: { missing: MissingChoice | null } | { scale: ScaleChoice }) => void
 }) {
   const { name, info } = column
+  // 前からある手順で種類の列にしていれば, 値からは数に見える列も種類として足している
+  const uses = column.uses.includes(use) ? column.uses : [...column.uses, use]
   const missing = missingOf(recipe, name)
   const choices = missingChoices(column, use)
   const scale = scaleOf(recipe, name)
@@ -147,7 +155,7 @@ function ColumnFields({
   const other = missing !== null && !choices.includes(missing)
   return (
     <>
-      {column.uses.length > 1 && !plain && (
+      {uses.length > 1 && !plain && (
         <Field id={`${id}-use`} label="使い方">
           <select
             id={`${id}-use`}
@@ -156,12 +164,17 @@ function ColumnFields({
             onChange={(event) => onUse(event.target.value as ColumnUse)}
             className={FIELD}
           >
-            {column.uses.map((item) => (
+            {uses.map((item) => (
               <option key={item} value={item}>
                 {USES[item]}
               </option>
             ))}
           </select>
+          {!column.uses.includes(use) && (
+            <p className="mt-0.5 text-[11px] text-ink-3">
+              {`前処理の手順に、${name} を${USES[use]}として扱う手順があります。ほかの使い方にするときは、ここで選び直してください。`}
+            </p>
+          )}
         </Field>
       )}
       {info.missing > 0 && (
@@ -171,14 +184,7 @@ function ColumnFields({
             aria-label={`${name} の欠けた値`}
             value={other ? 'other' : (missing ?? '')}
             onChange={(event) =>
-              onChange(
-                withColumnChoice(
-                  recipe,
-                  column,
-                  { missing: (event.target.value || null) as MissingChoice | null },
-                  plain,
-                ),
-              )
+              onChoose({ missing: (event.target.value || null) as MissingChoice | null })
             }
             className={FIELD}
           >
@@ -198,7 +204,7 @@ function ColumnFields({
               </option>
             ))}
           </select>
-          {!plain && (missing === 'median' || missing === 'mean') && (
+          {marksMissing(recipe, name) && (
             <p className="mt-0.5 text-[11px] text-ink-3">
               値が欠けていたかを表す列も、一緒に入力に足します。
             </p>
@@ -211,11 +217,7 @@ function ColumnFields({
             id={`${id}-scale`}
             aria-label={`${name} の値のそろえ方`}
             value={scale}
-            onChange={(event) =>
-              onChange(
-                withColumnChoice(recipe, column, { scale: event.target.value as ScaleChoice }),
-              )
-            }
+            onChange={(event) => onChoose({ scale: event.target.value as ScaleChoice })}
             className={FIELD}
           >
             {(Object.keys(SCALES) as ScaleChoice[])
@@ -235,12 +237,15 @@ function ColumnFields({
 /**
  * 画像や音声と一緒に置いた表 (metadata.csv) の列を, 書き出す材料に足したり外したりする欄
  *
- * 足した状態はレシピだけに持つ (前処理の手順の一覧で直しても, ここの表示がずれないように)
+ * 足した状態はレシピだけに持つ (前処理の手順の一覧で直しても, ここの表示がずれないように). 記録
+ * (marks) は, 手で書いた手順を残して外すためだけに使う
  */
 export function BesideColumns({
   kind,
   recipe,
   columns,
+  lost,
+  marks,
   draft,
   plain,
   infos,
@@ -252,6 +257,10 @@ export function BesideColumns({
   recipe: Recipe
   /** 表の列の分析 */
   columns: BesideColumn[]
+  /** 材料に足した後に, 表から無くなった列 */
+  lost: string[]
+  /** 列を足したときに, 手順を変えた所 */
+  marks: ColumnMarks
   /** 初めのレシピ (問題から始めていなければ null) */
   draft: Recipe | null
   /** 式で組み立てる問題か */
@@ -260,11 +269,18 @@ export function BesideColumns({
   infos: ItemStepInfo[]
   /** 今のレシピを試したときのエラーの文 */
   issue: string | null
-  onChange: (recipe: Recipe) => void
+  /** 列を足すか外すか選び直したときは, 手順を変えた所も渡す */
+  onChange: (recipe: Recipe, marks?: ColumnMarks) => void
 }) {
+  const now = { recipe, marks }
+  const choose = (name: string, use: ColumnUse | null) => {
+    const next = withColumn(now, columns, name, use, draft, plain)
+    onChange(next.recipe, next.marks)
+  }
+  const { split } = recipe
   const table = tableMaterial(recipe)
   const answers = [recipe.target, ...(recipe.targets ?? [])]
-  const used = columns.some((column) => columnUse(recipe, column.name) !== null)
+  const used = lost.length > 0 || columns.some((column) => columnUse(recipe, column.name) !== null)
   const issueId = used && issue ? 'beside-issue' : undefined
   return (
     <section aria-label="表の列">
@@ -288,6 +304,11 @@ export function BesideColumns({
           const locked = reason !== null && use === null
           const notes = [
             ...(reason === null ? column.notes.map((note) => note.message) : []),
+            ...(reason === null && split.column === name && GROUP_SPLITS.includes(split.method)
+              ? [
+                  `${name} は、同じ値の件が学習用と検証用に分かれないように、分割に使っている列です。学習の入力にもすると、モデルが ${name} の値ごとの答えを覚えてしまい、学習に無い値では外れやすくなります。`,
+                ]
+              : []),
             ...(reason === null && !plain && isDropped(draft, name)
               ? [
                   `${name} は、問題の設定で使うと決めていない列です。予測するときに分かる値かを確かめてから足してください。`,
@@ -302,18 +323,7 @@ export function BesideColumns({
                   checked={use !== null}
                   disabled={locked}
                   aria-describedby={reason || notes.length > 0 ? `${id}-notes` : undefined}
-                  onChange={(event) =>
-                    onChange(
-                      withColumn(
-                        recipe,
-                        columns,
-                        name,
-                        event.target.checked ? column.uses[0]! : null,
-                        draft,
-                        plain,
-                      ),
-                    )
-                  }
+                  onChange={(event) => choose(name, event.target.checked ? column.uses[0]! : null)}
                 />
                 <span className="font-mono [overflow-wrap:anywhere]">{name}</span>
                 {!locked && <span className="text-xs text-ink-3">{summaryOf(column)}</span>}
@@ -336,10 +346,11 @@ export function BesideColumns({
                     use={use}
                     recipe={recipe}
                     plain={plain}
-                    onUse={(next) =>
-                      onChange(withColumn(recipe, columns, name, next, draft, plain))
-                    }
-                    onChange={onChange}
+                    onUse={(next) => choose(name, next)}
+                    onChoose={(change) => {
+                      const next = withColumnChoice(now, columns, name, change, draft, plain)
+                      onChange(next.recipe, next.marks)
+                    }}
                   />
                   {text && (
                     <NameField
@@ -364,6 +375,22 @@ export function BesideColumns({
             </li>
           )
         })}
+        {lost.map((name, index) => (
+          <li key={name} className="rounded-lg border border-line px-3 py-2 text-sm">
+            <label className="flex flex-wrap items-center gap-x-2">
+              <input
+                type="checkbox"
+                checked
+                aria-describedby={`beside-lost-${index}`}
+                onChange={() => choose(name, null)}
+              />
+              <span className="font-mono [overflow-wrap:anywhere]">{name}</span>
+            </label>
+            <p id={`beside-lost-${index}`} className="mt-1 pl-6 text-xs text-warning-text">
+              表に見つからない列です。印を外してください。
+            </p>
+          </li>
+        ))}
       </ul>
       {table && (
         <div className="mt-3 grid grid-cols-[minmax(0,1fr)] gap-x-2 gap-y-1 sm:grid-cols-[7rem_minmax(0,1fr)]">

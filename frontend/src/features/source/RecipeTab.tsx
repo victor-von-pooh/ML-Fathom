@@ -22,7 +22,9 @@ import type {
 import { describedBy } from '../../components/common-utils'
 import { Button, Card, ErrorBox, FieldError, Spinner } from '../../components/common'
 import { actionsText } from '../../lib/demonstrations'
-import { hasBeside, columnUse } from '../../lib/beside'
+import { columnUse, hasBeside, lostColumns } from '../../lib/beside'
+import { followStep } from '../../lib/besideEdit'
+import { readMarks, writeMarks } from '../../lib/besideMarks'
 import { followSize, hasPartner, partnerChoices, plainPair } from '../../lib/materials'
 import { defaultDatasetName, formatNumber } from '../../lib/format'
 import { outcomeName, splitMethodName, taskName, unlabeledName } from '../../lib/names'
@@ -928,8 +930,12 @@ export function RecipeTab({
   const placed = ((besideReady && beside.data?.columns) || []).filter(
     (column) => !formula || (defaultRecipe && columnUse(defaultRecipe, column.name) !== null),
   )
-  const columnsShown = besideReady && (beside.data ? placed.length > 0 : !formula)
+  // 表から無くなった列も, 外せるように出す (残っていると, 前処理も書き出しも失敗する)
+  const lost = lostColumns(kind, profile, recipe)
+  const columnsShown =
+    lost.length > 0 || (besideReady && (beside.data ? placed.length > 0 : !formula))
   const added = placed.filter((column) => columnUse(recipe, column.name) !== null)
+  const marks = readMarks(sourceId)
   // 今のレシピを試した結果か (打っている途中は, 前のレシピの結果が残る)
   const fresh = JSON.stringify(pending.recipe) === JSON.stringify(recipe)
   const plainItems = (formula && kind !== 'text') || plainPair(recipe, kind, profile)
@@ -1817,9 +1823,12 @@ export function RecipeTab({
               )}
               active={selected === index}
               onSelect={() => setSelected(selected === index ? null : index)}
-              onChange={(next) =>
+              onChange={(next) => {
+                // 表の列を足したときに入れた手順は, 直しても, 列を外すと外れるようにする
+                if (added.length > 0)
+                  writeMarks(sourceId, followStep({ recipe, marks }, index, next))
                 setSteps(recipe.steps.map((item, at) => (at === index ? next : item)))
-              }
+              }}
               onMove={(delta) => move(index, delta)}
               onRemove={() => {
                 setSelected(null)
@@ -2015,23 +2024,26 @@ export function RecipeTab({
           recipe={recipe}
           choices={partners}
           infos={itemSteps}
-          columnCount={added.length}
+          columnCount={added.length + lost.length}
           onChange={update}
         >
           {beside.isPending && besideReady && <Spinner label="表の列を調べています" />}
           {beside.error && <ErrorBox error={beside.error} />}
-          {placed.length > 0 && (
+          {(placed.length > 0 || lost.length > 0) && (
             <BesideColumns
               kind={kind}
               recipe={recipe}
               columns={placed}
+              lost={lost}
+              marks={marks}
               draft={defaultRecipe ?? null}
               plain={formula}
               infos={itemSteps}
               issue={fresh && finalPreview.error ? finalPreview.error.message : null}
-              onChange={(next) => {
+              onChange={(next, changed) => {
                 // 手順の数が変わるので, 途中の手順を選んだままにしない
                 setSelected(null)
+                if (changed) writeMarks(sourceId, changed)
                 update(next)
               }}
             />
@@ -2107,6 +2119,7 @@ export function RecipeTab({
           <ProjectExport
             sourceId={sourceId}
             recipe={recipe}
+            checked={pending.recipe}
             reasons={reasons}
             emptyItemsReason={emptyItemsReason}
             textColumns={textColumns}

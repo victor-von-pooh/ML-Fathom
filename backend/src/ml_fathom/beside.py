@@ -5,6 +5,7 @@ ML-EDA は, この表の値を全て文字のまま読むので, 画像や音声
 に見える. ここでは, 数と日時を読み直した表を作り, 表のデータと同じ分析 (ml_eda.profile)
 にかけて, 列の型, 欠けた値, 正解の漏れを同じ決まりで求める
 """
+import re
 from typing import Any, Optional
 
 import ml_eda
@@ -26,8 +27,19 @@ MANY_VALUES = 20
 # 文の区切り方を比べる見本の件数 (列ごとに比べるので, 文のデータの分析より減らす)
 TEXT_SAMPLE = 1000
 
-# 数でない値が混ざった列だと知らせる, 数に読める値の割合の下限
+# 数を書いた値の割合がこれより大きい列だけ, 数として読めない値があると知らせる
 MOSTLY_NUMBERS = 0.5
+
+# 桁を区切るカンマか, 前後の記号か単位を取ると, 数になる値 (1,290 や <100 や 1290Hz).
+# 2026-01-31 や 12:30 のように, 間に記号のある値は除く
+WRITTEN_NUMBER = re.compile(
+    r"^\s*(?:[^\w.+-]|約)*[+-]?(?P<digits>\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?"
+    r"\s*(?P<unit>[^\d\s.,]\D{0,9})?$"
+)
+
+# 数だけの値もカンマも無い列を数の列と見なす, 単位の種類の数の上限 (001A のように,
+# 番号に文字を付けた列と分ける)
+FEW_UNITS = 3
 
 # ML-EDA の気付きの種類ごとの, 列を選ぶ前に読む文. ML-EDA の文は, もう学習に入っている
 # 列を削除するかを尋ねる文なので, 足すかを決める文に替える
@@ -160,9 +172,40 @@ def column_uses(kind: str, values: pd.Series) -> list[str]:
     return uses
 
 
+def unread_numbers(known: pd.Series) -> pd.Series:
+    """
+    数の列に見える列の, 数として読めない値を返す関数
+
+    Parameters
+    ----------
+    known: pd.Series
+        文字の列 (欠けた値を除いたもの)
+
+    Returns
+    ----------
+    unread: pd.Series
+        数として読めない値 (数の列に見えなければ空)
+    """
+    plain = pd.to_numeric(known, errors="coerce").notna()
+    unread = known[~plain]
+    found = unread.str.extract(WRITTEN_NUMBER)
+    others = int(found["digits"].isna().sum())
+    if others >= MOSTLY_NUMBERS * len(known):
+        return unread.iloc[:0]
+
+    # 「1 組」のように単位の付いた値だけの列は, 種類の名前のことが多い. 値の種類が多く,
+    # 単位がそろっているときだけ, 数の列と見なす
+    sure = plain.any() or found["digits"].str.contains(",").any()
+    many = known.nunique() > MANY_VALUES
+    if not sure and not (many and found["unit"].nunique() <= FEW_UNITS):
+        return unread.iloc[:0]
+
+    return unread
+
+
 def advice(
     name: str, target: Optional[str], info: dict[str, Any],
-    findings: list[dict[str, Any]], raw: pd.Series, values: pd.Series
+    findings: list[dict[str, Any]], values: pd.Series
 ) -> list[dict[str, str]]:
     """
     列を足すかを決めるときに読む知らせを作る関数
@@ -177,8 +220,6 @@ def advice(
         列の分析の結果
     findings: list[dict[str, Any]]
         表全体の気付き
-    raw: pd.Series
-        表に書いてあった列
     values: pd.Series
         数と日時を読み直した列
 
@@ -191,24 +232,27 @@ def advice(
     words = {"name": name, "target": target,
              "missing": f"{info['missing_ratio']:.0%}"}
     texts = pd.api.types.is_string_dtype(values.dropna())
+    unread = unread_numbers(values.dropna()) if texts else values.iloc[:0]
     notes = []
     for item in findings:
         code = item["code"]
         if code not in ADVICE or (item.get("columns") or [None])[0] != name:
             continue
+        # 書き直せば数になる列に, 感想のような文なら足せるとは言わない
+        if code == "id_like" and len(unread):
+            continue
         form = DISTINCT_TEXT if code == "id_like" and texts else ADVICE[code]
         notes.append({"code": code, "message": form.format(**words)})
 
-    # 「不明」などが混ざった数の列は, 種類の列に見える
-    known = raw.dropna()
-    unread = known[pd.to_numeric(known, errors="coerce").isna()] if (
-        texts and len(known)
-    ) else known.iloc[:0]
-    if len(unread) and len(unread) < MOSTLY_NUMBERS * len(known):
+    # 数でない書き方が混ざった数の列は, 種類の列か文に見える. 値を消すと, 大きな値だけが
+    # 抜けるなどして偏るので, 空にするのは値が分からない件だけにする
+    if len(unread):
+        shown = "、".join(str(value) for value in unread.unique()[:3])
         notes.append({"code": "mixed_numbers", "message": (
-            f"{name} には、数でない値が {len(unread):,} 件あります "
-            f"(例: {unread.iloc[0]})。このままでは数として使えません。数として使う"
-            "には、表のその値を空にして、読み込み直してください。"
+            f"{name} には、数として読めない値が {len(unread):,} 件あります "
+            f"(例: {shown})。このままでは数として使えません。数として使うには、"
+            "カンマや単位を取って、表の値を数だけに書き直してください。値が分からない"
+            "件だけは、空にしてください。直したら、データを読み込み直してください。"
         )})
 
     return notes
@@ -278,8 +322,7 @@ def beside_columns(
                 reason is None
             ) else [],
             "notes": [] if reason else advice(
-                name, answer, info, analysis["findings"], data.frame[name],
-                values
+                name, answer, info, analysis["findings"], values
             ),
         })
 
