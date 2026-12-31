@@ -19,7 +19,7 @@ function rewriteText(stage: Pick<StageValue, 'onStageChange' | 'part'>): string 
   const mark = '「上書きする」に印を付けて、書き出し直してください。'
   if (stage.part) return `${place}で、この段の学習のプロジェクトを、${mark}`
   return stage.onStageChange
-    ? `${place}で「場所を選んで書き出す」を押し、${mark}`
+    ? `${place}で「書き出し直す」を押し、${mark}`
     : `${place} (ML-Pathfinder) でこの問題を開き、「学習のプロジェクトを書き出す」を押して、${mark}`
 }
 

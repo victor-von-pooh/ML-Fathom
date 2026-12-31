@@ -48,7 +48,8 @@ test('反映した後は, このまま学習すると起きることと, 書き�
   const studio = codeAdvice(code, ADDED, STUDIO)
   expect(studio?.reflect).toBe(false)
   expect(studio?.text).toContain('足した材料は使われません')
-  expect(studio?.text).toContain('「場所を選んで書き出す」')
+  // 材料が変わった後の ML-Pathfinder の画面にあるのは, このボタンだけ
+  expect(studio?.text).toContain('「書き出し直す」を押し')
   expect(studio?.text).not.toContain('ML-Pathfinder')
 
   // ML-Fathom だけで開いたときは, 段階へ移るボタンが無いので, 開くアプリの名前を書く
@@ -66,4 +67,5 @@ test('反映した後は, このまま学習すると起きることと, 書き�
   const removed = codeAdvice({ written: true, reflected: false }, PLAIN, STUDIO)
   expect(removed?.reflect).toBe(false)
   expect(removed?.text).toContain('データセットと合いません')
+  expect(removed?.text).toContain('「書き出し直す」を押し')
 })
