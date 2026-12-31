@@ -799,6 +799,32 @@ describe('決めてほしいこと', () => {
     expect(ids({ ...image, recipe: ready, profile: plain })).toEqual([])
   })
 
+  test('組に種類の違うファイルも足せるときは, 組として読んだときだけ, まとめて読み直すかを聞く', () => {
+    const finding = (severity: 'warning' | 'info'): Finding => ({
+      severity,
+      code: 'unread_partners',
+      message: '点群も 9 件分ありますが、読んでいません。',
+      columns: [],
+    })
+    const items = { kind: 'image', count: 9 }
+    const options = { folders: 'pair', digest: false }
+    const image = { ...base, kind: 'image', target: null, options }
+    const ready = { ...recipe, item_steps: [{ op: 'normalize' }] }
+    const [decision] = findDecisions({
+      ...image,
+      recipe: ready,
+      profile: profileOf({}, [finding('warning')], { items }),
+    })
+    expect(decision!.id).toBe('folders:all')
+    expect(decision!.message).toBe('点群も 9 件分ありますが、読んでいません。')
+    expect(decision!.choices.map((choice) => choice.action)).toEqual([
+      { kind: 'source', options: { folders: 'pair_all', digest: false } },
+      { kind: 'dismiss' },
+    ])
+    const plain = profileOf({}, [finding('info')], { items })
+    expect(ids({ ...image, recipe: ready, profile: plain })).not.toContain('folders:all')
+  })
+
   test('組の配列は, 種類と件が件の多さだけで決まったときだけ, 入れ替えて読み直すかを先に聞く', () => {
     const finding = (severity: 'warning' | 'info'): Finding => ({
       severity,

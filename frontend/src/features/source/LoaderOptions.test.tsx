@@ -317,6 +317,29 @@ test('フォルダの分け方を組にして読み直す', async () => {
   await waitFor(() => expect(update).toHaveBeenCalledWith('s1', { options: { folders: 'pair' } }))
 })
 
+test('種類の違うファイルも足す分け方は, 部品の説明に値があるときだけ選べる', async () => {
+  const update = vi.spyOn(api, 'updateSource').mockResolvedValue(SOURCE)
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  render(
+    <QueryClientProvider client={client}>
+      <LoaderOptions
+        source={SOURCE}
+        loader={{ ...LOADER, options: { folders: 'pair_all は、種類の違う相手も全て足す' } }}
+      />
+    </QueryClientProvider>,
+  )
+  fireEvent.click(screen.getByRole('button', { name: '読み込みの設定' }))
+  const field = screen.getByRole('combobox')
+  expect(Array.from(field.querySelectorAll('option')).at(-1)).toHaveTextContent(
+    '組 (種類の違うファイルも全て)',
+  )
+  fireEvent.change(field, { target: { value: 'pair_all' } })
+  fireEvent.click(screen.getByRole('button', { name: '読み込み直す' }))
+  await waitFor(() =>
+    expect(update).toHaveBeenCalledWith('s1', { options: { folders: 'pair_all' } }),
+  )
+})
+
 /** 組として読んだ配列のフォルダの設定を開く */
 function openKinds(options: Record<string, unknown>, kinds = true) {
   const update = vi.spyOn(api, 'updateSource').mockResolvedValue(SOURCE)
