@@ -23,7 +23,7 @@ WAITING: set[str] = {"ml_quest.verdict.LEVEL_BADGES"}
 
 # 公開されたが, 組のライブラリの今のバージョンにはまだ無いかもしれない名前
 # (バージョンを上げたら消す)
-NEWER: set[str] = {"ml_eda.read_cloud_values"}
+NEWER: set[str] = set()
 
 
 def private_names(tree: ast.AST) -> set[str]:

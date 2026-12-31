@@ -191,7 +191,8 @@ for index in range(6):
 }), "utf-8")
 PY
 
-# 音声の見本 (2 クラスの正弦波の WAVE. 1 つは再生と波形の上限より長い)
+# 音声の見本 (2 クラスの正弦波の WAVE. 1 つのクラスは再生と波形の上限より長い. 1 つのフォル
+# ダに 1 件だけだと, フォルダの名前がクラスとみなされないので, 2 件ずつ置く)
 uv run python - "$WORK/sounds" <<'PY'
 import sys
 import wave
@@ -204,12 +205,13 @@ rate = 8000
 for label, tone, seconds in (("low", 220, 1.0), ("high", 880, 35.0)):
     (root / label).mkdir(parents=True)
     times = np.arange(int(rate * seconds)) / rate
-    values = (0.5 * np.sin(2 * np.pi * tone * times) * 32767).astype("<i2")
-    with wave.open(str(root / label / f"{label}.wav"), "wb") as stream:
-        stream.setnchannels(1)
-        stream.setsampwidth(2)
-        stream.setframerate(rate)
-        stream.writeframes(values.tobytes())
+    for name, pitch in ((label, tone), (f"{label}_2", tone * 1.1)):
+        values = 0.5 * np.sin(2 * np.pi * pitch * times) * 32767
+        with wave.open(str(root / label / f"{name}.wav"), "wb") as stream:
+            stream.setnchannels(1)
+            stream.setsampwidth(2)
+            stream.setframerate(rate)
+            stream.writeframes(values.astype("<i2").tobytes())
 PY
 
 # 画像の組の見本 (粗くした絵と元の絵を, フォルダに分けて同じ名前で置く)
