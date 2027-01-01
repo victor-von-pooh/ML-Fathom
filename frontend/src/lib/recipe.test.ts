@@ -204,7 +204,7 @@ test('1 件ごとの前処理の引数が上限を超えた値だけに, 手順�
     '1 件ごとの前処理の手順 2 (リサンプリング) の標本化の周波数は 192000 以下にしてください。',
     '1 件ごとの前処理の手順 3 (長さの統一) の長さの秒数は 600 以下にしてください。',
   ])
-  // 平均の縮め方は, 元の数にする手順が前にあるときだけ
+  // 平均の縮め方は元の数にする手順が前にあるときだけ
   const mean = { op: 'resize', width: 8, height: 8, method: 'mean' }
   expect(itemLimitErrors([{ op: 'raw_values' }, mean], infos)).toEqual([])
   expect(itemLimitErrors([mean, { op: 'raw_values' }], infos)).toEqual([

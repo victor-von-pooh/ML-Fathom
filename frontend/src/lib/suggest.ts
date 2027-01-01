@@ -228,7 +228,7 @@ export function autoItemSteps(kind: string, profile: Profile): RecipeStep[] {
     const size = profile.items?.sizes?.[0]
     const steps: RecipeStep[] = []
     if (size) {
-      // 写真のような大きな画像は, 長い辺を 224 までに縮める (配列が大きくなりすぎない)
+      // 写真のような大きな画像は長い辺を 224 までに縮める (配列が大きくなりすぎない)
       const scale = Math.min(1, MAX_IMAGE_SIDE / Math.max(size.width, size.height))
       steps.push({
         op: 'resize',

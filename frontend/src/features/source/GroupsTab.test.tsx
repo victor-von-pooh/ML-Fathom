@@ -465,7 +465,7 @@ test('グループの数を答えていない問題は開いただけでは答�
   expect(screen.getByText(/問題の答えと違います/)).toBeInTheDocument()
 })
 
-test('答えと違う選び方は, 変わる点を確かめてから反映し, 読み直すと通知が消える', async () => {
+test('答えと違う選び方は変わる点を確かめてから反映し, 読み直すと通知が消える', async () => {
   const answers = vi
     .spyOn(api, 'groupProblem')
     .mockResolvedValueOnce(GROUP_PROBLEM)

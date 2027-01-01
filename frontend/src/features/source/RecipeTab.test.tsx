@@ -632,7 +632,7 @@ test('格子を粗くする手順を足すと標準化の前に入り, 保存し
   expect(save.mock.calls[0]![1].item_steps).toEqual([{ op: 'coarsen_array' }, scale])
 })
 
-test('平均の縮め方は, 元の数にする手順を前に置くと選べ, 後ろに動かすと選び直すよう伝える', async () => {
+test('平均の縮め方は元の数にする手順を前に置くと選べ, 後ろに動かすと選び直すよう伝える', async () => {
   const info = (op: string, params: Record<string, string>) => ({
     op,
     kind: 'image',

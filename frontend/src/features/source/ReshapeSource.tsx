@@ -70,7 +70,7 @@ export function ReshapeSource({ source }: { source: Source }) {
   if (source.problem)
     return (
       <p className="text-xs text-ink-3">
-        読み方は、{STAGE_NAMES.problem}の段階の「読み方を変える」で変えます。
+        読み方は{STAGE_NAMES.problem}の段階の「読み方を変える」で変えます。
       </p>
     )
   return (

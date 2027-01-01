@@ -780,7 +780,7 @@ test('多視点の撮影を登録し, カメラの配置と各枚の深度を見
   await expect(page.getByRole('img', { name: /カメラ 6 台の配置.*隙間 60 度/ })).toBeVisible()
   await page.getByRole('radio', { name: '深度' }).check()
   await expect(page.getByRole('img', { name: '0 枚目の深度' })).toBeVisible()
-  // 撮影の一覧と 1 枚ずつの表示は, 幅 390 でも画面に収まる
+  // 撮影の一覧と 1 枚ずつの表示は幅 390 でも画面に収まる
   await expectFitsNarrowHere(page)
 
   // データの画面では前処理と書き出しをせず, 点群と組にする書き出しへ案内する
@@ -1161,7 +1161,7 @@ test('大きさの混ざった画像を 1 件ごとの前処理でそろえて�
   await expect(form.getByText('画像の手順 1 (画像のリサイズ) の幅を入れてください')).toBeVisible()
   await form.getByLabel('画像の手順 1 の幅').fill('20')
   await form.getByLabel('画像の手順 1 の高さ').fill('16')
-  // 1 件ごとの前処理の引数の欄と書き出しの欄は, 幅 390 では見出しを欄の上に置き, 画面に収まる
+  // 1 件ごとの前処理の引数の欄と書き出しの欄は幅 390 では見出しを欄の上に置き, 画面に収まる
   await expectFitsNarrowHere(page)
   await button.click()
 

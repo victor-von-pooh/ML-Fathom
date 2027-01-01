@@ -317,7 +317,7 @@ test('フォルダの分け方を組にして読み直す', async () => {
   await waitFor(() => expect(update).toHaveBeenCalledWith('s1', { options: { folders: 'pair' } }))
 })
 
-test('種類の違うファイルも足す分け方は, 部品の説明に値があるときだけ選べる', async () => {
+test('種類の違うファイルも足す分け方は部品の説明に値があるときだけ選べる', async () => {
   const update = vi.spyOn(api, 'updateSource').mockResolvedValue(SOURCE)
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
