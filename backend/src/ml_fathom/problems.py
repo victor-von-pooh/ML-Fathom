@@ -1224,7 +1224,7 @@ def series_answer(
 
     問題は今のやり方 (前の日と同じ量など) の損と, 結論のまとめ方にも系列を
     分ける列を使う. 問題で決めていなければ, 反映するときに同じ列を答える.
-    決めた列とレシピが違えば注意を足す (レシピで分けていないことは, 値が
+    決めた列とレシピが違えば注意を足す (レシピで分けていないことは値が
     混ざるときに別に知らせる)
 
     Parameters
@@ -2222,7 +2222,7 @@ def reread_problem(request: Request, source_id: str) -> dict[str, Any]:
     保存したレシピと, ブラウザの編集中のレシピは変えない. ただし, 録音を区間
     に分けるかが変わったときは, 保存したレシピの分割だけを合わせる (無作為のま
     までは, 同じ録音の区間が学習用と検証用の両方に入る). データの分析の画面で
-    変えた読み方は, kept_reading で残せるものを残す. 残すと読めないか目的の列
+    変えた読み方は kept_reading で残せるものを残す. 残すと読めないか目的の列
     が無くなる場合は, 問題の設定の読み方に戻して通知を足す
 
     Parameters
@@ -2296,7 +2296,7 @@ def reread_problem(request: Request, source_id: str) -> dict[str, Any]:
             notes = kept_notes
         except (HTTPException, OSError, RuntimeError, *SHAPE_ERRORS):
             notes.append(READING_KEPT_DROPPED)
-    # 前の問題の手順を引き継いだことは, 読み直しても変わらない
+    # 前の問題の手順を引き継いだことは読み直しても変わらない
     notes = [*notes, *(source.get("problem_carried") or [])]
     columns = [str(name) for name in data.frame.columns]
     target = source.get("target")
@@ -3670,7 +3670,7 @@ def load_version(source: dict[str, Any]) -> str:
         (16 進)
     """
     # データの画面の「読み込みの設定」「読み方」で変えると違う値になる.
-    # 問題の設定で変えた読み方は, データセットに効く答えのバージョンが
+    # 問題の設定で変えた読み方はデータセットに効く答えのバージョンが
     # 先に変わるので, そちらで古くなる
     text = json.dumps(
         {"loader": source.get("loader"), "options": source.get("options")},

@@ -210,7 +210,7 @@ def test_image_masks_item_steps(
         "resize", "grayscale", "rgb",
     ]
     assert image["image"][0]["required"] == ["width", "height"]
-    # 元の数の縮め方は, ファイルに残す項目では ML-EDA がエラーにするので出さない
+    # 元の数の縮め方はファイルに残す項目では ML-EDA がエラーにするので出さない
     assert list(image["image"][0]["params"]) == ["width", "height"]
     assert image["image"][0]["limits"] == {"width": 4096, "height": 4096}
     assert image["image"][1]["limits"] == {}
