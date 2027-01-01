@@ -144,7 +144,7 @@ test('問題から始めた書き出しはハッシュ値なしで始め, ハッ
   expect(body.export.options).not.toHaveProperty('follow_links')
 })
 
-test('外を指すリンクの案内は, 注意の文の言い回しでなく注意の項目の種類で出す', async () => {
+test('外を指すリンクの案内は注意の文の言い回しでなく注意の項目の種類で出す', async () => {
   // 言い回しの違う文でも目印があれば案内し, 文に言葉があっても目印が無ければ案内しない
   vi.spyOn(api, 'info').mockResolvedValue(INFO)
   const exporter = vi.spyOn(api, 'exportImageMasks').mockResolvedValue({

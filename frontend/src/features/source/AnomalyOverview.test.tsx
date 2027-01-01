@@ -123,7 +123,7 @@ test('保存したレシピのタスクが異常の検知なら, 概要に異常
 
   const card = (await screen.findByText('異常の正解の数')).closest('section') ?? document.body
   expect(profile).toHaveBeenCalledWith('s1', 'anomaly')
-  // 異常の行の数と割合は, 全ての手順を組む前に出る
+  // 異常の行の数と割合は全ての手順を組む前に出る
   const labeled = within(card as HTMLElement).getByText('正解の付いた行')
   expect(labeled.parentElement).toHaveTextContent('10')
   expect(
@@ -149,7 +149,7 @@ test('編集中のレシピのタスクが異常の検知でなければ, 異常
   expect(screen.queryByText('異常の正解の数')).not.toBeInTheDocument()
 })
 
-test('目的変数の無い異常の検知は, 全ての行を正常と見なすと出す', async () => {
+test('目的変数の無い異常の検知は全ての行を正常と見なすと出す', async () => {
   vi.spyOn(api, 'listSources').mockResolvedValue([{ ...SOURCE, target: null }])
   vi.spyOn(api, 'info').mockResolvedValue({
     loaders: [],

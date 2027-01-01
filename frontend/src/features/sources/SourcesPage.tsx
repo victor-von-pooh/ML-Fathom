@@ -105,10 +105,10 @@ function ProjectProblem({
   // 戻り先は API の back (段階の鍵でなければボタンを出さない)
   const back = blocked && isStageKey(blocked.back) ? blocked.back : null
   const item = problems.data?.problems.find((entry) => problemIdOf(entry.path) === project)
-  // 自動で始めるのは, 始められる問題で, この問題のデータが無く, 進捗の次にすることが
+  // 自動で始めるのは始められる問題で, この問題のデータが無く, 進捗の次にすることが
   // 「この問題から始める」のとき (進捗を読めないときは, データが無ければ始める). ファイルの組,
   // skip, done の問題を開くたびに始め直さないため. 部品ごとに一度だけで, 開いたときにデータが
-  // 無かった場合だけ (データがあると分かった後と, ボタンで始めた後は, 登録を外しても始めない)
+  // 無かった場合だけ (データがあると分かった後と, ボタンで始めた後は登録を外しても始めない)
   const nextIsStart = progress.isError || progress.data?.next?.label === START_LABEL
   const auto = item?.startable === true && hasData === false && !progress.isPending && nextIsStart
   const startPath = item?.path

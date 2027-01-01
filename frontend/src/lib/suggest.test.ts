@@ -239,7 +239,7 @@ test('文の重複, 空の文, 目的変数の表記のゆれから手順を作�
   ])
 })
 
-test('店ごとの系列は, 重複と表記をそろえてから系列ごとにずらし, その後にエンコードする', () => {
+test('店ごとの系列は重複と表記をそろえてから系列ごとにずらし, その後にエンコードする', () => {
   const panel = {
     date: column('datetime'),
     store: column('categorical'),
@@ -271,7 +271,7 @@ test('店ごとの系列は, 重複と表記をそろえてから系列ごとに
   expect(autoRecipe(idLike, 'sales', [], { time: 'date' }, 7, 'store')[0]?.op).toBe('lag')
 })
 
-test('書き出しの名前の既定は, 日本語の名前ならファイルの名前から作る', () => {
+test('書き出しの名前の既定は日本語の名前ならファイルの名前から作る', () => {
   expect(defaultDatasetName('churn.csv', '/a/churn.csv')).toBe('churn')
   expect(defaultDatasetName('日本語のレビュー', '/a/data/reviews_ja.csv')).toBe('reviews_ja')
   expect(defaultDatasetName('顧客の解約 (表)', '/a/samples/churn.csv')).toBe('churn')

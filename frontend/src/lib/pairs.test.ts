@@ -80,7 +80,7 @@ test('撮影の深度の測り方と画素の中心を 1 行にし, 欄の無い
   expect(depthConventionText('point_cloud', { depth: 'z' })).toBeNull()
 })
 
-test('load_items の使い方の例は, ある分割と正規化だけを書く', () => {
+test('load_items の使い方の例はある分割と正規化だけを書く', () => {
   const plain = itemsSnippet('/d/shapes', { train: {} }, ['image', 'mask'], false)
   expect(plain).toContain('from ml_eda import load_items')
   expect(plain).toContain('dataset = load_items("/d/shapes")')

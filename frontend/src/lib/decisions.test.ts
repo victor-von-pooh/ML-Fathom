@@ -70,7 +70,7 @@ describe('決めてほしいこと', () => {
     )
   })
 
-  test('分け方を書いた列は, 目的変数の候補に出さない', () => {
+  test('分け方を書いた列は目的変数の候補に出さない', () => {
     const splits: WrittenSplit[] = [
       {
         column: 'subset',
@@ -186,7 +186,7 @@ describe('決めてほしいこと', () => {
     expect(plain!.message).not.toContain('区間')
   })
 
-  test('表の中の文の列は, 文として読むかを聞く (他の読み方の設定は外す)', () => {
+  test('表の中の文の列は文として読むかを聞く (他の読み方の設定は外す)', () => {
     const profile = profileOf({ review: column('text'), label: column('categorical') })
     const options = { encoding: 'cp932', time_column: 'posted' }
     const [decision] = findDecisions({ ...base, options, profile, recipe, target: 'label' })
@@ -199,7 +199,7 @@ describe('決めてほしいこと', () => {
     expect(ids({ ...base, loader: 'npy', profile, recipe, target: 'label' })).toEqual([])
   })
 
-  test('リークの疑いの列は, 削除するか残すかをレシピに反映する', () => {
+  test('リークの疑いの列は削除するか残すかをレシピに反映する', () => {
     const findings: Finding[] = [
       { severity: 'warning', code: 'target_leak', message: '列 a は…', columns: ['a', 'y'] },
     ]
@@ -235,7 +235,7 @@ describe('決めてほしいこと', () => {
     })
   })
 
-  test('系列を分ける列は, 止めるときは分け方だけを聞き, 聞くだけのときは分けない選択肢も出す', () => {
+  test('系列を分ける列は止めるときは分け方だけを聞き, 聞くだけのときは分けない選択肢も出す', () => {
     const profile = profileOf({ y: column('numeric') })
     const split: Recipe = {
       ...recipe,
@@ -278,7 +278,7 @@ describe('決めてほしいこと', () => {
     expect(findDecisions({ ...base, profile, recipe, target: 'y', series: null })).toEqual([])
   })
 
-  test('目的変数を決める列は, 削除するだけを聞き, 同じ列のリークの疑いは聞かない', () => {
+  test('目的変数を決める列は削除するだけを聞き, 同じ列のリークの疑いは聞かない', () => {
     const findings: Finding[] = [
       { severity: 'warning', code: 'target_leak', message: '列 a は…', columns: ['a', 'y'] },
     ]
@@ -297,7 +297,7 @@ describe('決めてほしいこと', () => {
     })
   })
 
-  test('削除する列は, 後の手順の列の並びからも外す (ワンホットにした列でも前処理が失敗しない)', () => {
+  test('削除する列は後の手順の列の並びからも外す (ワンホットにした列でも前処理が失敗しない)', () => {
     const profile = profileOf({ plan: column('categorical'), y: column('categorical') }, [])
     const decisive = [{ column: 'plan', rule: '', message: '理由' }]
     const encoded = {
@@ -325,7 +325,7 @@ describe('決めてほしいこと', () => {
     expect(action.recipe.steps).toEqual([{ op: 'drop_columns', columns: ['plan'] }])
   })
 
-  test('列の並びでない引数で使う列は, 使う手順の後ろで削除する', () => {
+  test('列の並びでない引数で使う列は使う手順の後ろで削除する', () => {
     // 目的変数を条件の手順で作る元の列は, 作った後で消す
     const made = {
       ...recipe,
@@ -361,7 +361,7 @@ describe('決めてほしいこと', () => {
     expect(addDrop(lagged, 'date').steps[1]).toEqual({ op: 'drop_columns', columns: ['date'] })
   })
 
-  test('削除を外して戻す列は, 列の型から作る手順に通し直す', () => {
+  test('削除を外して戻す列は列の型から作る手順に通し直す', () => {
     const encoded = {
       ...recipe,
       steps: [
@@ -417,7 +417,7 @@ describe('決めてほしいこと', () => {
       { op: 'standardize', columns: 'auto' },
     ]
     const base2 = { ...recipe, steps }
-    // 日時の列は, 引数の違う日時の分解に足さず, 自分の手順を作る
+    // 日時の列は引数の違う日時の分解に足さず, 自分の手順を作る
     const when = { ...column('datetime'), dtype: 'datetime64[ns]' }
     expect(removeDrop(base2, 'when', when).steps.slice(1, 3)).toEqual([
       steps[1],
@@ -461,7 +461,7 @@ describe('決めてほしいこと', () => {
     ])
   })
 
-  test('同じ値の行ごとに決まる列は, グループの列にして削除する選択肢を先に出す', () => {
+  test('同じ値の行ごとに決まる列はグループの列にして削除する選択肢を先に出す', () => {
     const profile = profileOf({ customer_id: column('categorical'), y: column('categorical') })
     const decisive = [{ column: 'customer_id', rule: '', message: '理由', kind: 'group' as const }]
     const [decision] = findDecisions({ ...base, profile, recipe, target: 'y', decisive })
@@ -492,7 +492,7 @@ describe('決めてほしいこと', () => {
       { op: 'standardize', columns: 'auto' },
     ]
     const timed = { ...recipe, steps }
-    // 数の列は, 欠損を埋める手順と過去の値に戻る
+    // 数の列は欠損を埋める手順と過去の値に戻る
     const temp = { ...column('numeric'), dtype: 'float64', missing: 3 }
     const dropped = addDrop(timed, 'temp')
     expect(dropped.steps[3]).toEqual({ op: 'lag', columns: ['sales'], lags: [1, 7], windows: [7] })
@@ -565,7 +565,7 @@ describe('決めてほしいこと', () => {
     ])
   })
 
-  test('グループの列にする選択肢は, 決まった分割を上書きしない', () => {
+  test('グループの列にする選択肢は決まった分割を上書きしない', () => {
     const profile = profileOf({ customer_id: column('categorical'), y: column('categorical') })
     const decisive = [
       { column: 'customer_id', rule: '', message: '理由。', kind: 'group' as const },
@@ -617,7 +617,7 @@ describe('決めてほしいこと', () => {
     expect(decision!.choices.map((choice) => choice.action)).toEqual([
       { kind: 'source', target: null },
     ])
-    // 列があるときと, 外した後は聞かない (外した後は, 今までどおり選ぶように聞く)
+    // 列があるときと, 外した後は聞かない (外した後は今までどおり選ぶように聞く)
     expect(ids({ ...table, target: 'x' })).toEqual([])
     expect(ids({ ...table, target: null })).toEqual(['target'])
   })
@@ -670,7 +670,7 @@ describe('決めてほしいこと', () => {
     expect(ids({ ...table, recipe: { ...recipe, task: 'anomaly' } })).not.toContain('split:given')
     expect(ids({ ...table, formula: true })).not.toContain('split:given')
     expect(ids({ ...table, kind: 'timeseries', recipe: action.recipe })).not.toContain('split:time')
-    // 目的変数の列は, 分け方の列の候補にしない
+    // 目的変数の列は分け方の列の候補にしない
     expect(
       ids({ ...table, profile: { ...profile, splits: [splits[0]!] }, target: 'part' }),
     ).not.toContain('split:given')
@@ -774,7 +774,7 @@ describe('決めてほしいこと', () => {
     expect(ids({ ...text, recipe: same })).toEqual([])
   })
 
-  test('組にも見える画像のフォルダは, 似ているときだけ, クラスか組かを先に聞く', () => {
+  test('組にも見える画像のフォルダは似ているときだけ, クラスか組かを先に聞く', () => {
     const finding = (severity: 'warning' | 'info'): Finding => ({
       severity,
       code: 'pairable_files',
@@ -825,11 +825,11 @@ describe('決めてほしいこと', () => {
     expect(ids({ ...image, recipe: ready, profile: plain })).not.toContain('folders:all')
   })
 
-  test('組の配列は, 種類と件が件の多さだけで決まったときだけ, 入れ替えて読み直すかを先に聞く', () => {
+  test('組の配列は種類と件が件の多さだけで決まったときだけ, 入れ替えて読み直すかを先に聞く', () => {
     const finding = (severity: 'warning' | 'info'): Finding => ({
       severity,
       code: 'array_kinds_swapped',
-      message: 'alpha、bravo は、配列の種類の名前ですか。',
+      message: 'alpha、bravo は配列の種類の名前ですか。',
       columns: [],
     })
     const profile = (severity: 'warning' | 'info', swap: Record<string, string> | null) =>
@@ -853,7 +853,7 @@ describe('決めてほしいこと', () => {
       ...runs,
       profile: profile('warning', { folders: 'pair_file' }),
     })
-    expect(decision!.message).toBe('alpha、bravo は、配列の種類の名前ですか。')
+    expect(decision!.message).toBe('alpha、bravo は配列の種類の名前ですか。')
     expect(decision!.choices.map((choice) => choice.action)).toEqual([
       { kind: 'source', options: { folders: 'pair_file', follow_links: true } },
       { kind: 'dismiss' },
@@ -873,7 +873,7 @@ describe('決めてほしいこと', () => {
     ).toEqual([])
   })
 
-  test('組の画像は, 大きさがそろっていれば何も聞かず, そろっていなければ正規化の無い手順を作る', () => {
+  test('組の画像は大きさがそろっていれば何も聞かず, そろっていなければ正規化の無い手順を作る', () => {
     const items = { kind: 'image', count: 9, sizes: [{ width: 32, height: 32, count: 9 }] }
     const pairs = {
       ...base,
@@ -892,7 +892,7 @@ describe('決めてほしいこと', () => {
     })
   })
 
-  test('写真と音の組は, 目的変数が無ければ何も聞かず, あれば写真の正規化も勧める', () => {
+  test('写真と音の組は目的変数が無ければ何も聞かず, あれば写真の正規化も勧める', () => {
     const items = { kind: 'image', count: 9, sizes: [{ width: 32, height: 32, count: 9 }] }
     const mixed = { ...recipe, task: 'none', materials: [{ name: 'sound', kind: 'audio' }] }
     const profile = profileOf({ width: column('numeric') }, [], { items })
@@ -905,7 +905,7 @@ describe('決めてほしいこと', () => {
     expect(JSON.stringify(action)).toContain('"op":"normalize"')
   })
 
-  test('写真と点群の組は, 写真と音の組と同じように聞き, 点の数の違う点群は何も聞かない', () => {
+  test('写真と点群の組は写真と音の組と同じように聞き, 点の数の違う点群は何も聞かない', () => {
     const size = { width: 32, height: 32, count: 9 }
     const items = { kind: 'image', count: 9, sizes: [size] }
     const asked = (kind: string, item_steps: RecipeStep[], more: (typeof size)[] = []) => {
@@ -929,7 +929,7 @@ describe('決めてほしいこと', () => {
     expect(asked('audio', [{ op: 'fix_length', seconds: 1 }], [wide])).toEqual(['items'])
   })
 
-  test('点群と点ごとの値の組は, 点の数がそろっていれば何も聞かず, 違えばそろえる手順だけを聞く', () => {
+  test('点群と点ごとの値の組は点の数がそろっていれば何も聞かず, 違えばそろえる手順だけを聞く', () => {
     const items = { kind: 'pointcloud', count: 9 }
     const valued = {
       ...recipe,
@@ -998,7 +998,7 @@ describe('決めてほしいこと', () => {
   })
 })
 
-test('backend に送る件は, 100 件, 目印 200 字, 題 500 字に切り詰める', () => {
+test('backend に送る件は 100 件, 目印 200 字, 題 500 字に切り詰める', () => {
   const many = Array.from(
     { length: 120 },
     (_, index) => ({ id: `sheet:${'x'.repeat(300)}${index}`, title: 'あ'.repeat(600) }) as Decision,
@@ -1027,7 +1027,7 @@ describe('adviseNotes', () => {
   test('決めてほしいことで聞いている文の列には, 別の手順を勧めず, 決めてほしいことへ寄せる', () => {
     const decisions = findDecisions({ profile: profileOf(columns), recipe, target: 'y', ...base })
     expect(adviseNotes([eda('title')], columns, decisions)).toEqual([
-      '列 title は文です。どう使うかは、「決めてほしいこと」で決めてください。',
+      '列 title は文です。どう使うかは「決めてほしいこと」で決めてください。',
     ])
   })
 
@@ -1133,7 +1133,7 @@ describe('数値の配列の決めてほしいこと', () => {
     expect(autoItemSteps('array', profileOf({}))).toEqual([])
   })
 
-  test('正解の配列が無い配列のデータは, 目的の列も手順も聞かない', () => {
+  test('正解の配列が無い配列のデータは目的の列も手順も聞かない', () => {
     // 分析が前処理を勧めなければ, 手順の案内も出さない
     const profile = profileOf({ mean: column('numeric'), max: column('numeric') }, [], {
       items: { kind: 'array', count: 200, groups: [], recommended: null },

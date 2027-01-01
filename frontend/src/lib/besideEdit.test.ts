@@ -167,7 +167,7 @@ test('足しても, 手で作った手順は動かず, 足りない手順だけ�
     standardize('段階'),
   ])
 
-  // 欠けた値とそろえ方は, 今の扱いを読む
+  // 欠けた値とそろえ方は今の扱いを読む
   const done = [
     cast('段階'),
     { op: 'drop_missing', columns: ['段階'] },
@@ -177,7 +177,7 @@ test('足しても, 手で作った手順は動かず, 足りない手順だけ�
   expect(desk.steps).toEqual(done)
   expect([missingOf(desk.recipe, '段階'), scaleOf(desk.recipe, '段階')]).toEqual(['drop', 'minmax'])
 
-  // 型を書かない型の変換は, 小数にする. 整数にしていても数なので, 変換し直さない
+  // 型を書かない型の変換は小数にする. 整数にしていても数なので, 変換し直さない
   for (const to of [undefined, 'int']) {
     const written = { op: 'cast', columns: ['声の高さ'], ...(to && { to }) }
     expect(new Desk(withSteps(written)).put('声の高さ').steps).toEqual([
@@ -209,7 +209,7 @@ test('全ての列にかける手順のうち, 足した列の値か件の数を
     standardize('声の高さ'),
     encode,
   ])
-  // 削除していた列の欠けた件は, 足しても除かない
+  // 削除していた列の欠けた件は足しても除かない
   const all = { op: 'drop_missing' }
   const dropped = withSteps(drop('path', '部屋'), all)
   const room = { ...ROOM, info: { ...ROOM.info, missing: 3 } }
@@ -283,7 +283,7 @@ test('手で作った手順の扱いを選び直しても, 手順は同じ位置
   expect(desk.off('段階').recipe).toEqual(apart)
 })
 
-test('中央値と平均で埋める手順は, 数に変える手順より後ろに入り, 外すと元に戻る', () => {
+test('中央値と平均で埋める手順は数に変える手順より後ろに入り, 外すと元に戻る', () => {
   const zero = { op: 'impute', columns: ['揺れ'], strategy: 'constant', value: 0 }
   const lost = { op: 'drop_missing', columns: ['揺れ'] }
   const orders = [
@@ -319,7 +319,7 @@ test('中央値と平均で埋める手順は, 数に変える手順より後ろ
     'impute',
     'standardize',
   ])
-  // 件を除く手順は, 数に変える前でもよいので, 位置を変えない
+  // 件を除く手順は数に変える前でもよいので, 位置を変えない
   desk.recipe = start
   expect(desk.put('揺れ').choose('揺れ', { missing: 'drop' }).steps).toEqual(start.steps)
 })
@@ -350,14 +350,14 @@ test('日時を分ける手順を手で作ってあれば, 分けた部分だけ
   expect(desk.off('録音日').recipe).toEqual(start)
 })
 
-test('名前の重なる列は, 片方を外しても, もう片方の手順は消えない', () => {
+test('名前の重なる列は片方を外しても, もう片方の手順は消えない', () => {
   const marked = column('声の高さ_missing')
   const high = { ...PITCH, info: { ...PITCH.info, missing: 5 } }
   const desk = new Desk(RECIPE, { columns: [high, marked] })
   const alone = desk.put('声の高さ_missing').recipe
   desk.put('声の高さ')
   expect(desk.off('声の高さ').recipe).toEqual(alone)
-  // 重なる名前の列の手順は, この列の値を使わないので, 後に足してあっても, 手順を残す理由にならない
+  // 重なる名前の列の手順はこの列の値を使わないので, 後に足してあっても, 手順を残す理由にならない
   expect(
     new Desk(RECIPE, { columns: [high, marked] })
       .put('声の高さ')
@@ -443,7 +443,7 @@ test('入れた手順を手順の一覧で直しても, 列を外すと外れる
   desk.write(desk.steps.with(at, fixed))
   expect(desk.off('揺れ').recipe).toEqual(RECIPE)
 
-  // ほかの列も足した手順は, その列のために残す
+  // ほかの列も足した手順はその列のために残す
   const last = desk.put('揺れ').steps.length - 1
   const wider = standardize('揺れ', '声の高さ')
   writeMarks('s1', followStep({ recipe: desk.recipe, marks: readMarks('s1') }, last, wider))
@@ -460,7 +460,7 @@ test('入れた手順を手順の一覧で直しても, 列を外すと外れる
   expect(desk.off('揺れ').steps).toEqual([typed])
 })
 
-test('足した記録の無い列は, 入れたと分かる手順だけを外し, 件の数を変える手順は残す', () => {
+test('足した記録の無い列は入れたと分かる手順だけを外し, 件の数を変える手順は残す', () => {
   const hand = [standardize('声の高さ', '揺れ'), filter('部屋', 'notna')]
   const desk = new Desk(withSteps(...hand)).put('段階').put('部屋')
   clearMarks('s1')
@@ -477,7 +477,7 @@ test('足した記録の無い列は, 入れたと分かる手順だけを外し
   const alone = new Desk({ ...withSteps(...between), materials: [pitch] }).off('声の高さ')
   expect(alone.steps).toEqual(between.slice(0, 2))
 
-  // まとめて書いた手順は, 手で作った手順なので残す
+  // まとめて書いた手順は手で作った手順なので残す
   const shared: Recipe = {
     ...withSteps(standardize('声の高さ', '揺れ')),
     materials: [{ name: 'pitch', kind: 'table', columns: ['声の高さ', '揺れ'] }],
@@ -487,7 +487,7 @@ test('足した記録の無い列は, 入れたと分かる手順だけを外し
   expect(rest.materials).toEqual([{ name: 'pitch', kind: 'table', columns: ['揺れ'] }])
 })
 
-test('初めのレシピで削除している列は, 記録が無くても, 外すと元の並びに戻る', () => {
+test('初めのレシピで削除している列は記録が無くても, 外すと元の並びに戻る', () => {
   const several = withSteps(drop('path', '声の高さ', '揺れ'), ...RECIPE.steps.slice(1))
   const only = withSteps(...RECIPE.steps.slice(1), drop('揺れ'))
   for (const [start, name] of [
@@ -525,7 +525,7 @@ test('表に無くなった列を外すと, 列が無いと動かない手順か
   expect(lost.materials).toHaveLength(1)
 })
 
-test('入力データの列の並びは, 手で書いた並びを変えない', () => {
+test('入力データの列の並びは手で書いた並びを変えない', () => {
   const start: Recipe = {
     ...RECIPE,
     materials: [{ name: 'columns', kind: 'table', columns: ['録音日', '声の高さ'] }],
@@ -535,7 +535,7 @@ test('入力データの列の並びは, 手で書いた並びを変えない', 
   expect(desk.off('部屋').recipe).toEqual(start)
 })
 
-test('入力データの名前は, 前からある入力データと重ならないように付け, 直した名前は列を足しても残る', () => {
+test('入力データの名前は前からある入力データと重ならないように付け, 直した名前は列を足しても残る', () => {
   const taken: Recipe = {
     ...RECIPE,
     materials: [
@@ -599,7 +599,7 @@ test('式で組み立てる問題では, 外した列を足し直すと, 初め�
   expect(desk.off('揺れ').steps).toEqual(own)
 })
 
-test('足した記録は, データごとにブラウザに保存し, 読めないものは無いものとして扱う', () => {
+test('足した記録はデータごとにブラウザに保存し, 読めないものは無いものとして扱う', () => {
   const marks: ColumnMarks = { 揺れ: { put: [{ step: cast('揺れ'), early: false }], taken: [] } }
   writeMarks('s1', marks)
   expect(JSON.parse(window.localStorage.getItem('ml-fathom:beside:s1')!)).toEqual(marks)

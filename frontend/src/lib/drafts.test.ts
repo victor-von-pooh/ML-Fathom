@@ -16,7 +16,7 @@ beforeEach(() => {
   vi.resetModules()
 })
 
-test('編集中のレシピは, 読み込み直しても (モジュールを読み直しても) 残る', async () => {
+test('編集中のレシピは読み込み直しても (モジュールを読み直しても) 残る', async () => {
   const first = await import('./drafts')
   const { result } = renderHook(() => first.useRecipeDraft('a'))
   act(() => result.current[1](recipe))

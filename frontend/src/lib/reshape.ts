@@ -53,7 +53,7 @@ export function movedWritten(
   const columns: unknown[] = Array.isArray(chosen.columns) ? chosen.columns : []
   const names: unknown[] = Array.isArray(chosen.names) ? chosen.names : []
   const made = madeNames(chosen)
-  // 画面の欄に書いた文字は, 1 つの列の名前か, カンマで区切った名前 (ML-EDA と同じ読み方)
+  // 画面の欄に書いた文字は 1 つの列の名前か, カンマで区切った名前 (ML-EDA と同じ読み方)
   const value = current.as_written
   const written: unknown[] = Array.isArray(value)
     ? value
@@ -81,7 +81,7 @@ export function movedWritten(
  * (区切り文字や文字コードなどの他の設定は残す. header は表に整える設定と一緒に使えない).
  * 「読み方」で選んだ時刻の列か文の列が新しい列の名前に無ければ, その列と kind を外して
  * 自動に戻す (前の名前を指したままでは読めず, ダイアログの中では直せないため).
- * 文字のまま読む列は, 新しい列の名前に付け替える
+ * 文字のまま読む列は新しい列の名前に付け替える
  */
 export function reshapedOptions(
   current: Record<string, unknown>,

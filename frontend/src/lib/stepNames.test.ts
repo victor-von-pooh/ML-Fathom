@@ -24,7 +24,7 @@ test('中身の 1 行は列を先に, 他の引数を括弧に入れ, 当ては�
   expect(stepSummary({ op: 'resize', width: 20, height: 16, method: 'mean' })).toBe(
     '幅 20, 高さ 16, 元の数の縮め方 測れた画素だけを平均する',
   )
-  // 名前の決まっていない値は, 書いたまま
+  // 名前の決まっていない値は書いたまま
   expect(stepSummary({ op: 'raw_values', fill: 'later' })).toBe('測れなかった所の扱い later')
   expect(stepSummary({ op: 'normalize' })).toBe('')
   expect(stepSummary({ op: 'drop_missing' })).toBe('全ての列')

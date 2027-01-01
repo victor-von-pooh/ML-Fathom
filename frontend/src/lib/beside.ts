@@ -106,7 +106,7 @@ export function isDate(column: BesideColumn): boolean {
 
 /** 選べる, 欠けた値の扱い (先頭が初めの値. 文は選ばなければ空の文として書き出す) */
 export function missingChoices(column: BesideColumn, use: ColumnUse): MissingChoice[] {
-  // 日時は, 平均の日付に意味が無いので埋めない
+  // 日時は平均の日付に意味が無いので埋めない
   if (use === 'text' || (use === 'number' && isDate(column))) return ['drop']
   return use === 'category' ? ['most_frequent', 'drop'] : ['median', 'mean', 'drop']
 }
@@ -134,7 +134,7 @@ export interface StepChoices {
   names?: string[]
 }
 
-/** 列を学習に使える数にする手順. 選んでいない所は, 表のデータの下書き (autoRecipe) と同じにする */
+/** 列を学習に使える数にする手順. 選んでいない所は表のデータの下書き (autoRecipe) と同じにする */
 export function columnSteps(
   column: BesideColumn,
   use: ColumnUse,
@@ -152,7 +152,7 @@ export function columnSteps(
   const drafted = autoRecipe({ [name]: typed }, null, column.findings, {})
   const ops = (op: string) => drafted.filter((step) => step.op === op)
   const cast = use === 'number' && column.cast ? [column.cast] : []
-  // 数を埋めるときは, 表の下書きと同じく, 欠けていたことを表す列も足す. 式で組み立てる問題は, 式に書いた
+  // 数を埋めるときは, 表の下書きと同じく, 欠けていたことを表す列も足す. 式で組み立てる問題は式に書いた
   // 列だけを受け取るので足さない
   const marked = use === 'number' && !plain && !names.includes(`${name}_missing`)
   const filled = info.missing

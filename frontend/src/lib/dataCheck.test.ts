@@ -42,7 +42,7 @@ describe('checkMessages', () => {
     ])
   })
 
-  it('ファイルの多いフォルダは, ファイルの数で言う', () => {
+  it('ファイルの多いフォルダはファイルの数で言う', () => {
     const [message] = checkMessages({ ...BASE, files: 5000, seconds: [15, 40], memory: null })
     expect(message?.text).toBe(
       'このフォルダにはファイルが 5,000 個あり、登録に 1 分ほどかかります。全部のファイルを読むためです。',

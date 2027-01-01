@@ -33,7 +33,7 @@ function AnomalyCounts({ anomaly }: { anomaly: AnomalyProfile }) {
       <p className="text-xs text-ink-3">
         正解の列 <span className="font-mono">{anomaly.column}</span> (異常は 1 か真、正常は 0 か偽)
         を見本ではなく全ての {formatNumber(anomaly.rows)} 行で数えました。正解が正常の行は{' '}
-        {formatNumber(anomaly.normal)} 行です。異常の行にだけラベルを付けた表は、
+        {formatNumber(anomaly.normal)} 行です。異常の行にだけラベルを付けた表は
         前処理で正解の無い行を「{unlabeledName('normal')}
         」と、正解の無い行も正常と見なした割合で書き出します。
       </p>
@@ -149,7 +149,7 @@ export function OverviewTab({
         </Card>
       )}
       {findingsAbove ? (
-        <p className="text-sm text-ink-2">気付きは、タブの上の「気付き」に出しています。</p>
+        <p className="text-sm text-ink-2">気付きはタブの上の「気付き」に出しています。</p>
       ) : (
         <Card
           name="気付き"

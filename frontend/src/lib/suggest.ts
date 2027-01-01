@@ -134,7 +134,7 @@ export function autoRecipe(
   for (const [name, info] of Object.entries(columns)) {
     // 文として読んだ列 (役割 text) は文のモデルが読むので落とさない
     if (name === target || name === roles.time || name === roles.text) continue
-    // 系列を分ける列は, 落とさず埋めず, ずらした後に符号化する (文字の場合.
+    // 系列を分ける列は落とさず埋めず, ずらした後に符号化する (文字の場合.
     // 商品ごとのように系列が多ければ, 列が増えすぎないように番号付け)
     if (name === seriesBy) {
       if (!/int|float|bool/.test(info.dtype)) (info.unique > 20 ? encode : oneHot).push(name)
@@ -185,7 +185,7 @@ export function autoRecipe(
       (columns[name]!.min as number) >= 0,
   )
   if (logs.length) steps.push({ op: 'log', columns: logs })
-  // 時系列は, 数値の列 (目的の列も) の 1 つ前と 1 周期前の値, 1 周期の移動平均を足し,
+  // 時系列は数値の列 (目的の列も) の 1 つ前と 1 周期前の値, 1 周期の移動平均を足し,
   // 過去が足りない始めの行を落とす. 店ごとのような複数の系列は系列ごとにずらす
   // (系列を分ける列を符号化する前に)
   if (roles.time) {
@@ -228,7 +228,7 @@ export function autoItemSteps(kind: string, profile: Profile): RecipeStep[] {
     const size = profile.items?.sizes?.[0]
     const steps: RecipeStep[] = []
     if (size) {
-      // 写真のような大きな画像は, 長い辺を 224 までに縮める (配列が大きくなりすぎない)
+      // 写真のような大きな画像は長い辺を 224 までに縮める (配列が大きくなりすぎない)
       const scale = Math.min(1, MAX_IMAGE_SIDE / Math.max(size.width, size.height))
       steps.push({
         op: 'resize',
@@ -371,7 +371,7 @@ const SHAPE_OPS = new Set([
  * 過去の値と, その欠けた行の削除を除いたものを後に続ける. 置き換えると, 問題から入れた「N 期先の値を
  * 当てる表」が「その日の値を当てる表」に戻るため. 正解の作り方の手順が無くても, 今の手順の列の削除は
  * 先に残す (問題から入れた, 予測の時点で分からない列と使ってよいか決めていない列の削除を失うと,
- * 気付かないまま答えが漏れるため). 今の手順で削除した列は, 後の手順から外す. 残す手順が無ければ,
+ * 気付かないまま答えが漏れるため). 今の手順で削除した列は後の手順から外す. 残す手順が無ければ,
  * 作った手順をそのまま返す
  *
  * @param current - 今の手順

@@ -3,7 +3,7 @@ import { GIVEN } from './givenSplit'
 import { demandStepErrors, priceStepErrors } from './recipe'
 
 /**
- * 前処理の欄のうち, 既定のままでは書き出しか段階の済みに進めないもの. 済まない欄は, 何を決めるのかの理由の文 (画面の文) を持つ. 文のある欄は
+ * 前処理の欄のうち, 既定のままでは書き出しか段階の済みに進めないもの. 済まない欄は何を決めるのかの理由の文 (画面の文) を持つ. 文のある欄は
  * ① 決める欄に出し, null の欄は ② 調整する欄に置く
  */
 export type Unsettled = {

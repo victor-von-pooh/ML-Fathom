@@ -31,7 +31,7 @@ const STEP_CHOICES: Record<string, Record<string, StepChoice>> = {
         ['zero', '0 のまま'],
         ['near', '周りの測れた値で埋める'],
       ],
-      about: `測れなかった所は、0 の画素と、「測れなかった所の印」に書いた数の画素です。深度をモデルの入力だけに使うときは、埋めると学習しやすくなることがあります。埋めた値は測った値ではないので、${KEEP_MEASURED}`,
+      about: `測れなかった所は 0 の画素と、「測れなかった所の印」に書いた数の画素です。深度をモデルの入力だけに使うときは、埋めると学習しやすくなることがあります。埋めた値は測った値ではないので、${KEEP_MEASURED}`,
     },
   },
   [RESIZE_STEP]: {
@@ -82,5 +82,5 @@ export function paramAbout(
  */
 export function meanBlocked(op: string, before: RecipeStep[]): string | null {
   if (op !== RESIZE_STEP || before.some((step) => step.op === RAW_STEP)) return null
-  return `「${choiceName(RESIZE_STEP, 'method', MEAN)}」は、この手順より前に「${stepName(RAW_STEP)}」を置くと選べます。`
+  return `「${choiceName(RESIZE_STEP, 'method', MEAN)}」はこの手順より前に「${stepName(RAW_STEP)}」を置くと選べます。`
 }

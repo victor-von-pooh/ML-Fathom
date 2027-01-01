@@ -80,7 +80,7 @@ function Field({ id, label, children }: { id: string; label: string; children: R
   )
 }
 
-/** 学習のコードに届く名前の欄. 使えない名前の理由は, 前処理を試した結果の文 (issue) で伝える */
+/** 学習のコードに届く名前の欄. 使えない名前の理由は前処理を試した結果の文 (issue) で伝える */
 function NameField({
   id,
   label,
@@ -238,7 +238,7 @@ function ColumnFields({
  * 画像や音声と一緒に置いた表 (metadata.csv) の列を, 書き出す入力データに足したり外したりする欄
  *
  * 足した状態はレシピだけに持つ (前処理の手順の一覧で直しても, ここの表示がずれないように). 記録
- * (marks) は, 手で書いた手順を残して外すためだけに使う
+ * (marks) は手で書いた手順を残して外すためだけに使う
  */
 export function BesideColumns({
   kind,
@@ -288,7 +288,7 @@ export function BesideColumns({
       <p className="mt-1 mb-2 text-xs text-ink-3">
         {plain
           ? `${kindName(kind)}と一緒に置いた表の列のうち、式で使うものです。`
-          : `${kindName(kind)}と一緒に置いた表の列です。足した列は、${kindName(kind)}と一緒に学習の入力になります。予測するときにも手に入る列だけを足してください。`}
+          : `${kindName(kind)}と一緒に置いた表の列です。足した列は${kindName(kind)}と一緒に学習の入力になります。予測するときにも手に入る列だけを足してください。`}
       </p>
       <ul className="space-y-2">
         {columns.map((column, index) => {
@@ -311,7 +311,7 @@ export function BesideColumns({
               : []),
             ...(reason === null && !plain && isDropped(draft, name)
               ? [
-                  `${name} は、問題の設定で使うと決めていない列です。予測するときに分かる値かを確かめてから足してください。`,
+                  `${name} は問題の設定で使うと決めていない列です。予測するときに分かる値かを確かめてから足してください。`,
                 ]
               : []),
           ]
@@ -398,7 +398,7 @@ export function BesideColumns({
             id="beside-table-name"
             label="数と種類の列をまとめた入力データの名前"
             name={table.name}
-            about={`${tableColumns(recipe).join('、')} は、まとめて 1 つの入力データになります。`}
+            about={`${tableColumns(recipe).join('、')} はまとめて 1 つの入力データになります。`}
             issue={issueId}
             locked={plain}
             onChange={(next) => onChange(withMaterialName(recipe, null, next))}

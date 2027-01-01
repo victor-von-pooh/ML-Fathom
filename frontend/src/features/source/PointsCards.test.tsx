@@ -143,7 +143,7 @@ test('数の列が 2 つ未満で組を選べなければ, 理由だけを出す
   expect(screen.queryByLabelText('横軸')).not.toBeInTheDocument()
 })
 
-test('2 次元の図を描けない理由は, 赤いエラーにせず普通の文で出す', async () => {
+test('2 次元の図を描けない理由は赤いエラーにせず普通の文で出す', async () => {
   vi.spyOn(api, 'projection').mockRejectedValue(
     new ApiError(422, '使える数の列が 2 つ以上要ります。'),
   )

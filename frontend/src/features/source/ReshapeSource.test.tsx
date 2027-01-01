@@ -73,7 +73,7 @@ test('列の名前を変えると文字のまま読む列も付いてきて, 使
     }),
   )
   expect(await screen.findByRole('status')).toHaveTextContent(
-    `新しい読み方に無い列（降水量の合計(mm)）は、「${optionName('as_written')}」から外しました。`,
+    `新しい読み方に無い列（降水量の合計(mm)）は「${optionName('as_written')}」から外しました。`,
   )
 })
 

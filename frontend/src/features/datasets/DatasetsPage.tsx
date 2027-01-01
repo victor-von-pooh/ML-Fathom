@@ -361,7 +361,7 @@ export function DatasetsPage() {
             title={`${datasetFormName('table')}と${kindName('graph')}は load_dataset、${datasetFormName('items')} (バージョン 2, 3) は load_items で読み込めます`}
           >
             {datasetFormName('table')}、{datasetFormName('items')}、{kindName('graph')}
-            は、学習のプロジェクトの学習スクリプトで読み込めます ({datasetFormName('group')}
+            は学習のプロジェクトの学習スクリプトで読み込めます ({datasetFormName('group')}
             は分析用です)。
           </span>
         }

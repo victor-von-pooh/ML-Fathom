@@ -42,7 +42,7 @@ describe('newestFirst (日時の無い登録)', () => {
 })
 
 describe('exportedSources', () => {
-  it('同じ書き出し先を持つ登録は, 最も新しい物だけを書き出し済みとする', () => {
+  it('同じ書き出し先を持つ登録は最も新しい物だけを書き出し済みとする', () => {
     const sources = [
       source('old', '2026-12-14T03:26:00', { project_dataset: '/project/data/dataset' }),
       source('new', '2026-12-14T03:32:00', { project_dataset: '/project/data/dataset' }),
@@ -54,7 +54,7 @@ describe('exportedSources', () => {
 })
 
 describe('olderStarts', () => {
-  it('同じ問題の同じ段から始めた登録は, 最も新しいもの以外を返す', () => {
+  it('同じ問題の同じ段から始めた登録は最も新しいもの以外を返す', () => {
     const umbrella = { problem: '/p/umbrella/problem.yaml', problem_part: '傘' }
     const sources = [
       source('old', '2026-12-14T03:26:00', umbrella),

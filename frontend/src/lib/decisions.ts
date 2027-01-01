@@ -27,7 +27,7 @@ export interface DecisionChoice {
   primary?: boolean
   /**
    * 選んだことをブラウザに保存し, 次から出さない. 「このまま」 (dismiss) は
-   * いつも保存する. 他は, 選んだ結果で当てはまらなくなれば消える
+   * いつも保存する. 他は選んだ結果で当てはまらなくなれば消える
    */
   remember?: boolean
 }
@@ -151,8 +151,8 @@ function sameKind(left: RecipeStep, right: RecipeStep): boolean {
 }
 
 /**
- * 戻した列の手順は, この中で一番前の手順の前に置く (欠損を埋めてから符号化し, 最後に標準化するため).
- * 時系列の自動の手順は, 欠損を埋める手順の後に過去の値 (lag) と列を指定しない欠損のある行の削除を置くので,
+ * 戻した列の手順はこの中で一番前の手順の前に置く (欠損を埋めてから符号化し, 最後に標準化するため).
+ * 時系列の自動の手順は欠損を埋める手順の後に過去の値 (lag) と列を指定しない欠損のある行の削除を置くので,
  * その前にも置く (後ろだと, 埋める前に欠損のある行が全て落ちるため)
  */
 function isLater(step: RecipeStep): boolean {
@@ -165,7 +165,7 @@ const LATER_OPS = new Set(['one_hot', 'label_encode', 'standardize', 'lag'])
  * 外した列を, 列の型から作る手順に通す手順を返す
  *
  * 前の扱いではなく, 今の型から作り直す (偏った数値の列の対数も). 型で落とす列は通さない. ただし文字列の
- * ID の列は, 符号化しないと学習で止まるので番号にする
+ * ID の列は符号化しないと学習で止まるので番号にする
  */
 function remakeSteps(column: string, info: ColumnInfo, findings: Finding[]): RecipeStep[] {
   const skewed = findings.filter((item) => item.code === 'skewed' && item.columns.includes(column))
@@ -242,7 +242,7 @@ export function removeDrop(
     const before = steps.findIndex(isLater)
     steps.splice(before < 0 ? steps.length : before, 0, { ...step, columns: [column] })
   }
-  // 数の列は, 列の並びのある過去の値の手順の全てにも足す. 時系列の自動の手順は数の列の過去の値を
+  // 数の列は列の並びのある過去の値の手順の全てにも足す. 時系列の自動の手順は数の列の過去の値を
   // 作るので, 型から作り直すと過去の値の列も戻る. そうした手順が無ければ作り直す
   if (info.type === 'numeric') {
     const lagged = steps.some((current) => current.op === 'lag' && Array.isArray(current.columns))
@@ -315,8 +315,8 @@ function groupAndDrop(recipe: Recipe, column: string): Recipe {
 /**
  * 目的の列の候補 (よくある名前, 無ければ後ろの方の数値かカテゴリの列). 正解の文を選ぶ
  * とき (中身のあるデータでタスクを決めないレシピ) は, 文の列を先に, 次にカテゴリの列
- * (短い文の少ない件は, 文の列でもカテゴリと推定されるため). 学習用とテスト用などの分け方を
- * 書いた列は, 当てる値ではないので出さない
+ * (短い文の少ない件は文の列でもカテゴリと推定されるため). 学習用とテスト用などの分け方を
+ * 書いた列は当てる値ではないので出さない
  */
 function targetCandidates(profile: Profile, sentences = false): string[] {
   const reserved = new Set([
@@ -414,7 +414,7 @@ export function findDecisions({
   }
 
   // クラスとして読んだが, 同じ名前どうしの中身が似ていて, 組にも見える画像か音声のフォルダ (件数と
-  // 列が全て変わるので先頭). 似ていないものは, クラスごとのフォルダに同じ番号を付けただけのことが
+  // 列が全て変わるので先頭). 似ていないものはクラスごとのフォルダに同じ番号を付けただけのことが
   // 多いので, 気付きに出すだけにして聞かない
   const pairable = codes('pairable_files').find((item) => item.severity === 'warning')
   if (pairable) {
@@ -479,7 +479,7 @@ export function findDecisions({
   }
 
   // 選んであった目的変数の列が, もう無いとき. 表を直したときと, 部品が新しくなって列の読み方が変わった
-  // とき (学習用とテスト用のフォルダの名前を, クラスでなく分け方として読むなど). 分析は, 無い目的変数を
+  // とき (学習用とテスト用のフォルダの名前を, クラスでなく分け方として読むなど). 分析は無い目的変数を
   // 無しとして返す
   if (
     target &&
@@ -549,7 +549,7 @@ export function findDecisions({
   }
 
   // 系列を分ける列. 決めないと過去の値と正解に別の系列の値が入るので, 止めるときは残す選択肢を
-  // 出さない. 聞くだけのときと目印を分けるのは, 「このまま」にした後で止める理由が出ても隠さないため
+  // 出さない. 聞くだけのときと目印を分けるのは「このまま」にした後で止める理由が出ても隠さないため
   if (series) {
     found.push({
       id: `series:${series.refused ? 'refused:' : ''}${series.time}`,
@@ -828,7 +828,7 @@ export function findDecisions({
 
   // 画像, 文, 点群, 音声, 数値の配列の中身の手順
   const items = recipe.item_steps ?? []
-  // (分析が手順を勧めない数値の配列, 文の他の式の問題, 大きさのそろった組の画像と音声は, 手順が無くても
+  // (分析が手順を勧めない数値の配列, 文の他の式の問題, 大きさのそろった組の画像と音声は手順が無くても
   // 書き出せるので出さない)
   if (
     ITEM_KINDS.includes(kind) &&
@@ -841,7 +841,7 @@ export function findDecisions({
       id: 'items',
       title: '中身を配列にする手順がありません',
       message:
-        '画像、文、点群、音声、数値の配列は、1 件ずつの中身を同じ形の配列にしないと書き出せません。分析 (大きさ、文の区切り方、点の数、音声の周波数とチャンネルと長さ、配列のチャンネルごとの値の範囲) から作れます。',
+        '画像、文、点群、音声、数値の配列は 1 件ずつの中身を同じ形の配列にしないと書き出せません。分析 (大きさ、文の区切り方、点の数、音声の周波数とチャンネルと長さ、配列のチャンネルごとの値の範囲) から作れます。',
       choices: [
         {
           label: '分析から作る',
@@ -910,7 +910,7 @@ export function undecidedRecords(decisions: Decision[]): { id: string; title: st
 /**
  * 書き出す前に, 決めていないことの題を並べて確認する. 残らないか, 書き出してよければ true
  *
- * 止めずに確認するのは, 「このまま」で済むものもあり, 決めるのはユーザーだから. 確認するのは,
+ * 止めずに確認するのは「このまま」で済むものもあり, 決めるのはユーザーだから. 確認するのは,
  * 自動で作った手順 (文の列の削除など) が気付かれないまま学習に使われないようにするため
  */
 export function confirmUndecided(decisions: Decision[]): boolean {
@@ -928,7 +928,7 @@ export function confirmUndecided(decisions: Decision[]): boolean {
  *
  * ML-EDA の文は列の種類によらず, エンコードと日時の分解の 3 つを勧める. 文の列には合わず,
  * 「決めてほしいこと」で聞いている列に別の手順を勧めると, どちらに従えばよいか迷うため.
- * 分析に無い列 (手順で作った列) と, 種類から勧める手順が決まらない列は, 元の文のまま
+ * 分析に無い列 (手順で作った列) と, 種類から勧める手順が決まらない列は元の文のまま
  */
 export function adviseNotes(
   notes: string[],
@@ -942,7 +942,7 @@ export function adviseNotes(
     )
     if (name === undefined) return note
     if (pending.has(`text_column:${name}`)) {
-      return `列 ${name} は文です。どう使うかは、「決めてほしいこと」で決めてください。`
+      return `列 ${name} は文です。どう使うかは「決めてほしいこと」で決めてください。`
     }
     const info = columns[name]!
     const type = info.type

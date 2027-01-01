@@ -32,7 +32,7 @@ test('書き出したコードと今の入力データの有る無しが同じ�
   )
 })
 
-test('反映する前は, 先に反映することを案内する', () => {
+test('反映する前は先に反映することを案内する', () => {
   const advice = codeAdvice({ written: false, reflected: false }, ADDED, STUDIO)
   expect(advice?.reflect).toBe(true)
   expect(advice?.text).toContain('入力データを足す前のもの')
@@ -43,7 +43,7 @@ test('反映する前は, 先に反映することを案内する', () => {
   expect(removed?.text).toContain('入力データを外す前のもの')
 })
 
-test('反映した後は, このまま学習すると起きることと, 書き出し直す場所と操作を案内する', () => {
+test('反映した後はこのまま学習すると起きることと, 書き出し直す場所と操作を案内する', () => {
   const code = { written: false, reflected: true }
   const studio = codeAdvice(code, ADDED, STUDIO)
   expect(studio?.reflect).toBe(false)

@@ -94,7 +94,7 @@ test('価格の最適化で ML-EDA が止める手順があれば, 手順は済�
   expect(unsettledParts({ recipe, ...args }).steps).not.toBeNull()
 })
 
-test('1 件ごとの前処理は, 分析から作れないときだけ済まない', () => {
+test('1 件ごとの前処理は分析から作れないときだけ済まない', () => {
   expect(unsettledParts({ recipe: BASE, ...args, media: true, autoItems: 0 }).items).not.toBeNull()
   expect(unsettledParts({ recipe: BASE, ...args, media: true, autoItems: 2 }).items).toBeNull()
   expect(

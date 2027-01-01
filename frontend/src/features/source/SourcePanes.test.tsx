@@ -274,7 +274,7 @@ test('「気付きを開く」で ③ を開いた後, 別のデータへ移っ�
   expect(await fold(/^詳しく見る/)).toHaveAttribute('aria-expanded', 'false')
 })
 
-test('問題から始めたデータは, 問題の既定と比べた項目を ② の要約に数える', async () => {
+test('問題から始めたデータは問題の既定と比べた項目を ② の要約に数える', async () => {
   // 問題の既定はタスクが回帰. 保存したレシピ (分類) に手順を足した下書きは, 保存したレシピと比べると
   // 1 項目, 問題の既定と比べると 2 項目 (タスクと手順) 違う
   const problemDefault: Recipe = { ...RECIPE, task: 'regression' }
@@ -290,7 +290,7 @@ test('問題から始めたデータは, 問題の既定と比べた項目を �
   await within(adjust).findByText('2 項目を変えた')
 })
 
-test('問題から始めた表は, 役割を読み終えるまで要点に目的変数の欄を出さない', async () => {
+test('問題から始めた表は役割を読み終えるまで要点に目的変数の欄を出さない', async () => {
   vi.spyOn(api, 'groupProblem').mockReturnValue(new Promise(() => undefined))
   vi.spyOn(api, 'problemRecipe').mockResolvedValue({ recipe: RECIPE })
   vi.spyOn(api, 'problemReading').mockResolvedValue({ changed: false } as never)

@@ -44,9 +44,9 @@ function missingAdvice(missing: string[], written: string[]): string {
     `${listed(texts)} は、欠けている行を「欠損のある行の削除」で除いてください。`,
     '補完すると、間違った文を学習に使うことになります。',
     others.length > 0
-      ? `${listed(others)} は、「欠損のある行の削除」か「欠損の補完」を足してください。`
+      ? `${listed(others)} は「欠損のある行の削除」か「欠損の補完」を足してください。`
       : '',
-    '手順は、下の「調整する」で足せます。',
+    '手順は下の「調整する」で足せます。',
   ].join('')
 }
 
@@ -281,7 +281,7 @@ export function ProjectExport({
         <div className="mt-1 space-y-1">
           <p id={textId} className="text-xs text-warning-text">
             {formula ? (
-              `式で使う列 (${shownText}) は数値でないので書き出せません。カテゴリの列なら、下の「調整する」の手順に「ラベルエンコード」を足してください。文や日時の列は、そのままでは式で使えません。`
+              `式で使う列 (${shownText}) は数値でないので書き出せません。カテゴリの列なら、下の「調整する」の手順に「ラベルエンコード」を足してください。文や日時の列はそのままでは式で使えません。`
             ) : columnsAdded ? (
               `入力データに足した表の列 (${shownText}) を数にする手順が無いので、書き出せません。下の「調整する」の「書き出す入力データ」で、その列の印をいったん外して、付け直してください。`
             ) : (

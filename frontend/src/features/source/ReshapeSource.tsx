@@ -54,7 +54,7 @@ export function ReshapeSource({ source }: { source: Source }) {
       setShape(null)
       // 一覧を読み直す前に開き直しても, 新しい読み方で開くようにする
       putSource(queryClient, updated)
-      // 編集中の手順は, 他の読み方の変更と同じく消す (列が変わって手順が合わなくなるため).
+      // 編集中の手順は他の読み方の変更と同じく消す (列が変わって手順が合わなくなるため).
       // 保存したレシピは残す
       clearDraft(source.id)
       // このデータの分析, 表, 前と後, 書き出し先の様子を全て新しい読み方で読み直す
@@ -70,7 +70,7 @@ export function ReshapeSource({ source }: { source: Source }) {
   if (source.problem)
     return (
       <p className="text-xs text-ink-3">
-        読み方は、{STAGE_NAMES.problem}の段階の「読み方を変える」で変えます。
+        読み方は{STAGE_NAMES.problem}の段階の「読み方を変える」で変えます。
       </p>
     )
   return (
@@ -85,7 +85,7 @@ export function ReshapeSource({ source }: { source: Source }) {
           {'新しい読み方でデータを読み直し、分析をやり直しました。' +
             '保存した前処理の手順はそのまま残しています。書き出したことがあれば、書き出し直してください。' +
             (save.data.dropped.length > 0
-              ? `新しい読み方に無い列（${save.data.dropped.join('、')}）は、「${optionName('as_written')}」から外しました。`
+              ? `新しい読み方に無い列（${save.data.dropped.join('、')}）は「${optionName('as_written')}」から外しました。`
               : '')}
         </p>
       )}

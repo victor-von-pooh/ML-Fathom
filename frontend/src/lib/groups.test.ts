@@ -17,7 +17,7 @@ function info(type: string): ColumnInfo {
   return { type } as ColumnInfo
 }
 
-test('群を作る列の初めは, 数, 種類, 2 値の列で, 目的変数と見分ける列は外す', () => {
+test('群を作る列の初めは数, 種類, 2 値の列で, 目的変数と見分ける列は外す', () => {
   const columns = {
     member: info('id'),
     spend: info('numeric'),
@@ -67,7 +67,7 @@ test('問題の答えの列は表にあるものを表の順に, 違う選び方
   expect(differsFromAnswers(answers, ['spend', 'region'], 4, '')).toBe(true)
 })
 
-test('答えていない群の数と列は, 答えとの違いに数えない', () => {
+test('答えていない群の数と列は答えとの違いに数えない', () => {
   const unanswered: GroupAnswers = {
     columns: ['region', 'spend'],
     id: null,
@@ -82,7 +82,7 @@ test('答えていない群の数と列は, 答えとの違いに数えない', 
   expect(differsFromAnswers({ ...unanswered, columns: [] }, ['spend'], 3, '')).toBe(false)
 })
 
-test('行を見分ける列は, 表にあって群を作る列でない答えだけを埋め, 違いに数える', () => {
+test('行を見分ける列は表にあって群を作る列でない答えだけを埋め, 違いに数える', () => {
   const answers: GroupAnswers = {
     columns: ['spend'],
     id: 'member',
@@ -101,7 +101,7 @@ test('行を見分ける列は, 表にあって群を作る列でない答えだ
   expect(differsFromAnswers({ ...answers, id: null }, ['spend'], 4, 'member')).toBe(true)
 })
 
-test('欄を埋め直す鍵は, 列の順と算出方法の言葉を問わない', () => {
+test('欄を埋め直す鍵は列の順と算出方法の言葉を問わない', () => {
   const answers: GroupAnswers = {
     columns: ['spend', 'region'],
     id: null,

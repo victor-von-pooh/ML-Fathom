@@ -50,7 +50,7 @@ test('始められたら onProgressChange を呼び, 失敗したら呼ばない
   expect(onAdded).toHaveBeenCalledWith(started.source, 'recipe')
 })
 
-test('ランキングの反応の表は, 調整する欄の代わりに書き出しのタブを開く', async () => {
+test('ランキングの反応の表は調整する欄の代わりに書き出しのタブを開く', async () => {
   vi.spyOn(api, 'startFromProblem').mockResolvedValue({
     source: { id: 's2', kind: 'reactions' } as Source,
     problem: '/work/problem/problem.yaml',

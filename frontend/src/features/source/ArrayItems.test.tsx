@@ -97,7 +97,7 @@ test('件数と形と, 単位の違うチャンネルごとの値の範囲を表
   expect(rows[3]).toHaveTextContent('正解y236.5368.6')
 })
 
-test('複素数の配列は, 大きさの値であることと, 位相の平均とそろい方を表に出す', () => {
+test('複素数の配列は大きさの値であることと, 位相の平均とそろい方を表に出す', () => {
   const items = arrayItems()
   const input = {
     ...items.input!,
@@ -123,7 +123,7 @@ test('複素数の配列は, 大きさの値であることと, 位相の平均�
   expect(rows[2]).toHaveTextContent(/0--$/)
   // 実数の正解には, 位相の値も「大きさ」の断りも付けない
   expect(rows[3]).toHaveTextContent(/^正解y.*8\.6--$/)
-  expect(screen.getByText(/最小、最大、平均、標準偏差は、大きさの値です/)).toBeInTheDocument()
+  expect(screen.getByText(/最小、最大、平均、標準偏差は大きさの値です/)).toBeInTheDocument()
 })
 
 test('ホログラムのように正解だけが複素数でも, 位相の列を出す', () => {
@@ -195,14 +195,14 @@ test('配列の一覧は先頭の件を選んで入力と正解を並べ, チャ
 test.each([
   ['complex64', '入力の大きさ 290.8 から 306.8'],
   [undefined, '入力 290.8 から 306.8'],
-])('配列の一覧の値の範囲は, 複素数なら大きさの値と書く (%s)', async (dtype, text) => {
+])('配列の一覧の値の範囲は複素数なら大きさの値と書く (%s)', async (dtype, text) => {
   vi.spyOn(api, 'itemArray').mockResolvedValue(view([1, 32, 32], ['x'], 1, 2))
   const items = arrayItems({ target: null })
   renderTab({ ...items, input: { ...items.input!, dtype } })
   expect(await screen.findByRole('button', { name: /^x\[0\]/ })).toHaveTextContent(text)
 })
 
-test('正解の配列が無いデータは, 入力だけを読んで案内を出す', async () => {
+test('正解の配列が無いデータは入力だけを読んで案内を出す', async () => {
   const sides: string[] = []
   vi.spyOn(api, 'itemArray').mockImplementation(async (_id, _index, request) => {
     sides.push(request.side)

@@ -30,7 +30,7 @@ function profileOf(target: TargetInfo | null, sampled = false): Profile {
   } as unknown as Profile
 }
 
-test('分類の目的変数は, クラスの割合を気付きより先に出す', () => {
+test('分類の目的変数はクラスの割合を気付きより先に出す', () => {
   render(
     <OverviewTab
       profile={profileOf({
@@ -86,7 +86,7 @@ test('回帰の目的変数と目的変数が無いときは, クラスの割合
   expect(screen.queryByRole('region', { name: '目的変数のクラスの割合' })).toBeNull()
 })
 
-test('音声の区間の列は, 分析が分類と推定してもクラスの割合を出さない', () => {
+test('音声の区間の列は分析が分類と推定してもクラスの割合を出さない', () => {
   const profile = profileOf({
     column: 'segments',
     task: 'classification',

@@ -623,7 +623,7 @@ export function RecipeTab({
   const segmentTarget = isSegmentTarget(segmentsColumn, target)
   const audioColumns = profile.summary.target_audio_columns
   const audioTarget = isAudioTarget(audioColumns, target)
-  // グラフは, 頂点と辺のつながりを保ったまま書き出す. 1 行を 1 件とする表の手順は使えない
+  // グラフは頂点と辺のつながりを保ったまま書き出す. 1 行を 1 件とする表の手順は使えない
   // (ML-EDA が止める) ので, 手順の欄と, 試した前と後の欄を出さない. 前に足した手順が残って
   // いると画面から消せないので, 空にして保存し, 書き出す
   const graph = kind === 'graph'
@@ -876,7 +876,7 @@ export function RecipeTab({
     steps: false,
     items: false,
   })
-  // ② のたたんだ行に足す, 既定から変えたレシピの項目の数. 問題から始めたデータは, 問題の設定から
+  // ② のたたんだ行に足す, 既定から変えたレシピの項目の数. 問題から始めたデータは問題の設定から
   // 作る既定 (始めたときに保存したレシピと同じ) と今のレシピを比べる. 問題から始めていないか,
   // 既定を読めないときは, 保存したレシピと編集中の下書きを比べる
   const problemDefault = useQuery({
@@ -908,7 +908,7 @@ export function RecipeTab({
   const setItems = (next: RecipeStep[]) => update({ ...recipe, item_steps: next })
   const kindSteps = itemSteps.filter((item) => item.kind === kind)
   // 正解の手順 (中身のあるデータで目的変数があり, タスクを決めないとき. 手順が残っていれば
-  // 外せるように出す). 組む手順は, 書いた手順か, 目的変数に合う手順 (区間の列なら区間の正解の
+  // 外せるように出す). 組む手順は書いた手順か, 目的変数に合う手順 (区間の列なら区間の正解の
   // 手順, 正解の音声の列なら正解の音声の手順, 他は正解の文の手順)
   const targetOp = targetStepOf(recipe)?.op ?? targetOpFor(segmentsColumn, target, audioColumns)
   const targetInfo = targetSteps.find((item) => item.op === targetOp)
@@ -950,7 +950,7 @@ export function RecipeTab({
       ? '中身を配列にする手順がありません。「決めてほしいこと」の「分析から作る」を押してから書き出してください'
       : '中身を配列にする手順がありません。分析から手順を作れませんでした。「追加する 1 件ごとの前処理を選ぶ」から手で足してから書き出してください'
     : undefined
-  // 選んでいる手順は, 動かした先でも選んだままにする
+  // 選んでいる手順は動かした先でも選んだままにする
   const move = (index: number, delta: number) => {
     const next = [...recipe.steps]
     const [item] = next.splice(index, 1)
@@ -1050,7 +1050,7 @@ export function RecipeTab({
   const exportedAnomaly = exporter.data ? anomalyOf(exporter.data.info) : null
   // 分割の後の気付きは重要度つきで出し, 同じ文は注意の並びから除く
   const findings = result?.findings ?? []
-  // 数値でない列の注意は, 列の種類と決めてほしいことに合わせて言い換える (文の列に日時の分解を
+  // 数値でない列の注意は列の種類と決めてほしいことに合わせて言い換える (文の列に日時の分解を
   // 勧めたり, 決めてほしいことで聞いている列に別の手順を勧めたりしないため)
   const notes = adviseNotes(
     (result?.notes ?? []).filter((note) => !findings.some((item) => item.message === note)),
@@ -1202,7 +1202,7 @@ export function RecipeTab({
     save.mutate(next, { onSuccess: onMade })
     return true
   }
-  // 前処理の欄. 目的と分割, 手順, 1 件ごとの前処理は, 既定で済まないときだけ ① に出す
+  // 前処理の欄. 目的と分割, 手順, 1 件ごとの前処理は既定で済まないときだけ ① に出す
   // 目的と分割の欄
   const splitCard = (
     <>
@@ -1280,7 +1280,7 @@ export function RecipeTab({
                 return
               }
               const split: Recipe['split'] = { ...recipe.split, method: event.target.value }
-              // 分けないときはグループの列の欄を出さないので, 隠れたまま残さない. 分け方の列は, グルー
+              // 分けないときはグループの列の欄を出さないので, 隠れたまま残さない. 分け方の列はグルー
               // プの列には使えない
               if (split.method === 'none' || given) delete split.column
               delete split.from_train
@@ -1771,7 +1771,7 @@ export function RecipeTab({
   const stepsCard = graph ? (
     <Card title="手順">
       <p className="text-sm text-ink-2">
-        グラフのデータは、頂点と辺のつながりを保ったまま書き出します。行の削除や標準化などの手順は使えません。
+        グラフのデータは頂点と辺のつながりを保ったまま書き出します。行の削除や標準化などの手順は使えません。
         {formula && '値を変えて使うときは、式の中で計算してください。'}
       </p>
     </Card>
@@ -1832,7 +1832,7 @@ export function RecipeTab({
         </div>
         {formula && (
           <p className="mb-2 text-xs text-ink-2">
-            式は、ここで書き出した値で計算します。標準化などで値を変えると、求めた値の単位も変わります。
+            式はここで書き出した値で計算します。標準化などで値を変えると、求めた値の単位も変わります。
           </p>
         )}
         {checking && !media && !recipe.targets && !formula && (
@@ -1897,7 +1897,7 @@ export function RecipeTab({
         )}
         {demanded && (
           <p className="mt-2 text-xs text-ink-3">
-            {`過去の販売数は「ラグと移動平均」で列にします (by に商品の id の列 (${recipe.product ?? '未選択'})、time に日付の列 (${recipe.date ?? '未選択'})、freq に 1D を書き、値を学ぶ手順より前に置きます)。手順は日ごとの行にかけ、その後で発注を決める日の行に絞ります。商品の id と在庫の数の列は、「列の削除」と行を絞る手順の他の候補に出しません。`}
+            {`過去の販売数は「ラグと移動平均」で列にします (by に商品の id の列 (${recipe.product ?? '未選択'})、time に日付の列 (${recipe.date ?? '未選択'})、freq に 1D を書き、値を学ぶ手順より前に置きます)。手順は日ごとの行にかけ、その後で発注を決める日の行に絞ります。商品の id と在庫の数の列は「列の削除」と行を絞る手順の他の候補に出しません。`}
           </p>
         )}
         {recipe.steps.length === 0 && (
@@ -2147,7 +2147,7 @@ export function RecipeTab({
         {save.error && <ErrorBox error={save.error} />}
         {unitChanges.map((item, index) => (
           <p key={`${index}-${item.op}`} className="mt-2 text-sm text-warning-text">
-            {`式は、「${stepName(item.op)}」をした後の ${item.names.join('、')} の値で計算します。求めた値の単位も変わります。`}
+            {`式は「${stepName(item.op)}」をした後の ${item.names.join('、')} の値で計算します。求めた値の単位も変わります。`}
           </p>
         ))}
         {checking && (

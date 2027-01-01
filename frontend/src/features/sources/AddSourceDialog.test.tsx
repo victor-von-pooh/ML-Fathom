@@ -126,7 +126,7 @@ async function register(
 /** 登録できたデータ */
 const source = { id: 's1', name: 'weather.csv' } as Source
 
-it('表として読めない形の CSV は, 読み方を決めるダイアログを出し, 決めた読み方で登録する', async () => {
+it('表として読めない形の CSV は読み方を決めるダイアログを出し, 決めた読み方で登録する', async () => {
   const { added, createSource } = await register(JMA_SHAPE, () => Promise.resolve(source))
   expect(await screen.findByText(/そのままでは表として読めません/)).toBeInTheDocument()
   expect(createSource).not.toHaveBeenCalled()
@@ -143,7 +143,7 @@ it('表として読めない形の CSV は, 読み方を決めるダイアログ
   })
 })
 
-it('普通の CSV は, 今までどおりダイアログを出さずに登録する', async () => {
+it('普通の CSV は今までどおりダイアログを出さずに登録する', async () => {
   const { added, createSource } = await register({ ...JMA_SHAPE, needed: false }, () =>
     Promise.resolve(source),
   )
@@ -164,7 +164,7 @@ it('案が要らないはずの CSV でも, 読めなければエラーの文を
   await waitFor(() => expect(added).toHaveBeenCalledWith(source))
 })
 
-it('csv で読まないファイルは, 読み方の案を問い合わせずに登録する', async () => {
+it('csv で読まないファイルは読み方の案を問い合わせずに登録する', async () => {
   const { added, createSource, askShape } = await register(
     JMA_SHAPE,
     () => Promise.resolve(source),

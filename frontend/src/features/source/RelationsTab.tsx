@@ -112,7 +112,7 @@ export function RelationsTab({
             {/* 区間の列は音声ごとの区間の JSON で, 分析が分類と推定しても値はクラスではない */}
             {segmentTarget ? (
               <p className="text-sm text-ink-3">
-                音声ごとの区間の列です。区間のクラスと刻みの数は、「区間の正解の手順」で書き出すと決まります。
+                音声ごとの区間の列です。区間のクラスと刻みの数は「区間の正解の手順」で書き出すと決まります。
               </p>
             ) : audioTarget ? (
               <p className="text-sm text-ink-3">

@@ -64,7 +64,7 @@ describe('notesOutdated', () => {
     const source = { loader: 'csv', options: { sep: ';' } }
     const load = { options: { sep: ',' }, used_loader: 'csv' }
     expect(notesOutdated({ ...source, problem_load: { ...load, noted: source } })).toBe(false)
-    // 前に始めたデータは, 問題の設定の読み方と比べる. それも無ければ比べない
+    // 前に始めたデータは問題の設定の読み方と比べる. それも無ければ比べない
     expect(notesOutdated({ ...source, problem_load: load })).toBe(true)
     expect(notesOutdated({ ...source, problem_load: null })).toBe(false)
   })

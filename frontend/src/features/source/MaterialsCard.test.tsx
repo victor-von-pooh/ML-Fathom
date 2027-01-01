@@ -199,7 +199,7 @@ test('写真と組にした音の長さをそろえる手順では, 切る件の
   const recipe = renderCard([sound, SHARP], [], profile, [sound, SHARP])
   expect(screen.getByText('長い 4 件は…')).toBeInTheDocument()
   expect(screen.queryByText('相手が無い…')).not.toBeInTheDocument()
-  // 写真と同じ種類の相手は, 写真の手順でそろえるので出さない
+  // 写真と同じ種類の相手は写真の手順でそろえるので出さない
   expect(screen.queryByText('別の相手…')).not.toBeInTheDocument()
 
   // 数は下書きの秒数のときのもの
@@ -209,7 +209,7 @@ test('写真と組にした音の長さをそろえる手順では, 切る件の
   expect(screen.queryByText('長い 4 件は…')).not.toBeInTheDocument()
 })
 
-test('初めの入力データに入っていないものは, 選ぶまで書き出さないことと, 理由のある所を伝える', () => {
+test('初めの入力データに入っていないものは選ぶまで書き出さないことと, 理由のある所を伝える', () => {
   const heat: Material = { name: 'heat', kind: 'array', column: 'heat', align: true }
   const profile = {
     ...PROFILE,

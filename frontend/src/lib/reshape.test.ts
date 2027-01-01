@@ -44,7 +44,7 @@ const PLAIN = {
   ],
 }
 
-test('文字のまま読む列は, 列の位置で新しい名前に付け替える', () => {
+test('文字のまま読む列は列の位置で新しい名前に付け替える', () => {
   const current = { header_row: 0, columns: [0, 3], names: ['code', 'label'] }
   const move = (written: unknown, chosen: Record<string, unknown>, given = {}) =>
     movedWritten({ ...current, ...given, as_written: written }, chosen, PLAIN)
@@ -52,7 +52,7 @@ test('文字のまま読む列は, 列の位置で新しい名前に付け替え
   expect(move(['code', 'label'], renamed).kept).toEqual(['番号', '答え'])
   // 名前を入れ替えても, 同じ列を指す
   expect(move(['code'], { columns: [0, 3], names: ['label', 'code'] }).kept).toEqual(['label'])
-  // 欄に書いた文字は, カンマで区切った名前
+  // 欄に書いた文字はカンマで区切った名前
   expect(move('code, label', renamed).kept).toEqual(['番号', '答え'])
   expect(move('code', renamed).kept).toEqual(['番号'])
   // 使わなくした列は外し, 名前を返す
@@ -60,7 +60,7 @@ test('文字のまま読む列は, 列の位置で新しい名前に付け替え
     kept: ['答え'],
     dropped: ['code'],
   })
-  // 作る列の名前は残す. 使わなくした列と同じ名前の作る列は, 別の列
+  // 作る列の名前は残す. 使わなくした列と同じ名前の作る列は別の列
   const made = { ...renamed, columns: [3], names: ['答え'], derive: [{ name: 'wet' }] }
   expect(move(['wet'], made).kept).toEqual(['wet'])
   expect(move(['code'], { ...made, derive: [{ name: 'code' }] }).dropped).toEqual(['code'])

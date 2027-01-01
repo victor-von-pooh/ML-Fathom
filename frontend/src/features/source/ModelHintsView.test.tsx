@@ -54,7 +54,7 @@ test('学習済みのモデルの tokenizer の文は, 入力ごとに形と中�
   expect(screen.queryByText('入力の形')).toBeNull()
 })
 
-test('学習済みのモデルの特徴の抽出の音声は, 入力が 1 つでも名前とリビジョンを出す', () => {
+test('学習済みのモデルの特徴の抽出の音声は入力が 1 つでも名前とリビジョンを出す', () => {
   render(
     <ModelHintsView
       hints={{
@@ -141,7 +141,7 @@ test('マスクを書いた音声は入力ごとの行を出し, リビジョン
   )
 })
 
-test('手元のディレクトリのモデルは, そう書き, 配布元の更新の注意を出さない', () => {
+test('手元のディレクトリのモデルはそう書き, 配布元の更新の注意を出さない', () => {
   render(
     <ModelHintsView
       hints={{
@@ -253,14 +253,14 @@ test('正解の配列の手順で書き出したものは, 正解の形と入力
   )
   expect(screen.getByText('[2, 32, 32]')).toBeInTheDocument()
   expect(screen.getByText('平均 300, 0.01、標準偏差 11.5, 0.003')).toBeInTheDocument()
-  // 出力の幅は, 列の数でなくチャンネル数と説明する
+  // 出力の幅は列の数でなくチャンネル数と説明する
   expect(
     screen.getByText('配列を出す層の出力のチャンネル数 (正解のチャンネル数)'),
   ).toBeInTheDocument()
   expect(screen.queryByText(/予測する列の数/)).toBeNull()
 })
 
-test('複素数の配列で書き出したものは, 入力の型を complex64 と出す', () => {
+test('複素数の配列で書き出したものは入力の型を complex64 と出す', () => {
   render(
     <ModelHintsView
       hints={{

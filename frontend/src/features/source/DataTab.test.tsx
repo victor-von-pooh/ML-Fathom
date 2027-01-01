@@ -38,7 +38,7 @@ function renderTab(segmentsColumn: string | null) {
   )
 }
 
-test('音声の区間の列は, JSON の文字でなく区間の数と区間の要約で出し, 全ての区間を title に出す', async () => {
+test('音声の区間の列は JSON の文字でなく区間の数と区間の要約で出し, 全ての区間を title に出す', async () => {
   renderTab('segments')
   const cell = await screen.findByText('2 区間: speech 0.1–0.8 秒、music 0.5–1.2 秒')
   expect(cell).toHaveAttribute('title', 'speech 0.1–0.8 秒\nmusic 0.5–1.2 秒')

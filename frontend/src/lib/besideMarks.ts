@@ -49,7 +49,7 @@ export function writeMarks(id: string, marks: ColumnMarks): void {
   try {
     window.localStorage.setItem(storageKey(id), JSON.stringify(marks))
   } catch {
-    // 保存できなくても, 開いている間は残る. 前に保存した記録は, 今の記録より先に読まれるので消す
+    // 保存できなくても, 開いている間は残る. 前に保存した記録は今の記録より先に読まれるので消す
     removeSaved(id)
   }
 }

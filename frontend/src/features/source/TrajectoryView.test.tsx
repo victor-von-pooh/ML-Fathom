@@ -211,7 +211,7 @@ test('確率の列の有無を概要に出し, 観測と行動に欠けと範囲
   ).toHaveTextContent('1')
 })
 
-test('確率の列が無い表は, 観測と行動で無いと知らせる', async () => {
+test('確率の列が無い表は観測と行動で無いと知らせる', async () => {
   renderView(summaryOf(), 'elements')
   expect(await screen.findByText('表に行動を選んだ確率の列はありません。')).toBeInTheDocument()
 })

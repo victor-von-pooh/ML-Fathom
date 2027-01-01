@@ -375,7 +375,7 @@ test('学習のプロジェクトへ書き出した後に, 次の段階へのボ
   expect(onStageChange).toHaveBeenCalledWith('model')
 })
 
-test('書き出した後は, nextStage が null ならボタンを出さない', async () => {
+test('書き出した後は nextStage が null ならボタンを出さない', async () => {
   vi.spyOn(api, 'groupProblem').mockResolvedValue(linked(null))
   vi.spyOn(api, 'exportProject').mockResolvedValue({
     path: PLACE.dataset!,
@@ -530,7 +530,7 @@ test('問題の記録が無いデータでは, 名前を付けた書き出しを
   expect(screen.queryByText('別の場所に名前を付けて書き出す')).toBeNull()
 })
 
-test('学習のプロジェクトへ書き出した直後は, 前の物の文でなく今書き出した物の文を出す', async () => {
+test('学習のプロジェクトへ書き出した直後は前の物の文でなく今書き出した物の文を出す', async () => {
   vi.spyOn(api, 'groupProblem').mockResolvedValue(linked(null))
   vi.spyOn(api, 'exportProject').mockResolvedValue(EXPORTED)
   const read = vi.spyOn(api, 'project')
@@ -632,7 +632,7 @@ test('格子を粗くする手順を足すと標準化の前に入り, 保存し
   expect(save.mock.calls[0]![1].item_steps).toEqual([{ op: 'coarsen_array' }, scale])
 })
 
-test('平均の縮め方は, 元の数にする手順を前に置くと選べ, 後ろに動かすと選び直すよう伝える', async () => {
+test('平均の縮め方は元の数にする手順を前に置くと選べ, 後ろに動かすと選び直すよう伝える', async () => {
   const info = (op: string, params: Record<string, string>) => ({
     op,
     kind: 'image',
@@ -879,7 +879,7 @@ test('目的変数から作る condition は, 名前の欄を止めて目的変�
   expect(fields[2]).not.toHaveAccessibleDescription(expect.stringContaining('名前は付けられません'))
 })
 
-test('欠損の補完の value は, 欄の見出しも中身の 1 行も「定数の値」と出す (比べる値と取り違えない)', async () => {
+test('欠損の補完の value は欄の見出しも中身の 1 行も「定数の値」と出す (比べる値と取り違えない)', async () => {
   vi.spyOn(api, 'groupProblem').mockResolvedValue(linked(null))
   const impute: StepInfo = {
     op: 'impute',
@@ -998,7 +998,7 @@ test.each([
   [
     '文の列と数の列',
     ['answer', 'spend'],
-    'spend は、「欠損のある行の削除」か「欠損の補完」を足してください。',
+    'spend は「欠損のある行の削除」か「欠損の補完」を足してください。',
   ],
 ])(
   '式で組み立てる問題では, 文として学ぶ列の欠けた値に補完を勧めない (%s)',
@@ -1008,7 +1008,7 @@ test.each([
     const button = await screen.findByRole('button', { name: '学習のプロジェクトへ書き出す' })
     await waitFor(() => expect(button).toBeDisabled())
     expect(button).toHaveAccessibleDescription(
-      `式で使う列 (${missing.join('、')}) に欠けた値が残っているので書き出せません。answer は、欠けている行を「欠損のある行の削除」で除いてください。補完すると、間違った文を学習に使うことになります。${others}手順は、下の「調整する」で足せます。`,
+      `式で使う列 (${missing.join('、')}) に欠けた値が残っているので書き出せません。answer は、欠けている行を「欠損のある行の削除」で除いてください。補完すると、間違った文を学習に使うことになります。${others}手順は下の「調整する」で足せます。`,
     )
   },
 )
@@ -1018,7 +1018,7 @@ test('式で組み立てる問題では, 数値でない列を番号に直す手
   const button = await screen.findByRole('button', { name: '学習のプロジェクトへ書き出す' })
   await waitFor(() => expect(button).toBeDisabled())
   expect(button).toHaveAccessibleDescription(
-    '式で使う列 (plan) は数値でないので書き出せません。カテゴリの列なら、下の「調整する」の手順に「ラベルエンコード」を足してください。文や日時の列は、そのままでは式で使えません。',
+    '式で使う列 (plan) は数値でないので書き出せません。カテゴリの列なら、下の「調整する」の手順に「ラベルエンコード」を足してください。文や日時の列はそのままでは式で使えません。',
   )
   expect(screen.queryByRole('button', { name: '学習できる形にする手順を作る' })).toBeNull()
 })
@@ -1064,7 +1064,7 @@ test('組の画像は手順も目的変数も無しで書き出せ, 相手を外
   expect(screen.getByText(/組の相手を正解に使うので/)).toBeInTheDocument()
   fireEvent.click(button)
   await waitFor(() => expect(save).toHaveBeenCalled())
-  // 使い方の例は, 入力の組をほどいて読む
+  // 使い方の例は入力の組をほどいて読む
   expect(await screen.findByText(/TensorDataset\(\*inputs, \*answers\)/)).toBeInTheDocument()
 
   const card = screen.getByRole('region', { name: '書き出す入力データ' })
@@ -1079,7 +1079,7 @@ test('式で使う値を標準化したら, 止めずに, 求めた値の単位�
   })
   expect(
     await screen.findByText(
-      '式は、「標準化」をした後の spend、visits の値で計算します。求めた値の単位も変わります。',
+      '式は「標準化」をした後の spend、visits の値で計算します。求めた値の単位も変わります。',
     ),
   ).toBeInTheDocument()
   expect(screen.getByRole('button', { name: '学習のプロジェクトへ書き出す' })).toBeEnabled()
@@ -1209,7 +1209,7 @@ async function renderMake(recipe: Recipe = RECIPE) {
   return { make, onProgressChange }
 }
 
-test('書き出しの欄の道は, 今の手順を置き換えて保存するかを確かめ, 断ると保存しない', async () => {
+test('書き出しの欄の道は今の手順を置き換えて保存するかを確かめ, 断ると保存しない', async () => {
   const saved = vi.spyOn(api, 'saveRecipe').mockResolvedValue(RECIPE)
   const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
   const steps = [{ op: 'drop_columns', columns: ['visits'] }]
@@ -1235,7 +1235,7 @@ test('手順が空でも, 保存していない変更があれば一緒に保存
   expect(onProgressChange).not.toHaveBeenCalled()
 })
 
-test('書き出しの欄の道は, 保存している間は押せない', async () => {
+test('書き出しの欄の道は保存している間は押せない', async () => {
   vi.spyOn(api, 'saveRecipe').mockReturnValue(new Promise(() => undefined))
   const { make } = await renderMake()
   fireEvent.click(make)
@@ -1328,7 +1328,7 @@ test('決めてほしいことが残る間は, 2 つの書き出しの前に題�
   expect(within(dialog).getByText('目的変数を選んでください')).toBeInTheDocument()
   fireEvent.click(within(dialog).getByRole('button', { name: 'やめる' }))
   expect(project).not.toHaveBeenCalled()
-  // 名前を付けた書き出しは, 今までどおり確認する
+  // 名前を付けた書き出しは今までどおり確認する
   fireEvent.click(screen.getByRole('button', { name: '学習用に書き出す' }))
   expect(confirm).toHaveBeenCalledWith(expect.stringContaining('・目的変数を選んでください'))
   expect(confirm).toHaveBeenCalledTimes(1)
@@ -1487,7 +1487,7 @@ test('テンプレートの列の削除は残して自動で作り, 次にする
   expect(saved).not.toHaveBeenCalled()
 })
 
-test('置き換えて失うものが無いのは, 今の手順が作った手順でも削除する列の削除だけのとき', () => {
+test('置き換えて失うものが無いのは今の手順が作った手順でも削除する列の削除だけのとき', () => {
   const made = [{ op: 'drop_columns', columns: ['id', 'note'] }, { op: 'standardize' }]
   expect(replacesSafely([], made)).toBe(true)
   expect(replacesSafely([{ op: 'drop_columns', columns: ['id'] }], made)).toBe(true)

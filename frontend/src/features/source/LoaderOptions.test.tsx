@@ -112,7 +112,7 @@ test('知らない文字は書いてある文字のまま選択肢に出し, 変
   )
 })
 
-test('読み方を決めた CSV は, 表に整える設定を出さずにそのまま残して読み直す', async () => {
+test('読み方を決めた CSV は表に整える設定を出さずにそのまま残して読み直す', async () => {
   const update = vi.spyOn(api, 'updateSource').mockResolvedValue(SOURCE)
   const shaped = {
     header_row: 3,
@@ -156,7 +156,7 @@ test('読み方を決めた CSV は, 表に整える設定を出さずにその�
   )
 })
 
-test('npy の columns は, 表に整える設定と同じ名前でも欄に出す', () => {
+test('npy の columns は表に整える設定と同じ名前でも欄に出す', () => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
     <QueryClientProvider client={client}>
@@ -177,7 +177,7 @@ test('npy の columns は, 表に整える設定と同じ名前でも欄に出�
   expect(screen.queryByText(/「読み方を決める」で決めたまま読みます/)).not.toBeInTheDocument()
 })
 
-test('作る列だけの CSV は, ML-EDA が使う header の欄を出す', () => {
+test('作る列だけの CSV は ML-EDA が使う header の欄を出す', () => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
     <QueryClientProvider client={client}>
@@ -228,7 +228,7 @@ const ARRAY_LOADER: LoaderInfo = {
   description: '数値の配列',
 }
 
-test('数値の配列は, 入力と正解の配列とチャンネルの軸を選んで読み直す', async () => {
+test('数値の配列は入力と正解の配列とチャンネルの軸を選んで読み直す', async () => {
   const update = vi.spyOn(api, 'updateSource').mockResolvedValue(ARRAY_SOURCE)
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
@@ -260,7 +260,7 @@ test('数値の配列は, 入力と正解の配列とチャンネルの軸を選
   )
 })
 
-test('選べる配列が無いときと, 選択肢に無い保存した値は, そのまま扱う', () => {
+test('選べる配列が無いときと, 選択肢に無い保存した値はそのまま扱う', () => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
     <QueryClientProvider client={client}>
@@ -317,14 +317,14 @@ test('フォルダの分け方を組にして読み直す', async () => {
   await waitFor(() => expect(update).toHaveBeenCalledWith('s1', { options: { folders: 'pair' } }))
 })
 
-test('種類の違うファイルも足す分け方は, 部品の説明に値があるときだけ選べる', async () => {
+test('種類の違うファイルも足す分け方は部品の説明に値があるときだけ選べる', async () => {
   const update = vi.spyOn(api, 'updateSource').mockResolvedValue(SOURCE)
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
     <QueryClientProvider client={client}>
       <LoaderOptions
         source={SOURCE}
-        loader={{ ...LOADER, options: { folders: 'pair_all は、種類の違う相手も全て足す' } }}
+        loader={{ ...LOADER, options: { folders: 'pair_all は種類の違う相手も全て足す' } }}
       />
     </QueryClientProvider>,
   )
@@ -363,7 +363,7 @@ function openKinds(options: Record<string, unknown>, kinds = true) {
   return update
 }
 
-test('組として読んだ配列は, 入力と正解を種類の名前から選んで読み直す', async () => {
+test('組として読んだ配列は入力と正解を種類の名前から選んで読み直す', async () => {
   const update = openKinds({ folders: 'pair' })
   const input = screen.getByLabelText('入力の配列')
   expect(Array.from(input.querySelectorAll('option')).map((item) => item.textContent)).toEqual([
@@ -391,7 +391,7 @@ test('組の分け方を変えると, 選んであった種類を外し, 戻す�
   expect(Array.from(target.querySelectorAll('option')).map((item) => item.textContent)).toEqual([
     '既定',
   ])
-  expect(screen.getByText(/入力と正解の配列は、読み込み直した後に選びます。/)).toBeInTheDocument()
+  expect(screen.getByText(/入力と正解の配列は読み込み直した後に選びます。/)).toBeInTheDocument()
   fireEvent.change(folders, { target: { value: 'pair' } })
   expect(target).toHaveValue('moved')
   fireEvent.change(folders, { target: { value: 'pair_file' } })

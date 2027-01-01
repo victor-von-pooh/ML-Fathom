@@ -27,7 +27,7 @@ export function ClearHeader({ source }: { source: Source }) {
     onSuccess: async (updated) => {
       // 一覧を読み直す前に開き直しても, 新しい設定で開くようにする
       putSource(queryClient, updated)
-      // 編集中の手順は, 他の読み方の変更と同じく消す. 保存したレシピは残す
+      // 編集中の手順は他の読み方の変更と同じく消す. 保存したレシピは残す
       clearDraft(source.id)
       const predicate = (query: { queryKey: readonly unknown[] }) =>
         query.queryKey[0] === 'sources' || query.queryKey[1] === source.id
