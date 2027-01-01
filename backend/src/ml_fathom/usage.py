@@ -239,8 +239,8 @@ def value_rule(
     ----------
     rule: Optional[dict[str, Any]]
         rows (調べた行の数), misses (一致しない行の数), dropped (除いた
-        欠損の行の数), groups (クラスごとの値の並び), grouped (同じ値の行
-        ごとに決まるなら True). 決まらない場合は None
+        欠損の行の数), groups (クラスごとの値の並び. label, values),
+        grouped (同じ値の行ごとに決まるなら True). 決まらない場合は None
     """
     # 欠損は 1 つの値に
     text = values.astype(object).where(values.notna(), MISSING).astype(str)
@@ -301,8 +301,8 @@ def range_rule(
     ----------
     rule: Optional[dict[str, Any]]
         rows (調べた行の数), misses (一致しない行の数), dropped (除いた
-        欠損の行の数), runs (値の範囲の並び), missing (欠損の行のクラス).
-        決まらない場合は None
+        欠損の行の数), runs (値の範囲の並び. low, high, label), missing
+        (欠損の行のクラス). 決まらない場合は None
     """
     pair = labeled(values.astype(float), labels)
     for part, dropped in with_and_without(pair, pair["x"].isna()):
@@ -389,8 +389,8 @@ def is_sequence(values: pd.Series) -> bool:
     目的変数で並べた表では, 行番号の列も値の範囲で目的変数が決まって見える
     ので, 目的変数を決める列から外す. 値がほぼ全て異なり, 小さい順に並べた
     値の差がほぼ全て同じなら連番とする. 欠けの多い ID, 間隔のそろわない
-    整数, 年は連番としない (見逃すよりは出す方を選ぶ. 出た列を除くかは
-    ユーザーが画面で判断できるため)
+    整数, 年は連番としないので, 目的変数を決める列に出ることがある. 見逃す
+    よりは出す方を選ぶ (出た列を除くかはユーザーが画面で判断できるため)
 
     Parameters
     ----------
@@ -672,8 +672,9 @@ def touches_target(step: dict[str, Any], target: str) -> bool:
     """
     手順が目的変数の値を変えうるかを返す関数
 
-    ML-EDA の手順のうち, 列の並び (columns) に目的変数を名前で書き, 行で
-    なく値を変えるもの (cast, impute など) が当たる
+    ML-EDA の手順のうち, 列の並び (columns) に目的変数の名前が書いてあり,
+    行でなく値を変えるもの (cast, impute など) が当たる. columns が auto
+    か省略なら, ML-EDA は目的変数を選ばないので当たらない
 
     Parameters
     ----------
@@ -812,7 +813,8 @@ def decisive_columns(
     found: list[dict[str, str]]
         表の列の順に並ぶ. 1 件は column (列), rule (決まりの文), guess
         (目的変数をその列から作ったと推す文), message (学習に使うとまずい
-        理由と, すること), kind (決まりの種類)
+        理由と, すること), kind (決まりの種類. rule_kind の結果か,
+        手順で作ったなら made)
     """
     # 分類で, 先へずらさないこと. 目的変数を手順で作るなら元の列
     target = recipe.get("target")

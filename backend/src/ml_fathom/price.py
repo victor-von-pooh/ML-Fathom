@@ -55,7 +55,7 @@ def excluded(
     _, _, problem = linked_problem(request, source_id)
     if not is_price(problem):
         return None
-    # 答えた列だけで決める (他の問いが未回答でも分かるため)
+    # 除く列は答えた列だけで決める (他の問いに答える前でも分かるため)
     kept = list(
         ml_quest.active_value(problem, f"{ml_quest.PART}.price.columns") or []
     )

@@ -46,7 +46,7 @@ def points_outside(base: Path, path: Path) -> bool:
     リンクをたどった後の場所が, ディレクトリの外かを返す関数
 
     ML-EDA の読み込みと同じ決まりで, ディレクトリ自体もたどった後の場所と
-    比べる
+    比べる (ディレクトリ自体のリンクは信頼する)
 
     Parameters
     ----------
@@ -134,7 +134,7 @@ def items_model(
     ----------
     model: dict[str, Any]
         model (model_inputs の結果) と model_error (求められない理由).
-        要らない方は None
+        求められれば model_error が, 求められなければ model が None
     """
     # 群分けの表はモデルの入力を持たない
     if role == "group":

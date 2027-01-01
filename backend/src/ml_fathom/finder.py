@@ -43,7 +43,8 @@ class Process(Protocol):
     def kill(self) -> None: ...
 
 
-# 今開いているダイアログの子プロセスと, その出し入れの鍵
+# 今開いているダイアログの子プロセスと, その出し入れの鍵 (始めるのも鍵の
+# 中. 始めて記録するまでの間の, 止める通知を落とさないため)
 CURRENT: list[Process] = []
 CURRENT_LOCK = threading.Lock()
 

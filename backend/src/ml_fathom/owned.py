@@ -200,7 +200,8 @@ def delete_owned(request: Request, body: ProblemOwned) -> dict[str, Any]:
     HTTPException
         書き出しの最中は 409, 保存場所を読めないか書けない場合は 422
     """
-    # ロックが取れなければ待たずに断る (先に消す段階を消さないため)
+    # 書き出しのロックが取れなければ, 待たずに断る (待つと, 先に消す段階が
+    # 消した後で断ることになるため)
     if not EXPORT_LOCK.acquire(blocking=False):
         raise HTTPException(409, EXPORT_BUSY)
     try:

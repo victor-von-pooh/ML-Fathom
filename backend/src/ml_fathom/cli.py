@@ -59,8 +59,8 @@ def main() -> None:
             "手元のファイルを読めます。"
         )
 
-    # 起動ごとのトークン付きの URL の表示
-    # 全てのアドレスで待ち受けるときも手元で開ける URL
+    # 起動ごとのトークン付きの URL を表示する (全てのアドレスで待ち受ける
+    # ときも, 手元で開ける URL にする)
     app = create_app(token=get_token(None))
     shown = "127.0.0.1" if args.host in ("0.0.0.0", "::") else args.host
     print(

@@ -108,7 +108,8 @@ def check_audio_start(
     Raises
     ----------
     HTTPException
-        書けない種類か, 正解の音声の列が無いか, 目的の列が合わなければ 422
+        正解の音声の手順を書けない種類か, 正解の音声の列が無いか, 目的の
+        列が合わなければ 422
     """
     # 名前はデータの種類の名前 (ML-EDA の KIND_NAMES) から引く
     if data.kind not in audio_kinds():

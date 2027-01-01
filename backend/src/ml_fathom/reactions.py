@@ -34,7 +34,8 @@ def is_rank(problem: dict[str, Any]) -> bool:
     rank: bool
         ランキングの骨組みを書き出す役割か
     """
-    # 役割の答え (要らない問いの古い答えは除外. 作り方は見ない)
+    # 役割の答え (要らない問いの古い答えは除外. 作り方は見ない. 選べなく
+    # なった答えが残った古い問題は, ML-Quest の確認が選び直すよう伝える)
     rank = bool(
         ml_quest.active_value(problem, f"{ml_quest.PART}.role") == "rank"
     )

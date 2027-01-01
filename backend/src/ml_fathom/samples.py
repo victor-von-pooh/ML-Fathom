@@ -25,7 +25,8 @@ def write_samples(root: Path, seed: int = 0) -> dict[str, Path]:
     paths: dict[str, Path]
         見本の名前から, ファイルかディレクトリ
     """
-    # 見本ごとに別の乱数にし, 別の名前に書いてから置き換える
+    # 見本ごとに別の乱数にする (一部だけ書き直しても他の中身が変わらない
+    # ため). 別の名前に書いてから置き換える (書きかけを読まないため)
     root.mkdir(parents=True, exist_ok=True)
     paths = {}
     for number, (name, (place, _, writer)) in enumerate(SAMPLES.items()):
@@ -291,7 +292,7 @@ def surface(shape: str, count: int, rng: np.random.Generator) -> np.ndarray:
     points: np.ndarray
         (count, 3) の座標
     """
-    # 球は半径 1, 立方体は 1 つの軸を ±1, 円柱は側面
+    # 球は半径 1 の面, 立方体は 1 つの軸を ±1 にした面, 円柱は側面に置く
     if shape == "sphere":
         points = rng.normal(0, 1, (count, 3))
         points /= np.linalg.norm(points, axis=1, keepdims=True)

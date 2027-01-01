@@ -27,7 +27,7 @@ MAX_POINTS = 50_000
 # 前と後を見比べる点群の点の数の上限
 PREVIEW_POINTS = 5_000
 
-# 再生と波形に使う音声の長さ (秒. 大きな音を送らないため)
+# 再生と波形に使う音声の長さ (秒. 長い録音で大きなデータを送らないため)
 AUDIO_SECONDS = 30.0
 
 # 波形の区間の数 (区間ごとに振幅の最小と最大を返す)
@@ -214,7 +214,8 @@ def shade_body(
     values: np.ndarray
         (点の数, 1 点の値の軸...) の値
     part: Optional[int]
-        使う値の番号 (None なら 1 つの値か, 二乗の和の平方根)
+        使う値の番号 (None なら, 値が 1 つならその値, 2 つ以上なら二乗の
+        和の平方根)
     limit: int = MAX_POINTS
         返す点の数の上限
 
@@ -285,7 +286,7 @@ def item_response(
     Raises
     ----------
     HTTPException
-        読めない種類か, フォルダの外を指すリンクなら 422
+        中身を持たない種類か, 読めないか, フォルダの外を指すリンクなら 422
     """
     # 音声は先頭だけを読む (長い録音で大きな音を送らないため)
     response: Response
@@ -692,8 +693,8 @@ def capture_layer(
         # 色の付いた形で保存した深度や信頼度は先頭のチャンネル
         values = values[:, :, 0]
 
-    # 深度は欠けを除いた幅で明るさに (遠い数画素で暗くならないため).
-    # 信頼度はそのまま
+    # 深度は欠け (0) を除いた 2 % 点から 98 % 点で明るさにする (遠い数画素
+    # で暗くならないため). 信頼度はそのまま
     if layer == "confidence":
         array = values.clip(0, 255).astype(np.uint8)
         return array
@@ -838,7 +839,9 @@ def item_view(
     Parameters
     ----------
     item: Any
-        1 件の中身 (画像, 文, 番号の並び, 点群, 音声)
+        1 件の中身. 画像は前が (高さ, 幅[, チャンネル]) で後が
+        (チャンネル, 高さ, 幅), 音声は前が samples と sample_rate の
+        辞書で後が (チャンネル, 標本の数). 他は文, 番号の並び, 点群
     kind: str
         種類
     after: bool = False
@@ -854,7 +857,8 @@ def item_view(
         画像は PNG の data URL, 文は文字, 番号の並びは [番号, 語], 点群は
         点と色, 音声は波形と WAVE の data URL
     """
-    # 画像の後は並びを戻し, 正規化した値だけ伸ばす (明るさを変えないため)
+    # 手順の後の画像は並びを戻し, 0 から 1 の正規化した値だけ 255 倍に
+    # 伸ばす (それ以外は明るさを変えないため)
     if kind == "image":
         array = np.asarray(item)
         if after:
@@ -865,7 +869,7 @@ def item_view(
         return f"data:image/png;base64,{encoded}"
     if kind == "pointcloud":
         return points_body(item, PREVIEW_POINTS)
-    # 音声の後も並びを戻す
+    # 手順の後の音声は (チャンネル, 標本の数) なので並びを戻す
     if kind == "audio":
         if after:
             return audio_view(np.asarray(item).T, int(rate or 0))

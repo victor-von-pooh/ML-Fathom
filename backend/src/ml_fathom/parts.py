@@ -1,9 +1,9 @@
 """
 段に分けた問題 (ML-Quest) の段の選び
 
-画面は選んだ段の名前をヘッダー x-ml-part で送る. middleware がそれを
-CURRENT_PART に入れ, scoped が選んだ段だけの設定にする. 保存は merged で
-元の設定に戻す
+画面は選んだ段の名前を, ヘッダー x-ml-part に URL エンコードして送る.
+middleware がそれを CURRENT_PART に入れ, scoped が, 選んだ段だけの設定に
+する. 保存は merged で元の設定に戻す
 """
 import functools
 from collections.abc import Callable
@@ -223,7 +223,7 @@ def started_as(
     part: Optional[str]
         記録した段の名前
     test: Callable[[dict[str, Any]], bool]
-        種類を見分ける関数 (覚える鍵にもなるので毎回同じものを渡す)
+        種類を見分ける関数 (キャッシュの鍵にもなるので毎回同じものを渡す)
 
     Returns
     ----------

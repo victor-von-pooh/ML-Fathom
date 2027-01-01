@@ -11,7 +11,7 @@ def to_json(value: Any) -> Any:
     Parameters
     ----------
     value: Any
-        変換する値 (入れ物は中も変換)
+        変換する値 (辞書とリストとタプルは中も変換する)
 
     Returns
     ----------

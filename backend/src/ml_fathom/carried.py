@@ -160,7 +160,7 @@ def lay_names(
     base: list[str]
         前の問題の下書き
     mine: list[str]
-        前の問題の並び
+        前の問題で保存した並び
     fresh: list[str]
         次の問題の下書き
 
@@ -330,7 +330,7 @@ def lay_steps(
     base: list[dict[str, Any]]
         前の問題の下書き
     mine: list[dict[str, Any]]
-        前の問題の手順
+        前の問題で保存した手順
     fresh: list[dict[str, Any]]
         次の問題の下書き
     record: Record
@@ -531,7 +531,7 @@ def lay_recipe(
     base: dict[str, Any]
         前の問題の下書き
     mine: dict[str, Any]
-        前の問題のレシピ
+        前の問題で保存したレシピ
     fresh: dict[str, Any]
         次の問題の下書き
     gone: Collection[str]

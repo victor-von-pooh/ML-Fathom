@@ -348,7 +348,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     iterator: AsyncIterator[None]
         起動の間
     """
-    # ML-Studio に mount したときは走らないので, finder はここでも止める
+    # ML-Studio に mount したときは走らないので, finder はプロセスの
+    # 終わりでも止める
     yield
     finder.stop()
 

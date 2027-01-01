@@ -4,7 +4,8 @@
 
 正解の配列は, 読み込みが入力と同じ件数で組にした配列で, 目的の列の値が指す.
 正解の手順は, 正解の配列を入力と同じ並び (チャンネル, 空間の軸...) にそろえる.
-名前と形は ML-EDA, テンプレートと反映は ML-Quest が受け持つ
+データの種類の名前と配列の形は ML-EDA, テンプレートと反映は ML-Quest が
+受け持つ
 """
 from pathlib import Path
 from typing import Any, Literal, Optional
@@ -277,8 +278,8 @@ def check_array_start(
     Raises
     ----------
     HTTPException
-        書けない種類か, 正解の配列を選んでいないか, 目的の列が正解の配列を
-        指さなければ 422
+        正解の配列の手順を書けない種類か, 正解の配列を選んでいないか,
+        目的の列が正解の配列を指さなければ 422
     """
     # 名前は ML-EDA の KIND_NAMES から引く
     if data.kind not in array_kinds():

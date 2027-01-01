@@ -133,7 +133,8 @@ CHANGED = (
 # 問題の設定の形が崩れているときに ML-Quest から出る例外
 SHAPE_ERRORS = (ValueError, TypeError, AttributeError, KeyError)
 
-# 書き出し直す理由
+# 書き出し直す理由 (undecided は決めてほしいことを決める前に書き出した
+# こと. 他は answer_state と同じ)
 StaleReason = Literal["answer", "undecided", "recipe", "replaced", "load"]
 
 # 問題の設定のファイルの拡張子
@@ -1035,7 +1036,8 @@ def apply_of(
     recipe: dict[str, Any]
         ML-EDA のレシピ (load_recipe で確かめたもの)
     kind: Optional[str] = None
-        登録したデータの種類 (正解が文の問題で, 書けない種類を食い違いに
+        登録したデータの種類 (正解が文の問題で, 正解の文の手順を書けない
+        種類を食い違いに
         するため)
 
     Returns
@@ -1205,7 +1207,8 @@ def series_answer(
     """
     レシピの系列を分ける列を, 問題の系列を分ける列に答える関数
 
-    問題は今のやり方の損と, 結論のまとめ方にも系列を分ける列を使う. 問題で
+    問題は今のやり方 (前の日と同じ量など) の損と, 結論のまとめ方にも系列を
+    分ける列を使う. 問題で
     決めていなければ, 反映するときに同じ列を答える. 決めた列とレシピが違え
     ば注意を足す
 
@@ -1517,9 +1520,10 @@ def start_from_problem(
     Returns
     ----------
     started: dict[str, Any]
-        source (登録したデータ), problem (problem.yaml の場所), form
-        (ファイルの組の書き出しの画面の欄), notes (通知の文の並び), tab
-        (開くタブ). 役割に当たらない項目は None
+        source (登録したデータ. ファイルの組の役割では None), problem
+        (problem.yaml の場所), form (ファイルの組の書き出しの画面の欄.
+        他の役割では None), notes (通知の文の並び), tab (開くタブ.
+        クラスタリングでは export, 他は None)
 
     Raises
     ----------
@@ -1826,7 +1830,8 @@ def reading_mark(
         次のキーを持つ記録
 
         - loader, used_loader: 問題の設定の読み込みと, 実際に使った読み込み
-        - options: 問題の設定と, 問題の答えから決めた読み込みの設定
+        - options: 問題の設定に書いた読み込みの設定と, 問題の答えから
+          決めた設定
         - decided: 問題の設定が決めていた DERIVED_OPTIONS の名前
         - noted: 通知を求めたときの読み込みと設定
     """
@@ -1916,8 +1921,9 @@ def problem_reading(
     ----------
     reading: Optional[tuple[dict[str, Any], bool]]
         ML-Quest の recipe_from が返す読み方 (path, loader, options) と,
-        今の答えでデータを読み直していないか. 問題から始めていないか,
-        レシピで書き出す役割でなければ None
+        今の答えでデータを読み直していないか (読み直すまで新しい読み方は
+        決まらないので, 前の読み方を返す). 問題から読み方を取れなければ
+        None
     """
     # 読めない問題の設定は比べない (理由は問題のカードと書き出しで出る)
     text = source.get("problem")
@@ -1953,9 +1959,10 @@ def reading_changed(source: dict[str, Any]) -> bool:
     関数
 
     データの場所が変わった場合は False を返す (問題の設定でデータを入れ
-    直した場合で, 始め直す別の流れで扱うため). 始めたときの読み方の記録が
-    無いデータは, 表に整える設定だけを比べる. 文の列は, 問題の設定が始めた
-    ときか今決めていれば比べる
+    直した場合で, 始め直す別の流れで扱うため). 今の答えでデータを読み
+    直していなければ True を返す. 始めたときの読み方の記録が無いデータは,
+    表に整える設定だけを比べる. 文の列は, 始めたときか今の問題の設定が
+    決めていれば比べる
 
     Parameters
     ----------
@@ -3068,7 +3075,8 @@ def text_card(
     card: dict[str, Any]
         column (編集中のレシピの正解の文の列), planned (編集中のレシピの
         正解の文の手順), exported (書き出し先のデータセットの
-        text_target.target_text). 読めなければ None
+        text_target.target_text). 手順が無い, その手順で書き出して
+        いない, 読めない場合は None
     """
     # 編集中のレシピの最後の正解の文の手順
     steps = [step for step in recipe.get("target_steps") or []
@@ -3112,7 +3120,8 @@ def segments_card(
     ----------
     card: dict[str, Any]
         column (編集中のレシピの区間の列), exported (書き出し先のデータ
-        セットの segment_target.target_segments). 読めなければ None
+        セットの segment_target.target_segments. その手順で書き出して
+        いないか, 読めなければ None)
     """
     model = exported_inputs(problem)
     exported = None if model is None else target_segments(model)
@@ -3144,8 +3153,8 @@ def audio_card(
     card: dict[str, Any]
         column (編集中のレシピの目的の列), files (入力の件から外した正解の
         音声の数), missing (見つからない音声を指す行の数), exported (書き
-        出し先のデータセットの audio_target.target_audio). 読めなければ
-        None
+        出し先のデータセットの audio_target.target_audio). その手順で
+        書き出していないか, 読めなければ None
     """
     # 正解の音声の数は登録したデータの読み込みの記録から (読めなければ数を
     # 出さず, 確認は止めない)
@@ -3180,7 +3189,8 @@ def array_card(
     ----------
     card: dict[str, Any]
         column (編集中のレシピの目的の列), exported (書き出し先のデータ
-        セットの array_target.target_array). 読めなければ None
+        セットの array_target.target_array. その手順で書き出していないか,
+        読めなければ None)
     """
     model = exported_inputs(problem)
     exported = None if model is None else target_array(model)
@@ -3462,7 +3472,8 @@ def remember_answers(
     """
     書き出し先に, 問題の場所と書き出したときの目印を残す関数
 
-    バージョンを求められない問題は None にして残す (この段階で書き出した
+    バージョンを求められない問題は, バージョンを None にして残す (この段階
+    で書き出した
     ことは進みに要るため. 古いバージョンを今のものに見せないよう, 前の記録
     は残さない)
 
@@ -3518,8 +3529,8 @@ def dataset_stamp(target: Path) -> Optional[str]:
     """
     書き出し先のファイルの大きさと更新時刻を返す関数
 
-    写すときは元のファイルの更新時刻を保つので, この段階で書き出したときの
-    値と比べれば, 写し直されたかが分かる
+    問題の設定の段階が写すときは元のファイルの更新時刻を保つので, この段階
+    で書き出したときの値と比べれば, 写し直されたかが分かる
 
     Parameters
     ----------
@@ -3971,7 +3982,8 @@ def get_project(request: Request, source_id: str) -> dict[str, Any]:
         project (プロジェクトの場所), dataset (書き出し先), state (missing,
         dataset, occupied), ready (書き出せるか), reason (書き出せない理由),
         stale (書き出した後に問題の答えが変わったか), stale_summary (古い
-        ときの文), code (前に書き出した学習のコード)
+        ときの文), code (code_materials の結果. 前に書き出した学習の
+        コードと比べられる問題だけ)
     """
     # 記録と書き出し先の様子
     source, path, problem = linked_problem(request, source_id)
@@ -5000,8 +5012,12 @@ def answer_state(
     書き出したときの目印が今と違うかを返す関数 (進みと書き出しの欄の古さの
     判定を 1 か所に持つ)
 
-    目印は, データセットに効く答え, 問題に入れたデータ, 保存したレシピ,
-    始めたデータの読み方のバージョン
+    目印は次の 4 つ.
+
+    - データセットに効く答えのバージョン
+    - 問題に入れたデータ
+    - 保存したレシピのバージョン
+    - 始めたデータの読み方のバージョン
 
     Parameters
     ----------
@@ -5017,8 +5033,8 @@ def answer_state(
     Returns
     ----------
     state: str
-        次のどれか. 答えかデータ, 読み方, レシピの順に採る (戻る先が前の
-        段階になるため)
+        次のどれか. 違いが複数あれば, 答えかデータ, 読み方, レシピの順に
+        採る (先のものほど, 戻る先が前の段階になるため)
 
         - current: 同じ
         - stale: 答えかデータが違う
@@ -5159,7 +5175,7 @@ def compared_source(
         保存場所の場所を解決できない
     """
     # 同じ問題から 2 回始めて古い方で書き出したときに, 新しい方と比べない
-    # (登録を外したときだけ, 最も新しい物と比べる)
+    # (書き出したデータの登録を外したときだけ, 最も新しい物と比べる)
     source = get_store(request).get(exported) if exported else None
     if source is None:
         source = started_source(request, problem, path)
@@ -5781,7 +5797,8 @@ def get_group_problem(request: Request, source_id: str) -> dict[str, Any]:
     result: dict[str, Any]
         name (問題の設定の名前), path (problem.yaml), group (群を作る列,
         行を見分ける列, 群の数, 安定性の数え方とその言葉), project (書き
-        出し先とその様子). クラスタリングで学習する役割でなければ None
+        出し先とその様子). クラスタリングで学習する役割でなければ, group
+        と project はどちらも None
 
     Raises
     ----------

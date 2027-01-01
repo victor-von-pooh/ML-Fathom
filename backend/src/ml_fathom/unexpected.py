@@ -2,7 +2,7 @@
 想定外の例外を, 画面に出す固定の日本語の文に替える関数とミドルウェア
 
 固定の文の正は ML-Studio の parts/unexpected-messages.json で, そのコピーを
-tests/unexpected_messages.json に置く
+tests/unexpected_messages.json に置く. 5 つのアプリが同じ文と形を持つ
 """
 import logging
 import re
@@ -231,8 +231,9 @@ class UnexpectedErrors:
     """
     どこでも受けずに上がってきた例外を, 500 と文の JSON にするミドルウェア
 
-    create_api の一番外に置く. 想定外の例外は固定の文にして error でログに
-    残し, 想定どおりの例外は warning で残して例外の文を返す
+    create_api の一番外に置く (CORS のミドルウェアを置くなら, その内側).
+    想定外の例外は固定の文にして error でログに残し, 想定どおりの例外は
+    warning で残して例外の文を返す. 応答を送り始めた後の例外は外へ投げる
     """
 
     def __init__(self, app: ASGIApp) -> None:

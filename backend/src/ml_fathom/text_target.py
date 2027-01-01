@@ -1,9 +1,12 @@
 """
-正解が文の問題 (役割が予測か生成で, 正解の種類が文) に, ML-Quest に無い確かめ
-を足す決まり
+正解が文の問題 (役割が予測か生成で, 正解の種類が文) に, ML-Quest に無い
+確認を足す決まり
 
-テンプレートと反映は ML-Quest が受け持つ. ここでは, データの種類, 正解の文の
-手順と 1 件ごとの前処理のモデルの食い違い, 正解の文の列の推定を受け持つ
+テンプレートと反映は ML-Quest が受け持つ. ここで受け持つのは次の 3 つ.
+
+- データの種類が正解の文の手順を書けるかの確認
+- 正解の文の手順と 1 件ごとの前処理のモデルの食い違い
+- 正解の文の列の推定
 """
 import copy
 from pathlib import Path
@@ -49,7 +52,7 @@ def text_target_at(
     登録したデータの始めた問題 (段に分けた問題なら, その段) が, 正解が文の
     問題かを返す関数
 
-    画面が正解の文の列を目的変数と推定しないため
+    画面が, 正解の文の列を分類の目的変数と推定しないため
 
     Parameters
     ----------
@@ -323,10 +326,11 @@ def text_conflicts(
     Returns
     ----------
     conflicts: list[dict[str, str]]
-        level, id, message の並び. 書けない種類はエラー, モデルの食い違いは
-        注意 (入力と出力を別のモデルで組むこともあるので止めないため)
+        level, id, message の並び. 正解の文の手順を書けない種類はエラー,
+        モデルの食い違いは注意 (入力と出力を別のモデルで組むこともあるので
+        止めないため)
     """
-    # 書けない種類
+    # 正解の文の手順を書けない種類
     conflicts = []
     if kind is not None and kind not in text_kinds():
         conflicts.append({
@@ -378,7 +382,8 @@ def target_text(model: dict[str, Any]) -> Optional[dict[str, Any]]:
     Returns
     ----------
     text: Optional[dict[str, Any]]
-        column (正解の文の列), model と revision (tokenizer の名前と版),
+        column (正解の文の列), model と revision (tokenizer の名前と
+        バージョン),
         local, length, prefix, language, task, vocabulary の辞書. 正解の文の
         手順で書き出していなければ None
     """

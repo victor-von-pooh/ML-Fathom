@@ -15,7 +15,7 @@ OVERLAP_SHARE = 0.05
 # 候補の列は時刻と系列の組のこの割合以上が埋まっているものだけ
 FILLED_SHARE = 0.5
 
-# 候補を探すときに見る時刻と列と候補の数の上限
+# 候補を探すときの上限 (順に時刻, 列, 組み合わせる列, 返す候補の数)
 CHECKED_TIMES = 200
 CHECKED_COLUMNS = 8
 MAX_TOGETHER = 3
@@ -87,7 +87,8 @@ def shifted_names(spec: dict[str, Any], recipe: dict[str, Any]) -> list[str]:
     Returns
     ----------
     names: list[str]
-        ずらす列 (列を書かない手順は正解の列も選ぶため, 正解の列)
+        ずらす列 (正解を先へずらす手順と, 列を書かない過去の値の手順では
+        正解の列)
     """
     columns = spec.get("columns")
     if spec["op"] == "lag" and columns not in (None, "auto"):
@@ -208,7 +209,8 @@ def splits_rows(
     Returns
     ----------
     splits: bool
-        重なりと, 時刻と系列の組の埋まり方が, どちらも目安に収まれば True
+        重なりが OVERLAP_SHARE より少なく, 時刻と系列の組が FILLED_SHARE
+        以上埋まっていれば True
     """
     # 組の埋まり方 (軽いので先)
     known = times.notna()
@@ -248,7 +250,7 @@ def find_splits(
     splits: list[list[str]]
         候補 (1 つの列で分けられなければ, 店と品のような組み合わせ)
     """
-    # 時刻が多い表は同じ間隔で選んだ時刻の行だけで
+    # 時刻が多い表は, 同じ間隔で選んだ時刻の行だけで調べる
     unique = np.sort(times.dropna().unique())
     if len(unique) > CHECKED_TIMES:
         at = np.linspace(0, len(unique) - 1, CHECKED_TIMES).astype(int)

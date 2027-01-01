@@ -16,13 +16,15 @@ from ml_fathom.jsonable import to_json
 # 頭なしの router (頭は mount する側が決める)
 router = APIRouter()
 
-# 画面から作れる群の数の上限 (画面の MAX_GROUPS と同じ値にする)
+# 画面から作れる群の数の上限 (大きな数で PC を長く使わないため. 画面の
+# MAX_GROUPS と同じ値にする)
 MAX_GROUPS = 50
 
 # 群を作る列の数の上限 (画面で選べる数)
 MAX_COLUMNS = 200
 
-# GROUP_TAKEN のうち, 1 件の行の決まった列 (断る文で分けて見せるため)
+# GROUP_TAKEN のうち, 1 件の行の決まった列 (断る文で, 群の要約の列と
+# 分けて見せるため)
 ROW_KEYS = ("id", "split")
 
 # エラーとして理由を返す ML-EDA の例外
@@ -78,7 +80,8 @@ def is_group(problem: dict[str, Any]) -> bool:
     group: bool
         クラスタリングの骨組みを書き出す役割か
     """
-    # 役割の答え (要らない問いの古い答えは除外. 作り方は見ない)
+    # 役割の答え (要らない問いの古い答えは除外. 作り方は見ない. 選べなく
+    # なった答えが残った古い問題は, ML-Quest の確認が選び直すよう伝える)
     group = bool(
         ml_quest.active_value(problem, f"{ml_quest.PART}.role") == "group"
     )

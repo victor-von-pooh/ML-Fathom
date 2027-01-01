@@ -108,7 +108,8 @@ FINDER_UNAVAILABLE = ("Finder のダイアログはこの環境では使えま�
                       "一覧かパスで選んでください。")
 
 # ファイルの組の書き出しの項目ごとに, 画面で選べる中身の手順 (かけた後も
-# その項目の形に収まり, ML-EDA の書き出しが受け付けるもの)
+# その項目の形に収まり, ML-EDA の書き出しが受け付けるもの). 領域は画像の
+# resize から ML-EDA が決めるので無し
 PAIR_STEPS: dict[str, dict[str, tuple[str, tuple[str, ...]]]] = {
     "image_masks": {"image": ("image", ("resize", "grayscale", "rgb"))},
     "capture_clouds": {
@@ -121,7 +122,7 @@ PAIR_STEPS: dict[str, dict[str, tuple[str, tuple[str, ...]]]] = {
 # ァイルに残す項目に書くと ML-EDA がエラーにする
 PAIR_UNUSED: dict[str, tuple[str, ...]] = {"resize": ("method",)}
 
-# 中身の手順の引数の上限 (大きすぎる値で PC の記憶を使い切らないように,
+# 中身の手順の引数の上限 (大きすぎる値で PC のメモリを使い切らないように,
 # 手順をかける前に確かめる. 同じ名前の引数はどの手順でも同じ上限)
 STEP_LIMITS: dict[str, int | float] = {
     "width": 4096, "height": 4096, "points": 1_000_000,
@@ -689,7 +690,8 @@ def check_step_limits(
     Parameters
     ----------
     item_steps: Any
-        項目の名前から中身の手順の並び, 手順の並び, 無ければ None
+        項目の名前から中身の手順の並び (ファイルの組の書き出し) か,
+        手順の並び (バージョン 1 のレシピ). 無ければ None
     label: str = "1 件ごとの前処理の"
         手順の並びを渡したときの, エラーの文の頭
 
@@ -1985,8 +1987,9 @@ def update_source(
     if updated is None:
         raise HTTPException(404, f"データ {source_id} が見つかりません。")
 
-    # 読み方が変わると保存したレシピの列が合わなくなるので, 保存したものを
-    # 消して分析の下書きから始め直す
+    # 実演の列, フォルダの分け方, 組として読んだ配列の入力か正解が変わると,
+    # 保存したレシピの列が合わなくなる. 保存したものを消し, 分析の下書き
+    # から始め直す
     if demonstration_columns(source) != demonstration_columns(merged) or (
         folder_way(source) != folder_way(merged)
     ) or (
@@ -2709,8 +2712,9 @@ def recommended_recipe(
     Returns
     ----------
     recommended: dict[str, Any]
-        レシピ (task, target, steps, materials, split などのうち, 種類ごとに
-        入れるもの). 勧めるものが無いか, 分析できないときは空
+        レシピ (task, target, targets, steps, item_steps, target_steps,
+        materials, split のうち, 種類ごとに入れるもの). 勧めるものが
+        無いか, 分析できないときは空
     """
     if source.get("loader") == DEMONSTRATION_LOADER:
         part = "demonstrations"
@@ -2720,7 +2724,8 @@ def recommended_recipe(
         return {}
 
     # 分析の結果は目的の列と読み込みごとにキャッシュしているので, 画面が先に
-    # 分析していれば読み直さない. 組の無い画像と音声と点群では分析を待たせない
+    # 分析していれば読み直さない. 組の無い画像と音声と点群では分析を待たせ
+    # ない. 実演のカメラの画像は入力なので, 組として扱わない
     paired = part == "items" and source.get("kind") != "array"
     split = False
     try:

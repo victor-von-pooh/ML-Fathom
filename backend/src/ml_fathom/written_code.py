@@ -61,8 +61,8 @@ def code_materials(
     ----------
     found: Optional[dict[str, bool]]
         written (書き出したコードが入力データを使うか) と reflected
-        (反映したレシピに入力データがあるか). 読めないか, 書き出し直せ
-        ないか, 式で組み立てる問題なら None
+        (反映したレシピに入力データがあるか). 書き出したコードの写しを
+        読めない, 書き出し直せない, 式で組み立てる問題なら None
     """
     if project is None or ml_quest.is_composed(problem):
         return None
@@ -91,9 +91,9 @@ def code_refusal(
     Parameters
     ----------
     plain: dict[str, Any]
-        入力データを外したレシピの問題の設定
+        入力データを外したレシピを反映した問題の設定
     added: dict[str, Any]
-        入力データを足したレシピの問題の設定
+        入力データを足したレシピを反映した問題の設定
 
     Returns
     ----------

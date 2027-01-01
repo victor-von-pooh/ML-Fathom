@@ -6,13 +6,13 @@
 
 - form: 常に array
 - shape: 元の配列の形 (チャンネル, 空間の軸...)
-- channels: チャンネルの名前
-- view: 1 次元なら line, 2 次元以上なら grid
-- slice: 見せる 2 軸より前の軸の位置
-- values: line は値の並び, grid は行の並び
-- min, max: チャンネル全体の最小と最大
+- channels: チャンネルの名前 (複素数は分けた後の名前)
+- view: 空間が 1 次元なら line, 2 次元以上なら grid
+- slice: 見せる 2 軸より前の軸の位置 (3 次元未満は None)
+- values: line は値の並び, grid は行の並び (有限でない値は None)
+- min, max: チャンネル全体の最小と最大 (有限の値が無ければ None)
 - reduced: SIDE_LIMIT を超える辺を間引いたか
-- part: 複素数なら magnitude か phase か
+- part: 複素数の配列だけにあり, magnitude か phase か
 
 複素数には大小が無いので, チャンネルごとに大きさと位相に分けて見せる.
 並べた図を同じ色で比べられるよう, 位相の min と max は常に -π と π にし,
