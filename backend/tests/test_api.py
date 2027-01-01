@@ -1003,7 +1003,7 @@ def test_check_before_adding(client: TestClient, tmp_path: Path) -> None:
     body = client.post("/api/check", json={"path": str(photos)}).json()
     assert body["readable"] is True and body["memory"] is None
     assert body["notes"][0].startswith(
-        "画像のラベルは、表 labels.csv の列 label から付けます。"
+        "画像のラベルは表 labels.csv の列 label から付けます。"
     )
 
     # ラベルの表に見えない表は使わないと通知する

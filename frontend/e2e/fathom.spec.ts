@@ -1969,7 +1969,7 @@ test('雑音を除く問題から始めると, 正解の音声の手順と音声
   await expect(
     page
       .getByRole('region', { name: '気付き' })
-      .getByText(/列 clean が指す 12 件の音声は、正解の音声として読み、入力の件にしていません/),
+      .getByText(/列 clean が指す 12 件の音声は正解の音声として読み、入力の件にしていません/),
   ).toBeVisible()
 
   // 骨組みの読む場所 (outputs/dataset) へ書き出すと, 結果に正解の音声の形が出る
