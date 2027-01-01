@@ -1161,7 +1161,7 @@ test('大きさの混ざった画像を 1 件ごとの前処理でそろえて�
   await expect(form.getByText('画像の手順 1 (画像のリサイズ) の幅を入れてください')).toBeVisible()
   await form.getByLabel('画像の手順 1 の幅').fill('20')
   await form.getByLabel('画像の手順 1 の高さ').fill('16')
-  // 1 件ごとの前処理の引数の欄と書き出しの欄は幅 390 では見出しを欄の上に置き, 画面に収まる
+  // 1 件ごとの前処理の引数の欄と書き出しの欄は, 幅 390 では見出しを欄の上に置き, 画面に収まる
   await expectFitsNarrowHere(page)
   await button.click()
 

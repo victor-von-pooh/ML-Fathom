@@ -3303,7 +3303,7 @@ def all_decisive(
     )
     cached: Optional[list[dict[str, str]]] = DECISIVE_CACHE.get(key)
     if cached is None:
-        # 設定 (time_column, kind) を渡さずに読んだ表は日時の列が既に
+        # 設定 (time_column, kind) を渡さずに読んだ表は, 日時の列が既に
         # 日時の型 (渡すと, 読み込みは他の列を日時にしない)
         options = (data.source or {}).get("options") or {}
         dated = not (options.get("time_column") or options.get("kind"))
