@@ -99,9 +99,9 @@ def price_recipe() -> dict[str, Any]:
     ----------
     recipe: dict[str, Any]
         売れた数, 値段, 原価, 商品の id, 行の id の列, 予測に使わない列を
-        落とす手順, 標準化と層化の分割のレシピ (ML-Quest の雛形と同じ形)
+        落とす手順, 標準化と層化の分割のレシピ (ML-Quest のテンプレートと同じ形)
     """
-    # ML-Quest の recipe_from の雛形と同じ形
+    # ML-Quest の recipe_from のテンプレートと同じ形
     recipe: dict[str, Any] = {
         "format_version": 1, "task": "price", "target": "units",
         "price": "price", "cost": "unit_cost", "product": "product_id",
@@ -382,7 +382,7 @@ def start_with(
     data: Path, recipe: dict[str, Any]
 ) -> Any:
     """
-    ML-Quest の受け渡しの価格の最適化のレシピの雛形で, 問題の設定から
+    ML-Quest の受け渡しの価格の最適化のレシピのテンプレートで, 問題の設定から
     始める関数
 
     ML-Quest が作らない形のレシピ (表に無い列, 表でないデータなど) でも
@@ -417,7 +417,7 @@ def start_with(
     monkeypatch.setattr(problems, "price_supported", lambda: True)
     monkeypatch.setattr(ml_quest, "recipe_from", lambda _: {
         "load": {"path": str(data), "loader": None, "options": {}},
-        "recipe": recipe, "notes": ["雛形は数の列だけを読みます"],
+        "recipe": recipe, "notes": ["テンプレートは数の列だけを読みます"],
     })
     response = client.post("/api/problems/start", json={"path": str(path)})
 

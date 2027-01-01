@@ -137,7 +137,7 @@ test('使い方の例は, ある分割だけを読む', () => {
   expect(only.split('\n')[3]).toBe('dataset = load_dataset("/d")')
 })
 
-test('材料が 2 つ以上のデータセットは, 入力の組をほどいて読む例にする', () => {
+test('入力データが 2 つ以上のデータセットは, 入力の組をほどいて読む例にする', () => {
   const snippet = materialsSnippet('/d', { train: {}, valid: {} }, ['x', 'sharp'], false)
   expect(snippet).toContain('inputs, *answers = dataset.tensors("train")')
   expect(snippet).toContain('valid_loader = DataLoader(TensorDataset(*inputs, *answers)')

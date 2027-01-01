@@ -310,7 +310,9 @@ test('問題から始めたデータは, 答えで欄を埋め, 違う選び方�
   expect(fields.getByRole('checkbox', { name: /region/ })).toBeChecked()
   expect(screen.getByLabelText('グループの数')).toHaveValue(4)
   expect(screen.getByText('標本を変えて作り直す')).toBeInTheDocument()
-  expect(screen.getByText(/ここの調整ランド指数も雛形と同じく標本を変えて/)).toBeInTheDocument()
+  expect(
+    screen.getByText(/ここの調整ランド指数もテンプレートと同じく標本を変えて/),
+  ).toBeInTheDocument()
   expect(screen.getByText(/ここは全ての行から引きます/)).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'グループを作る' }))
   // 安定性は答えの数え方 (標本を変える) で数える
@@ -348,7 +350,7 @@ test('答えと同じ選び方なら知らせず, 役割が変わったら答え
     screen.queryByRole('button', { name: '学習のプロジェクトへ書き出す' }),
   ).not.toBeInTheDocument()
   expect(screen.queryByText(/問題の答えと違います/)).not.toBeInTheDocument()
-  expect(screen.queryByText(/ここの調整ランド指数も雛形と同じく/)).not.toBeInTheDocument()
+  expect(screen.queryByText(/ここの調整ランド指数もテンプレートと同じく/)).not.toBeInTheDocument()
   // 種を変えるの答えなら, 種を変えて数える
   const groups = vi.spyOn(api, 'groups').mockResolvedValue(SUMMARY)
   fireEvent.click(screen.getByRole('button', { name: 'グループを作る' }))
@@ -477,7 +479,7 @@ test('答えと違う選び方は, 変わる点を確かめてから反映し, �
       'グループを作る列を spend、region に反映した',
       '行を見分ける列を外した',
       'グループの数を 5 に反映した',
-      '書き出した学習のプロジェクトの config の group は変わらないので、雛形を書き出し直してください',
+      '書き出した学習のプロジェクトの config の group は変わらないので、テンプレートを書き出し直してください',
     ],
   })
   const write = vi.spyOn(api, 'writeGroupProblem').mockResolvedValue({
@@ -508,7 +510,7 @@ test('答えと違う選び方は, 変わる点を確かめてから反映し, �
   }
   const changes = await screen.findByRole('region', { name: '反映すると変わる点' })
   expect(changes).toHaveTextContent('グループの数を 5 に反映した')
-  expect(changes).toHaveTextContent('雛形を書き出し直してください')
+  expect(changes).toHaveTextContent('テンプレートを書き出し直してください')
 
   // 確かめたときの目印とともに反映し, 読み直すと答えが欄と同じになる
   const button = screen.getByRole('button', { name: '問題の設定に反映する' })

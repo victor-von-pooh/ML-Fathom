@@ -24,7 +24,7 @@ ENTRY_FIELDS = (
 
 def with_local(model: dict[str, Any]) -> dict[str, Any]:
     """
-    model_inputs の結果の入力に, 手元のディレクトリの既製のモデルの印
+    model_inputs の結果の入力に, 手元のディレクトリの学習済みのモデルの印
     (local) を付ける関数
 
     Parameters

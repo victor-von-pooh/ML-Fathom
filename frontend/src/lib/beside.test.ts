@@ -104,7 +104,7 @@ test('式で組み立てる問題では, 値の単位を変える手順も, 式�
   ])
 })
 
-test('表から無くなった列は, 材料に足した表と文の列だけから見つける', () => {
+test('表から無くなった列は, 入力データに足した表と文の列だけから見つける', () => {
   const profile = { columns: { 声の高さ: {}, 話し方: {} } } as unknown as Profile
   const recipe: Recipe = {
     ...RECIPE,
@@ -116,7 +116,7 @@ test('表から無くなった列は, 材料に足した表と文の列だけか
   }
   expect(lostColumns('audio', profile, recipe)).toEqual(['揺れ', '感想'])
   expect(lostColumns('audio', profile, RECIPE)).toEqual([])
-  // 表のデータと, ロボットの実演の材料は, 一緒に置いた表の列ではない
+  // 表のデータと, ロボットの実演の入力データは, 一緒に置いた表の列ではない
   expect(lostColumns('table', profile, recipe)).toEqual([])
   expect(lostColumns('image', { ...profile, demonstrations: {} } as Profile, recipe)).toEqual([])
 })

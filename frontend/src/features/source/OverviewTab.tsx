@@ -51,7 +51,7 @@ function AnomalyCounts({ anomaly }: { anomaly: AnomalyProfile }) {
 const SHOWN_CLASSES = 10
 
 /**
- * 分類の目的変数のクラスごとの行の数と割合 (多い順). 当たりのクラスが少ないかを,
+ * 分類の目的変数のクラスごとの行の数と割合 (多い順). 陽性クラスが少ないかを,
  * 気付きより先に見られるように
  */
 function TargetClasses({

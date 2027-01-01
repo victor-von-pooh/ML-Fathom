@@ -25,8 +25,8 @@ TOKEN = "test-token"
 # 役割の場所
 PART = ml_quest.PART
 
-# 音声の問題の見本 (既製の重みを元に学ぶ)
-AUDIO_SAMPLE = "話した数字の聞き分け (既製の重みを元に学ぶ)"
+# 音声の問題の見本 (学習済みの重みを元に学ぶ)
+AUDIO_SAMPLE = "話した数字の聞き分け (学習済みの重みを元に学ぶ)"
 
 # 試す音声の標本化の周波数
 RATE = 8000
@@ -188,7 +188,7 @@ def test_start_segments_problem(client: TestClient, tmp_path: Path) -> None:
     assert last["seconds"] == 10
     # そろえる秒を音声の長さに合わせて変えるよう, 始めたときの通知に出る.
     # 手順と引数は, 英字でなく画面の名前で呼ぶ
-    assert any("「既製のモデルの特徴の抽出」の「長さの秒数」" in note
+    assert any("「学習済みのモデルの特徴の抽出」の「長さの秒数」" in note
                for note in started["notes"])
 
     # 始めた直後のレシピは, 食い違いも反映する差も無い. 問題のカードに
@@ -276,7 +276,7 @@ def test_segments_card_exported(
     ----------
     None
     """
-    # 既製のモデルを読まないよう, 長さの統一で 2 秒にそろえて書き出し, 学習
+    # 学習済みのモデルを読まないよう, 長さの統一で 2 秒にそろえて書き出し, 学習
     # のプロジェクトの書き出し先とする
     from ml_fathom import problems
 

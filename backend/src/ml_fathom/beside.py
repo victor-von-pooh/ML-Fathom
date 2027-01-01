@@ -1,5 +1,5 @@
 """
-画像や音声と一緒に置いた表 (metadata.csv) の列を, 学習の材料に足せるかの分析
+画像や音声と一緒に置いた表 (metadata.csv) の列を, 学習の入力データに足せるかの分析
 
 ML-EDA は, この表の値を全て文字のまま読むので, 画像や音声の分析では, 数の列も種類の列
 に見える. ここでは, 数と日時を読み直した表を作り, 表のデータと同じ分析 (ml_eda.profile)
@@ -269,7 +269,7 @@ def beside_columns(
     data: ml_eda.Data, target: Optional[str], answers: list[str]
 ) -> list[dict[str, Any]]:
     """
-    画像や音声と一緒に置いた表の列ごとに, 材料としての使い方を返す関数
+    画像や音声と一緒に置いた表の列ごとに, 入力データとしての使い方を返す関数
 
     Parameters
     ----------
@@ -312,7 +312,7 @@ def beside_columns(
                 "missing_ratio": missing / max(1, len(values))}
         uses = column_uses(info["type"], values)
         if name == target or name in answers:
-            reason = "正解の列なので、材料には足せません。"
+            reason = "正解の列なので、入力データには足せません。"
         elif info["type"] == "empty":
             reason = "値が 1 つも無いので、足せません。"
         elif info["type"] == "constant":

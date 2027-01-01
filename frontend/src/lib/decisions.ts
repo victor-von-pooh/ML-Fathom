@@ -635,7 +635,7 @@ export function findDecisions({
   // 目的の列ごとに保存する (自動の手順は疑いの列を落とすので, 条件では消せない)
   if (target) {
     const roles = new Set(Object.values(profile.overview.roles ?? {}))
-    // レシピで既に削除している列 (問題の雛形が削除する列など) は聞き直さない
+    // レシピで既に削除している列 (問題のテンプレートが削除する列など) は聞き直さない
     const dropped = new Set(
       recipe.steps.flatMap((step) =>
         step.op === 'drop_columns' && Array.isArray(step.columns) ? (step.columns as string[]) : [],

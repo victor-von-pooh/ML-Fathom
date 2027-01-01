@@ -14,7 +14,7 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-/** 表の列を材料に足した, 音声のレシピ */
+/** 表の列を入力データに足した, 音声のレシピ */
 const RECIPE: Recipe = {
   format_version: 1,
   target: '話し方',
@@ -33,7 +33,7 @@ const CHECKED: ProblemCheck = {
   choices: [],
 }
 
-/** 材料を反映した後で, 学習のコードはまだ材料を使わない */
+/** 入力データを反映した後で, 学習のコードはまだ入力データを使わない */
 const PLACE: ProjectPlace = {
   project: '/work/project',
   dataset: '/work/project/data/dataset',
@@ -133,7 +133,7 @@ test('コードを書き出せるかが分かるまでは案内せず, 確かめ
   expect(await screen.findByText(ADVICE)).toBeInTheDocument()
 })
 
-test('コードが今の材料に合っていれば, 書き出す欄は食い違いを確かめない', async () => {
+test('コードが今の入力データに合っていれば, 書き出す欄は食い違いを確かめない', async () => {
   const { place, check } = answer()
   place.mockResolvedValue({ ...PLACE, code: { written: true, reflected: true } })
   show('export')

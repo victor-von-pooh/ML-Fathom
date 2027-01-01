@@ -698,7 +698,7 @@ def test_known_but_dropped(client: TestClient, tmp_path: Path) -> None:
     ----------
     None
     """
-    # 分からない列だった rain を削除する雛形から始め, 問題で分かる列にする
+    # 分からない列だった rain を削除するテンプレートから始め, 問題で分かる列にする
     links = ["temp_mean", "humidity", "pressure"]
     file = umbrella_problem(tmp_path, links)
     source, recipe = start(client, file)

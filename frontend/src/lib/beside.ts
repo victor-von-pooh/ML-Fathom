@@ -22,26 +22,26 @@ export function hasBeside(kind: string, profile: Profile, target: string | null)
   return ['image', 'audio'].includes(kind) && placed.some((name) => name !== target)
 }
 
-/** 数の列と種類の列をまとめた材料 (無ければ undefined) */
+/** 数の列と種類の列をまとめた入力データ (無ければ undefined) */
 export function tableMaterial(recipe: Recipe): Material | undefined {
   return recipe.materials?.find((item) => item.kind === 'table')
 }
 
-/** 表の材料に選んでいる列 */
+/** 表の入力データに選んでいる列 */
 export function tableColumns(recipe: Recipe): string[] {
   return (tableMaterial(recipe)?.columns as string[] | undefined) ?? []
 }
 
-/** 文の列を中身にした材料 (無ければ undefined) */
+/** 文の列を中身にした入力データ (無ければ undefined) */
 export function textMaterial(recipe: Recipe, name: string): Material | undefined {
   return recipe.materials?.find((item) => item.kind === 'text' && item.column === name)
 }
 
 /**
- * 材料に足した後に, 表から無くなった列
+ * 入力データに足した後に, 表から無くなった列
  *
  * @param kind - データの種類
- * @param profile - 分析の結果 (ロボットの実演の材料は, 一緒に置いた表の列ではないので見ない)
+ * @param profile - 分析の結果 (ロボットの実演の入力データは, 一緒に置いた表の列ではないので見ない)
  * @param recipe - 今のレシピ
  */
 export function lostColumns(kind: string, profile: Profile, recipe: Recipe): string[] {

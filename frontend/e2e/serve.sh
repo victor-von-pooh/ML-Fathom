@@ -332,7 +332,7 @@ ml_quest.save_problem(problem, work / "pathfinder" / "problems" / "masks")
 PY
 
 # ML-Pathfinder の保存場所に, 作るものが表の問題の設定 (ID の列を持つ客の表を
-# 入れ, ML-Quest で雛形のプロジェクトを作った記録付き)
+# 入れ, ML-Quest でテンプレートのプロジェクトを作った記録付き)
 uv run python - "$WORK" <<'PY'
 import sys
 from pathlib import Path
@@ -371,7 +371,7 @@ ml_quest.save_problem(problem, work / "pathfinder" / "problems" / "table")
 PY
 
 # ML-Pathfinder の保存場所に, ランキングで学習する問題の設定 (会員と品の反応の表を
-# 入れ, ML-Quest で雛形のプロジェクトを作った記録付き. 反応の強さ 0 の行と
+# 入れ, ML-Quest でテンプレートのプロジェクトを作った記録付き. 反応の強さ 0 の行と
 # 会員の欠けた行を含む)
 uv run python - "$WORK" <<'PY'
 import sys
@@ -530,7 +530,7 @@ PY
 
 # ML-Pathfinder の保存場所に, 需要の予測と発注の問題の設定 (上の日ごとの記録
 # を入れ, 商品の id, 日付, 販売数, 在庫の数の列と発注の判断を答えた. ML-Quest
-# で雛形のプロジェクトを作った記録付き)
+# でテンプレートのプロジェクトを作った記録付き)
 uv run python - "$WORK" <<'PY'
 import sys
 from pathlib import Path
@@ -569,7 +569,7 @@ PY
 
 # ML-Pathfinder の保存場所に, 正解が時間の区間の問題の設定 (2 秒の音声 12 個と
 # 区間の表 segments.csv を置いたフォルダを入れ, 区間の列 segments を目的変数に
-# 答えた. 既製の重みを元に学ぶ問題なので, レシピの下書きは既製のモデルの特徴の
+# 答えた. 学習済みの重みを元に学ぶ問題なので, レシピの下書きは学習済みのモデルの特徴の
 # 抽出で 10 秒にそろえる)
 uv run python - "$WORK" <<'PY'
 import sys
@@ -596,7 +596,7 @@ for number in range(12):
     rows.append(f"t{number}.wav,0.2,0.9,{'talk' if number % 2 else 'music'}")
 (talks / "segments.csv").write_text("\n".join(rows) + "\n")
 problem = ml_quest.attach_data(
-    example_problem("話した数字の聞き分け (既製の重みを元に学ぶ)"), talks
+    example_problem("話した数字の聞き分け (学習済みの重みを元に学ぶ)"), talks
 )
 answers = [("target.kind", "segments"), ("output", "segments"),
            ("target.column", "segments"),
@@ -715,7 +715,7 @@ from voice_sample import write_voices
 
 work = Path(sys.argv[1])
 problem = ml_quest.attach_data(
-    example_problem("話した数字の聞き分け (既製の重みを元に学ぶ)"),
+    example_problem("話した数字の聞き分け (学習済みの重みを元に学ぶ)"),
     write_voices(work / "voices")
 )
 for key, value in [("method", "scratch"), ("target.column", "話し方")]:

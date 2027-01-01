@@ -20,7 +20,7 @@ test('回帰と時系列の予測では, 出力の幅をクラスの数と言わ
   expect(screen.queryByText(/クラスの数/)).toBeNull()
 })
 
-test('既製のモデルの tokenizer の文は, 入力ごとに形と中身の配列の行を出す', () => {
+test('学習済みのモデルの tokenizer の文は, 入力ごとに形と中身の配列の行を出す', () => {
   render(
     <ModelHintsView
       hints={{
@@ -45,7 +45,7 @@ test('既製のモデルの tokenizer の文は, 入力ごとに形と中身の�
   expect(screen.getByText('入力 attention_mask の形')).toBeInTheDocument()
   expect(
     screen.getByText(
-      'int64 (既製のモデル org/bert の tokenizer で付けたトークンの番号。中身の配列の 0 行目)',
+      'int64 (学習済みのモデル org/bert の tokenizer で付けたトークンの番号。中身の配列の 0 行目)',
     ),
   ).toBeInTheDocument()
   expect(
@@ -54,7 +54,7 @@ test('既製のモデルの tokenizer の文は, 入力ごとに形と中身の�
   expect(screen.queryByText('入力の形')).toBeNull()
 })
 
-test('既製のモデルの特徴の抽出の音声は, 入力が 1 つでも名前とリビジョンを出す', () => {
+test('学習済みのモデルの特徴の抽出の音声は, 入力が 1 つでも名前とリビジョンを出す', () => {
   render(
     <ModelHintsView
       hints={{
@@ -74,17 +74,17 @@ test('既製のモデルの特徴の抽出の音声は, 入力が 1 つでも名
     />,
   )
   expect(screen.getByText('入力の形')).toBeInTheDocument()
-  expect(screen.getByText('既製のモデル')).toBeInTheDocument()
+  expect(screen.getByText('学習済みのモデル')).toBeInTheDocument()
   expect(screen.getByText('openai/whisper-tiny')).toBeInTheDocument()
   const note = screen.getByText(/音声から特徴を取り出したモデル/)
   expect(note).toHaveTextContent(`リビジョン ${'b'.repeat(40)}。`)
   expect(note).toHaveTextContent(
-    'モデルの作成・選定の段階で、既製の重みを読む部品の model_name と revision にこの名前とリビジョンが自動で入り',
+    'モデルの作成・選定の段階で、学習済みの重みを読む部品の model_name と revision にこの名前とリビジョンが自動で入り',
   )
   expect(note).not.toHaveTextContent('コミットのハッシュではない')
 })
 
-test('既製のモデルの画像の前処理で書き出したデータセットは, 画像を前処理したモデルを出す', () => {
+test('学習済みのモデルの画像の前処理で書き出したデータセットは, 画像を前処理したモデルを出す', () => {
   render(
     <ModelHintsView
       hints={{
@@ -134,10 +134,10 @@ test('マスクを書いた音声は入力ごとの行を出し, リビジョン
     />,
   )
   expect(
-    screen.getByText('float32 (既製のモデル org/wave で取り出した特徴。中身の配列の 0 行目)'),
+    screen.getByText('float32 (学習済みのモデル org/wave で取り出した特徴。中身の配列の 0 行目)'),
   ).toBeInTheDocument()
   expect(screen.getByText(/音声から特徴を取り出したモデル/)).toHaveTextContent(
-    'リビジョン main。音声から特徴を取り出したモデル。モデルの作成・選定の段階で、既製の重みを読む部品の model_name と revision にこの名前とリビジョンが自動で入り、保存の前に食い違いを確かめる。リビジョンがコミットのハッシュではないので、配布元が更新すると学習と推論で前処理が変わることがある。',
+    'リビジョン main。音声から特徴を取り出したモデル。モデルの作成・選定の段階で、学習済みの重みを読む部品の model_name と revision にこの名前とリビジョンが自動で入り、保存の前に食い違いを確かめる。リビジョンがコミットのハッシュではないので、配布元が更新すると学習と推論で前処理が変わることがある。',
   )
 })
 
@@ -227,7 +227,7 @@ test('区間の正解の手順で書き出したものは, 区間のクラスと
   expect(screen.getByRole('row', { name: /1 件の正解 \[150, 2\]/ })).toBeInTheDocument()
   expect(
     screen.getByText(
-      '刻みごとにクラスの値を出す層の out_features (区間のクラスの数。既製の音声のモデルでは num_labels)',
+      '刻みごとにクラスの値を出す層の out_features (区間のクラスの数。学習済みの音声のモデルでは num_labels)',
     ),
   ).toBeInTheDocument()
 })

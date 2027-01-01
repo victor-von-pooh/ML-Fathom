@@ -77,7 +77,7 @@ def test_depth_is_filled_and_averaged(
     client: TestClient, tmp_path: Path
 ) -> None:
     """
-    画面が書く手順 (材料だけの, 埋める手順と, 写真と同じ大きさに平均で縮める手順)
+    画面が書く手順 (入力データだけの, 埋める手順と, 写真と同じ大きさに平均で縮める手順)
     で書き出せるか. 選ばなければ, 測れなかった所が 0 のまま残るか
 
     Parameters

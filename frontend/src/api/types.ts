@@ -117,7 +117,7 @@ export interface ProjectPlace {
   /** 古いときの文 (何が変わったかと, 上書きして書き出し直すこと. 他は null) */
   stale_summary: string | null
   /**
-   * 前に書き出した学習のコード (written) と, 反映したレシピ (reflected) が, 足した材料を使うか.
+   * 前に書き出した学習のコード (written) と, 反映したレシピ (reflected) が, 足した入力データを使うか.
    * 比べられないか, 比べなくてよい問題では無い
    */
   code?: { written: boolean; reflected: boolean }
@@ -280,7 +280,7 @@ export interface TargetLength {
   count: number
   /** 最も長い文のトークンの数 */
   longest: number
-  /** 既製のモデルの上限 (分からなければ null) */
+  /** 学習済みのモデルの上限 (分からなければ null) */
   limit: number | null
   /** 上限を超える文の数 */
   over: number
@@ -481,7 +481,7 @@ export interface ColumnInfo {
 /** 表の列の使い方 (数, 種類, 文) */
 export type ColumnUse = 'number' | 'category' | 'text'
 
-/** 画像や音声と一緒に置いた表の列の, 材料としての使い方 (GET /sources/{id}/beside の 1 列) */
+/** 画像や音声と一緒に置いた表の列の, 入力データとしての使い方 (GET /sources/{id}/beside の 1 列) */
 export interface BesideColumn {
   name: string
   /** 数と日時を読み直して, 表のデータと同じ決まりで分析した結果 */
@@ -816,7 +816,7 @@ export interface Material {
   /** 学習のコードに届く名前 */
   name: string
   kind: string
-  /** 中身か, ファイルの場所を持つ列 (表の列の材料には無い) */
+  /** 中身か, ファイルの場所を持つ列 (表の列の入力データには無い) */
   column?: string
   /** 大きさをそろえる 1 件ごとの前処理を, 件と同じ値でかけるか */
   align?: boolean
@@ -864,7 +864,7 @@ export interface Recipe {
   steps: RecipeStep[]
   item_steps?: RecipeStep[]
   /**
-   * 正解の手順 (task: none だけ). 正解の文の手順は目的変数の文を既製のモデルの tokenizer で番号の
+   * 正解の手順 (task: none だけ). 正解の文の手順は目的変数の文を学習済みのモデルの tokenizer で番号の
    * 並びに, 区間の正解の手順は音声ごとの区間を刻みごとのクラスの並びにする
    */
   target_steps?: RecipeStep[]
@@ -1270,7 +1270,7 @@ export interface ModelHints {
   outputs: number | null
   /** 文の語彙の大きさ (埋め草と語彙に無い語を含む. 文だけ) */
   vocabulary?: number
-  /** 入力ごとの形 (既製のモデルの tokenizer の文は input_ids と attention_mask の 2 つ. input_shape などは先頭の入力のもの) */
+  /** 入力ごとの形 (学習済みのモデルの tokenizer の文は input_ids と attention_mask の 2 つ. input_shape などは先頭の入力のもの) */
   inputs?: ModelHintInput[]
   /** 正解の文の手順で書き出したものの, 文の正解の様子 */
   target_text?: TargetText
@@ -1289,19 +1289,19 @@ export interface ModelHintInput {
   dtype: string
   /** 文の語彙の大きさ (自前の語彙の文だけ) */
   vocabulary?: number
-  /** 中身の配列 (件数, 2, 長さ) のどの行か (既製の tokenizer で番号にした文と, 注意のマスクも書いた音声だけ) */
+  /** 中身の配列 (件数, 2, 長さ) のどの行か (学習済みの tokenizer で番号にした文と, 注意のマスクも書いた音声だけ) */
   row?: number
-  /** 番号にした既製のモデルの tokenizer (input_ids だけ) */
+  /** 番号にした学習済みのモデルの tokenizer (input_ids だけ) */
   tokenizer?: PretrainedSource
-  /** 特徴を取り出した既製のモデルの feature extractor (最初の入力だけ) */
+  /** 特徴を取り出した学習済みのモデルの feature extractor (最初の入力だけ) */
   feature_extractor?: PretrainedSource
-  /** 画像を前処理した既製のモデルの image processor (最初の入力だけ) */
+  /** 画像を前処理した学習済みのモデルの image processor (最初の入力だけ) */
   image_processor?: PretrainedSource
   /** tokenizer, feature extractor, image processor のモデルが手元のディレクトリか (そうなら true. リビジョンを持たない) */
   local?: boolean
 }
 
-/** 既製のモデルの名前とリビジョン (リビジョンはハッシュに固定したもの. 固定できなければ書いたリビジョンか null) */
+/** 学習済みのモデルの名前とリビジョン (リビジョンはハッシュに固定したもの. 固定できなければ書いたリビジョンか null) */
 export interface PretrainedSource {
   model: string
   revision: string | null
@@ -1314,13 +1314,13 @@ export interface ModelInput {
   dtype: string
   /** 文の語の番号の入力の語彙の大きさ (埋め込みの数. 文でなければ無い) */
   vocabulary?: number
-  /** 中身の配列のどの行か (既製の tokenizer で番号にした文と, 注意のマスクも書いた音声だけ) */
+  /** 中身の配列のどの行か (学習済みの tokenizer で番号にした文と, 注意のマスクも書いた音声だけ) */
   row?: number
-  /** 番号にした既製のモデルの tokenizer (input_ids だけ) */
+  /** 番号にした学習済みのモデルの tokenizer (input_ids だけ) */
   tokenizer?: PretrainedSource
-  /** 特徴を取り出した既製のモデルの feature extractor (最初の入力だけ) */
+  /** 特徴を取り出した学習済みのモデルの feature extractor (最初の入力だけ) */
   feature_extractor?: PretrainedSource
-  /** 画像を前処理した既製のモデルの image processor (最初の入力だけ) */
+  /** 画像を前処理した学習済みのモデルの image processor (最初の入力だけ) */
   image_processor?: PretrainedSource
   /** tokenizer, feature extractor, image processor のモデルが手元のディレクトリか (そうなら true. リビジョンを持たない) */
   local?: boolean
@@ -1607,7 +1607,7 @@ export interface AudioPreviewItem extends AudioItem {
   src: string
 }
 
-/** 既製のモデルの特徴の抽出をかけた後の 1 件 (音声ではないので鳴らさない) */
+/** 学習済みのモデルの特徴の抽出をかけた後の 1 件 (音声ではないので鳴らさない) */
 export interface FeaturePreviewItem {
   /** 使ったモデルの名前, リビジョン, 標本化の周波数, 手元のディレクトリのモデルか */
   features: PretrainedSource & { sampling_rate: number; local: boolean }
@@ -1619,7 +1619,7 @@ export interface FeaturePreviewItem {
   valid_seconds?: number
 }
 
-/** 中身の手順の前と後の 1 件 (画像は PNG の data URL, 文は文字と [番号, 語], 点群は点, 音声は波形と音, 数値の配列は選んだチャンネルと切り口の値, 既製のモデルの特徴の抽出の後は特徴) */
+/** 中身の手順の前と後の 1 件 (画像は PNG の data URL, 文は文字と [番号, 語], 点群は点, 音声は波形と音, 数値の配列は選んだチャンネルと切り口の値, 学習済みのモデルの特徴の抽出の後は特徴) */
 export interface ItemPreviewItem {
   index: number
   label: string | null

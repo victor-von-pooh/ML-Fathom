@@ -2,7 +2,7 @@
 正解が文の問題 (役割が予測か生成で, 正解の種類が文) を, 問題から始めて反映
 するときに, ML-Quest に無い確かめを足す決まり
 
-雛形と反映は ML-Quest の recipe_from と apply_recipe が受け持ち, 役割は
+テンプレートと反映は ML-Quest の recipe_from と apply_recipe が受け持ち, 役割は
 ML-Quest の is_text_target で見分ける. ここでは, データの種類が正解の文の
 手順を書けるものか, 正解の文の手順と 1 件ごとの前処理のモデルが違わないか,
 読み込んだデータからの正解の文の列の推定を受け持つ. 正解の文は ML-EDA の
@@ -22,7 +22,7 @@ from ml_fathom.parts import started_as
 # 正解の文の手順の名前 (ML-EDA の target_steps に書ける唯一の手順)
 TARGET_STEP = "pretrained_tokenizer"
 
-# 1 件ごとの前処理のうち, 既製のモデルを読む手順 (正解の文の tokenizer と
+# 1 件ごとの前処理のうち, 学習済みのモデルを読む手順 (正解の文の tokenizer と
 # 同じモデルを既定にする相手. 文の tokenizer, 音声の特徴の抽出, 画像の
 # 前処理)
 PRETRAINED_ITEM_STEPS = (
@@ -35,10 +35,10 @@ TARGET_NOTE = (
     "正解の文の列は、読み込んだデータの文字の列から {name} を選んで目的"
     "変数にしました。違う列なら、要点の「目的変数」で選び直してください。"
 )
-# 正解の文の列を決めた雛形で, 正解の文の手順を組むよう促す通知 (ML-Quest
-# の雛形の通知の代わり)
+# 正解の文の列を決めたテンプレートで, 正解の文の手順を組むよう促す通知 (ML-Quest
+# のテンプレートの通知の代わり)
 STEP_NOTE = (
-    "正解の文は、「1 件ごとの前処理」の下の「正解の文の手順」で、既製の"
+    "正解の文は、「1 件ごとの前処理」の下の「正解の文の手順」で、学習済みの"
     "モデルの tokenizer を使って番号の並びにします。"
 )
 # 正解の文の列を決められなかったときの通知
@@ -197,7 +197,7 @@ def text_start(
     列を入れる関数
 
     正解の文の列を決められたときは, その列を入れたレシピを反映した形で
-    ML-Quest の recipe_from を作り直す. 雛形の「正解の文の列が決まって
+    ML-Quest の recipe_from を作り直す. テンプレートの「正解の文の列が決まって
     いません」の通知を残さないため (問題の確認の通知はそのまま残る). 始める
     とき, 既定のレシピ, 反映する差を比べる元のどれも同じ形にするため,
     ここにまとめる
@@ -224,7 +224,7 @@ def text_start(
     saved = isinstance(ml_quest.get_value(problem, "data.recipe"), dict)
     found = target_candidate(data)
     if found is None:
-        # 雛形なら ML-Quest が選ぶよう通知を出すので, 反映したレシピだけ
+        # テンプレートなら ML-Quest が選ぶよう通知を出すので, 反映したレシピだけ
         notes = [*start["notes"], *([NO_TARGET_NOTE] if saved else [])]
         filled = {**start, "notes": notes}
         return filled
@@ -247,7 +247,7 @@ def text_start(
 
 def pretrained_item(recipe: dict[str, Any]) -> Optional[dict[str, Any]]:
     """
-    1 件ごとの前処理のうち, 最後の既製のモデルの手順を返す関数
+    1 件ごとの前処理のうち, 最後の学習済みのモデルの手順を返す関数
 
     Parameters
     ----------
@@ -271,9 +271,9 @@ def pretrained_item(recipe: dict[str, Any]) -> Optional[dict[str, Any]]:
 
 def same_model(left: str, right: str) -> bool:
     """
-    既製のモデルの名前が同じかを返す関数
+    学習済みのモデルの名前が同じかを返す関数
 
-    モデルの作成・選定の段階 (ML-Quest の部品の組の雛形) が, 正解の文の
+    モデルの作成・選定の段階 (ML-Quest の部品の組のテンプレート) が, 正解の文の
     tokenizer と文を出すノードのモデルを比べる決まりと同じにする. どちらも
     手元のディレクトリなら, ~ を展開して実の場所で比べる
 
@@ -303,7 +303,7 @@ def is_commit(revision: str) -> bool:
     リビジョンがコミットのハッシュ (16 進の 40 文字) かを返す関数
 
     リビジョンは, どちらもハッシュのときだけ比べられる (ブランチやタグは
-    同じ名前でも中身が変わりうるため. ML-Quest の部品の組の雛形と同じ決まり)
+    同じ名前でも中身が変わりうるため. ML-Quest の部品の組のテンプレートと同じ決まり)
 
     Parameters
     ----------
@@ -367,8 +367,8 @@ def text_conflicts(
             "level": "warning", "id": "data.recipe",
             "message": f"正解の文の手順のモデル {step.get('model')} が、"
                        f"1 件ごとの前処理のモデル {item['model']} と違います。"
-                       "1 つの既製のモデルで入力を読み文を出すなら、文を出す"
-                       "モデルと同じ既製のモデルの tokenizer にしてください。",
+                       "1 つの学習済みのモデルで入力を読み文を出すなら、文を出す"
+                       "モデルと同じ学習済みのモデルの tokenizer にしてください。",
         })
     elif all(is_commit(value) for value in (
         str(step.get("revision") or "main"), str(item.get("revision") or "main")
@@ -377,7 +377,7 @@ def text_conflicts(
             "level": "warning", "id": "data.recipe",
             "message": f"正解の文の手順のリビジョン {step.get('revision')} が、"
                        "1 件ごとの前処理のリビジョン "
-                       f"{item.get('revision')} と違います。1 つの既製のモデル"
+                       f"{item.get('revision')} と違います。1 つの学習済みのモデル"
                        "で入力を読み文を出すなら、文を出すモデルと同じ"
                        "リビジョンの tokenizer にしてください。",
         })

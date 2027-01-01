@@ -25,7 +25,7 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-/** 値段を変えた売れ行きの記録の, 価格の最適化のレシピ (ML-Quest の雛形と同じ形) */
+/** 値段を変えた売れ行きの記録の, 価格の最適化のレシピ (ML-Quest のテンプレートと同じ形) */
 const RECIPE: Recipe = {
   format_version: 1,
   target: 'units',

@@ -32,7 +32,7 @@ function ShrinkField({
   mean,
   onChange,
 }: {
-  /** 書き出す材料の 1 つ */
+  /** 書き出す入力データの 1 つ */
   item: Material
   /** 測れた画素の平均で縮めるか */
   mean: boolean
@@ -63,7 +63,7 @@ function ShrinkField({
 }
 
 /**
- * 画像か音声の 1 件ごとに組にしたもの (きれいな画像, 元の音, 数値の配列など) を, 書き出す材料に
+ * 画像か音声の 1 件ごとに組にしたもの (きれいな画像, 元の音, 数値の配列など) を, 書き出す入力データに
  * 足したり外したりする欄. 一緒に置いた表の列の欄 (BesideColumns) は children で受け取る
  */
 export function MaterialsCard({
@@ -94,7 +94,7 @@ export function MaterialsCard({
   const count = choices.filter(chosen).length + columnCount
   const aligned = (ALIGNED[kind] ?? []).map((op) => `「${stepName(op)}」`).join('')
   return (
-    <Card name="書き出す材料" title={`書き出す材料 (${count})`}>
+    <Card name="書き出す入力データ" title={`書き出す入力データ (${count})`}>
       {choices.length > 0 && (
         <p className="mb-2 text-xs text-ink-3">
           {`${kindName(kind)}の 1 件ごとに組にしたものです。選んだものは、${kindName(kind)}と一緒に書き出し、学習のコードにこの名前で届きます。学習の式では、入力としても正解としても使えます。`}

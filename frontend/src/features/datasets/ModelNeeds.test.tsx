@@ -25,7 +25,7 @@ test.each([
   expect(screen.getByText(text)).toBeInTheDocument()
 })
 
-test('既製のモデルの手順で書き出したデータセットは, モデルの名前とリビジョンを出す', () => {
+test('学習済みのモデルの手順で書き出したデータセットは, モデルの名前とリビジョンを出す', () => {
   render(
     <ModelNeeds
       model={{
@@ -44,14 +44,14 @@ test('既製のモデルの手順で書き出したデータセットは, モデ
       }}
     />,
   )
-  expect(screen.getByText(/既製のモデル:/)).toHaveTextContent(
-    '既製のモデル: openai/whisper-tiny (リビジョンの指定なし)',
+  expect(screen.getByText(/学習済みのモデル:/)).toHaveTextContent(
+    '学習済みのモデル: openai/whisper-tiny (リビジョンの指定なし)',
   )
 })
 
-test('既製のモデルを使わないデータセットには, モデルの行を出さない', () => {
+test('学習済みのモデルを使わないデータセットには, モデルの行を出さない', () => {
   render(<ModelNeeds model={model('classification', 3)} />)
-  expect(screen.queryByText(/既製のモデル/)).toBeNull()
+  expect(screen.queryByText(/学習済みのモデル/)).toBeNull()
 })
 
 test('手元のディレクトリのモデルは, リビジョンの代わりにそう書く', () => {
@@ -74,8 +74,8 @@ test('手元のディレクトリのモデルは, リビジョンの代わりに
       }}
     />,
   )
-  expect(screen.getByText(/既製のモデル:/)).toHaveTextContent(
-    '既製のモデル: ~/models/wave (手元のディレクトリのモデル)',
+  expect(screen.getByText(/学習済みのモデル:/)).toHaveTextContent(
+    '学習済みのモデル: ~/models/wave (手元のディレクトリのモデル)',
   )
 })
 

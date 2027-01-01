@@ -1,6 +1,6 @@
 import type { PretrainedSource } from '../api/types'
 
-/** 既製のモデルの手順で書き出したデータセットの, 使ったモデルとその使い方 */
+/** 学習済みのモデルの手順で書き出したデータセットの, 使ったモデルとその使い方 */
 export interface PretrainedUse {
   source: PretrainedSource
   /**
@@ -12,7 +12,7 @@ export interface PretrainedUse {
   local: boolean
 }
 
-/** 入力の並びから, 既製のモデルの名前とリビジョンを探す (model_inputs が最初の入力に返す. 無ければ null) */
+/** 入力の並びから, 学習済みのモデルの名前とリビジョンを探す (model_inputs が最初の入力に返す. 無ければ null) */
 export function pretrainedUse(
   inputs:
     | {

@@ -153,7 +153,7 @@ test('グループを作る列に答えていないか, グループの数が範
   expect(again).toHaveAccessibleDescription(/グループの数は 2 から 50 の整数/)
 })
 
-test('前に置いた表は確認してから置き換え, コピーした場所と雛形が読む列を出す', async () => {
+test('前に置いた表は確認してから置き換え, コピーした場所とテンプレートが読む列を出す', async () => {
   vi.spyOn(api, 'groupProblem').mockResolvedValue(GROUP_PROBLEM)
   const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValue(true)
   const exporter = vi.spyOn(api, 'exportGroupProject').mockResolvedValue({
@@ -165,7 +165,7 @@ test('前に置いた表は確認してから置き換え, コピーした場所
   })
   renderDecide()
   const button = await screen.findByRole('button', { name: '学習のプロジェクトへ書き出す' })
-  // 表を前処理せずにコピーすることと, 雛形が読む列を案内する
+  // 表を前処理せずにコピーすることと, テンプレートが読む列を案内する
   expect(screen.getByText(/前処理はせず、ファイル 1 つのまま/)).toBeInTheDocument()
   expect(
     screen.getByText(/行を見分ける列だけを使って、学習用と検証用に分けます/),
@@ -179,7 +179,7 @@ test('前に置いた表は確認してから置き換え, コピーした場所
   await waitFor(() => expect(exporter).toHaveBeenCalledWith('s1', true))
   await waitFor(() =>
     expect(screen.getByText(/学習のプロジェクトへ書き出しました/)).toHaveTextContent(
-      '学習のプロジェクトへ書き出しました: data/customers.csv (120 行。雛形がグループを作る列 region、spend、行を見分ける列 member)',
+      '学習のプロジェクトへ書き出しました: data/customers.csv (120 行。テンプレートがグループを作る列 region、spend、行を見分ける列 member)',
     ),
   )
 })

@@ -45,7 +45,7 @@ export interface Edited {
   marks: ColumnMarks
 }
 
-// 数の列と種類の列をまとめる材料の名前と, 文の材料の名前. 式で組み立てる問題で ML-Quest が付ける
+// 数の列と種類の列をまとめる入力データの名前と, 文の入力データの名前. 式で組み立てる問題で ML-Quest が付ける
 // 名前と同じ (列の名前は日本語のことがあり, 学習のコードの名前に使えない)
 const TABLE_NAME = 'columns'
 const TEXT_NAME = 'text'
@@ -122,7 +122,7 @@ function placesOf(steps: RecipeStep[], put: ColumnMark['put']): Set<number> {
   return new Set(places.filter((at) => at >= 0))
 }
 
-/** 材料に足している列だけの, 手順を変えた所 (保存したレシピに戻って, 抜く前の手順がある所は除く) */
+/** 入力データに足している列だけの, 手順を変えた所 (保存したレシピに戻って, 抜く前の手順がある所は除く) */
 function activeMarks({ recipe, marks }: Edited): ColumnMarks {
   const used = Object.entries(marks).filter(([name]) => columnUse(recipe, name) !== null)
   const own = placesOf(
@@ -349,7 +349,7 @@ function withoutLost(steps: RecipeStep[], name: string, names: string[]): Recipe
   })
 }
 
-/** ほかの材料と重ならない名前 (重なるときだけ番号を付ける. 大文字と小文字は区別しない) */
+/** ほかの入力データと重ならない名前 (重なるときだけ番号を付ける. 大文字と小文字は区別しない) */
 function freeName(materials: Material[], base: string): string {
   const taken = materials.map((item) => item.name.toLowerCase())
   let name = base
@@ -358,10 +358,10 @@ function freeName(materials: Material[], base: string): string {
 }
 
 /**
- * 列を足したか外した材料の並び
+ * 列を足したか外した入力データの並び
  *
  * @param order - 表の列の並び (足す列を入れる所を決める. 前からある列の並びは変えない)
- * @param drafted - 式で組み立てる問題の初めのレシピ (式が名前で受け取るので, 材料の名前もそのまま使う)
+ * @param drafted - 式で組み立てる問題の初めのレシピ (式が名前で受け取るので, 入力データの名前もそのまま使う)
  */
 function columnMaterials(
   recipe: Recipe,
@@ -401,7 +401,7 @@ function columnMaterials(
       },
     )
   }
-  // 並びは, 前からある材料はそのまま, 新しい材料は後ろ
+  // 並びは, 前からある入力データはそのまま, 新しい入力データは後ろ
   const place = (item: Material) => {
     const at = (recipe.materials ?? []).findIndex(
       (one) => one.name === item.name && one.kind === item.kind,
@@ -449,7 +449,7 @@ function withPut(mark: ColumnMark, steps: RecipeStep[], early: boolean): ColumnM
 }
 
 /**
- * 表の列を書き出す材料に足すか, 使い方を変えるか, 材料から外す
+ * 表の列を書き出す入力データに足すか, 使い方を変えるか, 入力データから外す
  *
  * 足すときは, 前からある手順の並びも中身も変えずに, 足りない手順だけを入れる (削除する列からは, その
  * 列を抜く). 外すと, 足す前の手順に戻る
@@ -459,7 +459,7 @@ function withPut(mark: ColumnMark, steps: RecipeStep[], early: boolean): ColumnM
  * @param name - 足すか外す列 (表に無くなった列は, 外すことだけできる)
  * @param use - 使い方 (null なら外す)
  * @param draft - 初めのレシピ (問題から始めていなければ null)
- * @param plain - 式で組み立てる問題か (材料と手順は, 初めのレシピのものに戻す)
+ * @param plain - 式で組み立てる問題か (入力データと手順は, 初めのレシピのものに戻す)
  */
 export function withColumn(
   now: Edited,
@@ -601,10 +601,10 @@ export function followStep(now: Edited, index: number, next: RecipeStep): Column
 }
 
 /**
- * 材料の名前を変えたレシピ
+ * 入力データの名前を変えたレシピ
  *
  * @param recipe - 今のレシピ
- * @param column - 文の材料の列 (null なら, 数と種類の列をまとめた材料). 名前を打つ途中は, ほかの材
+ * @param column - 文の入力データの列 (null なら, 数と種類の列をまとめた入力データ). 名前を打つ途中は, ほかの材
  *   料と同じ名前になることがあるので, 名前では見分けない
  * @param name - 新しい名前
  */

@@ -7,12 +7,12 @@ const SEEN_KINDS = ['image', 'audio']
 /** 件と並べて見せられる相手の種類 (数値の配列は, 絵や音として見せられない) */
 const PARTNER_KINDS = [...SEEN_KINDS, 'pointcloud']
 
-/** 点群の 1 点ずつの値 (面の圧力や温度など) の材料か */
+/** 点群の 1 点ずつの値 (面の圧力や温度など) の入力データか */
 const isPointValues = (material: Material) => material.kind === 'array' && material.align === true
 
 /**
  * 画像か音声の 1 件ごとに組にしたもの (相手の画像と音声と点群, 数値の配列) か, 点群の 1 点ずつの値.
- * 書き出す材料に選べる
+ * 書き出す入力データに選べる
  *
  * @param kind - データの種類
  * @param profile - 分析の結果
@@ -23,7 +23,7 @@ export function partnerChoices(kind: string, profile: Profile): Material[] {
   return [...(recommended?.materials ?? []), ...(optional?.materials ?? [])]
 }
 
-/** 初めの材料には入れていない, 選べば書き出せる組の配列か (理由は分析の気付きにある) */
+/** 初めの入力データには入れていない, 選べば書き出せる組の配列か (理由は分析の気付きにある) */
 export function isOptional(profile: Profile, material: Material): boolean {
   return (profile.items?.optional?.materials ?? []).some((item) => item.column === material.column)
 }
@@ -42,7 +42,7 @@ export function pointValues(kind: string, profile: Profile): Material[] {
 }
 
 /**
- * レシピの材料に, 正解にできる相手 (きれいな画像, 元の音, 写真と同じ所で録った音, 写真の物の点群, 点群
+ * レシピの入力データに, 正解にできる相手 (きれいな画像, 元の音, 写真と同じ所で録った音, 写真の物の点群, 点群
  * の 1 点ずつの値など) があるか
  *
  * ロボットの実演の 2 台目からのカメラは, 同じ画像でも相手ではなく入力なので数えない
@@ -72,7 +72,7 @@ export function keepsValues(recipe: Recipe, kind: string, profile: Profile): boo
  *
  * 組では, 片方だけの値を変えないように, 手順を足さずに書き出せるようにする. 大きさ, 色の形式, 音声の
  * 長さ, 点群の点の数などがそろっていなければ, そろえる手順が要るので false. 件と種類の違う相手には件の
- * 手順がかからないので, その材料だけの手順でもうそろえてあれば, 相手がそろっていなくてもよい
+ * 手順がかからないので, その入力データだけの手順でもうそろえてあれば, 相手がそろっていなくてもよい
  */
 export function plainPair(recipe: Recipe, kind: string, profile: Profile): boolean {
   if (!keepsValues(recipe, kind, profile)) return false
@@ -107,7 +107,7 @@ const FITTED_FINDINGS = ['paired_shapes', 'paired_rates', 'paired_large']
  * @param kind - データの種類
  * @param profile - 分析の結果
  * @param draft - partnerChoices の 1 つ
- * @param current - レシピに入っている, その材料
+ * @param current - レシピに入っている, その入力データ
  */
 export function fittedNotes(
   kind: string,
@@ -134,7 +134,7 @@ function missingFilter(profile: Profile, material: Material): RecipeStep | null 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 
 /**
- * 組にしたものを書き出す材料に足すか, 材料から外したレシピ
+ * 組にしたものを書き出す入力データに足すか, 入力データから外したレシピ
  *
  * 足すときは, 相手の無い件を除く手順も足す (無いと書き出しが止まるため). 外すときは, 足した手順も消す
  *
@@ -169,8 +169,8 @@ function resizeOf(steps: RecipeStep[] | undefined): RecipeStep | undefined {
 }
 
 /**
- * 件と同じ大きさに, 測れた画素の平均で縮める材料か. 件の手順を写す align では縮め方を選べない
- * (ML-EDA が写さない) ので, 材料だけの手順に件と同じ大きさを書いて表す
+ * 件と同じ大きさに, 測れた画素の平均で縮める入力データか. 件の手順を写す align では縮め方を選べない
+ * (ML-EDA が写さない) ので, 入力データだけの手順に件と同じ大きさを書いて表す
  */
 export function shrinksByMean(recipe: Recipe, material: Material): boolean {
   const [shared, own] = [resizeOf(recipe.item_steps), resizeOf(material.item_steps)]
@@ -178,18 +178,18 @@ export function shrinksByMean(recipe: Recipe, material: Material): boolean {
   return own.width === shared.width && own.height === shared.height
 }
 
-/** 縮め方を選べる材料か (元の数で使う画像で, 件に大きさをそろえる手順があるとき) */
+/** 縮め方を選べる入力データか (元の数で使う画像で, 件に大きさをそろえる手順があるとき) */
 export function canShrink(recipe: Recipe, material: Material): boolean {
   const raw = (material.item_steps ?? []).some((step) => step.op === RAW_STEP)
   return raw && resizeOf(recipe.item_steps) !== undefined
 }
 
-/** 自分の大きさをそろえる手順を外した材料 */
+/** 自分の大きさをそろえる手順を外した入力データ */
 function withoutSize(item: Material): Material {
   return { ...item, item_steps: item.item_steps!.filter((step) => step.op !== RESIZE_STEP) }
 }
 
-/** 件と同じ大きさに, 測れた画素の平均で縮める材料 */
+/** 件と同じ大きさに, 測れた画素の平均で縮める入力データ */
 function sizedByMean(item: Material, shared: RecipeStep): Material {
   const kept = withoutSize(item)
   const step = { ...shared, method: MEAN }
@@ -197,12 +197,12 @@ function sizedByMean(item: Material, shared: RecipeStep): Material {
 }
 
 /**
- * 材料の大きさを件とそろえるかと, 縮め方を変えたレシピ
+ * 入力データの大きさを件とそろえるかと, 縮め方を変えたレシピ
  *
  * @param recipe - 今のレシピ
- * @param column - 材料の列
+ * @param column - 入力データの列
  * @param align - 件と同じ大きさにそろえるか
- * @param mean - 測れた画素の平均で縮めるか (canShrink の材料だけ)
+ * @param mean - 測れた画素の平均で縮めるか (canShrink の入力データだけ)
  */
 export function withAligned(recipe: Recipe, column: string, align: boolean, mean = false): Recipe {
   const materials = (recipe.materials ?? []).map((item) => {
@@ -214,8 +214,8 @@ export function withAligned(recipe: Recipe, column: string, align: boolean, mean
 }
 
 /**
- * 件の大きさを変えたときに, 件と同じ大きさに平均で縮める材料の大きさも合わせたレシピ.
- * 件の大きさをそろえる手順を消したときは, 材料も縮めない
+ * 件の大きさを変えたときに, 件と同じ大きさに平均で縮める入力データの大きさも合わせたレシピ.
+ * 件の大きさをそろえる手順を消したときは, 入力データも縮めない
  *
  * @param before - 変える前のレシピ
  * @param after - 変えた後のレシピ
@@ -230,7 +230,7 @@ export function followSize(before: Recipe, after: Recipe): Recipe {
   return { ...after, materials }
 }
 
-/** 材料だけにかける手順の 1 つを変えたレシピ (index は材料の手順の位置) */
+/** 入力データだけにかける手順の 1 つを変えたレシピ (index は入力データの手順の位置) */
 export function withMaterialStep(
   recipe: Recipe,
   column: string,

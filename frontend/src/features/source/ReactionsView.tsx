@@ -105,7 +105,7 @@ function OverviewPanel({ result }: { result: ReactionsResult }) {
           )}
           <Stat label="合計" value={formatNumber(dropped.total)} />
           <p className="mt-2 text-xs text-ink-3">
-            雛形の学習のスクリプトも同じ決まりで除き、除いた数を train.log に書きます。
+            テンプレートの学習のスクリプトも同じ決まりで除き、除いた数を train.log に書きます。
           </p>
         </Card>
         <Card title="時刻の範囲">
@@ -114,7 +114,7 @@ function OverviewPanel({ result }: { result: ReactionsResult }) {
           <Stat label="最も新しい" value={timeText(time.max)} />
           <Stat label="異なる時刻" value={formatNumber(time.distinct)} />
           <p className="mt-2 text-xs text-ink-3">
-            雛形は反応を時刻の順に並べ、古い反応を学習用、新しい反応を検証用とテスト用にします。
+            テンプレートは反応を時刻の順に並べ、古い反応を学習用、新しい反応を検証用とテスト用にします。
           </p>
         </Card>
         {shown && (
@@ -129,7 +129,7 @@ function OverviewPanel({ result }: { result: ReactionsResult }) {
               {shown.by === 'presentation'
                 ? '同じユーザーと提示の行を 1 回の提示とみなします。'
                 : '提示の列が無いので、同じユーザーと時刻の行を 1 回の提示とみなします。'}{' '}
-              雛形は表示だけのアイテムを学習の負例にし、1
+              テンプレートは表示だけのアイテムを学習の負例にし、1
               回の提示の中で選んだアイテムを上に並べられたかも確認します。
             </p>
           </Card>
@@ -183,7 +183,8 @@ function BiasPanel({ summary }: { summary: ReactionsSummary }) {
         </div>
         <p className="mt-2 text-xs text-ink-3">
           ジニ係数は 0 でどのアイテムも同じ数、1 に近いほど少ないアイテムに反応が集まります。
-          雛形は人気順 (学習用の反応の多い順) と比べるので、偏りが大きいほど人気順は強い相手です。
+          テンプレートは人気順 (学習用の反応の多い順)
+          と比べるので、偏りが大きいほど人気順は強い相手です。
         </p>
         {popularity.popular.length > 0 && (
           <table className="mt-3 w-full text-sm">
@@ -267,9 +268,9 @@ function ExportPanel({ sourceId }: { sourceId: string }) {
   return (
     <Card title="学習のプロジェクトへ書き出す">
       <p className="text-sm text-ink-2">
-        反応の表を前処理せず、ファイル 1 つのまま、問題に記録した学習のプロジェクトの雛形が読む場所
-        (config の data.dataset) にコピーします。ランキングの問題はレシピが無く、
-        分割は雛形が時刻で行います。
+        反応の表を前処理せず、ファイル 1
+        つのまま、問題に記録した学習のプロジェクトのテンプレートが読む場所 (config の data.dataset)
+        にコピーします。ランキングの問題はレシピが無く、 分割はテンプレートが時刻で行います。
       </p>
       {data.dataset && (
         <>
@@ -307,7 +308,7 @@ function ExportPanel({ sourceId }: { sourceId: string }) {
           {done.copied
             ? '学習のプロジェクトへ書き出しました: '
             : '書き出し先は登録した反応の表そのものなので、コピーせずにそのまま使います: '}
-          {projectRelative(done.path, data.project)} (雛形が反応とみなす行{' '}
+          {projectRelative(done.path, data.project)} (テンプレートが反応とみなす行{' '}
           {formatNumber(done.reactions)}、除く行 {formatNumber(done.dropped)})
         </p>
       )}

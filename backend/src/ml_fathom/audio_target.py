@@ -8,7 +8,7 @@
 ML-EDA が入力の件から外し, 列の値を音声の場所にそろえる. 正解の手順は,
 正解の音声を 1 件ごとの前処理と同じ値で処理し, 入力と同じ形にそろえる.
 チャンネル数とそろえた長さは ML-EDA の model_inputs と書き出しの結果が
-返す. 雛形と反映は ML-Quest の recipe_from と apply_recipe が受け持つ
+返す. テンプレートと反映は ML-Quest の recipe_from と apply_recipe が受け持つ
 """
 from pathlib import Path
 from typing import Any, Optional

@@ -66,7 +66,7 @@ export function ModelNeeds({ model, error }: { model: ModelInputs | null; error?
       ))}
       {pretrained && (
         <li className="[overflow-wrap:anywhere]">
-          既製のモデル: <span className="font-mono">{pretrained.source.model}</span> (
+          学習済みのモデル: <span className="font-mono">{pretrained.source.model}</span> (
           {revisionLabel(pretrained.source.revision, pretrained.local)})
         </li>
       )}

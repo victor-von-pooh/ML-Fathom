@@ -41,7 +41,7 @@ PREVIEW_SECONDS = 5.0
 # 再生用の WAVE のチャンネルの上限 (多いものは平均して 1 つに)
 PLAY_CHANNELS = 2
 
-# 既製のモデルの特徴を画像にするときの横 (時間) の列の上限 (何件も返すので
+# 学習済みのモデルの特徴を画像にするときの横 (時間) の列の上限 (何件も返すので
 # 間引く)
 FEATURE_COLUMNS = 1024
 
@@ -873,7 +873,7 @@ def item_view(
     ----------
     view: Any
         画像は PNG の data URL, 文は文字, 番号の並びは [番号, 語] の並び
-        (既製のモデルの tokenizer の (2, 長さ) は 0 行目の input_ids の
+        (学習済みのモデルの tokenizer の (2, 長さ) は 0 行目の input_ids の
         番号で, attention_mask が 0 の位置は <pad>),
         点群は点と色の辞書 (見比べ用に 5000 点まで), 音声は先頭の波形と
         再生用の WAVE の data URL
@@ -910,7 +910,7 @@ def item_view(
 
 def pretrained_view(pair: np.ndarray) -> list[list[Any]]:
     """
-    既製のモデルの tokenizer で番号にした 1 件を, [番号, 見せる語] の並びに
+    学習済みのモデルの tokenizer で番号にした 1 件を, [番号, 見せる語] の並びに
     する関数
 
     Parameters
@@ -937,7 +937,7 @@ def pretrained_view(pair: np.ndarray) -> list[list[Any]]:
 
 def is_local_model(model: Any) -> bool:
     """
-    既製のモデルの名前が, 手元のディレクトリを指すかを返す関数 (見分け方は
+    学習済みのモデルの名前が, 手元のディレクトリを指すかを返す関数 (見分け方は
     ML-Inference と ML-CreateArchitecture と同じ)
 
     Parameters
@@ -962,7 +962,7 @@ def is_local_model(model: Any) -> bool:
 
 def mark_local(inputs: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """
-    model_inputs の入力の並びのうち, 手元のディレクトリの既製のモデルを
+    model_inputs の入力の並びのうち, 手元のディレクトリの学習済みのモデルを
     持つ入力に local を付ける関数 (手元のモデルはリビジョンを持たないので,
     画面で配布元の更新の注意を出さないため)
 
@@ -988,7 +988,7 @@ def mark_local(inputs: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 def features_view(item: Any, state: dict[str, Any]) -> dict[str, Any]:
     """
-    既製のモデルの特徴の抽出をかけた後の 1 件を, 取り出した特徴として
+    学習済みのモデルの特徴の抽出をかけた後の 1 件を, 取り出した特徴として
     画面で見せる形にする関数 (音声ではないので鳴らさない)
 
     Parameters

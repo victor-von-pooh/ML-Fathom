@@ -1,5 +1,5 @@
 """
-まだ扱えない課題を断る文が, 問題の設定で「合う雛形は無い」と答え直せば先へ
+まだ扱えない課題を断る文が, 問題の設定で「合うテンプレートは無い」と答え直せば先へ
 進めることを伝えることのテスト
 """
 from pathlib import Path
@@ -97,8 +97,8 @@ def test_unsupported_problem_tells_next_step(answers: dict[str, str]) -> None:
     assert f"「{ml_quest.SECTIONS[asked['section']]}」の節" in OWN_ADVICE
     label = next(item["label"] for item in asked["choices"]
                  if item["value"] == "own")
-    assert label.startswith("合う雛形は無い (")
-    assert "「合う雛形は無い」と" in OWN_ADVICE
+    assert label.startswith("合うテンプレートは無い (")
+    assert "「合うテンプレートは無い」と" in OWN_ADVICE
 
     # 答え直した後に残る問いは, 同じ節の 1 つだけ
     own = ml_quest.answer(problem, f"{PART}.role", "own")
@@ -116,13 +116,13 @@ def test_unsupported_problem_tells_next_step(answers: dict[str, str]) -> None:
     # ファイルの組の役割は, 書き出しの画面で扱える
     problem_of(role="predict", kind="mask"),
     problem_of(role="predict", kind="point_cloud"),
-    # 雛形か正解の種類に答えていない
+    # テンプレートか正解の種類に答えていない
     ml_quest.answer(ml_quest.new_problem("空"), "ml.use", True),
 ])
 def test_other_refusals_have_no_next_step(problem: dict[str, Any]) -> None:
     """
     まだ扱えないと決まっていない問題と, 別の画面で扱える問題を断る文には,
-    雛形を選び直す方法を書かないことを確かめる関数
+    テンプレートを選び直す方法を書かないことを確かめる関数
 
     Parameters
     ----------
@@ -134,13 +134,13 @@ def test_other_refusals_have_no_next_step(problem: dict[str, Any]) -> None:
     None
     """
     detail = refusal_of(problem)
-    assert "合う雛形は無い" not in detail
+    assert "合うテンプレートは無い" not in detail
     assert "使えません" in detail and "。使えるのは次の" in detail
 
 
 def test_own_problem_needs_no_data_stage(tmp_path: Path) -> None:
     """
-    「合う雛形は無い」と答え直した問題で「問題から始める」と, まだ扱えない
+    「合うテンプレートは無い」と答え直した問題で「問題から始める」と, まだ扱えない
     とは言わず, データの分析の段階が要らないことを伝えるのを確かめる関数
 
     Parameters

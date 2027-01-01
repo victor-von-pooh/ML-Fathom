@@ -100,7 +100,7 @@ export function unsettledParts({
       media && (recipe.item_steps ?? []).length === 0 && autoItems === 0
         ? '分析から 1 件ごとの前処理を作れませんでした。「追加する 1 件ごとの前処理を選ぶ」から手で足してください。'
         : targetMissing === 'text'
-          ? '正解の文を番号の並びにする手順がありません。「正解の文の手順」で、既製のモデルの tokenizer を選んでください。'
+          ? '正解の文を番号の並びにする手順がありません。「正解の文の手順」で、学習済みのモデルの tokenizer を選んでください。'
           : targetMissing === 'segments'
             ? '区間を刻みごとのクラスにする手順がありません。「区間の正解の手順」で手順を足してください。'
             : targetMissing === 'audio'

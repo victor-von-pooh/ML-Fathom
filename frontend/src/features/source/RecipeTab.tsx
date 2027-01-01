@@ -694,8 +694,8 @@ export function RecipeTab({
     enabled: pending.recipe !== null && !graph,
     retry: false,
   })
-  // 画像や音声と一緒に置いた表の, 材料に足せる列 (文の区切り方を比べるので, 表のあるデータだけで読む).
-  // 材料に足した後で正解に選んだ列は, 外せるように出しておく
+  // 画像や音声と一緒に置いた表の, 入力データに足せる列 (文の区切り方を比べるので, 表のあるデータだけで読む).
+  // 入力データに足した後で正解に選んだ列は, 外せるように出しておく
   const besideReady = hasBeside(
     kind,
     profile,
@@ -766,7 +766,7 @@ export function RecipeTab({
     const keyOf = (step: RecipeStep) =>
       JSON.stringify([step.op, step.columns ?? step.column ?? null])
     const present = new Set((recipe?.steps ?? []).map(keyOf))
-    // 材料に足した表の列の手順は「書き出す材料」の欄で決める. 分析は表の値を文字のまま見ているので,
+    // 入力データに足した表の列の手順は「書き出す入力データ」の欄で決める. 分析は表の値を文字のまま見ているので,
     // 数の列にも番号にする手順などを勧めてしまう
     return suggestSteps(
       profile.findings.filter(
@@ -1062,7 +1062,7 @@ export function RecipeTab({
   // ML-Studio の進みを読み直させる (保存するまで進みの「次にすること」が替わらないため)
   // (正解の列の並びを持つレシピでは作らない. 列の型から作る手順が正解の列まで入力として扱うため.
   // 式で組み立てる問題でも作らない. 標準化などで値の単位が変わり, 式の答えが変わるため)
-  // 材料に足した表の列でも作らない. 分析は表の値を文字のまま見ているので, 数の列を種類の列にしてしまう
+  // 入力データに足した表の列でも作らない. 分析は表の値を文字のまま見ているので, 数の列を種類の列にしてしまう
   const canMakeTrainable =
     !stale && upliftWait === null && !recipe.targets && !formula && added.length === 0
   const trainableSteps = () =>

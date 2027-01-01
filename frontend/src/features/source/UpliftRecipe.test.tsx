@@ -18,7 +18,7 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-/** クーポンを配った記録の, 効果の見積もりのレシピ (ML-Quest の雛形と同じ形) */
+/** クーポンを配った記録の, 効果の見積もりのレシピ (ML-Quest のテンプレートと同じ形) */
 const RECIPE: Recipe = {
   format_version: 1,
   target: 'purchased',

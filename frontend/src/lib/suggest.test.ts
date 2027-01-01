@@ -356,7 +356,7 @@ test('今の手順に正解の作り方を決める手順が無ければ, 列の
 })
 
 describe('replacesSafely', () => {
-  it('雛形の列の削除と, 型から列を選ぶ標準化は置き換えても失わない', () => {
+  it('テンプレートの列の削除と, 型から列を選ぶ標準化は置き換えても失わない', () => {
     const current = [
       { op: 'drop_columns', columns: ['id'] },
       { op: 'standardize', columns: 'auto' },

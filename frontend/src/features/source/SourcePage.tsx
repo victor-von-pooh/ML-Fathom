@@ -95,7 +95,7 @@ function PairedNames({
         </span>
       ))}{' '}
       <span className="text-xs text-ink-2">
-        ({unit}書き出すものは「調整する」の「書き出す材料」で選びます)
+        ({unit}書き出すものは「調整する」の「書き出す入力データ」で選びます)
       </span>
     </p>
   )
