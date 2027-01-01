@@ -1999,7 +1999,7 @@ test('音声と一緒に置いた表の列を入力データに足して反映�
   const card = page.getByRole('region', { name: '書き出す入力データ' })
   await expect(card.getByRole('checkbox', { name: /^話し方/ })).toBeDisabled({ timeout: 20_000 })
   await expect(
-    card.getByText(/^別名の答え は、正解の 話し方 とほとんど同じ情報です。/),
+    card.getByText(/^別名の答え は正解の 話し方 とほとんど同じ情報です。/),
   ).toBeVisible()
   await card.getByRole('checkbox', { name: /^声の高さ/ }).check()
   await expect(card.getByRole('combobox', { name: '声の高さ の値のそろえ方' })).toHaveValue(

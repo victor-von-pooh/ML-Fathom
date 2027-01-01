@@ -136,7 +136,7 @@ def kind_refusal(name: str, kind: str) -> str:
     """
     # 表の行から文を出す課題は ML-EDA の target_steps が受けない. 文として
     # 読む列は問題の設定の段階の問い (ML-Quest の information.text_column)
-    # で決める. 問うのは予測で, 表のファイルを入れた場合だけ
+    # で決める. 問うのは, 予測で, 表のファイルを入れた場合だけ
     message = (
         f"{name} は{ml_eda.KIND_NAMES.get(kind, kind)}のデータです。正解が"
         f"文の問題で使えるのは{kinds_text()}のデータの 1 件ごとの中身から"

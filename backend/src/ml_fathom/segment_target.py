@@ -78,7 +78,7 @@ def check_segments_start(
             "問題の設定の段階の「手元のデータは」で、区間の表 segments.csv "
             "を置いた音声のフォルダを入れてください。"
         )
-    # 区間の列は区間の表を読んだときだけ ML-EDA が足す
+    # 区間の列は, 区間の表を読んだときだけ ML-EDA が足す
     columns = [str(name) for name in data.frame.columns]
     if ml_eda.SEGMENTS_COLUMN not in columns:
         raise HTTPException(

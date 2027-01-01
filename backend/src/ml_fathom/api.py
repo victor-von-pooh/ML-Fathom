@@ -2729,7 +2729,7 @@ def recommended_recipe(
         target_steps). ロボットの実演は demonstrations の recommended (task,
         まとめた行動の列を並べた targets, steps, 実演ごとの split, 1 件ごとの
         前処理 item_steps, 他の入力 materials). 画像か音声の組は相手を並べた
-        materials と, 相手の無い件を除く steps. 区間に分けた録音は録音ごとの
+        materials と, 相手の無い件を除く steps. 区間に分けた録音は, 録音ごとの
         split も. 点群と点ごとの値の組は値を並べた materials と steps. 他の種類,
         正解の配列の無い数値の配列と, 分析できないときは空
     """
