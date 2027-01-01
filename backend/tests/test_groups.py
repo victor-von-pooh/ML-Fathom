@@ -147,7 +147,7 @@ def test_describe_groups(client: TestClient, tmp_path: Path) -> None:
     ).json()
     assert other["seed"] == 4
 
-    # 標本を変える数え方は, ML-EDA の既定の割合で引き直して数える (骨組みの
+    # 標本を変える数え方は ML-EDA の既定の割合で引き直して数える (骨組みの
     # config の group.fraction の既定と同じ)
     sampled = client.post(
         f"/api/sources/{sid}/groups",

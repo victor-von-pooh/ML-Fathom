@@ -10,7 +10,7 @@ export function polar(degrees: number, radius: number): [number, number] {
 
 /**
  * 最も大きい隙間の扇形の道筋 (from から反時計回りに gap 度).
- * ほぼ一周の隙間は, 始まりと終わりが重なって弧を描けないので円にする
+ * ほぼ一周の隙間は始まりと終わりが重なって弧を描けないので円にする
  */
 export function gapPath(from: number, gap: number): string {
   const radius = MAP.radius + 14
