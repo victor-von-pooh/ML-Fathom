@@ -150,7 +150,7 @@ GENERATE_KINDS = {"image": ("image",), "table": ("table", "timeseries")}
 # 日時の列を見つけた表も中身は表なので timeseries も)
 GROUP_KINDS = ("table", "timeseries")
 
-# まだ扱えない課題を先へ進める方法. 節, 問い, 答えの名前は, 問題の設定の画面
+# まだ扱えない課題を先へ進める方法. 節, 問い, 答えの名前は問題の設定の画面
 # (ML-Quest) と同じ言葉で書く (ずれは tests/test_own_advice.py で分かる)
 OWN_ADVICE = (
     "この課題を先へ進めるには、問題の設定の「作るもの」の節で、「学習のコード"
@@ -180,7 +180,7 @@ READING_CONFLICT = (
 )
 # 画面で変えた読み込みの設定を, 読み直しで残せなかったときの通知
 READING_KEPT_DROPPED = (
-    "画面で変えた読み込みの設定は、問題の設定の読み方に合わないので戻しま"
+    "画面で変えた読み込みの設定は問題の設定の読み方に合わないので戻しま"
     "した。"
 )
 # 問題にデータが入っていないときの, 始める操作と読み直しの断りの文
@@ -354,7 +354,7 @@ def read_problem(path: Path) -> dict[str, Any]:
     """
     問題の設定を読み, 問題の設定のファイルであることを確かめる関数
 
-    段に分けた問題は, リクエストで選んだ段だけを持つ問題の設定にする
+    段に分けた問題はリクエストで選んだ段だけを持つ問題の設定にする
 
     Parameters
     ----------
@@ -384,7 +384,7 @@ def read_problem_bytes(
     問題の設定を一度だけ読み, 同じ中身から問題の設定と中身のハッシュ値を作る関数
 
     読んだ後に外で保存されても, 目印と中身が別のバージョンから来ないように.
-    段に分けた問題は, 選んだ段だけを持つ問題の設定 (ML-Quest の
+    段に分けた問題は選んだ段だけを持つ問題の設定 (ML-Quest の
     part_problem) にする
 
     Parameters
@@ -734,7 +734,7 @@ def require_recipe(problem: dict[str, Any]) -> None:
         の ML-Quest でのそれぞれの問題の設定と, データを使わない式の問題も
         422
     """
-    # 価格の最適化は, 受け付けるバージョンの ML-Quest でだけ (受け付けないバー
+    # 価格の最適化は受け付けるバージョンの ML-Quest でだけ (受け付けないバー
     # ジョンは効果の見積もりとしてレシピを作るため)
     if is_price(problem):
         if price_supported():
@@ -761,7 +761,7 @@ def require_recipe(problem: dict[str, Any]) -> None:
         or ml_quest.is_array_target(problem)
     ):
         return
-    # 式で組み立てる問題は, 式がデータを使うときだけ. 要るかと理由の文は進み
+    # 式で組み立てる問題は式がデータを使うときだけ. 要るかと理由の文は進み
     # と同じ所 (ML-Quest の stage_needs) から取る
     if ml_quest.is_composed(problem):
         need = ml_quest.stage_needs(problem)["data"]
@@ -1061,7 +1061,7 @@ def apply_of(
     ValueError
         反映できない答えの場合
     """
-    # 正解が文の問題は, ML-Quest に無い確かめを足す
+    # 正解が文の問題は ML-Quest に無い確かめを足す
     trial: dict[str, Any] = ml_quest.apply_recipe(problem, recipe)
     if ml_quest.is_text_target(problem):
         trial["conflicts"] = [*trial["conflicts"],
@@ -1222,7 +1222,7 @@ def series_answer(
     """
     レシピの系列を分ける列を, 問題の系列を分ける列に答える関数
 
-    問題は, 今のやり方 (前の日と同じ量など) の損と, 結論のまとめ方にも系列を
+    問題は今のやり方 (前の日と同じ量など) の損と, 結論のまとめ方にも系列を
     分ける列を使う. 問題で決めていなければ, 反映するときに同じ列を答える.
     決めた列とレシピが違えば注意を足す (レシピで分けていないことは, 値が
     混ざるときに別に知らせる)
@@ -1456,7 +1456,7 @@ def recipe_reading(
     # 問題は音声であることと, 区間の表を読んだ区間の列があること. 正解が
     # 音声の問題は音声であることと, 目的の列が正解の音声を指す列であること.
     # 正解が数値の配列の問題は数値の配列であることと, 正解の配列を選んで
-    # いること. 式で組み立てる問題は, 式が正解の配列を使うときだけ, 目的の列が
+    # いること. 式で組み立てる問題は式が正解の配列を使うときだけ, 目的の列が
     # あること)
     data_path = Path(load["path"])
     if not data_path.exists():
@@ -1516,7 +1516,7 @@ def recipe_reading(
     elif ml_quest.is_array_target(problem):
         check_array_start(data, data_path, target)
     elif ml_quest.is_composed(problem) and target is None:
-        # 目的変数の無い問題. 式で使う名前がデータにあるかは, 問題の設定の段階で
+        # 目的変数の無い問題. 式で使う名前がデータにあるかは問題の設定の段階で
         # ML-Quest が確かめる
         pass
     elif target not in [str(name) for name in data.frame.columns]:
@@ -1592,7 +1592,7 @@ def start_from_problem(
     data_path, loader, options, data = recipe_reading(
         problem, recipe, load, notes
     )
-    # 正解が文の問題は, 正解の文の列を読み込んだデータから決める (決め
+    # 正解が文の問題は正解の文の列を読み込んだデータから決める (決め
     # られなければ画面で選ぶ). ML-Quest の通知を, 決めた後のものに替える
     filled = text_start(problem, start, data)
     if filled is not start:
@@ -1809,7 +1809,7 @@ def carry_recipe(request: Request, body: ProblemCarry) -> dict[str, Any]:
     except SHAPE_ERRORS + READ_ERRORS as error:
         raise HTTPException(422, f"問題を読めません: {error}") from error
 
-    # 段ごとに写す. 次の問題は, 前の問題と同じ段を持つ
+    # 段ごとに写す. 次の問題は前の問題と同じ段を持つ
     records = []
     for part in part_names(before) or [None]:
         token = CURRENT_PART.set(part)
@@ -1892,7 +1892,7 @@ def decided_options(load: dict[str, Any]) -> list[str]:
     問題の答えから決める設定のうち, 問題の設定が決めているものの名前を返す
     関数
 
-    文の列は, 問題の設定で「入力の文の列はどれですか」に答えれば問題の設定が
+    文の列は問題の設定で「入力の文の列はどれですか」に答えれば問題の設定が
     決め, 答えていなければ始めるときにデータから決める (known_text_column)
 
     Parameters
@@ -1996,8 +1996,8 @@ def reading_changed(source: dict[str, Any]) -> bool:
     データの場所が変わった場合は False を返す. 問題の設定でデータを入れ
     直した場合で, この問題から始め直す別の流れで扱うため. 問題の設定の段
     階で, 今の答えでデータを読み直していなければ True を返す. 始めたときの
-    読み方の記録が無いデータは, 表に整える設定 (作る列など) だけを比べる.
-    比べる相手は登録したデータの設定. 文の列は, 問題の設定が始めたときか
+    読み方の記録が無いデータは表に整える設定 (作る列など) だけを比べる.
+    比べる相手は登録したデータの設定. 文の列は問題の設定が始めたときか
     今決めていれば比べる (入力の文の列の答えを変えたか, 消したか, 正解の
     種類を変えて問わなくなった場合). どちらでも決めていなければ, 始める
     ときにデータから決めた文の列なので比べない
@@ -3434,7 +3434,7 @@ def write_problem(
              if body.choices[choice["column"]] not in choice["options"]]
     if wrong:
         raise HTTPException(
-            409, f"{'、'.join(wrong)} は、その答えを選べません。他の答えを"
+            409, f"{'、'.join(wrong)} はその答えを選べません。他の答えを"
             "選び直してください。"
         )
     errors = [item["message"] for item in trial["conflicts"]
@@ -3542,10 +3542,10 @@ def remember_answers(
     """
     書き出し先に, 問題の場所と書き出したときの目印を残す関数
 
-    目印は, ML-Quest の dataset_answer_version で求めたデータセットに効く
+    目印は ML-Quest の dataset_answer_version で求めたデータセットに効く
     答えのバージョン, 問題に入れたデータ (data.source), 保存したレシピの
     バージョン, 書き出したファイルの大きさと更新時刻 (ランキングとクラス
-    タリングだけ). バージョンを求められない問題は, バージョンを None にして
+    タリングだけ). バージョンを求められない問題はバージョンを None にして
     残す (この段階で書き出したことは進みに要る. 古いバージョンを今の
     バージョンのように見せないため, 前の記録は残さない)
 
@@ -3605,7 +3605,7 @@ def dataset_stamp(target: Path) -> Optional[str]:
     """
     書き出し先のファイルの大きさと更新時刻を返す関数
 
-    問題の設定の段階は, ランキングとクラスタリングの書き出し先に元の表を
+    問題の設定の段階はランキングとクラスタリングの書き出し先に元の表を
     写す. 写すときは元のファイルの更新時刻を保つので, この段階で書き出した
     ときの値と比べれば, 写し直されたかが分かる
 
@@ -4378,8 +4378,8 @@ def progress_of(
                 "summary": f"書き出し先 {place['dataset']} が{thing}でない"
                 "ので、空けてから書き出してください。"}
 
-    # この段階で書き出したかは, この問題の目印で決める (問題の設定の段階が
-    # 写したファイルや, 別の問題が書き出したものは, 書き出し先にあっても
+    # この段階で書き出したかはこの問題の目印で決める (問題の設定の段階が
+    # 写したファイルや, 別の問題が書き出したものは書き出し先にあっても
     # 済みにしない)
     try:
         answer = answer_state(request, problem, path, record)
@@ -4403,7 +4403,7 @@ def progress_of(
                 ),
                 "summary": f"書き出し先に{thing}はありますが、この段階で書き"
                 "出した記録がありません。書き出し直すと「済み」になります。"}
-    # 決めてほしいことが残る間と, 残したまま書き出したデータセットは, 済み
+    # 決めてほしいことが残る間と, 残したまま書き出したデータセットは済み
     # にしない (確認せずに書き出したものを, 学習・評価の段階へ進めないため)
     if answer in ("unknown", "current", "recipe", "load"):
         undecided = undecided_summary(request, problem, path)
@@ -4694,7 +4694,7 @@ def text_next(
     ) or {}
     names, missing = issues.get("names") or [], issues.get("missing") or []
     decisive = issues.get("decisive") or []
-    # 目的変数を決める列は, 書き出しで最初に断るので先に案内する
+    # 目的変数を決める列は書き出しで最初に断るので先に案内する
     if decisive:
         detail = (
             f"{decisive[0]} の値で目的変数が決まるので、この列を削除します。"
@@ -4737,7 +4737,7 @@ def text_next(
         )
     elif missing and ml_quest.is_composed(problem):
         # 埋めるか行を消すかで式の答えが変わるので, 手順はユーザーが選ぶ. 文
-        # として学ぶ列は, 埋めると間違った文を学ぶので補完を勧めない
+        # として学ぶ列は埋めると間違った文を学ぶので補完を勧めない
         shown = missing[0] if len(missing) == 1 else f"{missing[0]} など"
         written = set(missing) & set(text_columns(problem))
         how = "削除する" if written else "削除するか、値を補完する"
@@ -4900,7 +4900,7 @@ def text_refusal(
         message = (
             f"式で使う列 ({shown}) は数値でないので書き出しません。カテゴリの"
             "列なら、「ラベルエンコード」の手順を足してから書き出してください。"
-            "文や日時の列は、そのままでは式で使えません。"
+            "文や日時の列はそのままでは式で使えません。"
         )
     else:
         message = (
@@ -5116,7 +5116,7 @@ def answer_state(
     書き出したときの目印が今と違うかを返す関数 (進みと書き出しの欄の古さの
     判定を 1 か所に持つ)
 
-    目印は, データセットに効く答えのバージョン, 問題に入れたデータ, 保存した
+    目印はデータセットに効く答えのバージョン, 問題に入れたデータ, 保存した
     レシピのバージョン, 始めたデータの読み方のバージョン. 損得の値のような
     データセットに効かない答えを変えても古くしない. 答えかデータが変わった
     ときを, 読み方とレシピを変えたときより先に採る (戻る先が問題の設定の
@@ -5604,7 +5604,7 @@ def export_project(
 
             # モデルの入力の数も開いた親を通した読み込み (パスは読まない)
             # と, 書き出し先のパスが今も開いた親を通るかの確認
-            # グラフは, モデルに何を入れるかを式で決めるので求めない
+            # グラフはモデルに何を入れるかを式で決めるので求めない
             unknown = text_columns(problem) or data.kind == "graph"
             hints = None if unknown else model_hints(
                 parent.place, info, parent.fd
@@ -5662,7 +5662,7 @@ def copy_to_project(
     """
     登録した表をファイル 1 つのまま, プロジェクトの書き出し先に写す関数
 
-    書き出し先と, 置き換えてよいかは, 確認とコピーの間に変わらないように,
+    書き出し先と, 置き換えてよいかは確認とコピーの間に変わらないように,
     コピーと同じ鍵の中で確かめる. 骨組みは問題の設定の読み方で読むので,
     拡張子が違えば (読み方を決めていないときの候補が変わるので) コピーしない
 

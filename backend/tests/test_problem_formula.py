@@ -582,7 +582,7 @@ def test_talks_are_exported_as_written(
 @pytest.mark.parametrize("formulas, weight, missing, others", [
     (TALKS, None, ["answer"], ""),
     (WEIGHTED, "", ["answer", "weight"],
-     "weight は、「欠損のある行の削除」か「欠損の補完」の手順を足してください。"),
+     "weight は「欠損のある行の削除」か「欠損の補完」の手順を足してください。"),
 ])
 def test_missing_answer_stops_export(
     client: TestClient, tmp_path: Path, formulas: dict[str, str],

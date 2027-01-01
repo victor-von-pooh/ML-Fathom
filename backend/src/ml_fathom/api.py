@@ -537,7 +537,7 @@ def source_view(source: dict[str, Any]) -> dict[str, Any]:
         始めた問題が正解が文の問題か (problem_text) と, 式で組み立てる問題か
         (problem_formula. 目的変数を決めずに書き出す)
     """
-    # 始めたときの下書きは, 次の問題に手順を引き継ぐときだけ使う
+    # 始めたときの下書きは次の問題に手順を引き継ぐときだけ使う
     shown = {
         key: value for key, value in source.items() if key != "problem_draft"
     }
@@ -604,7 +604,7 @@ def target_step_infos() -> list[dict[str, Any]]:
         手順 (op, kinds, params, description, required, limits (引数の
         上限), minimums (引数の下限)) の並び
     """
-    # 1 件ごとの前処理と同じ上限. 区間の正解の手順の刻みの秒は, ML-EDA の
+    # 1 件ごとの前処理と同じ上限. 区間の正解の手順の刻みの秒は ML-EDA の
     # 下限も添える (欄で書き出しと同じ決まりを先に示すため)
     steps = [
         {
@@ -1607,7 +1607,7 @@ def place_limits(path: Path, loader: str) -> list[str]:
 
     「問題から始める」は登録の前の確認を通らないので, 問題の設定に入れた
     データを読む前に使う. 表はメモリの目安がこの PC のメモリを超えれば
-    読まずに止める. ファイルの集まりは, 1 件ごとの前処理の上限を超える件の
+    読まずに止める. ファイルの集まりは 1 件ごとの前処理の上限を超える件の
     文を返す. 文は登録の前の確認と同じ
 
     Parameters
@@ -1628,7 +1628,7 @@ def place_limits(path: Path, loader: str) -> list[str]:
         表を読むメモリの目安がこの PC のメモリを超える場合は 422 (理由と
         直し方)
     """
-    # 表の大きさは, 登録の前の確認と同じくファイルの大きさで見る
+    # 表の大きさは登録の前の確認と同じくファイルの大きさで見る
     if loader not in TABLE_LOADERS:
         return item_limit_notes(path, loader)
     if not path.is_file():
@@ -1868,7 +1868,7 @@ def create_source(request: Request, body: SourceCreate) -> dict[str, Any]:
             raise HTTPException(422, unreadable_message(path))
         loader = candidates[0]["loader"]
     store = get_store(request)
-    # 記録した軌跡は, 読めることを確かめて設定なしで登録する
+    # 記録した軌跡は読めることを確かめて設定なしで登録する
     if loader == TRAJECTORY_LOADER:
         trajectory_summary(path)
         source = store.add(
@@ -1885,7 +1885,7 @@ def create_source(request: Request, body: SourceCreate) -> dict[str, Any]:
         source = store.update(
             source["id"], {"target": data.roles["label"]}
         ) or source
-    # 数値の配列は, 正解の配列を指す列を目的の列にする (選ぶ列ではない)
+    # 数値の配列は正解の配列を指す列を目的の列にする (選ぶ列ではない)
     column = target_array_column(data)
     if column is not None:
         source = store.update(source["id"], {"target": column}) or source
@@ -1988,7 +1988,7 @@ def update_source(
         ):
             changes["target"] = None
             merged["target"] = None
-        # 数値の配列は, 読み直した後の正解の配列を指す列にする (配列を
+        # 数値の配列は読み直した後の正解の配列を指す列にする (配列を
         # 選び直すと, 正解の有る無しが変わるため)
         if data.kind == "array" and "target" not in changes:
             changes["target"] = target_array_column(data)
@@ -2023,7 +2023,7 @@ def follow_parts(
     """
     保存したレシピの分割を, 録音を区間に分けるかに合わせて書き直す関数
 
-    ほかの手順は, 使う人が決めたまま残す
+    ほかの手順は使う人が決めたまま残す
 
     Parameters
     ----------
@@ -2443,7 +2443,7 @@ def get_item(
     shade: Optional[str] = None
         点群の点を色分けする, 点ごとの値の配列の場所の列
     part: Optional[int] = Query(None, ge=0)
-        1 点の値が 2 つ以上のときに, 色分けに使う値の番号 (省略は, 二乗の和の平方根)
+        1 点の値が 2 つ以上のときに, 色分けに使う値の番号 (省略は二乗の和の平方根)
 
     Returns
     ----------
@@ -2692,8 +2692,8 @@ def get_recipe(request: Request, source_id: str) -> dict[str, Any]:
         レシピ
     """
     # 保存したものが無ければ, 目的の列だけを入れた空のレシピ. 数値の配列,
-    # ロボットの実演, 画像か音声の組は, 分析が勧めるレシピを入れる (他の手順を
-    # 足さずに書き出せるため). 学習用とテスト用に分けて置いた件は, そのとおりに
+    # ロボットの実演, 画像か音声の組は分析が勧めるレシピを入れる (他の手順を
+    # 足さずに書き出せるため). 学習用とテスト用に分けて置いた件はそのとおりに
     # 分ける
     source = find_source(request, source_id)
     saved = get_store(request).read_recipe(source_id)
@@ -2725,12 +2725,12 @@ def recommended_recipe(
     Returns
     ----------
     recommended: dict[str, Any]
-        数値の配列は, 分析の items の recommended (task, target, item_steps,
-        target_steps). ロボットの実演は, demonstrations の recommended (task,
+        数値の配列は分析の items の recommended (task, target, item_steps,
+        target_steps). ロボットの実演は demonstrations の recommended (task,
         まとめた行動の列を並べた targets, steps, 実演ごとの split, 1 件ごとの
-        前処理 item_steps, 他の入力 materials). 画像か音声の組は, 相手を並べた
+        前処理 item_steps, 他の入力 materials). 画像か音声の組は相手を並べた
         materials と, 相手の無い件を除く steps. 区間に分けた録音は, 録音ごとの
-        split も. 点群と点ごとの値の組は, 値を並べた materials と steps. 他の種類,
+        split も. 点群と点ごとの値の組は値を並べた materials と steps. 他の種類,
         正解の配列の無い数値の配列と, 分析できないときは空
     """
     if source.get("loader") == DEMONSTRATION_LOADER:
@@ -2773,7 +2773,7 @@ def placed_split(source: dict[str, Any]) -> dict[str, Any]:
     """
     学習用とテスト用に分けて置いた件を, 置いたとおりに分けるレシピの分割を返す関数
 
-    保存したレシピの分割は, 使う人が決めたものなので, 替えるときには使わない
+    保存したレシピの分割は使う人が決めたものなので, 替えるときには使わない
 
     Parameters
     ----------
@@ -2813,8 +2813,8 @@ def partner_recipe(recommended: dict[str, Any]) -> dict[str, Any]:
     初めから入れるレシピを返す関数
 
     ほかの 1 件ごとの数値の配列は, フォルダに置いてあるだけで組になるので, 使うか
-    を画面で選んでもらう. 画像と音声と点群の相手は, 組として読むことを選んだか, 正
-    解の表に書いたものなので, 初めから入れる. 点ごとの値は, 点と同じ数だけ並べて置
+    を画面で選んでもらう. 画像と音声と点群の相手は組として読むことを選んだか, 正
+    解の表に書いたものなので, 初めから入れる. 点ごとの値は点と同じ数だけ並べて置
     いたものなので, 初めから入れる
 
     Parameters
@@ -3031,7 +3031,7 @@ def checked_features(
     前処理した後に, 数値でないか欠けた値があると学習できない列を返す関数
 
     目的変数の無いレシピ (task: none) は, 式で組み立てる問題の, 式で使う列だけ
-    を見る (表の生成は, 骨組みが数でない列も欠損も扱うので見ない)
+    を見る (表の生成は骨組みが数でない列も欠損も扱うので見ない)
 
     Parameters
     ----------
@@ -3130,7 +3130,7 @@ def prepared_missing(
 
     ml_eda.prepare の注意 (「… に欠損が残っています」) と同じく, 正解の
     付いた分割 (train, valid, test) で見る. 文として学ぶ列のほかの数値でない列
-    は, prepared_text で知らせるので含めない
+    は prepared_text で知らせるので含めない
 
     Parameters
     ----------
@@ -3303,7 +3303,7 @@ def all_decisive(
     )
     cached: Optional[list[dict[str, str]]] = DECISIVE_CACHE.get(key)
     if cached is None:
-        # 設定 (time_column, kind) を渡さずに読んだ表は, 日時の列が既に
+        # 設定 (time_column, kind) を渡さずに読んだ表は日時の列が既に
         # 日時の型 (渡すと, 読み込みは他の列を日時にしない)
         options = (data.source or {}).get("options") or {}
         dated = not (options.get("time_column") or options.get("kind"))
@@ -3824,7 +3824,7 @@ def export(
         ) from error
     store.write_recipe(source_id, ml_eda.load_recipe(body.recipe))
 
-    # グラフは, モデルに何を入れるかを式で決めるので求めない
+    # グラフはモデルに何を入れるかを式で決めるので求めない
     problem = source_problem(source)
     texts = text_columns(problem)
     unknown = texts or data.kind == "graph"
@@ -3868,7 +3868,7 @@ def model_hints(
         dtype と, あれば vocabulary, row (中身の配列の行), tokenizer,
         feature_extractor, image_processor, local (手元のディレクトリの
         モデルか). 学習済みの tokenizer で番号にした文と, 注意のマスクも
-        書いた音声は, 中身の配列の行で 2 つの入力に分ける. input_shape,
+        書いた音声は中身の配列の行で 2 つの入力に分ける. input_shape,
         input_dtype, vocabulary は先頭の入力のもの), target_text (正解の
         文の手順で書き出したものだけ. text_target.target_text),
         target_segments (区間の正解の手順で書き出したものだけ.
@@ -4057,7 +4057,7 @@ def pair_options(body: PairExport) -> dict[str, Any]:
     options: dict[str, Any]
         split, groups, origin, name, overwrite, item_steps, follow_links
     """
-    # 分割のしかたは, 選んだ場合だけ method を渡す (既定はグループの有無で)
+    # 分割のしかたは選んだ場合だけ method を渡す (既定はグループの有無で)
     split: dict[str, Any] = {
         "valid": body.split.valid, "test": body.split.test,
         "seed": body.split.seed,

@@ -13,7 +13,7 @@ SERIES_STEPS = ("lag", "lead")
 # した行が少し混ざるだけの表は止めない)
 OVERLAP_SHARE = 0.05
 
-# 候補の列は, 時刻と系列の組のこの割合以上が埋まっているものだけ (行の番号や
+# 候補の列は時刻と系列の組のこの割合以上が埋まっているものだけ (行の番号や
 # 注文ごとの顧客のように, たまにしか現れない値は系列とみなさない)
 FILLED_SHARE = 0.5
 
@@ -126,8 +126,8 @@ def frame_before(
     ValueError
         前の手順か分割が失敗した場合
     """
-    # 系列を分ける列は, 学習に使わない列として先に削除されていることが多い.
-    # 欠損のある列は, 残すと欠損のある行の削除で消える行が変わるので削除する
+    # 系列を分ける列は学習に使わない列として先に削除されていることが多い.
+    # 欠損のある列は残すと欠損のある行の削除で消える行が変わるので削除する
     steps = []
     for step in copy.deepcopy(recipe["steps"][:place]):
         if step["op"] == "drop_columns":
@@ -255,7 +255,7 @@ def find_splits(
         候補 (1 つの列で分けられればその列. 無ければ, 店と品のような
         組み合わせ. どちらも無ければ空)
     """
-    # 時刻が多い表は, 全体から同じ間隔で選んだ時刻の行だけで
+    # 時刻が多い表は全体から同じ間隔で選んだ時刻の行だけで
     unique = np.sort(times.dropna().unique())
     if len(unique) > CHECKED_TIMES:
         at = np.linspace(0, len(unique) - 1, CHECKED_TIMES).astype(int)
@@ -297,7 +297,7 @@ def find_overlap(
     """
     別の系列の値を読んでしまう手順を探す関数
 
-    ML-EDA は, 系列と時刻が同じ行が 2 つ以上あると後の行の値を使う. 店ごとの
+    ML-EDA は系列と時刻が同じ行が 2 つ以上あると後の行の値を使う. 店ごとの
     日ごとの売上で系列を分けないと, どの店の行にも最後の店の値が入る
 
     Parameters
@@ -310,7 +310,7 @@ def find_overlap(
     Returns
     ----------
     overlap: Optional[Overlap]
-        最初に見つけた手順. 無ければ None. 行でずらす手順は, 日付と時刻を
+        最初に見つけた手順. 無ければ None. 行でずらす手順は日付と時刻を
         別の列に持つ表のように正しいこともあるので, 分けられる列が見つかる
         ときだけ
 
@@ -408,7 +408,7 @@ def series_text(overlap: Overlap, answered: list[str]) -> str:
     text: str
         文
     """
-    # 重なる行と, 起きること (行でずらす手順は, 日付と時刻を別の列に持つ表の
+    # 重なる行と, 起きること (行でずらす手順は日付と時刻を別の列に持つ表の
     # ように, 分けなくても正しいことがある)
     keys = " と ".join([overlap.time, *overlap.by])
     names = "、".join(overlap.names)

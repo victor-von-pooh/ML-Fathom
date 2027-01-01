@@ -6,7 +6,7 @@ is_segments_target)
 
 区間は, 音声のフォルダの区間の表 (segments.csv) を ML-EDA が読んだ列
 segments にあり, 正解の手順が決まった秒の刻みごとのクラスの並びにする.
-クラス, 刻みの秒, そろえた秒数, 1 件の刻みの数は, どれも ML-EDA の
+クラス, 刻みの秒, そろえた秒数, 1 件の刻みの数はどれも ML-EDA の
 model_inputs が返す. テンプレートと反映は ML-Quest の recipe_from と apply_recipe
 が受け持つ
 """
@@ -74,7 +74,7 @@ def check_segments_start(
         raise HTTPException(
             422, f"{data_path.name} は"
             f"{ml_eda.KIND_NAMES.get(data.kind, data.kind)}のデータです。"
-            f"正解が時間の区間の問題で使えるのは、{names}のデータです。"
+            f"正解が時間の区間の問題で使えるのは{names}のデータです。"
             "問題の設定の段階の「手元のデータは」で、区間の表 segments.csv "
             "を置いた音声のフォルダを入れてください。"
         )

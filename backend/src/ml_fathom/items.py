@@ -156,13 +156,13 @@ def read_point_values(
     # 読み込んだ後にリンクに替わっていても, フォルダの外のファイルは返さない
     root = Path(data.source.get("root") or data.source["path"])
     root = (root.parent if root.is_file() else root).resolve()
-    # 点群のファイルの中の値は, 場所の後ろに値の名前が付く (shape/000.ply/pressure)
+    # 点群のファイルの中の値は場所の後ろに値の名前が付く (shape/000.ply/pressure)
     inside = records[column]["place"] if (
         records[column]["layout"] == CLOUD_LAYOUT
     ) else None
     path = (root / place.removesuffix(f"/{inside}")).resolve()
     if not path.is_relative_to(root):
-        raise HTTPException(422, f"{place} は、データのフォルダの外を指しています。")
+        raise HTTPException(422, f"{place} はデータのフォルダの外を指しています。")
     try:
         array = np.load(path, allow_pickle=False) if inside is None else (
             ml_eda.read_cloud_values(path, inside)
@@ -1034,7 +1034,7 @@ def features_view(item: Any, state: dict[str, Any]) -> dict[str, Any]:
             view["valid_seconds"] = valid / rate if rate else 0.0
         return view
 
-    # 2 次元の特徴は, 長い軸 (時間) を横に, 0 行目 (低い周波数) を下にし,
+    # 2 次元の特徴は長い軸 (時間) を横に, 0 行目 (低い周波数) を下にし,
     # 横を間引いた画像
     if array.ndim == 2 and array.size:
         if array.shape[0] > array.shape[1]:
