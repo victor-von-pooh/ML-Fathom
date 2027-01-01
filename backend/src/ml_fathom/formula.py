@@ -199,7 +199,7 @@ def missing_advice(missing: list[str], texts: list[str]) -> str:
         )
         return advice
     advice = (
-        f"{listed(written)} は欠けている行を「欠損のある行の削除」の手順で"
+        f"{listed(written)} は、欠けている行を「欠損のある行の削除」の手順で"
         "除いてください。補完すると、間違った文を学習に使うことになります。"
     )
     if others:

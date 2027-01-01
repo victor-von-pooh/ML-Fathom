@@ -180,7 +180,7 @@ def check_group_columns(
                    if name not in ROW_KEYS]
         row = [name for name in ml_quest.GROUP_TAKEN if name in ROW_KEYS]
         raise HTTPException(
-            422, f"グループを作る列 {'、'.join(taken)} はグループの要約の列 ("
+            422, f"グループを作る列 {'、'.join(taken)} は、グループの要約の列 ("
             f"{'、'.join(summary)}) か 1 件の行の決まった列 ("
             f"{'、'.join(row)}) と同じ名前なのでグループを作るのに使えません。"
             "名前を変えた列がある表を入れ直すか、問題の設定の段階でグループを作る"
