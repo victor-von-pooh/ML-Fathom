@@ -12,15 +12,13 @@ import yaml
 # 登録したデータの一覧のファイル
 SOURCES_FILE = "sources.json"
 
-# 書き出し先ごとの問題の答えのバージョンのファイル
+# 書き出し先ごとの答えのバージョンのファイル
 ANSWERS_FILE = "answer_versions.json"
 
-# 前の問題で決めた手順のうち, 次の問題の始まりに使うもののファイル
+# 次の問題の始まりに使う手順のファイル
 CARRIED_FILE = "carried.yaml"
 
-# 書き出したときに残す目印の項目 (データセットに効く答えのバージョン, 問題に
-# 入れたデータ, 保存したレシピのバージョン, 書き出したファイルの大きさと
-# 更新時刻, 始めたデータの読み方のバージョン, 書き出したデータの ID)
+# 書き出したときに残す目印の項目
 ANSWER_MARKS = (
     "dataset_answer_version", "data_source", "recipe_version",
     "dataset_stamp", "load_version", "source_id",
@@ -35,9 +33,8 @@ class SourceStore:
         # 保存場所を保存
         self.home = home
         self.lock = threading.Lock()
-        # 書き出し先のパスごとに, 書けなかった目印を, ファイルに書けるまで
-        # 持つ. 読む側はロック無しで読み, 書く側はファイルを replace した
-        # 後に clear する順序に頼る (読む側が目印を見失わないため)
+        # 書けなかった目印を, 書けるまで書き出し先ごとに持つ (読む側は
+        # ロック無しで読むので, replace の後に clear する順に頼る)
         self.kept_answers: dict[str, dict[str, Optional[str]]] = {}
 
     @property
@@ -71,8 +68,8 @@ class SourceStore:
         sources: list[dict[str, Any]]
             登録したデータ (無い, 壊れている場合は空)
         """
-        # 無いファイルは空. 壊れたファイルは次の書き込みで上書きして
-        # 登録を失わないように .bak に退避してから空として扱う
+        # 無いファイルは空. 壊れたファイルは .bak に退避して空として扱う
+        # (次の書き込みで登録を失わないため)
         try:
             loaded = json.loads(self.sources_path.read_text(encoding="utf-8"))
         except FileNotFoundError:
@@ -181,9 +178,8 @@ class SourceStore:
         self, source_id: str, changes: dict[str, Any]
     ) -> Optional[dict[str, Any]]:
         """
-        登録したデータの名前, 目的の列, 読み込みの設定, 始めた問題の設定と
-        その通知と読み方と下書き, プロジェクトへ書き出した場所, 決めてほしい
-        ことの残りを変える関数
+        登録したデータの名前, 読み込みの設定, 始めた問題, 書き出した場所
+        などの項目を変える関数
 
         Parameters
         ----------
@@ -222,8 +218,8 @@ class SourceStore:
         """
         登録したデータの項目が空のときだけ値を書く関数
 
-        確認と書き込みを同じロックの中で行う (同時に 2 回送っても, 先に
-        書いた値を上書きしないため)
+        確認と書き込みを同じロックの中で行う (先に書いた値を上書きしない
+        ため)
 
         Parameters
         ----------
@@ -237,7 +233,7 @@ class SourceStore:
         Returns
         ----------
         filled: tuple[Optional[dict[str, Any]], bool]
-            データ (無ければ None) と, 書いたか (既に値があれば False)
+            データ (無ければ None) と, 書いたか
         """
         # 値のある項目は替えない
         with self.lock:
@@ -283,31 +279,28 @@ class SourceStore:
         self, belongs: Callable[[str], bool], remove: bool = False
     ) -> tuple[int, int, int]:
         """
-        1 つの問題につながる登録したデータ, レシピ, 書き出したときの目印を
-        数え, 求められれば消す関数 (元のファイルと書き出したデータセットは
-        消さない)
+        1 つの問題につながる登録したデータ, レシピ, 目印を数え, 求められれば
+        消す関数 (元のファイルと書き出したデータセットは消さない)
 
         Parameters
         ----------
         belongs: Callable[[str], bool]
             記録した問題の場所 (problem) が, その問題を指すか
         remove: bool = False
-            消すか (False なら数えるだけ)
+            消すか
 
         Returns
         ----------
         counts: tuple[int, int, int]
-            登録したデータ, 保存したレシピ, 書き出したときの目印の数 (消した
-            場合は消した数)
+            登録したデータ, レシピ, 目印の数
 
         Raises
         ----------
         OSError
-            一覧か目印のファイルを書けない場合と, 目印のファイルがあるのに
-            読めない場合
+            一覧か目印のファイルを書けないか, あるのに読めない場合
         """
-        # 一覧と目印を同じロックの中で 1 回ずつ読み書きする (間に別の要求が
-        # 挟まって, 消した行をその要求が書き戻さないように)
+        # 一覧と目印を同じロックの中で読み書きする (別の要求が消した行を
+        # 書き戻さないため)
         with self.lock:
             sources = self.read()
             linked = [
@@ -319,7 +312,7 @@ class SourceStore:
                 source_id for source_id in linked
                 if self.recipe_path(source_id).is_file()
             ]
-            # 消すときは, 壊れた目印のファイルを .bak に退避して空として扱う
+            # 壊れた目印のファイルは .bak に退避して空として扱う
             answers = self.read_answers(repair=remove)
             marks = {
                 key for key, item in (answers | self.kept_answers).items()
@@ -431,7 +424,7 @@ class SourceStore:
         ----------
         None
         """
-        # データごとの YAML に, 一時ファイルから置き換えて保存
+        # データごとの YAML に一時ファイルから置き換えて保存
         path = self.recipe_path(source_id)
         path.parent.mkdir(parents=True, exist_ok=True)
         temporary = path.with_suffix(".tmp")
@@ -515,18 +508,15 @@ class SourceStore:
         """
         1 つの問題の始まりに使う手順の記録を, 前の記録と入れ替える関数
 
-        同じ問題に 2 回頼まれても, 記録は増えない. 作りかけで消した問題の記録も
-        ここで片付ける
+        同じ問題に 2 回頼まれても, 記録は増えない
 
         Parameters
         ----------
         problem: str
             次の問題の problem.yaml の絶対パス
         records: list[dict[str, Any]]
-            段ごとの記録. problem (同じパス), created (次の問題を作った時刻),
-            part (段の名前. 段が 1 つなら None), name (前の問題の名前),
-            draft (前の問題の下書き), recipe (前の問題で保存したレシピ),
-            columns (前の問題のデータの列)
+            段ごとの記録. problem, created, part (段の名前) と, 前の問題の
+            name, draft, recipe, columns
 
         Returns
         ----------
@@ -586,34 +576,29 @@ class SourceStore:
         Parameters
         ----------
         repair: bool = True
-            壊れたファイルを .bak に退避するか (読むだけの処理は False で,
-            空として扱う)
+            壊れたファイルを .bak に退避するか
 
         Returns
         ----------
         answers: dict[str, dict[str, Optional[str]]]
-            書き出し先のパスから, problem (問題の場所), dataset_answer_version
-            (データセットに効く答えのバージョン), data_source (問題に入れた
-            データ), recipe_version (保存したレシピのバージョン),
-            dataset_stamp (書き出したファイルの大きさと更新時刻),
-            load_version (始めたデータの読み込みと読み込みの設定の
-            バージョン), source_id (書き出した登録したデータの ID) の記録へ.
-            バージョンを求められなかった記録と, 答えの全体のバージョンだけを
-            持つ前の形の記録では, dataset_answer_version が None. レシピを
-            使わない書き出しと前の形の記録では, recipe_version が None.
-            書き出し先がファイル 1 つでない書き出しと前の形の記録では,
-            dataset_stamp が None. レシピを使わない書き出しと前の形の記録では,
-            load_version と source_id が None (無い, 壊れている, 形の違う
-            項目は含めない)
+            書き出し先のパスから, 次のキーの記録へ (求められなかった項目は
+            None)
+
+            - problem: 問題の場所
+            - dataset_answer_version: 答えのバージョン
+            - data_source: 入れたデータ
+            - recipe_version: レシピのバージョン
+            - dataset_stamp: 大きさと更新時刻
+            - load_version: 読み込みのバージョン
+            - source_id: 登録したデータの ID
 
         Raises
         ----------
         OSError
             ファイルがあるのに読めない場合 (他の記録を消さないため)
         """
-        # 古い保存場所にはファイルが無いので空. 壊れたファイルは次の書き込み
-        # で他の書き出し先の記録を失わないように .bak に退避して空として
-        # 扱う. 読めないだけの場合 (権限など) は上書きしないよう例外にする
+        # 無いファイルは空. 壊れたファイルは .bak に退避して空として扱う
+        # (他の記録を失わないため). 権限などで読めないだけなら例外にする
         try:
             loaded = json.loads(self.answers_path.read_text(encoding="utf-8"))
         except FileNotFoundError:
@@ -649,22 +634,20 @@ class SourceStore:
         Parameters
         ----------
         dataset: str
-            書き出し先のパス (project.dataset の記録のまま)
+            書き出し先のパス
         repair: bool = True
-            壊れたファイルを .bak に退避するか (read_answers と同じ)
+            壊れたファイルを .bak に退避するか
 
         Returns
         ----------
         answer: Optional[dict[str, Optional[str]]]
-            problem, dataset_answer_version, data_source, recipe_version,
-            dataset_stamp, load_version, source_id の記録. 残していなければ全体で None. 値の意味は
-            read_answers と同じ. ファイルに書けずにアプリの中に持つ目印が
-            あれば, ファイルより先に返す
+            read_answers と同じ記録 (無ければ None). アプリの中に持つ目印は
+            ファイルより先に返す
 
         Raises
         ----------
         OSError
-            ファイルがあるのに読めず, アプリの中にも目印が無い場合
+            読めず, アプリの中にも目印が無い場合
         """
         # ファイルに書けなかった目印の方が新しい
         kept = self.kept_answers.get(dataset)
@@ -686,25 +669,22 @@ class SourceStore:
         Parameters
         ----------
         dataset: str
-            書き出し先のパス (project.dataset の記録のまま)
+            書き出し先のパス
         problem: str
             問題の設定 (problem.yaml) の場所
         version: Optional[str]
-            データセットに効く答えのバージョン (求められなければ None. この
-            段階で書き出したことは残すため, バージョンを None にして記録する)
+            答えのバージョン (求められなくても書き出したことは残すため,
+            None で記録する)
         source: Optional[str]
-            問題に入れたデータ (data.source. 入れていなければ None)
+            問題に入れたデータ
         recipe: Optional[str] = None
-            保存したレシピのバージョン (レシピを使わない書き出しは None)
+            レシピのバージョン
         stamp: Optional[str] = None
-            書き出したファイルの大きさと更新時刻 (書き出し先がファイル 1 つで
-            ない書き出しは None)
+            ファイルの大きさと更新時刻
         load: Optional[str] = None
-            始めたデータの読み込みと読み込みの設定のバージョン (レシピを
-            使わない書き出しは None)
+            読み込みのバージョン
         source_id: Optional[str] = None
-            書き出した登録したデータの ID (レシピと読み方を比べる相手.
-            レシピを使わない書き出しは None)
+            登録したデータの ID
 
         Returns
         ----------
@@ -714,11 +694,10 @@ class SourceStore:
         Raises
         ----------
         OSError
-            ファイルを読めないか書けない場合 (目印はアプリの中に持つので,
-            進捗はこの書き出しを済みと数える)
+            読めないか書けない場合 (目印はアプリの中に持つので, 書き出しは
+            済みと数える)
         """
-        # 書きかけを読まないように一時ファイルから置き換え. 前の形の記録も
-        # 新しい形で書き直す. 前に書けなかった目印も一緒に書く
+        # 一時ファイルから置き換え. 前の形の記録と書けなかった目印も書く
         entry: dict[str, Optional[str]] = {
             "problem": problem, "dataset_answer_version": version,
             "data_source": source, "recipe_version": recipe,
@@ -758,7 +737,7 @@ class SourceStore:
         ValueError
             名前に使えない文字がある場合
         """
-        # 名前を確かめてから場所を作る
+        # 名前を確認してから場所を作る
         if not NAME_PATTERN.fullmatch(name):
             raise ValueError(
                 "データセットの名前は英数字か「_」「-」「.」 (64 文字まで) にして"

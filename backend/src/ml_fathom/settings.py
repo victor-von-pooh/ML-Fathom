@@ -18,7 +18,7 @@ def get_data_dir() -> Path:
     data_dir: Path
         データ, レシピ, データセットの保存場所 (書き込むときに作成)
     """
-    # 環境変数があればそれを使い, 無ければホームディレクトリの下に設定
+    # 環境変数があればそれを使い, 無ければホームの下
     value = os.environ.get(HOME_ENV)
     if value:
         data_dir = Path(value).expanduser().resolve()
@@ -45,7 +45,7 @@ def get_problems_dir() -> Path:
     problems_dir: Path
         ML-Pathfinder の保存場所の problems (無いこともある)
     """
-    # ML-Pathfinder と同じ決め方 (環境変数か, ホームの下)
+    # ML-Pathfinder と同じ決め方
     value = os.environ.get(PATHFINDER_HOME_ENV)
     if value:
         home = Path(value).expanduser().resolve()

@@ -15,34 +15,31 @@ from ml_eda import read_image
 from ml_fathom.array_view import to_cells
 from ml_fathom.unexpected import message_of
 
-# 点群のファイルの中に書いた値の, 組の記録の layout
+# 点群の中に書いた値の, 組の記録の layout
 CLOUD_LAYOUT = "cloud"
 
 # 色で見分ける種類の番号の数の上限
 MAX_LABELS = 50
 
-# 点群として返す点の数の上限 (多い場合は間引く)
+# 点群として返す点の数の上限
 MAX_POINTS = 50_000
 
-# 前と後を見比べる点群の点の数の上限 (何件も返すので少なく)
+# 前と後を見比べる点群の点の数の上限
 PREVIEW_POINTS = 5_000
 
-# 再生と波形に使う音声の長さ (秒. 先頭から. 長い録音で大きな音を送らない
-# ように)
+# 再生と波形に使う音声の長さ (秒. 大きな音を送らないため)
 AUDIO_SECONDS = 30.0
 
 # 波形の区間の数 (区間ごとに振幅の最小と最大を返す)
 WAVEFORM_BINS = 1000
 
-# 中身の手順の前と後で描いて鳴らす音声の長さ (秒. 先頭から. 何件も返す
-# ので短く)
+# 前と後で描いて鳴らす音声の長さ (秒. 何件も返すので短く)
 PREVIEW_SECONDS = 5.0
 
 # 再生用の WAVE のチャンネルの上限 (多いものは平均して 1 つに)
 PLAY_CHANNELS = 2
 
-# 学習済みのモデルの特徴を画像にするときの横 (時間) の列の上限 (何件も返すので
-# 間引く)
+# 特徴を画像にするときの横の列の上限 (何件も返すので間引く)
 FEATURE_COLUMNS = 1024
 
 
@@ -60,12 +57,12 @@ def partner_kind(data: ml_eda.Data, column: str) -> str:
     Returns
     ----------
     kind: str
-        種類 (写真と音の組のように, 件と違うことがある)
+        種類 (件と違うことがある)
 
     Raises
     ----------
     HTTPException
-        組の相手の列でない場合 (ほかの列に書いた場所のファイルを返さないため) は 422
+        組の相手の列でなければ 422 (ほかの列の場所を返さないため)
     """
     # 読み込みが組にした列だけを受け付ける
     kinds = {item["column"]: str(item["kind"])
@@ -92,13 +89,12 @@ def read_partner(data: ml_eda.Data, index: int, column: str) -> Any:
     Returns
     ----------
     item: Any
-        画像は画素の配列, 音声は samples と sample_rate の辞書, 点群は points
-        などの辞書
+        画像は画素の配列, 音声と点群は辞書
 
     Raises
     ----------
     HTTPException
-        組の相手の列でない場合と読めない場合は 422, その件に相手が無い場合は 404
+        相手の列でないか読めなければ 422, 相手が無ければ 404
     """
     partner_kind(data, column)
     place = data.frame[column].iloc[index]
@@ -109,7 +105,7 @@ def read_partner(data: ml_eda.Data, index: int, column: str) -> Any:
     except ValueError as error:
         raise HTTPException(422, str(error)) from error
     except Exception as error:
-        # 壊れたファイルや大きすぎる画像など, 読めない理由は様々
+        # 読めない理由は様々
         raise HTTPException(422, message_of(
             error, "読み込みに失敗しました", f"読めませんでした: {error}"
         )) from error
@@ -135,14 +131,14 @@ def read_point_values(
     Returns
     ----------
     values: np.ndarray
-        (点の数, 1 点の値の軸...) の配列 (複素数は大きさ)
+        (点の数, 1 点の値の軸...) の配列
 
     Raises
     ----------
     HTTPException
-        点ごとの値の列でない場合と読めない場合は 422, その件に値が無い場合は 404
+        値の列でないか読めなければ 422, 値が無ければ 404
     """
-    # 読み込みが点ごとの値とみなした列だけを受け付ける
+    # 読み込みが点ごとの値とみなした列だけ
     records = {
         item["column"]: item for item in data.source.get("paired_arrays") or []
         if item.get("along")
@@ -153,10 +149,10 @@ def read_point_values(
     if not isinstance(place, str):
         raise HTTPException(404, f"この件に、組になる {column} はありません。")
 
-    # 読み込んだ後にリンクに替わっていても, フォルダの外のファイルは返さない
+    # 後からリンクに替わっても, 外のファイルは返さない
     root = Path(data.source.get("root") or data.source["path"])
     root = (root.parent if root.is_file() else root).resolve()
-    # 点群のファイルの中の値は場所の後ろに値の名前が付く (shape/000.ply/pressure)
+    # 点群の中の値は場所の後ろに名前が付く (shape/000.ply/pressure)
     inside = records[column]["place"] if (
         records[column]["layout"] == CLOUD_LAYOUT
     ) else None
@@ -185,13 +181,13 @@ def number_counts(values: np.ndarray) -> Optional[list[dict[str, int]]]:
     Parameters
     ----------
     values: np.ndarray
-        点ごとの数 (数でない値は無いこと)
+        点ごとの数
 
     Returns
     ----------
     labels: Optional[list[dict[str, int]]]
-        label と count (番号の小さい順). 整数でない値があるか, 番号が多すぎて色で見分
-        けられなければ None (大きさのある値として色分けする)
+        label と count の並び (番号の小さい順). 色で見分けられなければ
+        None
     """
     if not values.size or (values != np.round(values)).any():
         return None
@@ -214,26 +210,24 @@ def shade_body(
     Parameters
     ----------
     cloud: Any
-        点群 (points_body に渡すもの)
+        点群
     values: np.ndarray
         (点の数, 1 点の値の軸...) の値
     part: Optional[int]
-        使う値の番号 (行列の値は行ごとに数える. None なら, 1 点の値が 1 つならその値, 2
-        つ以上なら, 二乗の和の平方根)
+        使う値の番号 (None なら 1 つの値か, 二乗の和の平方根)
     limit: int = MAX_POINTS
-        返す点の数の上限 (points_body と同じように間引く)
+        返す点の数の上限
 
     Returns
     ----------
     body: dict[str, Any]
-        values (描く点ごとの値. 数でなければ None), low と high (全ての点の最小と最大.
-        数の値が無ければ None), labels (種類の番号とみなせる値なら, 番号ごとの点の数. ほ
-        かは None), shape (1 点の値の軸. 1 つの数なら空)
+        values (点ごとの値), low と high (最小と最大), labels (番号ごとの
+        点の数), shape (1 点の値の軸)
 
     Raises
     ----------
     HTTPException
-        値の数が点の数と違う場合と, 番号が範囲の外の場合は 422
+        値の数が点の数と違うか, 番号が範囲の外なら 422
     """
     points = np.asarray(cloud["points"], dtype=np.float32)[:, :3]
     if len(values) != len(points):
@@ -251,7 +245,7 @@ def shade_body(
     step = max(1, math.ceil(len(chosen) / limit))
     ends = [known.min(), known.max()] if len(known) else [np.nan, np.nan]
     low, high = to_cells(np.array(ends))
-    # 2 つ以上の値をまとめた大きさは, 整数でも番号ではない
+    # 値をまとめた大きさは, 整数でも番号ではない
     labels = None if part is None and parts > 1 else number_counts(known)
     body = {"values": to_cells(chosen[::step]), "low": low, "high": high,
             "labels": labels,
@@ -275,27 +269,25 @@ def item_response(
     index: int
         行の位置
     size: Optional[int] = None
-        画像を縮める長い辺の画素数 (None なら元の大きさ)
+        画像を縮める長い辺の画素数
     column: Optional[str] = None
         組の相手の場所の列 (None なら件そのもの)
     shade: Optional[str] = None
-        点群の件に, 色分けに使う値を添えるときの, 点ごとの値の配列の場所の列
+        点群の色分けに使う値の列
     part: Optional[int] = None
-        1 点の値が 2 つ以上のときに, 色分けに使う値の番号 (shade_body を参照)
+        色分けに使う値の番号
 
     Returns
     ----------
     response: Response
-        画像は PNG, 点群は点と色の JSON (shade があれば shade_body も), 文は JSON, 音
-        声は波形の JSON
+        画像は PNG, ほかは JSON
 
     Raises
     ----------
     HTTPException
-        中身を持たない種類か, 読めない場合と, 読み込んだディレクトリの
-        外を指すリンクの場合 (ML-EDA の load_item のエラー) は 422
+        読めない種類か, フォルダの外を指すリンクなら 422
     """
-    # 音声は先頭の決まった長さだけを読む (長い録音で大きな音を送らないため)
+    # 音声は先頭だけを読む (長い録音で大きな音を送らないため)
     response: Response
     kind = data.kind if column is None else partner_kind(data, column)
     if kind == "audio":
@@ -306,8 +298,7 @@ def item_response(
         response.headers["Cache-Control"] = "private, max-age=60"
         return response
 
-    # 種類ごとに形を変える (外を指すリンクは load_item が理由付きの
-    # ValueError にする. 設定 follow_links が true なら読む)
+    # 種類ごとに形を変える (外を指すリンクは load_item がエラーにする)
     try:
         item = (data.load_item(index) if column is None
                 else read_partner(data, index, column))
@@ -316,7 +307,7 @@ def item_response(
     except ValueError as error:
         raise HTTPException(422, str(error)) from error
     except Exception as error:
-        # 壊れたファイルや大きすぎる画像など, 読めない理由は様々
+        # 読めない理由は様々
         raise HTTPException(422, message_of(
             error, "読み込みに失敗しました", f"読めませんでした: {error}"
         )) from error
@@ -339,7 +330,7 @@ def item_response(
             ) from error
     else:
         response = JSONResponse({"text": str(item)})
-    # 同じ画面で何度も開くので, 少しの間はブラウザにキャッシュさせる
+    # 何度も開くので, 少しの間はブラウザにキャッシュさせる
     response.headers["Cache-Control"] = "private, max-age=60"
 
     return response
@@ -360,21 +351,19 @@ def audio_clip(data: ml_eda.Data, index: int) -> dict[str, Any]:
     ----------
     audio: dict[str, Any]
         samples ((標本の数, チャンネル) の float32) と sample_rate
-        (ML-EDA の load_item に秒を渡した形)
 
     Raises
     ----------
     HTTPException
-        読み込んだディレクトリの外を指すリンクの場合 (ML-EDA の load_item
-        のエラー) と, 読めない場合は 422
+        読めないか, フォルダの外を指すリンクなら 422
     """
-    # 先頭の秒だけを読む (外を指すリンクの理由はそのまま返す)
+    # 先頭の秒だけを読む
     try:
         audio: dict[str, Any] = data.load_item(index, seconds=AUDIO_SECONDS)
     except ValueError as error:
         raise HTTPException(422, str(error)) from error
     except Exception as error:
-        # 壊れたファイルや soundfile の無い形式など, 読めない理由は様々
+        # 読めない理由は様々
         raise HTTPException(422, message_of(
             error, "読み込みに失敗しました", f"読めませんでした: {error}"
         )) from error
@@ -386,7 +375,7 @@ def partner_audio(
     data: ml_eda.Data, index: int, column: str
 ) -> tuple[dict[str, Any], dict[str, Any]]:
     """
-    組の相手の音声の, 先頭の AUDIO_SECONDS 秒と, 画面で描く波形を求める関数
+    組の相手の音声の, 先頭の AUDIO_SECONDS 秒と波形を求める関数
 
     Parameters
     ----------
@@ -400,12 +389,12 @@ def partner_audio(
     Returns
     ----------
     partner: tuple[dict[str, Any], dict[str, Any]]
-        audio_clip と同じ形の先頭の音と, audio_body と同じ形の辞書
+        audio_clip の先頭の音と, audio_body の辞書
 
     Raises
     ----------
     HTTPException
-        組の相手の列でないか, 読めない場合は 422, 相手が無い場合は 404
+        相手の列でないか読めなければ 422, 相手が無ければ 404
     """
     whole = read_partner(data, index, column)
     rate = int(whole["sample_rate"])
@@ -437,15 +426,13 @@ def audio_body(
     Returns
     ----------
     body: dict[str, Any]
-        sample_rate, channels, duration (全体の秒. 分からなければ None),
-        seconds (読んだ秒), truncated (先頭だけを読んだか), waveform
-        (チャンネルを平均した振幅の, 区間ごとの min と max)
+        sample_rate, channels, duration, seconds, truncated, waveform
     """
     # 波形は読んだ先頭の音から
     shape = waveform_body(audio["samples"], int(audio["sample_rate"]))
     count = int(np.shape(audio["samples"])[0])
 
-    # 全体の長さは読み込みの表から (欠けは NaN なので自分と等しくない)
+    # 全体の長さは読み込みの表から (欠けは NaN)
     row = data.frame.iloc[index]
     duration = row.get("duration")
     frames = row.get("frames")
@@ -474,8 +461,8 @@ def waveform_body(samples: Any, rate: int) -> dict[str, Any]:
     Returns
     ----------
     body: dict[str, Any]
-        sample_rate, channels, seconds (標本の秒), waveform (チャンネルを
-        平均した振幅の, 区間ごとの min と max)
+        sample_rate, channels, seconds, waveform (振幅の区間ごとの min と
+        max)
     """
     # チャンネルを平均した振幅 (数でない値は 0)
     values = np.nan_to_num(np.asarray(samples, dtype=np.float32))
@@ -484,7 +471,7 @@ def waveform_body(samples: Any, rate: int) -> dict[str, Any]:
     mono = values.mean(axis=1) if values.size else np.zeros(0, np.float32)
     count = int(len(mono))
 
-    # 区間ごとの最小と最大 (標本が区間より少なければ 1 標本ずつ)
+    # 区間ごとの最小と最大
     bins = min(WAVEFORM_BINS, count)
     low: list[float] = []
     high: list[float] = []
@@ -517,10 +504,10 @@ def audio_view(samples: Any, rate: int) -> dict[str, Any]:
     Returns
     ----------
     view: dict[str, Any]
-        sample_rate, channels, duration (全体の秒), seconds (波形と再生の
-        秒), truncated, waveform と, src (WAVE の data URL)
+        sample_rate, channels, duration, seconds, truncated, waveform,
+        src (WAVE の data URL)
     """
-    # 何件も返すので, 先頭の短い秒だけを描いて鳴らす
+    # 何件も返すので, 先頭だけを描いて鳴らす
     values = np.asarray(samples, dtype=np.float32)
     if values.ndim == 1:
         values = values[:, None]
@@ -551,8 +538,7 @@ def wav_bytes(audio: dict[str, Any]) -> bytes:
     Returns
     ----------
     data: bytes
-        WAVE (PLAY_CHANNELS より多いチャンネルは平均して 1 つに. -1 から
-        1 の外は端にそろえる)
+        WAVE (多いチャンネルは平均して 1 つに, -1 から 1 の外は端にそろえる)
     """
     # チャンネルをそろえ, 16 bit の整数にする
     samples = np.nan_to_num(np.asarray(audio["samples"], dtype=np.float32))
@@ -595,7 +581,7 @@ def audio_response(
     Raises
     ----------
     HTTPException
-        音声のデータか, 組の相手の音声でない場合と, 読めない場合は 422
+        音声でないか, 読めなければ 422
     """
     # 先頭だけを読んで WAVE にする
     kind = data.kind if column is None else partner_kind(data, column)
@@ -628,10 +614,9 @@ def capture_body(
     Returns
     ----------
     body: dict[str, Any]
-        frames (番号, 追跡, 画像と深度と信頼度の有無), layout (上から見た
-        カメラの配置), intrinsics, point_cloud (点群の有無)
+        frames, layout (上から見たカメラの配置), intrinsics, point_cloud
     """
-    # 場所はファイルの有無だけを返す (画面は番号で 1 枚ずつ取る)
+    # 場所はファイルの有無だけを返す
     distance = data.frame["distance_median"].iloc[index]
     layout = ml_eda.capture_layout(
         item, None if distance != distance else float(distance)
@@ -667,17 +652,16 @@ def capture_layer(
     Parameters
     ----------
     item: dict[str, Any]
-        load_item で読んだ撮影の中身 (場所は撮影のディレクトリの中に限る)
+        load_item で読んだ撮影の中身
     frame: int
         枚の番号
     layer: str
-        image, depth (生の深度. 無ければ穴を埋めた深度), confidence
+        image, depth, confidence
 
     Returns
     ----------
     array: np.ndarray
-        8 ビット (深度は欠けを除いた 2 % 点から 98 % 点で 0 から 255 に.
-        欠けは 0. 信頼度は値のまま)
+        8 ビットの配列
 
     Raises
     ----------
@@ -708,8 +692,8 @@ def capture_layer(
         # 色の付いた形で保存した深度や信頼度は先頭のチャンネル
         values = values[:, :, 0]
 
-    # 深度は欠け (0) を除いた 2 % 点から 98 % 点で明るさに (遠い数画素で
-    # 全体が暗くならないように). 信頼度は 0 から 255 のまま
+    # 深度は欠けを除いた幅で明るさに (遠い数画素で暗くならないため).
+    # 信頼度はそのまま
     if layer == "confidence":
         array = values.clip(0, 255).astype(np.uint8)
         return array
@@ -725,8 +709,8 @@ def capture_layer(
 
 def png_bytes(image: np.ndarray, size: Optional[int] = None) -> bytes:
     """
-    画像の配列を PNG のバイト列にする関数 (8 ビットでなければ最小と
-    最大で 0 から 255 に)
+    画像の配列を PNG のバイト列にする関数 (8 ビットでなければ最小と最大で
+    0 から 255 に)
 
     Parameters
     ----------
@@ -790,19 +774,16 @@ def points_body(item: Any, limit: int = MAX_POINTS) -> dict[str, Any]:
     Parameters
     ----------
     item: Any
-        points ((N, 3) の配列) と colors ((N, 3) の 0 から 255, 任意) の
-        辞書, または (N, 3) の配列
+        points と colors の辞書, または (N, 3) の配列
     limit: int = MAX_POINTS
-        返す点の数の上限 (多い場合は等間隔に間引く)
+        返す点の数の上限 (多ければ等間隔に間引く)
 
     Returns
     ----------
     body: dict[str, Any]
-        points (平らな座標の並び), colors, 元の点の数 (有限でない点も
-        数える)
+        points (平らな座標の並び), colors, 元の点の数
     """
-    # 有限でない点 (距離のセンサーの欠け) は JSON にできないので除き,
-    # 多い場合は等間隔に間引く
+    # 有限でない点は JSON にできないので除き, 多ければ間引く
     if not isinstance(item, dict):
         item = {"points": item, "colors": None}
     points = np.asarray(item["points"], dtype=np.float32)[:, :3]
@@ -834,7 +815,7 @@ def points_response(item: Any) -> Response:
     Parameters
     ----------
     item: Any
-        points ((N, 3) の配列) と colors ((N, 3) の 0 から 255, 任意) の辞書
+        points と colors の辞書
 
     Returns
     ----------
@@ -857,29 +838,23 @@ def item_view(
     Parameters
     ----------
     item: Any
-        画像 (前は (高さ, 幅) か (高さ, 幅, チャンネル) の uint8, 後は
-        (チャンネル, 高さ, 幅) の float), 文, 番号の並び, 点群, 音声 (前は
-        samples と sample_rate の辞書, 後は (チャンネル, 標本の数) の配列)
+        1 件の中身 (画像, 文, 番号の並び, 点群, 音声)
     kind: str
         種類
     after: bool = False
         手順の後か
     state: Optional[dict[str, Any]] = None
-        語彙の手順の当てはめた値 (番号を語に戻す)
+        語彙の手順の当てはめた値
     rate: Optional[int] = None
-        音声の後の標本化の周波数 (後の配列は周波数を持たないため)
+        後の標本化の周波数 (後の配列は周波数を持たないため)
 
     Returns
     ----------
     view: Any
-        画像は PNG の data URL, 文は文字, 番号の並びは [番号, 語] の並び
-        (学習済みのモデルの tokenizer の (2, 長さ) は 0 行目の input_ids の
-        番号で, attention_mask が 0 の位置は <pad>),
-        点群は点と色の辞書 (見比べ用に 5000 点まで), 音声は先頭の波形と
-        再生用の WAVE の data URL
+        画像は PNG の data URL, 文は文字, 番号の並びは [番号, 語], 点群は
+        点と色, 音声は波形と WAVE の data URL
     """
-    # 画像の後は (チャンネル, 高さ, 幅) なので並びを戻す. 0 から 1 の値は
-    # そのまま 255 倍にし (明るさを変えない), 正規化した値だけ伸ばす
+    # 画像の後は並びを戻し, 正規化した値だけ伸ばす (明るさを変えないため)
     if kind == "image":
         array = np.asarray(item)
         if after:
@@ -890,7 +865,7 @@ def item_view(
         return f"data:image/png;base64,{encoded}"
     if kind == "pointcloud":
         return points_body(item, PREVIEW_POINTS)
-    # 音声の後は (チャンネル, 標本の数) なので並びを戻す
+    # 音声の後も並びを戻す
     if kind == "audio":
         if after:
             return audio_view(np.asarray(item).T, int(rate or 0))
@@ -910,22 +885,20 @@ def item_view(
 
 def pretrained_view(pair: np.ndarray) -> list[list[Any]]:
     """
-    学習済みのモデルの tokenizer で番号にした 1 件を, [番号, 見せる語] の並びに
-    する関数
+    学習済みのモデルの tokenizer で番号にした 1 件を, [番号, 見せる語] の
+    並びにする関数
 
     Parameters
     ----------
     pair: np.ndarray
-        (2, 長さ) の配列. 0 行目は input_ids, 1 行目は attention_mask
+        (2, 長さ) の配列 (0 行目は input_ids, 1 行目は attention_mask)
 
     Returns
     ----------
     view: list[list[Any]]
-        input_ids の [番号, 見せる語] の並び. 見せる語は番号の文字で,
-        attention_mask が 0 の位置 (パディング) は <pad>
+        [番号, 見せる語] の並び. パディングの位置は <pad>
     """
-    # 番号からトークンへ戻す関数を ML-EDA が公開していないので, 番号を
-    # そのまま見せる (パディングは文の語の並びと同じく <pad>)
+    # 番号からトークンへ戻す関数が無いので, 番号をそのまま見せる
     ids = [int(k) for k in pair[0].tolist()]
     mask = [int(k) for k in pair[1].tolist()]
     view = [
@@ -937,8 +910,8 @@ def pretrained_view(pair: np.ndarray) -> list[list[Any]]:
 
 def is_local_model(model: Any) -> bool:
     """
-    学習済みのモデルの名前が, 手元のディレクトリを指すかを返す関数 (見分け方は
-    ML-Inference と ML-CreateArchitecture と同じ)
+    学習済みのモデルの名前が, 手元のディレクトリを指すかを返す関数
+    (見分け方は ML-Inference と ML-CreateArchitecture と同じ)
 
     Parameters
     ----------
@@ -948,7 +921,7 @@ def is_local_model(model: Any) -> bool:
     Returns
     ----------
     local: bool
-        今あるディレクトリか, 絶対パス, ./ や ../ や ~ で始まるパスなら True
+        今あるディレクトリか, 絶対パス, ./ や ../ や ~ で始まるなら True
     """
     # パスの形と, 今あるディレクトリ
     local = isinstance(model, str) and (
@@ -962,21 +935,21 @@ def is_local_model(model: Any) -> bool:
 
 def mark_local(inputs: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """
-    model_inputs の入力の並びのうち, 手元のディレクトリの学習済みのモデルを
-    持つ入力に local を付ける関数 (手元のモデルはリビジョンを持たないので,
-    画面で配布元の更新の注意を出さないため)
+    手元のディレクトリの学習済みのモデルを持つ入力に local を付ける関数
+    (手元のモデルはリビジョンを持たないので, 配布元の更新の注意を出さない
+    ため)
 
     Parameters
     ----------
     inputs: list[dict[str, Any]]
-        入力の並び (書き換える)
+        model_inputs の入力の並び (書き換える)
 
     Returns
     ----------
     inputs: list[dict[str, Any]]
         同じ並び
     """
-    # tokenizer, feature_extractor, image_processor の名前で見分ける
+    # 手順の名前で見分ける
     for entry in inputs:
         source = (entry.get("tokenizer") or entry.get("feature_extractor")
                   or entry.get("image_processor"))
@@ -988,29 +961,23 @@ def mark_local(inputs: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 def features_view(item: Any, state: dict[str, Any]) -> dict[str, Any]:
     """
-    学習済みのモデルの特徴の抽出をかけた後の 1 件を, 取り出した特徴として
-    画面で見せる形にする関数 (音声ではないので鳴らさない)
+    学習済みのモデルで取り出した特徴を, 画面で見せる形にする関数 (音声では
+    ないので鳴らさない)
 
     Parameters
     ----------
     item: Any
-        手順の後の配列. 注意のマスクを書いた波形は (2, サンプル数), マスクを
-        書かない波形は (サンプル数,), 特徴は (行, 列) など
+        手順の後の配列 (波形か特徴)
     state: dict[str, Any]
-        当てはめた pretrained_feature_extractor の状態 (model, revision,
-        sampling_rate, attention_mask)
+        当てはめた pretrained_feature_extractor の状態
 
     Returns
     ----------
     view: dict[str, Any]
-        features (model, revision, sampling_rate, local (手元の
-        ディレクトリのモデルか)) と, 2 次元の特徴は image
-        (灰色の PNG の data URL. 長い軸を横に, 0 行目を下に), 波形は
-        waveform (振幅の最大を 1 にそろえたもの. sample_rate, channels,
-        seconds, waveform). マスクを書いた波形は valid_seconds (マスクが 1
-        の秒) も
+        features (model, revision, sampling_rate, local) と, 2 次元の特徴は
+        image, 波形は waveform (マスクを書いた波形は valid_seconds も)
     """
-    # 使ったモデルと周波数 (どの形でも添える)
+    # 使ったモデルと周波数
     array = np.nan_to_num(np.asarray(item, dtype=np.float32))
     rate = int(state.get("sampling_rate") or 0)
     view: dict[str, Any] = {
@@ -1020,8 +987,7 @@ def features_view(item: Any, state: dict[str, Any]) -> dict[str, Any]:
         },
     }
 
-    # 波形 (マスクを書いたものは 0 行目). 正規化した値は 1 を超えるので,
-    # 振幅の最大で割って描く
+    # 波形は振幅の最大で割って描く (正規化した値は 1 を超えるため)
     mask = bool(state.get("attention_mask")) and array.ndim == 2
     if mask or array.ndim == 1:
         wave = array[0] if mask else array
@@ -1034,8 +1000,7 @@ def features_view(item: Any, state: dict[str, Any]) -> dict[str, Any]:
             view["valid_seconds"] = valid / rate if rate else 0.0
         return view
 
-    # 2 次元の特徴は長い軸 (時間) を横に, 0 行目 (低い周波数) を下にし,
-    # 横を間引いた画像
+    # 2 次元の特徴は長い軸を横, 0 行目を下にした画像
     if array.ndim == 2 and array.size:
         if array.shape[0] > array.shape[1]:
             array = array.T

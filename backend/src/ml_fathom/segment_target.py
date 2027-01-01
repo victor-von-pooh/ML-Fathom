@@ -1,14 +1,9 @@
 """
 区間の正解の手順 (レシピの target_steps の segment_frames) で書き出した
-データセットの, 区間の正解の様子を返す. 正解が時間の区間の問題を, 問題から
-始めるときの確かめも受け持つ (区間の問題かの見分けは ML-Quest の
-is_segments_target)
+データセットの, 区間の正解の様子を返す. 正解が区間の問題を問題から始める
+ときの確認も受け持つ
 
-区間は音声のフォルダの区間の表 (segments.csv) を ML-EDA が読んだ列
-segments にあり, 正解の手順が決まった秒の刻みごとのクラスの並びにする.
-クラス, 刻みの秒, そろえた秒数, 1 件の刻みの数はどれも ML-EDA の
-model_inputs が返す. テンプレートと反映は ML-Quest の recipe_from と apply_recipe
-が受け持つ
+区間は, 区間の表 (segments.csv) を ML-EDA が読んだ列 segments にある
 """
 from pathlib import Path
 from typing import Any, Optional
@@ -44,8 +39,8 @@ def check_segments_start(
     data: ml_eda.Data, data_path: Path, target: Any
 ) -> None:
     """
-    正解が時間の区間の問題で, 問題の設定に入れたデータが区間の正解を
-    書けるものかを確かめる関数
+    正解が時間の区間の問題で, 入れたデータが区間の正解を書けるものかを
+    確かめる関数
 
     Parameters
     ----------
@@ -54,7 +49,7 @@ def check_segments_start(
     data_path: Path
         データの場所
     target: Any
-        ML-Quest のレシピの目的の列 (決まっていなければ None)
+        ML-Quest のレシピの目的の列
 
     Returns
     ----------
@@ -105,11 +100,10 @@ def target_segments(model: dict[str, Any]) -> Optional[dict[str, Any]]:
     ----------
     segments: Optional[dict[str, Any]]
         column (区間の列), classes (区間のクラス. 番号の順), step (刻みの
-        秒), seconds (そろえた秒数), frames (1 件の刻みの数). 読めない値は
-        None. 区間の正解の手順で書き出していなければ None
+        秒), seconds (そろえた秒数), frames (1 件の刻みの数). 区間の正解の
+        手順で書き出していなければ None
     """
-    # 区間の正解の手順で書き出したものだけ. 刻みの値は model_inputs の
-    # target_segments (書き出した正解の配列の刻みの数と同じ数え方)
+    # 区間の正解の手順で書き出したものだけ
     if model.get("target_kind") != "segments":
         return None
     shape = model.get("target_segments") or {}

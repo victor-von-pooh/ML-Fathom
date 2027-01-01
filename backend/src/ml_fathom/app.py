@@ -30,17 +30,17 @@ from ml_fathom.uplift import router as uplift_router
 # ビルド済みの画面を置く場所 (パッケージの中)
 STATIC_DIR = (Path(__file__).parent / "static").resolve()
 
-# ローカルからだけ使う前提で受け付けるホスト名
+# ローカルからだけ受け付けるホスト名
 ALLOWED_HOSTS = ["127.0.0.1", "localhost"]
 
 # 状態を変えるメソッド
 UNSAFE_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
 
-# 起動ごとのトークンを指定する環境変数と, 保存する Cookie の名前
+# トークンの環境変数と, 保存する Cookie の名前
 TOKEN_ENV = "ML_FATHOM_TOKEN"
 TOKEN_COOKIE = "ml_fathom_token"
 
-# 単独の起動で API を置く頭と, トークンを受け取って Cookie に保存するパス
+# 単独の起動で API を置く頭と, トークンを受け取るパス
 API_PREFIX = "/api"
 AUTH_PATH = "/api/auth"
 
@@ -90,9 +90,9 @@ async def check_origin(
     Returns
     ----------
     response: Response
-        応答, 別の Origin からの書き込みは 403
+        応答. 別の Origin からの書き込みは 403
     """
-    # ブラウザが付ける Origin が, 接続先 (Host) と同じホストとポートかの確認
+    # Origin が接続先 (Host) と同じホストとポートかの確認
     origin = request.headers.get("origin")
     if request.method in UNSAFE_METHODS and origin is not None:
         if urlsplit(origin).netloc != request.headers.get("host"):
@@ -116,19 +116,19 @@ async def check_token(
     Parameters
     ----------
     request: Request
-        リクエスト (request.app は外側のアプリ. token を持つ)
+        リクエスト (request.app は外側のアプリ)
     call_next: Callable[[Request], Awaitable[Response]]
         次の処理
 
     Returns
     ----------
     response: Response
-        応答, Cookie かヘッダーのトークンが合わない API の呼び出しは 401
+        応答. トークンが合わない API の呼び出しは 401
     """
-    # 手元のファイルを読めるので, 同じ端末の他のユーザーからも使えないように確認する
+    # 手元のファイルを読めるので, 同じ端末の他のユーザーにも使わせない
     token: str = request.app.state.token
     path = request.url.path
-    # トークンを受け取る GET /api/auth だけを除く (他のメソッドは確かめる)
+    # トークンを受け取る GET /api/auth だけを除く
     opening = path == AUTH_PATH and request.method == "GET"
     if path.startswith(API_PREFIX) and not opening:
         given = [
@@ -154,8 +154,8 @@ def cookie_name(token: str) -> str:
     """
     トークンを保存する Cookie の名前を作る関数
 
-    Cookie はポートを区別しないので, 同じ端末で動かす別のインスタンス
-    (開発用のサーバーなど) と重ならないように, トークンから名前を作る
+    Cookie はポートを区別しないので, 同じ端末の別のインスタンスと重ならない
+    ようにトークンから名前を作る
 
     Parameters
     ----------
@@ -187,7 +187,7 @@ def same_token(given: str, token: str) -> bool:
     Returns
     ----------
     same: bool
-        一致するかどうか (ASCII 以外の文字も比較可能)
+        一致するか
     """
     same = secrets.compare_digest(given.encode(), token.encode())
 
@@ -201,7 +201,7 @@ def get_token(token: Optional[str]) -> str:
     Parameters
     ----------
     token: Optional[str]
-        指定されたトークン, None か空の場合は環境変数かランダムに作成
+        指定されたトークン (None か空なら環境変数かランダム)
 
     Returns
     ----------
@@ -227,8 +227,7 @@ def static_file(static_dir: Path, path: str) -> Optional[Path]:
     Returns
     ----------
     target: Optional[Path]
-        画面の保存場所の中のファイル, 無い場合は None
-        (NUL の字や長すぎる名前のように調べられない場合も None)
+        保存場所の中のファイル (無いか調べられなければ None)
     """
     if not path:
         return None
@@ -259,7 +258,7 @@ def serve_index(request: Request, path: str) -> FileResponse:
     response: FileResponse
         ファイルか index.html
     """
-    # 存在しない API は画面ではなく 404 として返却
+    # 無い API は画面ではなく 404 を返す
     if path == "api" or path.startswith("api/"):
         raise HTTPException(404, f"API のエンドポイント /{path} が見つかりません。")
 
@@ -292,8 +291,7 @@ def mount_frontend(app: FastAPI, static_dir: Path) -> None:
     if not (static_dir / "index.html").is_file():
         return
 
-    # JavaScript や CSS などのファイルと, 他のパスの index.html の配信
-    # (HEAD も GET と同じく受け付け)
+    # ファイルと, 他のパスの index.html の配信
     app.state.static_dir = static_dir
     app.mount(
         "/assets", StaticFiles(directory=static_dir / "assets"), name="assets"
@@ -311,14 +309,14 @@ def authenticate(request: Request, token: str = "") -> Response:
     Parameters
     ----------
     request: Request
-        リクエスト (request.app は外側のアプリ. token を持つ)
+        リクエスト (request.app は外側のアプリ)
     token: str = ""
         URL で渡されたトークン
 
     Returns
     ----------
     response: Response
-        画面への移動, トークンが違う場合は 401
+        画面への移動. トークンが違えば 401
     """
     if not same_token(token, request.app.state.token):
         response: Response = JSONResponse(
@@ -350,8 +348,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     iterator: AsyncIterator[None]
         起動の間
     """
-    # ML-Studio に mount したときは走らないので, finder はプロセスの終わりでも
-    # 止める
+    # ML-Studio に mount したときは走らないので, finder はここでも止める
     yield
     finder.stop()
 
@@ -362,31 +359,28 @@ def create_api(
     """
     確認と画面の配信を持たない, API だけのアプリを組み立てる関数
 
-    ML-Studio は /api/data のような頭の下に mount し, トークン,
-    Origin, ホスト名の確認は ML-Studio が持つ
+    ML-Studio は /api/data のような頭の下に mount し, トークン, Origin,
+    ホスト名の確認は ML-Studio が持つ
 
     Parameters
     ----------
     data_dir: Optional[Path] = None
-        アプリのデータの保存場所, None の場合は既定の場所
+        アプリのデータの保存場所
     problems_dir: Optional[Path] = None
-        ML-Pathfinder の問題の設定の保存場所, None の場合は既定の場所
-        (環境変数 ML_PATHFINDER_HOME か, ホームの下)
+        ML-Pathfinder の問題の設定の保存場所
 
     Returns
     ----------
     app: FastAPI
-        頭なしのパスを持つアプリ (仕様の画面は閉じる)
+        頭なしのパスを持つアプリ
     """
     # 手元のファイルを読めるので, 仕様の画面は出さない
-    # (仕様の書き出しは build_openapi)
     app = FastAPI(
         title=TITLE, version=VERSION, generate_unique_id_function=route_id,
         docs_url=None, redoc_url=None, openapi_url=None
     )
 
-    # 登録したデータ, レシピ, 書き出したデータセットの保存場所と, 問題の
-    # 設定の保存場所をアプリに保存 (ルートは request.app.state から)
+    # 保存場所をアプリに保存 (ルートは request.app.state から)
     app.state.store = SourceStore(data_dir or get_data_dir())
     app.state.problems_dir = problems_dir or get_problems_dir()
 
@@ -394,12 +388,10 @@ def create_api(
     for part in ROUTERS:
         app.include_router(part)
 
-    # 画面が送る段の名前 (段に分けた問題. ヘッダー x-ml-part) を, リクエストの
-    # 間の値にする
+    # 画面が送る段の名前 (ヘッダー x-ml-part) を, リクエストの間の値にする
     app.add_middleware(PartMiddleware)
 
-    # 想定外の例外は英語の文を出さずに固定の日本語の文にする (一番外の
-    # ミドルウェアを置くので最後に呼ぶ)
+    # 想定外の例外は固定の日本語の文にする (一番外なので最後に呼ぶ)
     install_unexpected(app)
 
     return app
@@ -442,30 +434,27 @@ def create_app(
     Parameters
     ----------
     data_dir: Optional[Path] = None
-        アプリのデータの保存場所, None の場合は既定の場所
+        アプリのデータの保存場所
     token: Optional[str] = None
-        API の呼び出しに求めるトークン, None か空の場合は環境変数か
-        ランダムに作成
+        API の呼び出しに求めるトークン (None か空なら環境変数かランダム)
     allowed_hosts: Optional[list[str]] = None
-        受け付けるホスト名, None の場合は 127.0.0.1 と localhost
+        受け付けるホスト名 (None なら 127.0.0.1 と localhost)
 
     Returns
     ----------
     app: FastAPI
         アプリ
     """
-    # 確認と画面の配信を持つ外側のアプリ (仕様の画面は閉じる)
+    # 確認と画面の配信を持つ外側のアプリ
     app = FastAPI(
         title=TITLE, version=VERSION, docs_url=None, redoc_url=None,
         openapi_url=None, lifespan=lifespan
     )
 
-    # トークンの無い呼び出し, 他のサイトからの書き込み,
-    # 他のホスト名での接続 (DNS rebinding) の拒否
+    # トークンの無い呼び出しと, 他のサイトや他のホスト名からの接続の拒否
     app.state.token = get_token(token)
     if not token and not os.environ.get(TOKEN_ENV):
-        # 開発用のサーバーなど, トークンを渡さずに (空で) 作った場合は
-        # ランダムに作ったトークンでの開き方を表示
+        # トークンを渡さずに作った場合は, 作ったトークンでの開き方を表示
         print(
             "ML-Fathom のトークン: "
             f"{AUTH_PATH}?token={app.state.token}",
@@ -477,7 +466,7 @@ def create_app(
         TrustedHostMiddleware, allowed_hosts=allowed_hosts or ALLOWED_HOSTS
     )
 
-    # トークンの受け取り, API, 画面の登録 (/api/auth は API より先に照合)
+    # トークンの受け取り, API, 画面の登録 (/api/auth が先)
     app.add_api_route(
         AUTH_PATH, authenticate, methods=["GET"], include_in_schema=False
     )

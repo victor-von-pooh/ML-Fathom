@@ -1,9 +1,10 @@
 """
-画像や音声と一緒に置いた表 (metadata.csv) の列を, 学習の入力データに足せるかの分析
+画像や音声と一緒に置いた表 (metadata.csv) の列を, 学習の入力データに足せるかの
+分析
 
-ML-EDA はこの表の値を全て文字のまま読むので, 画像や音声の分析では, 数の列も種類の列
-に見える. ここでは, 数と日時を読み直した表を作り, 表のデータと同じ分析 (ml_eda.profile)
-にかけて, 列の型, 欠けた値, 正解の漏れを同じ決まりで求める
+ML-EDA はこの表の値を全て文字のまま読むので, 数の列も種類の列に見える. ここ
+では, 数と日時を読み直した表を表のデータと同じ分析 (ml_eda.profile) にかけて,
+列の型, 欠けた値, 正解の漏れを同じ決まりで求める
 """
 import re
 from typing import Any, Optional
@@ -20,32 +21,31 @@ NUMBER = "number"
 CATEGORY = "category"
 TEXT = "text"
 
-# 種類の列を文としても使えるようにする, 値の種類の数の下限. 画面の下書きが, 1 つず
-# つ列に分ける (ワンホット) のをやめて番号にする数と同じ
+# 種類の列を文としても使えるようにする, 値の種類の数の下限 (画面の下書きが
+# 番号にする数と同じ)
 MANY_VALUES = 20
 
-# 文の区切り方を比べる見本の件数 (列ごとに比べるので, 文のデータの分析より減らす)
+# 文の区切り方を比べる見本の件数 (列ごとに比べるので少なく)
 TEXT_SAMPLE = 1000
 
-# 数を書いた値の割合がこれより大きい列だけ, 数として読めない値があると知らせる
+# この割合より数の値が多い列だけ, 読めない値があると通知する
 MOSTLY_NUMBERS = 0.5
 
-# 桁を区切るカンマか, 前後の記号か単位を取ると, 数になる値 (1,290 や <100 や 1290Hz).
-# 2026-01-31 や 12:30 のように, 間に記号のある値は除く
+# 記号や単位を取ると数になる値 (1,290 や <100). 間に記号のある値は除く
 WRITTEN_NUMBER = re.compile(
     r"^\s*(?:[^\w.+-]|約)*[+-]?(?P<digits>\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?"
     r"\s*(?P<unit>[^\d\s.,]\D{0,9})?$"
 )
 
-# 数だけの値もカンマも無い列を数の列と見なす, 単位の種類の数の上限 (001A のように,
-# 番号に文字を付けた列と分ける)
+# 数だけの値もカンマも無い列を数の列と見なす, 単位の種類の数の上限
+# (001A のような番号と分けるため)
 FEW_UNITS = 3
 
-# 桁をそろえた番号 (001A). 数に直すと, 先頭の 0 が消えて別の番号になる
+# 桁をそろえた番号 (001A). 数に直すと別の番号になる
 PADDED_NUMBER = re.compile(r"\s*0\d")
 
-# ML-EDA の気付きの種類ごとの, 列を選ぶ前に読む文. ML-EDA の文はもう学習に入っている
-# 列を削除するかを尋ねる文なので, 足すかを決める文に替える
+# ML-EDA の気付きの種類ごとの, 列を選ぶ前に読む文 (ML-EDA の文は削除を
+# 尋ねるため)
 ADVICE = {
     "target_leak":
         "{name} は正解の {target} とほとんど同じ情報です。予測するときに手に入る"
@@ -56,10 +56,10 @@ ADVICE = {
     "high_missing": "{name} は {missing} が欠けています。",
 }
 
-# 初めの手順を決める気付き (対数を取るか, 表記のゆれをそろえるか)
+# 初めの手順を決める気付き
 DRAFTING = ("skewed", "mixed_forms")
 
-# 全て違う短い文字の列の文 (番号か, 短い文かは値の意味を知る人にしか分からない)
+# 全て違う短い文字の列の文
 DISTINCT_TEXT = (
     "{name} は 1 件ごとに違う文字です。感想のような文なら、このまま足せます。番号や"
     "名前なら、学習に使っても、値を覚えるだけで役に立ちません。"
@@ -78,8 +78,8 @@ def placed_columns(data: ml_eda.Data) -> list[str]:
     Returns
     ----------
     names: list[str]
-        列の名前 (画像でも音声でもないデータと, 表の無いデータでは空). 組の相手の
-        ファイルを指す列は画面の別の欄で選ぶので含めない
+        列の名前 (表の無いデータでは空). 組の相手のファイルを指す列は,
+        画面の別の欄で選ぶので含めない
     """
     if data.kind not in BESIDE_KINDS:
         return []
@@ -113,21 +113,21 @@ def read_values(
     Returns
     ----------
     result: tuple[pd.Series, Optional[dict[str, Any]], Optional[str]]
-        読み直した列, 型を変える ML-EDA の手順 (要らなければ None), 選べない理由
-        の文 (選べるなら None)
+        読み直した列, 型を変える ML-EDA の手順, 選べない理由の文 (どちらも
+        無ければ None)
     """
     known = values.dropna()
     if known.empty or not pd.api.types.is_string_dtype(known):
         return values, None, None
 
-    # 全ての値が数に読める列だけを数にする (読めない値を欠損にすると, 書いてあった値が
-    # 黙って消える)
+    # 全ての値が数に読める列だけを数にする (読めない値を欠損にすると,
+    # 値が黙って消えるため)
     numbers = pd.to_numeric(known, errors="coerce").astype(float)
     if np.isfinite(numbers).all():
         step = {"op": "cast", "columns": [name], "to": "float"}
         return numbers.reindex(values.index), step, None
 
-    # 日時は読み方が 1 つに決まるときだけ (3 月 4 日と 4 月 3 日を取り違えない)
+    # 日時は読み方が 1 つに決まるときだけ (取り違えないため)
     if not ml_eda.readable_as_datetime(known):
         return values, None, None
     found = ml_eda.find_time_format(known)
@@ -153,17 +153,17 @@ def column_uses(kind: str, values: pd.Series) -> list[str]:
     kind: str
         ML-EDA が分析した列の型
     values: pd.Series
-        数と日時を読み直した列
+        読み直した列
 
     Returns
     ----------
     uses: list[str]
-        NUMBER, CATEGORY, TEXT の並び (数でも文字でもない値の列では空)
+        NUMBER, CATEGORY, TEXT の並び (数でも文字でもない列では空)
     """
     if kind == "other":
         return []
     if not pd.api.types.is_string_dtype(values.dropna()):
-        # 値の種類の少ない整数は, 段階か, 番号で書いた種類か分からない
+        # 値の種類の少ない整数は, 段階か種類の番号か分からない
         uses = [NUMBER, CATEGORY] if kind == "categorical" else [NUMBER]
     elif kind in ("text", "id"):
         uses = [TEXT]
@@ -198,8 +198,7 @@ def unread_numbers(known: pd.Series) -> pd.Series:
     if others >= MOSTLY_NUMBERS * len(known):
         return unread.iloc[:0]
 
-    # 「1 組」のように単位の付いた値だけの列は, 種類の名前のことが多い. 値の種類が多く,
-    # 単位がそろっているときだけ, 数の列と見なす
+    # 値の種類が多く, 単位がそろっているときだけ数の列と見なす
     sure = plain.any() or found["digits"].str.contains(",").any()
     many = known.nunique() > MANY_VALUES
     if not sure and not (many and found["unit"].nunique() <= FEW_UNITS):
@@ -213,7 +212,7 @@ def advice(
     findings: list[dict[str, Any]], values: pd.Series
 ) -> list[dict[str, str]]:
     """
-    列を足すかを決めるときに読む知らせを作る関数
+    列を足すかを決めるときに読む通知を作る関数
 
     Parameters
     ----------
@@ -226,7 +225,7 @@ def advice(
     findings: list[dict[str, Any]]
         表全体の気付き
     values: pd.Series
-        数と日時を読み直した列
+        読み直した列
 
     Returns
     ----------
@@ -243,14 +242,13 @@ def advice(
         code = item["code"]
         if code not in ADVICE or (item.get("columns") or [None])[0] != name:
             continue
-        # 書き直せば数になる列に, 感想のような文なら足せるとは言わない
+        # 数になる列に, 文なら足せるとは言わない
         if code == "id_like" and len(unread):
             continue
         form = DISTINCT_TEXT if code == "id_like" and texts else ADVICE[code]
         notes.append({"code": code, "message": form.format(**words)})
 
-    # 数でない書き方が混ざった数の列は, 種類の列か文に見える. 値を消すと, 大きな値だけが
-    # 抜けるなどして偏るので, 空にするのは値が分からない件だけにする
+    # 値を消すと偏るので, 空にするのは値が分からない件だけ
     if len(unread):
         shown = "、".join(str(value) for value in unread.unique()[:3])
         notes.append({"code": "mixed_numbers", "message": (
@@ -276,24 +274,30 @@ def beside_columns(
     data: ml_eda.Data
         読み込んだデータ
     target: Optional[str]
-        正解の列 (決めていなければ None)
+        正解の列
     answers: list[str]
-        正解を指す, target のほかの列 (正解の音声の列)
+        正解を指す, target のほかの列
 
     Returns
     ----------
     columns: list[dict[str, Any]]
-        列ごとの, name (列の名前), info (表のデータと同じ分析の結果), uses (使い方の候
-        補. 初めの値が先), cast (数か日時にする手順. 要らなければ None), text_steps
-        (文として使うときの 1 件ごとの前処理), findings (初めの手順を決める, ML-EDA の
-        気付き), notes (足す前に読む知らせ), reason (選べない理由. 選べるなら None)
+        列ごとの, 次のキーの辞書の並び
+
+        - name: 列の名前
+        - info: 表のデータと同じ分析の結果
+        - uses: 使い方の候補 (初めの値が先)
+        - cast: 数か日時にする手順
+        - text_steps: 文として使うときの 1 件ごとの前処理
+        - findings: ML-EDA の気付き
+        - notes: 足す前に読む通知
+        - reason: 選べない理由
     """
     names = placed_columns(data)
     if not names:
         return []
 
-    # 数と日時を読み直した表を, 表のデータとして分析する. 正解との関連も見るので, 正解
-    # の列も入れる
+    # 読み直した表を, 表のデータとして分析する (正解との関連も見るため,
+    # 正解の列も)
     read = {name: read_values(name, data.frame[name]) for name in names}
     frame = pd.DataFrame({name: found[0] for name, found in read.items()})
     answer = target if target in data.frame.columns else None
@@ -305,8 +309,7 @@ def beside_columns(
     columns = []
     for name in names:
         values, cast, reason = read[name]
-        # 分析は大きな表を見本で数えるので, 欠けた値は全ての行で数え直す (少しだけ欠けた
-        # 列で, 埋める手順を忘れないように)
+        # 欠けた値は全ての行で数え直す (埋める手順を忘れないため)
         missing = int(values.isna().sum())
         info = {**analysis["columns"][name], "missing": missing,
                 "missing_ratio": missing / max(1, len(values))}
@@ -348,7 +351,7 @@ def text_steps(values: pd.Series) -> list[dict[str, Any]]:
     Returns
     ----------
     steps: list[dict[str, Any]]
-        ML-EDA が区切り方を比べて勧める手順 (勧めるものが無ければ空)
+        ML-EDA が区切り方を比べて勧める手順 (無ければ空)
     """
     texts = [str(value) for value in values.dropna()]
     found = ml_eda.compare_tokenizers(texts, sample=TEXT_SAMPLE)

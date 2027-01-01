@@ -8,11 +8,10 @@ from ml_fathom.api import EXPORT_LOCK, get_store
 
 router = APIRouter()
 
-# 問題の識別子の形 (ML-Pathfinder の問題のディレクトリの名前. 12 桁の 16 進)
+# 問題の識別子の形 (12 桁の 16 進)
 PROBLEM_ID = r"^[0-9a-f]{12}$"
 
-# データセットの書き出しの最中で消せないときの理由 (書き出しは止める仕組みが
-# 無く, 数秒から数十秒で終わる)
+# 書き出しの最中で消せないときの理由 (止める仕組みが無いため)
 EXPORT_BUSY = "データセットの書き出しが終わってから消してください。"
 
 # 画面に出す物の名前 (登録したデータと, 保存した前処理の手順)
@@ -66,7 +65,7 @@ def problem_places(request: Request, body: ProblemOwned) -> set[Path]:
     Parameters
     ----------
     request: Request
-        リクエスト (request.app.state.problems_dir が問題の保存場所)
+        リクエスト
     body: ProblemOwned
         問題の識別子と problem.yaml の場所
 
@@ -75,7 +74,7 @@ def problem_places(request: Request, body: ProblemOwned) -> set[Path]:
     places: set[Path]
         受け取った problem.yaml と, 問題の保存場所の中の problem.yaml
     """
-    # 記録が受け取ったパスと違う書き方でも, 保存場所の中の同じ問題なら引く
+    # 違う書き方のパスでも, 保存場所の中の同じ問題なら引く
     root: Path = request.app.state.problems_dir
     texts = [body.problem_file, str(root / body.problem_id / "problem.yaml")]
     places = {
@@ -98,11 +97,10 @@ def owned_view(counts: tuple[int, int, int]) -> dict[str, Any]:
     Returns
     ----------
     view: dict[str, Any]
-        remove (画面に出す物の名前と数. 0 の行は出さない), keep (共有して
-        残す物. このアプリには無い), busy (途中の処理の理由. ここでは
-        None)
+        remove (画面に出す物の名前と数), keep (共有して残す物. 無い),
+        busy (途中の処理の理由. None)
     """
-    # 書き出したときの目印は画面に出ない記録なので, 数に入れない
+    # 書き出したときの目印は画面に出ないので, 数に入れない
     sources, recipes, _ = counts
     remove = [
         {"label": label, "count": count}
@@ -169,8 +167,7 @@ def count_owned(request: Request, body: ProblemOwned) -> dict[str, Any]:
     owned: dict[str, Any]
         remove, keep, busy (owned_view と同じ)
     """
-    # 書き出しの最中は, 消す前の確認でどの段階も消さずに断れるように busy
-    # を入れる (書き出しのロックは問題をまたいで 1 つ)
+    # 書き出しの最中は, どの段階も消さずに断れるように busy を入れる
     owned = owned_view(count_or_remove(request, body, remove=False))
     if EXPORT_LOCK.locked():
         owned["busy"] = EXPORT_BUSY
@@ -184,8 +181,7 @@ def delete_owned(request: Request, body: ProblemOwned) -> dict[str, Any]:
     問題につながる登録したデータ, 保存したレシピ, 書き出したときの目印を
     消す関数
 
-    元のデータのファイルと, 学習のプロジェクトに書き出したデータセットは
-    消さない. 書き出しの最中なら, 待たずに断る
+    元のデータのファイルと, 書き出したデータセットは消さない
 
     Parameters
     ----------
@@ -202,13 +198,9 @@ def delete_owned(request: Request, body: ProblemOwned) -> dict[str, Any]:
     Raises
     ----------
     HTTPException
-        データセットの書き出しの最中は 409 (何も消さない),
-        保存場所のファイルを読めないか書けない場合は 422
+        書き出しの最中は 409, 保存場所を読めないか書けない場合は 422
     """
-    # 書き出しのロックが取れなければ, 待たずに断る (待つと, 先に消す段階を
-    # 消した後で断ることになるため). 書き出しはロックを抜けてから目印と
-    # レシピを書くので, ロックが空いた直後のごく短い間に消すと, 消した
-    # 問題を指す目印とレシピのファイルが残ることがある (画面には出ない)
+    # ロックが取れなければ待たずに断る (先に消す段階を消さないため)
     if not EXPORT_LOCK.acquire(blocking=False):
         raise HTTPException(409, EXPORT_BUSY)
     try:

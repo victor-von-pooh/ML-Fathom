@@ -1,10 +1,9 @@
 """
 前の問題で決めた手順を, 次の問題の始まりの手順に重ねるモジュール
 
-前の問題で始めたときの下書き (問題の答えから作った手順) と保存した手順を比べ,
-違う所を人が決めたものと見なす. それを, 次の問題の答えから作った下書きに重ねる.
-下書きの方も変わっていれば, 新しい答えを取る (答えを変えたのに前の手順が残ると,
-予測の時点で分からない値で学習することがあるため)
+前の下書きと保存した手順の違う所を, 人が決めたものと見なして次の下書きに
+重ねる. 下書きの方も変わっていれば新しい答えを取る (予測の時点で分からない値
+で学習しないため)
 """
 
 from collections.abc import Collection, Mapping
@@ -13,20 +12,19 @@ from typing import Any, NamedTuple, Optional, TypeGuard
 
 from ml_eda import STEP_NAMES, param_name
 
-# 手順の並びを持つレシピの鍵 (表, 1 件ごとの前処理, 正解の手順)
+# 手順の並びを持つレシピの鍵
 STEP_LISTS = ("steps", "item_steps", "target_steps")
 
-# 列の名前を並べる引数と, 列の名前を 1 つ書く引数
+# 列の名前を並べる引数と, 1 つ書く引数
 COLUMN_LISTS = ("columns", "by")
 COLUMN_NAMES = ("column", "time")
 
-# 過去の値の手順と, 何期前の値を使うかを決める引数. 移動平均はラグ幅と別の引数で, 何期
-# 前から始めるかを書かなければ 1 期前からになる. そのため, 予測の時点で分かる値だけを
-# 使っているかは 3 つを合わせないと決まらない
+# 過去の値の手順と, 何期前の値を使うかを決める引数 (3 つを合わせないと,
+# 予測の時点で分かる値だけかが決まらない)
 LAG = "lag"
 LAG_WIDTHS = ("lags", "windows", "gap")
 
-# 手順の並びの他の, レシピの設定の名前 (無い鍵は OTHER_SETTING)
+# 手順の並びの他の, レシピの設定の名前
 SETTING_NAMES = {
     "task": "タスク", "target": "目的変数", "targets": "目的変数",
     "id": "行の id の列", "treatment": "処置の列", "outcome": "結果の種類",
@@ -66,15 +64,15 @@ OTHER_TARGET = "目的変数が前と違うためです。"
 UNFIT = "今のデータと答えに合わないためです。"
 
 
-# 重ねた手順. recipe はレシピ, notes は使う人に伝える文
+# 重ねた手順 (recipe はレシピ, notes は伝える文)
 class Laid(NamedTuple):
     recipe: dict[str, Any]
     notes: list[str]
 
 
-# 重ねる間に集める名前. changed, added, removed は残った手直しのある手順,
-# settings は残った設定, answered は新しい答えを取った項目, outdated は新しい答えに合わ
-# ないので引き継がない手順, lost は外した手順
+# 重ねる間に集める名前. changed, added, removed (残った手直しのある手順),
+# settings (残った設定), answered (新しい答えを取った項目), outdated
+# (引き継がない手順), lost (外した手順)
 class Record:
     def __init__(self) -> None:
         self.changed: list[str] = []
@@ -139,7 +137,7 @@ def is_names(value: Any) -> TypeGuard[list[str]]:
     Parameters
     ----------
     value: Any
-        引数の値
+        調べる値
 
     Returns
     ----------
@@ -160,17 +158,17 @@ def lay_names(
     Parameters
     ----------
     base: list[str]
-        前の問題の下書きの並び
+        前の問題の下書き
     mine: list[str]
-        前の問題で保存した並び
+        前の問題の並び
     fresh: list[str]
-        次の問題の下書きの並び
+        次の問題の下書き
 
     Returns
     ----------
     names: list[str]
-        下書きが同じなら保存した並び. 違えば, 新しい並びから外した名前を
-        除き, 足した名前を後に続けたもの
+        下書きが同じなら前の並び. 違えば新しい並びから外した名前を除き,
+        足した名前を続けたもの
     """
     if fresh == base:
         return list(mine)
@@ -189,8 +187,8 @@ def match_steps(
     """
     2 つの手順の並びで, 同じ手順の位置を組にする関数
 
-    同じ種類の手順が 2 つ以上あっても取り違えないように, 中身まで同じ手順を
-    先に組にする. 残りは種類が同じものを順に組にする
+    中身まで同じ手順を先に組にする (同じ種類の手順を取り違えないため).
+    残りは種類が同じものを順に組にする
 
     Parameters
     ----------
@@ -202,7 +200,7 @@ def match_steps(
     Returns
     ----------
     pairs: dict[int, int]
-        first の位置から second の位置への表 (組の無い手順は含めない)
+        first の位置から second の位置への表
     """
     pairs: dict[int, int] = {}
     for exact in (True, False):
@@ -233,11 +231,11 @@ def lay_values(
     Parameters
     ----------
     base: Mapping[str, Any]
-        前の問題の下書きの値
+        前の問題の下書き
     mine: Mapping[str, Any]
         前の問題で保存した値
     fresh: Mapping[str, Any]
-        次の問題の下書きの値
+        次の問題の下書き
 
     Returns
     ----------
@@ -275,15 +273,15 @@ def step_again(
     Parameters
     ----------
     before: dict[str, Any]
-        前の問題の下書きの手順 (保存するまでに外したもの)
+        前の問題の下書きの手順
     step: dict[str, Any]
-        次の問題の下書きの, 同じ手順
+        次の問題の同じ手順
 
     Returns
     ----------
     again: Optional[dict[str, Any]]
-        下書きが前と同じなら None (外したまま). 違えば新しい手順で, 列の
-        削除は新しく増えた列だけを削除する手順
+        下書きが前と同じなら None. 違えば新しい手順 (列の削除は新しく
+        増えた列だけ)
     """
     if step == before:
         return None
@@ -324,18 +322,17 @@ def lay_steps(
     """
     前の問題で変えた手順を, 新しい下書きの手順の並びに重ねる関数
 
-    順番は前の問題で保存した並びのまま. 新しい答えで増えた手順は下書きで
-    次に来る手順の前に入れる. 何期前の値を使うかが答えで変わったら, 前の問題で決めた
-    幅は手で足した手順のものも使わない (予測の時点で分からない値が残るため)
+    順番は前の問題で保存した並びのまま. 何期前の値を使うかが答えで変われば,
+    前の幅は使わない (予測の時点で分からない値が残るため)
 
     Parameters
     ----------
     base: list[dict[str, Any]]
-        前の問題の下書きの手順
+        前の問題の下書き
     mine: list[dict[str, Any]]
-        前の問題で保存した手順
+        前の問題の手順
     fresh: list[dict[str, Any]]
-        次の問題の下書きの手順
+        次の問題の下書き
     record: Record
         残った手直しの名前を書き足すもの
 
@@ -344,7 +341,7 @@ def lay_steps(
     steps: list[dict[str, Any]]
         重ねた手順
     """
-    # 下書きの手順の組と, どちらの下書きにも組の無い手順どうしの組
+    # 下書きの手順の組と, 組の無い手順どうしの組
     saved = match_steps(base, mine)
     renewed = match_steps(base, fresh)
     drafted = {place: old for old, place in saved.items()}
@@ -359,7 +356,7 @@ def lay_steps(
     met = {by_hand[i]: by_answer[j] for i, j in both.items()}
     moved = lag_widths(base) != lag_widths(fresh)
 
-    # 保存した並びの順に重ねる. laid は (下書きの位置, 手順)
+    # 保存した並びの順に重ねる (laid は下書きの位置と手順)
     laid: list[tuple[Optional[int], dict[str, Any]]] = []
     for place, step in enumerate(mine):
         old = drafted.get(place)
@@ -439,7 +436,7 @@ def without_columns(
     record: Record
         外した手順の名前を書き足すもの
     dropping: bool
-        列の削除の手順からも外すか (今のデータに無い列は, 削除もできない)
+        列の削除の手順からも外すか (無い列は削除もできないため)
 
     Returns
     ----------
@@ -499,7 +496,7 @@ def dropped_columns(recipe: Mapping[str, Any]) -> set[str]:
 
 def refused(name: str, fresh: dict[str, Any], reason: str) -> Laid:
     """
-    前の問題の手順を引き継がず, 新しい下書きから始めるときの結果を作る関数
+    前の問題の手順を引き継がず, 新しい下書きから始める結果を作る関数
 
     Parameters
     ----------
@@ -530,21 +527,20 @@ def lay_recipe(
     Parameters
     ----------
     name: str
-        前の問題の名前 (文に入れる)
+        前の問題の名前
     base: dict[str, Any]
-        前の問題の答えから作った下書き
+        前の問題の下書き
     mine: dict[str, Any]
-        前の問題で保存したレシピ
+        前の問題のレシピ
     fresh: dict[str, Any]
-        次の問題の答えから作った下書き
+        次の問題の下書き
     gone: Collection[str]
-        前の問題のデータにあって, 次の問題のデータに無い列
+        次の問題のデータに無い列
 
     Returns
     ----------
     laid: Laid
-        重ねたレシピと, 使う人に伝える文. 前の問題で下書きから何も変えて
-        いなければ, 下書きのままで文は空
+        重ねたレシピと, 使う人に伝える文
     """
     base, mine, new = tidy(base), tidy(mine), tidy(fresh)
     if mine == base:
@@ -582,7 +578,7 @@ def lay_recipe(
         SETTING_NAMES.get(key, OTHER_SETTING) for key in answered
     ]
 
-    # 今のデータに無い列と, 新しい答えで学習に使わなくなった列
+    # 今のデータに無い列と, 学習に使わなくなった列
     for key in ("column", "time"):
         if split.get(key) in gone:
             split.pop(key)
@@ -627,14 +623,14 @@ def notes_of(
     record: Record
         重ねる間に集めた名前
     missing: list[str]
-        今のデータに無いので手順から外した列
+        今のデータに無い列
     spare: list[str]
-        学習に使わなくなったので手順から外した列
+        学習に使わなくなった列
 
     Returns
     ----------
     notes: list[str]
-        文の並び (外した手順は, 引き継いだ手順の文に入れない)
+        文の並び
     """
     def kept(names: list[str]) -> list[str]:
         return [item for item in names if item not in record.lost]

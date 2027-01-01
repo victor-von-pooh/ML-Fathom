@@ -1,9 +1,8 @@
 """
 前に書き出した学習のコードが, 反映した入力データに合うかの確認
 
-学習のコードは問題の設定の段階が, 書き出したときの答えから作る. 入力データを足したレシピを後
-から反映しても, コードは入力データが 1 つのまま変わらず, 足した入力データを使わずに学習が終わる. どこに
-もエラーが出ないので, ここで見つける
+学習のコードは書き出したときの答えから作る. 後から入力データを足した
+レシピを反映してもコードは変わらず, エラーも出ないので, ここで見つける
 """
 from pathlib import Path
 from typing import Any, Optional
@@ -27,8 +26,7 @@ def has_materials(problem: dict[str, Any]) -> bool:
     Returns
     ----------
     found: bool
-        反映したレシピに入力データがあれば True. 反映する前は ML-Quest が作る初めのレシピ
-        で見る (実演のように, 初めから入力データが入る問題がある)
+        入力データがあれば True (反映する前は初めのレシピで見る)
 
     Raises
     ----------
@@ -45,10 +43,10 @@ def code_materials(
     problem: dict[str, Any], path: Path, project: Optional[str]
 ) -> Optional[dict[str, bool]]:
     """
-    前に書き出した学習のコードと, 今の問題の設定が, 足した入力データを使うかを返す関数
+    書き出した学習のコードと今の問題の設定が, 足した入力データを使うかを
+    返す関数
 
-    コードが変わるのは入力データの有る無しだけで, 列や名前を変えても同じコードで学習できる
-    ので, 有る無しだけを返す
+    コードが変わるのは入力データの有る無しだけなので, 有る無しだけを返す
 
     Parameters
     ----------
@@ -62,9 +60,9 @@ def code_materials(
     Returns
     ----------
     found: Optional[dict[str, bool]]
-        written (書き出したコードが入力データを使うか) と reflected (反映したレシピに入力データが
-        あるか). コピーを読めないか, 別の問題から書き出したものか, コードを書き出し直せ
-        ない問題なら None. 式で組み立てる問題も, 使う入力データを式で決めるので None
+        written (書き出したコードが入力データを使うか) と reflected
+        (反映したレシピに入力データがあるか). 読めないか, 書き出し直せ
+        ないか, 式で組み立てる問題なら None
     """
     if project is None or ml_quest.is_composed(problem):
         return None
@@ -87,20 +85,21 @@ def code_refusal(
     plain: dict[str, Any], added: dict[str, Any]
 ) -> Optional[str]:
     """
-    入力データを足すと学習のコードを書き出せなくなるときの, 理由の文を返す関数
+    入力データを足すと学習のコードを書き出せなくなるときの, 理由の文を
+    返す関数
 
     Parameters
     ----------
     plain: dict[str, Any]
-        入力データを外したレシピを反映した, 問題の設定
+        入力データを外したレシピの問題の設定
     added: dict[str, Any]
-        入力データを足したレシピを反映した, 問題の設定
+        入力データを足したレシピの問題の設定
 
     Returns
     ----------
     reason: Optional[str]
-        ML-Quest が書き出しを断る文 (入力データを足しても書き出せるか, 入力データが無くても書き出
-        せなければ None)
+        ML-Quest が書き出しを断る文 (足しても書き出せるか, 無くても書き
+        出せなければ None)
     """
     if ml_quest.project_error(plain) is not None:
         return None

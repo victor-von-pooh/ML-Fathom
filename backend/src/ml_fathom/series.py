@@ -6,19 +6,16 @@ import ml_eda
 import numpy as np
 import pandas as pd
 
-# 前後の行の値を読む手順 (過去の値の列と, 正解を先へずらす手順)
+# 前後の行の値を読む手順
 SERIES_STEPS = ("lag", "lead")
 
-# 系列と時刻が同じなのに値の違う行が, この割合以上あれば止める (二重に記録
-# した行が少し混ざるだけの表は止めない)
+# 値の違う行がこの割合以上あれば止める (少し混ざる表は止めないため)
 OVERLAP_SHARE = 0.05
 
-# 候補の列は時刻と系列の組のこの割合以上が埋まっているものだけ (行の番号や
-# 注文ごとの顧客のように, たまにしか現れない値は系列とみなさない)
+# 候補の列は時刻と系列の組のこの割合以上が埋まっているものだけ
 FILLED_SHARE = 0.5
 
-# 候補を探すときに見る時刻の数, 組み合わせを試す列の数, 一緒に分ける列の数,
-# 出す候補の数の上限
+# 候補を探すときに見る時刻と列と候補の数の上限
 CHECKED_TIMES = 200
 CHECKED_COLUMNS = 8
 MAX_TOGETHER = 3
@@ -34,7 +31,7 @@ class Overlap(NamedTuple):
     time: str
         時刻の列
     timed: bool
-        時刻でずらす手順か (行でずらす手順なら偽)
+        時刻でずらす手順か
     by: list[str]
         手順に書いた系列を分ける列
     names: list[str]
@@ -44,7 +41,7 @@ class Overlap(NamedTuple):
     total: int
         時刻の分かる行の数
     splits: list[list[str]]
-        足すと重ならなくなる列 (2 つ以上なら一緒に使う) の候補
+        足すと重ならなくなる列の候補
     """
 
     time: str
@@ -90,8 +87,7 @@ def shifted_names(spec: dict[str, Any], recipe: dict[str, Any]) -> list[str]:
     Returns
     ----------
     names: list[str]
-        ずらす列 (正解を先へずらす手順と, 列を書かない過去の値の手順では
-        正解の列. 列を書かない手順は正解の列も選ぶため)
+        ずらす列 (列を書かない手順は正解の列も選ぶため, 正解の列)
     """
     columns = spec.get("columns")
     if spec["op"] == "lag" and columns not in (None, "auto"):
@@ -119,15 +115,15 @@ def frame_before(
     Returns
     ----------
     frame: pd.DataFrame
-        直前の表 (分割した表をつないだもの. 行の番号は 0 から)
+        直前の表 (分割した表をつないだもの)
 
     Raises
     ----------
     ValueError
         前の手順か分割が失敗した場合
     """
-    # 系列を分ける列は学習に使わない列として先に削除されていることが多い.
-    # 欠損のある列は残すと欠損のある行の削除で消える行が変わるので削除する
+    # 系列を分ける列は先に削除されていることが多い. 欠損のある列は, 消える
+    # 行が変わるので削除する
     steps = []
     for step in copy.deepcopy(recipe["steps"][:place]):
         if step["op"] == "drop_columns":
@@ -161,15 +157,14 @@ def count_overlaps(
     by: list[str]
         系列を分ける列
     times: pd.Series
-        行ごとの時刻 (行は frame と同じ)
+        行ごとの時刻
     names: list[str]
         値を比べる列
 
     Returns
     ----------
     count: int
-        行の数 (同じ値だけが並ぶ所は, どの行を使っても同じなので数えない.
-        欠損も比べない)
+        行の数 (同じ値だけが並ぶ所と欠損は数えない)
     """
     keys = pd.DataFrame({
         "time": times,
@@ -213,8 +208,7 @@ def splits_rows(
     Returns
     ----------
     splits: bool
-        重なりが OVERLAP_SHARE より少なく, 時刻と系列の組の FILLED_SHARE
-        以上が埋まっていれば True
+        重なりと, 時刻と系列の組の埋まり方が, どちらも目安に収まれば True
     """
     # 組の埋まり方 (軽いので先)
     known = times.notna()
@@ -247,15 +241,14 @@ def find_splits(
     names: list[str]
         値を比べる列
     taken: set[str]
-        候補にしない列 (時刻と正解の列)
+        候補にしない列
 
     Returns
     ----------
     splits: list[list[str]]
-        候補 (1 つの列で分けられればその列. 無ければ, 店と品のような
-        組み合わせ. どちらも無ければ空)
+        候補 (1 つの列で分けられなければ, 店と品のような組み合わせ)
     """
-    # 時刻が多い表は全体から同じ間隔で選んだ時刻の行だけで
+    # 時刻が多い表は同じ間隔で選んだ時刻の行だけで
     unique = np.sort(times.dropna().unique())
     if len(unique) > CHECKED_TIMES:
         at = np.linspace(0, len(unique) - 1, CHECKED_TIMES).astype(int)
@@ -274,8 +267,8 @@ def find_splits(
             continue
         pool.append(str(column))
 
-    # 文字の列だけを先に試す (その日の順位のような整数の列でも, 同じ時刻の行を
-    # 分けられてしまうため). 分けられなければ, 店の番号のような整数の列も
+    # 文字の列だけを先に試す (整数の列でも分けられてしまうため). 分け
+    # られなければ整数の列も
     words = [name for name in pool
              if not pd.api.types.is_numeric_dtype(frame[name])]
     for tried in (words, [*words, *(n for n in pool if n not in words)]):
@@ -298,7 +291,7 @@ def find_overlap(
     別の系列の値を読んでしまう手順を探す関数
 
     ML-EDA は系列と時刻が同じ行が 2 つ以上あると後の行の値を使う. 店ごとの
-    日ごとの売上で系列を分けないと, どの店の行にも最後の店の値が入る
+    日ごとの売上で系列を分けないと, 最後の店の値がどの行にも入る
 
     Parameters
     ----------
@@ -310,9 +303,7 @@ def find_overlap(
     Returns
     ----------
     overlap: Optional[Overlap]
-        最初に見つけた手順. 無ければ None. 行でずらす手順は日付と時刻を
-        別の列に持つ表のように正しいこともあるので, 分けられる列が見つかる
-        ときだけ
+        最初に見つけた手順 (無ければ None)
 
     Raises
     ----------
@@ -366,8 +357,8 @@ def split_series(recipe: dict[str, Any], by: list[str]) -> dict[str, Any]:
     Returns
     ----------
     split: dict[str, Any]
-        直したレシピ. 系列を分ける列を先に削除していれば, ずらした後に
-        削除する (学習に使わない列のままにするため)
+        直したレシピ. 分ける列を先に削除していれば, ずらした後に削除する
+        (学習に使わない列のままにするため)
     """
     split = copy.deepcopy(recipe)
     steps = split.get("steps") or []
@@ -408,8 +399,7 @@ def series_text(overlap: Overlap, answered: list[str]) -> str:
     text: str
         文
     """
-    # 重なる行と, 起きること (行でずらす手順は日付と時刻を別の列に持つ表の
-    # ように, 分けなくても正しいことがある)
+    # 重なる行と, 起きること (行でずらす手順は正しいこともある)
     keys = " と ".join([overlap.time, *overlap.by])
     names = "、".join(overlap.names)
     text = (
@@ -455,9 +445,6 @@ def series_question(
     別の系列の値を読んでしまうレシピで, どの列で系列を分けるかを聞く問いを
     作る関数
 
-    ML-EDA の手順が同じ条件で断るようになったら, 見分け方 (find_overlap) は
-    ML-EDA のものに替えられる
-
     Parameters
     ----------
     data: ml_eda.Data
@@ -465,15 +452,13 @@ def series_question(
     recipe: dict[str, Any]
         レシピ
     answered: list[str]
-        問題で答えた系列を分ける列 (問題から始めていないか, 答えていなければ
-        空)
+        問題で答えた系列を分ける列
 
     Returns
     ----------
     question: Optional[dict[str, Any]]
-        time (時刻の列), refused (書き出しを止めるか), message (文), choices
-        (by は分ける列, recipe は直したレシピ. 勧める順). 聞くことが無いか,
-        レシピの別の誤りで調べられなければ None
+        time (時刻の列), refused (止めるか), message (文), choices (by は
+        分ける列, recipe は直したレシピ. 勧める順). 無ければ None
     """
     errors = (ValueError, KeyError, TypeError, AttributeError)
     try:
@@ -483,7 +468,7 @@ def series_question(
     if overlap is None:
         return None
 
-    # 問題の答えを先に. 直したレシピで本当に重ならなくなるものだけ
+    # 問題の答えを先に. 本当に重ならなくなるものだけ
     known = {str(name) for name in data.frame.columns}
     given = answered if set(answered) <= known else []
     wanted = [given] if given else []
@@ -506,7 +491,7 @@ def series_question(
     told = given if given in solved else []
     question = {
         "time": overlap.time,
-        # 行でずらす手順は正しいこともあるので, 問題で分けると答えたときだけ
+        # 行でずらす手順は正しいこともあるので, 問題で答えたときだけ
         "refused": overlap.timed or bool(told),
         "message": series_text(overlap, told),
         "choices": choices,

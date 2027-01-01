@@ -2,7 +2,7 @@
 想定外の例外を, 画面に出す固定の日本語の文に替える関数とミドルウェア
 
 固定の文の正は ML-Studio の parts/unexpected-messages.json で, そのコピーを
-tests/unexpected_messages.json に置く. 5 つのアプリが同じ文と形を持つ
+tests/unexpected_messages.json に置く
 """
 import logging
 import re
@@ -17,8 +17,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 LOGGER = logging.getLogger(__name__)
 
-# 想定外の理由と直し方 (reason), どこでも受けずに上がってきた例外の文
-# (message)
+# 想定外の理由と直し方 (reason) と, 上がってきた例外の文 (message)
 UNEXPECTED_REASON = (
     "想定していないエラーが起きたためで、不具合の可能性があります。入力を"
     "見直して再実行してください。直らないときは、サーバーを起動した端末に"
@@ -26,12 +25,10 @@ UNEXPECTED_REASON = (
 )
 UNEXPECTED_MESSAGE = "処理に失敗しました。" + UNEXPECTED_REASON
 
-# 組み込みの例外のうち, ユーザーの環境 (ファイル, 権限, 文字コード, 足りない
-# ライブラリ) を指すので想定どおりとするもの
+# ユーザーの環境を指すので想定どおりとする, 組み込みの例外
 ENVIRONMENT_ERRORS = (OSError, ImportError, UnicodeError)
 
-# ユーザーのコードを動かす所の HTTPException に付ける目印の名前と, 目印を
-# 付ける例外の型
+# ユーザーのコードを動かす所の HTTPException に付ける目印
 USER_CODE = "user_code"
 HTTPExceptionT = TypeVar("HTTPExceptionT", bound=HTTPException)
 
@@ -52,10 +49,8 @@ def is_unexpected(error: BaseException) -> bool:
     ----------
     unexpected: bool
         組み込みのクラスそのものの例外で, OSError, ImportError,
-        UnicodeError (子のクラスを含む) でなく, 文が日本語の理由 (仮名を
-        含む) でなければ True. KeyError の文はキーそのものなので, 仮名を
-        含んでも True.
-        ライブラリが作ったクラスの例外は False
+        UnicodeError と日本語の文の例外を除いたものが True (KeyError の文
+        はキーそのものなので除かない)
     """
     japanese = (
         not isinstance(error, KeyError)
@@ -76,8 +71,7 @@ def log_unexpected(
     """
     例外を, 種類と traceback の場所だけでログに残す関数
 
-    例外の文はユーザーのデータの値 (列の名前など) を含みうるので残さない.
-    想定外の例外は error, 受けずに上がってきた想定どおりの例外は warning
+    例外の文はユーザーのデータの値を含みうるので残さない
 
     Parameters
     ----------
@@ -86,7 +80,7 @@ def log_unexpected(
     where: str
         起きた所の説明
     expected: bool = False
-        想定どおりの例外が受けずに上がってきたときは True
+        受けずに上がってきた想定どおりの例外なら True
 
     Returns
     ----------
@@ -109,16 +103,16 @@ def message_of(
     error: BaseException, failed: str, text: Optional[str] = None
 ) -> str:
     """
-    広く受けた例外を画面に出す文にする関数 (想定外ならログに残して固定の文)
+    広く受けた例外を, 画面に出す文にする関数
 
     Parameters
     ----------
     error: BaseException
         起きた例外
     failed: str
-        起きたことの文 (「前処理の試しに失敗しました」. 「。」は付けない)
+        起きたことの文 (「。」は付けない)
     text: Optional[str] = None
-        想定どおりの例外のときの文, None の場合は例外の文
+        想定どおりの例外のときの文 (None なら例外の文)
 
     Returns
     ----------
@@ -140,13 +134,13 @@ def mark_user_code(exception: HTTPExceptionT) -> HTTPExceptionT:
     """
     ユーザーのコードを動かす所の HTTPException に目印を付ける関数
 
-    目印の付いた HTTPException は, 原因が想定外の例外でも文を替えない
-    (ユーザーが自分のコードを直すのに, 種類と文が要るため)
+    目印の付いた例外は, 原因が想定外でも文を替えない (ユーザーがコードを
+    直すのに種類と文が要るため)
 
     Parameters
     ----------
     exception: HTTPExceptionT
-        応答にする例外 (FastAPI の HTTPException も)
+        応答にする例外
 
     Returns
     ----------
@@ -172,7 +166,7 @@ def leaks(detail: str, error: BaseException) -> bool:
     Returns
     ----------
     leaked: bool
-        固定の文でなく, 例外の文 (空でない) か種類の名前が入っていれば True
+        例外の文か種類の名前が入っていれば True
     """
     if UNEXPECTED_REASON in detail:
         return False
@@ -184,8 +178,8 @@ def leaks(detail: str, error: BaseException) -> bool:
 
 async def unexpected_http(request: Request, exc: Exception) -> Response:
     """
-    原因が想定外の例外で, その文を入れた HTTPException の文を固定の文に
-    替える関数 (他は FastAPI の既定の扱い)
+    HTTPException の文に想定外の例外の文が入っていれば, 固定の文に替える
+    関数 (他は FastAPI の既定の扱い)
 
     Parameters
     ----------
@@ -228,7 +222,7 @@ def install(app: FastAPI) -> None:
     ----------
     None
     """
-    # HTTPException の文の確かめと, 一番外のミドルウェア (最後に足す)
+    # HTTPException の文の確認と, 一番外のミドルウェア
     app.add_exception_handler(HTTPException, unexpected_http)
     app.add_middleware(UnexpectedErrors)
 
@@ -237,10 +231,8 @@ class UnexpectedErrors:
     """
     どこでも受けずに上がってきた例外を, 500 と文の JSON にするミドルウェア
 
-    create_api の一番外に置く (CORS のミドルウェアを置くなら, その内側).
-    想定外の例外は固定の文にして error でログに残し, 想定どおりの例外は
-    warning でログに残して例外の文を返す. 応答を送り始めた後の例外は,
-    ログに残してから外へ投げる
+    create_api の一番外に置く. 想定外の例外は固定の文にして error でログに
+    残し, 想定どおりの例外は warning で残して例外の文を返す
     """
 
     def __init__(self, app: ASGIApp) -> None:
@@ -292,7 +284,7 @@ class UnexpectedErrors:
             await self.app(scope, receive, sending)
         except Exception as error:
             where = f"{scope.get('method')} {scope.get('path')}"
-            # 想定どおりでも文が空なら, 理由を言えないので固定の文
+            # 文が空だと理由を言えないので固定の文
             unexpected = is_unexpected(error) or not str(error).strip()
             log_unexpected(error, where, expected=not unexpected)
             if started:

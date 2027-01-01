@@ -1,26 +1,22 @@
 """
-数値の配列の 1 つの切り口を, 画面で描く辞書にする. 形は ML-Studio の
-共通の部品 (配列の表示) が描くもので, 推論の段階のバックエンドも同じ形で
-返す
+数値の配列の 1 つの切り口を, 画面で描く辞書にする
+
+形は ML-Studio の共通の部品 (配列の表示) が描くもので, 推論の段階の
+バックエンドも同じ形で返す
 
 - form: 常に array
-- shape: 元の配列の形 (チャンネル, 空間の軸...). 間引く前の形
+- shape: 元の配列の形 (チャンネル, 空間の軸...)
 - channels: チャンネルの名前
-- view: 空間が 1 次元なら line, 2 次元以上なら grid
-- slice: 空間が 3 次元以上のとき, 見せる 2 軸より前の軸の位置. それ未満は
-  None
-- values: line は値の並び, grid は行の並び. 長い辺は SIDE_LIMIT までに
-  間引いた値 (有限でない値は None)
-- min, max: 見せているチャンネルの全体 (全ての切り口, 間引く前) の最小と
-  最大. 切り口を動かしても色の範囲が変わらないようにするため. 有限の値が
-  無ければ None
-- reduced: 間引いたか
-- part: 複素数の配列だけにあり, 見せているのが大きさ (magnitude) か位相
-  (phase) か. 複素数には大小が無く 1 つの色では表せないので, 元の
-  チャンネルごとに大きさ, 位相の順の 2 つのチャンネルに分けて見せる
-  (channels は分けた後の名前で, shape は元の配列の形). 位相は値が -π から π の
-  ラジアンで, 並べた図を同じ色で比べられるように min と max は常に -π と π.
-  大きさの min は常に 0 (大きさが一定の波で, 丸めの誤差が模様に見えないように)
+- view: 1 次元なら line, 2 次元以上なら grid
+- slice: 見せる 2 軸より前の軸の位置
+- values: line は値の並び, grid は行の並び
+- min, max: チャンネル全体の最小と最大
+- reduced: SIDE_LIMIT を超える辺を間引いたか
+- part: 複素数なら magnitude か phase か
+
+複素数には大小が無いので, チャンネルごとに大きさと位相に分けて見せる.
+並べた図を同じ色で比べられるよう, 位相の min と max は常に -π と π にし,
+大きさの min は常に 0 にする
 """
 import math
 from collections.abc import Sequence
@@ -29,7 +25,7 @@ from typing import Any, Optional
 import numpy as np
 from ml_eda import polar_channels
 
-# 複素数の配列の 1 つのチャンネルを分けた, 見せるチャンネルの並び
+# 複素数のチャンネルを分けた後の, 見せるチャンネルの並び
 PARTS = ("magnitude", "phase")
 
 # 画面へ送る値の, 1 辺の長さの上限 (これを超える辺は間引く)
@@ -46,7 +42,7 @@ def parse_slice(text: Optional[str]) -> list[int]:
     Parameters
     ----------
     text: Optional[str]
-        カンマで区切った軸の位置. 無ければ空
+        カンマで区切った軸の位置
 
     Returns
     ----------
@@ -101,8 +97,7 @@ def finite_range(
 
 def to_cells(values: np.ndarray) -> Any:
     """
-    値を, 画面へ送る数 (有効数字 DIGITS 桁. 有限でない値は None) の
-    入れ子の並びにする関数
+    値を, 画面へ送る数の入れ子の並びにする関数
 
     Parameters
     ----------
@@ -112,7 +107,7 @@ def to_cells(values: np.ndarray) -> Any:
     Returns
     ----------
     cells: Any
-        values と同じ形の入れ子の並び
+        values と同じ形の並び (有効数字 DIGITS 桁. 有限でない値は None)
     """
     # 1 つずつ文字を経由して桁を落とす (JSON の大きさを抑えるため)
     flat = [
@@ -157,15 +152,14 @@ def array_view(
     Parameters
     ----------
     item: np.ndarray
-        1 件の配列 (チャンネル, 空間の軸...). 1 次元なら長さ 1 の空間を
-        持つとみなす. 複素数なら大きさと位相に分けて見せる
+        1 件の配列 (チャンネル, 空間の軸...). 1 次元なら長さ 1 の空間と
+        みなす
     channels: Sequence[str]
         チャンネルの名前 (数が合わなければ番号を名前にする)
     channel: int = 0
-        見せるチャンネルの番号 (複素数の配列では, 大きさと位相に分けた後の
-        番号)
+        見せるチャンネルの番号
     picked: Optional[Sequence[int]] = None
-        空間が 3 次元以上のとき, 見せる 2 軸より前の軸の位置 (省略は全て 0)
+        見せる 2 軸より前の軸の位置 (省略は全て 0)
 
     Returns
     ----------
@@ -175,16 +169,16 @@ def array_view(
     Raises
     ----------
     ValueError
-        チャンネルや軸の位置が範囲の外の場合と, 切り口の指定の数が軸の数と
-        合わない場合, 空間の軸が無い場合
+        チャンネルか軸の位置が範囲の外か, 切り口の数が軸の数と合わないか,
+        空間の軸が無い場合
     """
-    # 形の確認 (1 次元の配列は件ごとの値の並びなので, 長さ 1 の空間とみなす)
+    # 形の確認 (1 次元の配列は長さ 1 の空間とみなす)
     array = np.asarray(item)
     if array.ndim == 1:
         array = array[:, None]
     if array.ndim < 2:
         raise ValueError("空間の軸が無い配列は見せられません。")
-    # 1 つでも長さ 0 の軸があると, 間引く幅が 0 になって描けない
+    # 長さ 0 の軸があると間引く幅が 0 になって描けない
     if min(array.shape) == 0:
         raise ValueError("中身の無い配列は見せられません。")
     shape = array.shape
@@ -217,7 +211,7 @@ def array_view(
                 f"(0 から {size - 1} まで)。"
             )
 
-    # 色の範囲は切り口を動かしても変わらないよう, チャンネルの全体から
+    # 色の範囲は切り口で変わらないよう, チャンネルの全体から
     whole = array[channel]
     low, high = finite_range(whole)
     if part is not None and low is not None:

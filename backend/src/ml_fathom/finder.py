@@ -7,7 +7,7 @@ import sys
 import threading
 from typing import Optional, Protocol
 
-# ダイアログを開いたまま放っておかれたときに閉じるまでの秒
+# 放っておかれたダイアログを閉じるまでの秒
 TIMEOUT = 300.0
 
 # 選ばずに閉じたときの osascript のエラーの番号
@@ -43,9 +43,7 @@ class Process(Protocol):
     def kill(self) -> None: ...
 
 
-# 今開いているダイアログの子プロセスと, その出し入れの鍵 (止めるため).
-# 子プロセスを始めるのも鍵の中 (始めて記録するまでの間の止める通知を
-# 落とさないため)
+# 今開いているダイアログの子プロセスと, その出し入れの鍵
 CURRENT: list[Process] = []
 CURRENT_LOCK = threading.Lock()
 
@@ -71,8 +69,7 @@ def is_local(host: Optional[str]) -> bool:
     Returns
     ----------
     local: bool
-        ループバックのアドレス (IPv4-mapped の ::ffff:127.0.0.1 も) なら
-        True. アドレスでない名前は False
+        ループバックのアドレスなら True (アドレスでない名前は False)
     """
     # IPv4-mapped の IPv6 は IPv4 に戻してから見る
     try:
@@ -118,7 +115,7 @@ def start_script(lines: list[str]) -> Process:
     Returns
     ----------
     process: Process
-        走っている子プロセス (標準出力と標準エラーは UTF-8 の文字)
+        走っている子プロセス
     """
     # 行ごとに -e で渡す (文字列をシェルに通さない)
     command = ["osascript"]
@@ -145,7 +142,7 @@ def stop() -> bool:
     stopped: bool
         止めたダイアログがあれば True
     """
-    # 止めたダイアログは待っている choose が閉じたとして None を返す
+    # 止めたダイアログは, 待っている choose が None を返す
     with CURRENT_LOCK:
         running = [p for p in CURRENT if p.poll() is None]
         for process in running:
@@ -168,16 +165,16 @@ def choose(kind: str) -> Optional[str]:
     Returns
     ----------
     path: Optional[str]
-        選ばれた場所 (絶対パス. 選ばずに閉じたか止めたら None)
+        選ばれた場所 (絶対パス. 選ばずに閉じたら None)
 
     Raises
     ----------
     ValueError
-        知らない種類と, ダイアログを開けなかった場合 (画面に出す文)
+        知らない種類と, ダイアログを開けなかった場合
     FinderTimeout
         時間内に選ばれなかった場合
     """
-    # osascript 自身を前に出してから開く (ブラウザの後ろに隠れないように)
+    # osascript を前に出してから開く (ブラウザの後ろに隠れないため)
     if kind not in COMMANDS:
         raise ValueError(f"選ぶ種類 {kind} は使えません (file か folder)。")
     command, prompt = COMMANDS[kind]
@@ -199,7 +196,7 @@ def choose(kind: str) -> Optional[str]:
             if stopped:
                 STOPPED.remove(process)
     code = process.returncode
-    # 止めた (止める通知を受けたかシグナルで終わった) か, 選ばずに閉じたら
+    # 止めたか, 選ばずに閉じたら
     # None
     if stopped or (code is not None and code < 0):
         return None
@@ -209,8 +206,7 @@ def choose(kind: str) -> Optional[str]:
         LOGGER.warning("Finder のダイアログを開けません (%s): %s", code,
                        stderr.strip())
         raise ValueError(FAILED)
-    # 改行だけを外す (場所の末尾の空白は場所の一部). フォルダの末尾の /
-    # は外す (打った場所と同じ形に)
+    # 改行とフォルダの末尾の / だけを外す (空白は場所の一部のため)
     path = stdout.rstrip("\n")
     if len(path) > 1:
         path = path.rstrip("/")
@@ -218,6 +214,6 @@ def choose(kind: str) -> Optional[str]:
     return path or None
 
 
-# サーバーが終わるときに開いたままのダイアログを閉じる (ML-Studio に mount
-# したときはこのアプリの lifespan が走らないため, プロセスの終わりでも止める)
+# 終わるときに開いたままのダイアログを閉じる (mount すると lifespan が
+# 走らないため)
 atexit.register(stop)
