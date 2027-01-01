@@ -20,7 +20,7 @@ function drafted(info: ColumnInfo, name: string, findings: Finding[] = []) {
   })
 }
 
-test('初めの手順は, 表のデータの下書きと同じ', () => {
+test('初めの手順は表のデータの下書きと同じ', () => {
   const skewed = { code: 'skewed', columns: ['声の高さ'] } as unknown as Finding
   const mixed = {
     code: 'mixed_forms',
@@ -42,7 +42,7 @@ test('初めの手順は, 表のデータの下書きと同じ', () => {
   }
 })
 
-test('日時の列は, 欠けた件を除いて部分に分け, 部分をそろえる', () => {
+test('日時の列は欠けた件を除いて部分に分け, 部分をそろえる', () => {
   const parts = ['year', 'month', 'day', 'weekday', 'hour']
   expect(columnSteps(DAY, 'number')).toEqual([
     DAY.cast,
@@ -58,7 +58,7 @@ test('0 より小さい値のある列では, 対数を選べない', () => {
   expect(canLog(column('空', { min: undefined }))).toBe(false)
 })
 
-test('表の列の分析を取りにいくのは, 表を一緒に置いた画像と音声だけ', () => {
+test('表の列の分析を取りにいくのは表を一緒に置いた画像と音声だけ', () => {
   const withTable = { summary: { source: { metadata: { columns: ['声の高さ', '話し方'] } } } }
   const answerOnly = { summary: { source: { metadata: { columns: ['話し方'] } } } }
   const cases: [string, unknown, string | null, boolean][] = [
@@ -77,7 +77,7 @@ test('表の列の分析を取りにいくのは, 表を一緒に置いた画像
   }
 })
 
-test('手順が作る列の名前は, 表に元からある列の名前と重ねない', () => {
+test('手順が作る列の名前は表に元からある列の名前と重ねない', () => {
   // 欠けていたことを表す列を作ると, 元からある「揺れ_missing」の値が消える
   const names = ['揺れ', '揺れ_missing', '録音日', '録音日_day']
   const shake = columnSteps(SHAKE, 'number', { names })
@@ -104,7 +104,7 @@ test('式で組み立てる問題では, 値の単位を変える手順も, 式�
   ])
 })
 
-test('表から無くなった列は, 入力データに足した表と文の列だけから見つける', () => {
+test('表から無くなった列は入力データに足した表と文の列だけから見つける', () => {
   const profile = { columns: { 声の高さ: {}, 話し方: {} } } as unknown as Profile
   const recipe: Recipe = {
     ...RECIPE,
@@ -116,7 +116,7 @@ test('表から無くなった列は, 入力データに足した表と文の列
   }
   expect(lostColumns('audio', profile, recipe)).toEqual(['揺れ', '感想'])
   expect(lostColumns('audio', profile, RECIPE)).toEqual([])
-  // 表のデータと, ロボットの実演の入力データは, 一緒に置いた表の列ではない
+  // 表のデータと, ロボットの実演の入力データは一緒に置いた表の列ではない
   expect(lostColumns('table', profile, recipe)).toEqual([])
   expect(lostColumns('image', { ...profile, demonstrations: {} } as Profile, recipe)).toEqual([])
 })

@@ -102,7 +102,7 @@ test('数値の配列は目的の列を選ばせず, 入力と正解の配列の
   expect(screen.queryByRole('button', { name: '変える' })).toBeNull()
 })
 
-test('正解の配列が無い配列のデータは, 選び方を案内する', () => {
+test('正解の配列が無い配列のデータは選び方を案内する', () => {
   const profile = {
     columns: {},
     overview: { roles: {} },
@@ -156,7 +156,7 @@ test.each([
   [ROBOT, '2 台のカメラ、6 個の状態、指示の文'],
   // カメラを使わず, 指示が 1 種類だけなら, 状態だけが入力
   [{ ...ROBOT, cameras: [], recommended: {} }, '6 個の状態'],
-])('ロボットの実演は, 目的変数を選ばせず, 入力と正解の行動を出す', (demonstrations, inputs) => {
+])('ロボットの実演は目的変数を選ばせず, 入力と正解の行動を出す', (demonstrations, inputs) => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
     <QueryClientProvider client={client}>

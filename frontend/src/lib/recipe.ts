@@ -251,7 +251,7 @@ export const DEMAND_KINDS = ['table', 'timeseries']
 export const DEMAND_HORIZON = 7
 
 /**
- * 需要の予測と発注の手順で名前を書けない列. 商品の id と在庫の数の列は, 列を落とす手順と
+ * 需要の予測と発注の手順で名前を書けない列. 商品の id と在庫の数の列は列を落とす手順と
  * 行を絞る手順 (列を選ぶもの) だけで書ける (ML-EDA の決まり. 書き出しに元の値を置くため)
  */
 export function demandBlockedColumns(recipe: Recipe, op: string): string[] {
@@ -518,11 +518,11 @@ export function materialsSnippet(
 
 /**
  * 書き出したデータセットを ML-Found の学習スクリプトで読む例.
- * 検証用と unlabeled の行は, その分割がある場合だけ. 異常の検知は, 学習用が
+ * 検証用と unlabeled の行は, その分割がある場合だけ. 異常の検知は学習用が
  * 正常の行だけで, 検証用とテスト用の正解で度合いを確かめることを添える. 効果を見積もるは,
  * 処置を入力と別に読むことと, 分割ごとの処置群と対照群の数と結果の差の場所を添える. 価格の最適化は,
  * 値段の列が入力の最後にあることと, 候補の値段での入力, 元の値段, 原価の読み方を添える.
- * 需要の予測と発注は, 目的の値が先の期間の合計であることと, 前の期間の合計, 在庫の数の読み方を
+ * 需要の予測と発注は目的の値が先の期間の合計であることと, 前の期間の合計, 在庫の数の読み方を
  * 添える
  */
 export function usageSnippet(
@@ -590,7 +590,7 @@ const BEFORE: Record<string, string> = { coarsen_array: 'standardize_array' }
 /**
  * 1 件ごとの前処理に手順を 1 つ足した並び. ふつうは最後に足す
  *
- * 格子を粗くする手順は, 配列の標準化があればその前に入れる. 粗くした後の値で平均とばらつきを
+ * 格子を粗くする手順は配列の標準化があればその前に入れる. 粗くした後の値で平均とばらつきを
  * 決めるため. もとの手順の並びは変えない
  */
 export function withItemStep(steps: RecipeStep[], op: string): RecipeStep[] {

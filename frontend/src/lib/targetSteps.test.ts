@@ -46,7 +46,7 @@ test('正解の文の手順を置き換え, null なら欄ごと消す', () => {
   expect('target_steps' in withTargetStep(added, null)).toBe(false)
 })
 
-test('正解の文の手順は, 中身のあるデータで目的変数が文字の列で, タスクを決めないときだけ組める', () => {
+test('正解の文の手順は中身のあるデータで目的変数が文字の列で, タスクを決めないときだけ組める', () => {
   const kinds = ['image', 'text', 'pointcloud', 'audio']
   const profile = {
     columns: {
@@ -63,7 +63,7 @@ test('正解の文の手順は, 中身のあるデータで目的変数が文字
   ).toBe(false)
 })
 
-test('CTC で文を出すモデルの正解の文は, 先頭の番号の行を出さない', () => {
+test('CTC で文を出すモデルの正解の文は先頭の番号の行を出さない', () => {
   const text = {
     column: 'transcription',
     model: 'facebook/wav2vec2-base-960h',
@@ -94,7 +94,7 @@ test('区間の列は分析の結果が区間の列とした列で, 区間の正
   expect(targetStepOf(added)?.op).toBe('segment_frames')
 })
 
-test('区間の正解の手順は, 音声のデータで目的変数が区間の列で, タスクを決めないときだけ組める', () => {
+test('区間の正解の手順は音声のデータで目的変数が区間の列で, タスクを決めないときだけ組める', () => {
   const profile = {
     columns: { segments: { type: 'text' } },
     summary: { segments_column: 'segments' },
@@ -111,7 +111,7 @@ test('区間の正解の手順は, 音声のデータで目的変数が区間の
   expect(fit('segments', 'audio', 'none', plain)).toBe(false)
 })
 
-test('音声をそろえる秒数は, 最後に長さをそろえる手順の秒数', () => {
+test('音声をそろえる秒数は最後に長さをそろえる手順の秒数', () => {
   const seconds = (item_steps: Recipe['item_steps']) => segmentSeconds({ ...RECIPE, item_steps })
   expect(seconds([{ op: 'fix_length', seconds: 3 }])).toEqual({ seconds: 3, center: false })
   expect(seconds([{ op: 'fix_length', seconds: 3, align: 'center' }])).toEqual({

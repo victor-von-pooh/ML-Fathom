@@ -80,7 +80,7 @@ test('始めたときの通知を並べ, 食い違いが無ければ反映でき
 
 test('通知の後に読み込みの設定を変えたら, 通知をたたみ, 消さずに開いて読めるようにする', () => {
   vi.spyOn(api, 'checkProblem').mockResolvedValue(CHECKED)
-  const text = '分割は、グループごとにしてあります。'
+  const text = '分割はグループごとにしてあります。'
   renderCard([text], undefined, RECIPE, true)
   const notes = screen.getByRole('region', { name: '始めたときの通知' })
   expect(within(notes).getByText(/今の注意は「気付き」を見てください。/)).toBeTruthy()
@@ -90,7 +90,7 @@ test('通知の後に読み込みの設定を変えたら, 通知をたたみ, �
   expect(details.open).toBe(true)
 })
 
-test('問題の設定の場所は, たたんだ「問題の設定の場所」の中に出す', async () => {
+test('問題の設定の場所はたたんだ「問題の設定の場所」の中に出す', async () => {
   vi.spyOn(api, 'checkProblem').mockResolvedValue(CHECKED)
   renderCard()
   const summary = await screen.findByText('問題の設定の場所')
@@ -257,7 +257,7 @@ test('正解が文の問題では, 書き出したデータセットの文の正
   expect(within(section).getByText(/書き出し直すと変わります/)).toBeTruthy()
 })
 
-test('正解が文の問題で書き出す前は, 編集中の手順で書き出すものを出す', async () => {
+test('正解が文の問題で書き出す前は編集中の手順で書き出すものを出す', async () => {
   vi.spyOn(api, 'checkProblem').mockResolvedValue({
     ...CHECKED,
     target_text: {
@@ -270,12 +270,12 @@ test('正解が文の問題で書き出す前は, 編集中の手順で書き出
   const section = await screen.findByRole('region', { name: '正解の文' })
   expect(
     within(section).getByText(
-      '書き出すと、正解の文の列 transcription を、学習済みのモデル org/asr (リビジョンの指定なし) の tokenizer で長さ 128 の番号の並びにします。先頭と終わりに付く特別な番号は、書き出すときに学習済みのモデルから決まります (CTC で文を出すモデルでは付けません)。',
+      '書き出すと、正解の文の列 transcription を、学習済みのモデル org/asr (リビジョンの指定なし) の tokenizer で長さ 128 の番号の並びにします。先頭と終わりに付く特別な番号は書き出すときに学習済みのモデルから決まります (CTC で文を出すモデルでは付けません)。',
     ),
   ).toBeTruthy()
 })
 
-test('書き出す前の文は, 先頭の言語の値と「と」の間を空け, 手元のモデルはリビジョンを書かない', async () => {
+test('書き出す前の文は先頭の言語の値と「と」の間を空け, 手元のモデルはリビジョンを書かない', async () => {
   vi.spyOn(api, 'checkProblem').mockResolvedValue({
     ...CHECKED,
     target_text: {
@@ -295,12 +295,12 @@ test('書き出す前の文は, 先頭の言語の値と「と」の間を空け
   const section = await screen.findByRole('region', { name: '正解の文' })
   expect(
     within(section).getByText(
-      '書き出すと、正解の文の列 transcription を、学習済みのモデル ./asr (手元のディレクトリのモデル) の tokenizer で長さ 64 の番号の並びにします (先頭に言語 japanese と課題 transcribe の番号を付けます)。先頭と終わりに付く特別な番号は、書き出すときに学習済みのモデルから決まります (CTC で文を出すモデルでは付けません)。',
+      '書き出すと、正解の文の列 transcription を、学習済みのモデル ./asr (手元のディレクトリのモデル) の tokenizer で長さ 64 の番号の並びにします (先頭に言語 japanese と課題 transcribe の番号を付けます)。先頭と終わりに付く特別な番号は書き出すときに学習済みのモデルから決まります (CTC で文を出すモデルでは付けません)。',
     ),
   ).toBeTruthy()
 })
 
-test('正解が時間の区間の問題で書き出す前は, 問題の設定から来たそろえる秒と刻みで書き出すものを出す', async () => {
+test('正解が時間の区間の問題で書き出す前は問題の設定から来たそろえる秒と刻みで書き出すものを出す', async () => {
   vi.spyOn(api, 'checkProblem').mockResolvedValue({
     ...CHECKED,
     target_segments: { column: 'segments', exported: null },
@@ -329,7 +329,7 @@ test('正解が時間の区間の問題で長さをそろえる秒が無けれ�
   const section = await screen.findByRole('region', { name: '区間の正解' })
   expect(
     within(section).getByText(
-      /区間の列 segments を 0\.05 秒の刻みごとのクラスにします。刻みの数は、1 件ごとの前処理で音声をそろえる秒から決まります。/,
+      /区間の列 segments を 0\.05 秒の刻みごとのクラスにします。刻みの数は 1 件ごとの前処理で音声をそろえる秒から決まります。/,
     ),
   ).toBeTruthy()
 })
@@ -407,7 +407,7 @@ const AUDIO_RECIPE: Recipe = {
   ],
 }
 
-test('正解が音声の問題で書き出す前は, 正解の音声の列と数と, そろえる値を出す', async () => {
+test('正解が音声の問題で書き出す前は正解の音声の列と数と, そろえる値を出す', async () => {
   vi.spyOn(api, 'checkProblem').mockResolvedValue({
     ...CHECKED,
     target_audio: { column: 'clean', files: 12, missing: 0, exported: null },
@@ -509,7 +509,7 @@ const ARRAY_RECIPE: Recipe = {
   item_steps: [{ op: 'standardize_array' }],
 }
 
-test('正解が数値の配列の問題で書き出す前は, 正解の配列の列と, 書き出すと出ることを伝える', async () => {
+test('正解が数値の配列の問題で書き出す前は正解の配列の列と, 書き出すと出ることを伝える', async () => {
   vi.spyOn(api, 'checkProblem').mockResolvedValue({
     ...CHECKED,
     target_array: { column: 'target', exported: null },

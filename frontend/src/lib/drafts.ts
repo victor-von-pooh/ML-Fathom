@@ -48,7 +48,7 @@ function get(id: string): Recipe | null {
   return drafts.get(id) ?? null
 }
 
-// 別のタブで変えた (保存した, 読み方を変えた) 編集中のレシピは, ブラウザに保存したもの
+// 別のタブで変えた (保存した, 読み方を変えた) 編集中のレシピはブラウザに保存したもの
 // から読み直す (古いレシピで上書きしないように)
 if (typeof window !== 'undefined') {
   window.addEventListener('storage', (event) => {

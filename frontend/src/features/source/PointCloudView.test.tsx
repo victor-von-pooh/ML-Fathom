@@ -86,12 +86,12 @@ test('初めは斜め上から見て、上の点と前の点が手前にある',
   expect(placeOf('top').y).toBeLessThan(placeOf('bottom').y)
   expect(orderOf('top')).toBeGreaterThan(orderOf('bottom'))
   expect(orderOf('front')).toBeGreaterThan(orderOf('back'))
-  // 床の手前の点は, 奥の点より下に見える
+  // 床の手前の点は奥の点より下に見える
   expect(placeOf('front').y).toBeGreaterThan(placeOf('back').y)
   expect(placeOf('right').x).toBeGreaterThan(placeOf('left').x)
 })
 
-test('手前の点は、ドラッグした指と同じ向きに動く', async () => {
+test('手前の点はドラッグした指と同じ向きに動く', async () => {
   const canvas = await showCloud()
   const start = placeOf('front')
   fireEvent.pointerDown(canvas, { button: 0, pointerId: 1, clientX: 100, clientY: 100 })
@@ -104,7 +104,7 @@ test('手前の点は、ドラッグした指と同じ向きに動く', async ()
   expect(placeOf('front').y).toBeGreaterThan(moved.y + 1)
 })
 
-test('手前の点は、押した矢印キーの向きに動き、0 で元の向きに戻る', async () => {
+test('手前の点は押した矢印キーの向きに動き、0 で元の向きに戻る', async () => {
   const canvas = await showCloud()
   const start = placeOf('front')
 
@@ -145,7 +145,7 @@ test('値があれば, 点の色より値の色を先に使い, 数でない値�
   )
   expect(screen.getByRole('img', { name: 'pressure の色。青が 0、赤が 10' })).toBeInTheDocument()
 
-  // 種類の番号は, 番号ごとの色にして, 点の数を並べる
+  // 種類の番号は番号ごとの色にして, 点の数を並べる
   const labels = [0, 2].map((label) => ({ label, count: label + 1 }))
   const numbered = { ...item, values: [0, 2, 2, null, 0, 0], low: 0, high: 2, labels }
   render(

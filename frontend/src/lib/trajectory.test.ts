@@ -20,7 +20,7 @@ test('数は同じ幅の区間に分け, 最大の値は最後の区間に入れ
   expect(histogram.labels).toBeUndefined()
 })
 
-test('値の範囲が 20 を超える整数は, 同じ幅の区間にして見出しを範囲にする', () => {
+test('値の範囲が 20 を超える整数は同じ幅の区間にして見出しを範囲にする', () => {
   const histogram = binValues([0, 30])!
   expect(histogram.labels).toBeUndefined()
   expect(histogram.counts).toEqual([1, 1])

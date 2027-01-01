@@ -132,7 +132,7 @@ test('数の列に印を付けると, 標準化の手順と入力データが入
   expect(recipe()).toEqual(RECIPE)
 })
 
-test('正解の列は選べず, 理由を読める. 漏れの疑いのある列は, 知らせを読んだうえで選べる', () => {
+test('正解の列は選べず, 理由を読める. 漏れの疑いのある列は知らせを読んだうえで選べる', () => {
   const recipe = renderColumns()
   expect(box('話し方')).toBeDisabled()
   expect(box('話し方')).toHaveAccessibleDescription('正解の列なので、入力データには足せません。')
@@ -148,7 +148,7 @@ test('分析の後に正解に選んだ列も, 正解の列の並びも選べな
   expect(box('揺れ')).toBeDisabled()
 })
 
-test('足した後に選べなくなった列は, 外せる', () => {
+test('足した後に選べなくなった列は外せる', () => {
   const recipe = renderColumns({
     start: { ...RECIPE, materials: [{ name: 'columns', kind: 'table', columns: ['話し方'] }] },
   })
@@ -176,7 +176,7 @@ test('欠けた値の扱いと値のそろえ方を選べて, 0 より小さい�
   expect(missing).toHaveValue('drop')
 })
 
-test('数としても種類としても使える列は, 使い方を選び直せる', () => {
+test('数としても種類としても使える列は使い方を選び直せる', () => {
   const recipe = renderColumns()
   fireEvent.click(box('別名の答え'))
   const use = screen.getByRole('combobox', { name: '別名の答え の使い方' })
@@ -197,7 +197,7 @@ test('文の列は, 番号の並びにする手順と, 自分の名前を持つ�
   expect(
     screen.getByRole('list', { name: 'text だけにかける 1 件ごとの前処理' }),
   ).toBeInTheDocument()
-  // 欠けた文は, 選ばなければ空の文のまま
+  // 欠けた文は選ばなければ空の文のまま
   const missing = screen.getByRole('combobox', { name: '感想 の欠けた値' })
   expect(optionsOf(missing)).toEqual(['空の文として書き出す', 'その件を除く'])
   fireEvent.change(missing, { target: { value: 'drop' } })
@@ -261,7 +261,7 @@ test('式で組み立てる問題では, 名前と, 値の単位を変える手�
   expect(name).toHaveAccessibleDescription(/式で使う名前なので、変えられません/)
 })
 
-test('分割で同じ値の件をまとめている列は, 学習に使うと外れやすくなることを知らせ, 選べる', () => {
+test('分割で同じ値の件をまとめている列は学習に使うと外れやすくなることを知らせ, 選べる', () => {
   const split = { method: 'group', column: '声の高さ' }
   const recipe = renderColumns({ start: { ...RECIPE, split } })
   expect(box('声の高さ')).toHaveAccessibleDescription(/学習に無い値では外れやすくなります/)

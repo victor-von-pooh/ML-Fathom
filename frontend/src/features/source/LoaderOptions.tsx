@@ -33,7 +33,7 @@ const EXTRA_ARRAYS = 'extra_arrays'
 // 録音を区間に分ける長さの設定. 分けるかが変わると, 保存したレシピの分割も替わる
 const SOUND_PARTS = 'split_seconds'
 
-// 学習に使うデータでは決めない設定. 録音の区間を重ねるのは, 学習したモデルの答えを 1 本の音につなぐとき
+// 学習に使うデータでは決めない設定. 録音の区間を重ねるのは学習したモデルの答えを 1 本の音につなぐとき
 // だけで, 学習で重ねても同じ音が増えるだけになる (設定に書いてあれば, 外せるように出す)
 const INFERENCE_ONLY = new Set(['split_overlap'])
 
@@ -113,7 +113,7 @@ function toText(key: string, value: unknown): string {
 /** 欄の文字を値にする (空は省略. 区切り文字の \t はタブ. sheets はシートの名前) */
 function toValue(key: string, text: string, previous: unknown, sheets: string[]): unknown {
   if (text === '') return undefined
-  // 真偽の設定の知らない文字は, 書いてあったとおりに戻す
+  // 真偽の設定の知らない文字は書いてあったとおりに戻す
   if (BOOLEAN.has(key)) return text === 'true' ? true : text === 'false' ? false : text
   if (typeof previous === 'object' && previous !== null) {
     try {
@@ -161,7 +161,7 @@ export function LoaderOptions({
   // 同じ名前の設定を持つ他の読み込み (npy の columns) は今までどおり出す
   const csv = loader?.name === 'csv'
   const shaped = csv && Object.keys(source.options).some((key) => SHAPED.has(key))
-  // header を隠すのは, ML-EDA が表に整える読み方で読むときだけ (作る列だけなら header は効く)
+  // header を隠すのは ML-EDA が表に整える読み方で読むときだけ (作る列だけなら header は効く)
   const given = csv && shapeGiven(source.options)
   const keys = Object.keys(loader?.options ?? {}).filter(
     (key) =>
@@ -275,7 +275,7 @@ export function LoaderOptions({
           </p>
           {shaped && (
             <p className="text-xs text-ink-3">
-              列の名前の行、使う列、列の名前、作る列は、「読み方を決める」で決めたまま読みます。
+              列の名前の行、使う列、列の名前、作る列は「読み方を決める」で決めたまま読みます。
             </p>
           )}
           {loader?.name === DEMONSTRATION_LOADER && (
@@ -286,7 +286,7 @@ export function LoaderOptions({
           {keys.includes('folders') && (
             <p className="text-xs text-ink-3">
               {kinds
-                ? `「${optionName('folders')}」「${optionName('input')}」「${optionName('target')}」を変えると、学習に使う配列が変わるので、保存したレシピは初めのレシピに戻ります。${regrouped ? '入力と正解の配列は、読み込み直した後に選びます。' : ''}`
+                ? `「${optionName('folders')}」「${optionName('input')}」「${optionName('target')}」を変えると、学習に使う配列が変わるので、保存したレシピは初めのレシピに戻ります。${regrouped ? '入力と正解の配列は読み込み直した後に選びます。' : ''}`
                 : `「${optionName('folders')}」を変えると、データの件数と列が変わるので、保存したレシピは初めのレシピに戻ります。`}
             </p>
           )}

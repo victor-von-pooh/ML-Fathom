@@ -100,7 +100,7 @@ export function conventionText(convention: Record<string, unknown> | null | unde
 
 /**
  * 撮影の深度の測り方と画素の中心を 1 行の文にする. 撮影の他は null.
- * 欄の無い撮影は, 前の ML-EDA で書き出したもの (書き出し直すと入る)
+ * 欄の無い撮影は前の ML-EDA で書き出したもの (書き出し直すと入る)
  */
 export function depthConventionText(
   kind: string,

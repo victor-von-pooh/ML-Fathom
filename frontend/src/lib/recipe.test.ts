@@ -124,7 +124,7 @@ test('保存したレシピの分割が替わっても, 使う人が編集中に
   expect(withSplit(chosen, after, before)).toBe(chosen)
 })
 
-test('使い方の例は, ある分割だけを読む', () => {
+test('使い方の例はある分割だけを読む', () => {
   const full = usageSnippet('/d', { train: {}, valid: {}, unlabeled: {} }, false)
   expect(full).toContain('dataset.tensors("valid")')
   expect(full).toContain('dataset.tensors("unlabeled")')
@@ -208,7 +208,7 @@ test('1 件ごとの前処理の引数が上限を超えた値だけに, 手順�
   const mean = { op: 'resize', width: 8, height: 8, method: 'mean' }
   expect(itemLimitErrors([{ op: 'raw_values' }, mean], infos)).toEqual([])
   expect(itemLimitErrors([mean, { op: 'raw_values' }], infos)).toEqual([
-    '1 件ごとの前処理の手順 1 (画像のリサイズ) の元の数の縮め方を選び直してください。「測れた画素だけを平均する」は、この手順より前に「元の数のまま使う」を置くと選べます。',
+    '1 件ごとの前処理の手順 1 (画像のリサイズ) の元の数の縮め方を選び直してください。「測れた画素だけを平均する」はこの手順より前に「元の数のまま使う」を置くと選べます。',
   ])
 })
 
@@ -265,14 +265,14 @@ test('異常の検知の行の数を合わせ, 正解なしの行を除いて異
   expect(anomalyOf({})).toBeNull()
 })
 
-test('異常の検知の使い方の例は, 学習用が正常の行だけであることを添える', () => {
+test('異常の検知の使い方の例は学習用が正常の行だけであることを添える', () => {
   const snippet = usageSnippet('/d', { train: {}, valid: {} }, false, true)
   expect(snippet).toContain('train は正常の行だけ')
   expect(snippet).toContain('dataset.info["anomaly"]["rows"]')
   expect(snippet).not.toContain('クラスの数')
 })
 
-test('行の id の列の候補は, 目的変数でなく欠けも同じ値も無い列だけ', () => {
+test('行の id の列の候補は目的変数でなく欠けも同じ値も無い列だけ', () => {
   const info = (count: number, missing: number, unique: number): ColumnInfo =>
     ({ ...column(missing), count, unique }) as ColumnInfo
   const columns = {
@@ -542,7 +542,7 @@ test('changedItems は保存したレシピと違う頭の項目を数える', (
   expect(changedItems({ ...saved, id: 'row' }, saved)).toBe(1)
 })
 
-test('グラフの読み方の例は, 1 枚を 1 件にしたか, 分けないかで読む関数を変える', () => {
+test('グラフの読み方の例は 1 枚を 1 件にしたか, 分けないかで読む関数を変える', () => {
   expect(graphSnippet('/data/roads', 'graph')).toContain('dataset.joined("train")')
   expect(graphSnippet('/data/roads', 'whole')).toContain('dataset.whole()')
   expect(graphSnippet('/data/roads', 'whole')).not.toContain('tensors')

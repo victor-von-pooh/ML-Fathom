@@ -252,7 +252,7 @@ test('点群の図を, 選んだ点ごとの値で色分けし, 1 点の値が 2
   expect(
     await screen.findByRole('img', { name: 'pressure の色。青が 1.5、赤が 1.5' }),
   ).toBeInTheDocument()
-  expect(screen.getByText('灰色の点は、値が数ではありません。')).toBeInTheDocument()
+  expect(screen.getByText('灰色の点は値が数ではありません。')).toBeInTheDocument()
   expect(shaded).toHaveBeenLastCalledWith('s1', 0, 'pressure', null)
   expect(screen.queryByLabelText('見せる数')).not.toBeInTheDocument()
 

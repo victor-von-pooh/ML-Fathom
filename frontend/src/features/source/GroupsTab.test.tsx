@@ -295,7 +295,7 @@ function renderLinked(shell: Partial<StageValue> = {}) {
   )
 }
 
-test('問題から始めたデータは, 答えで欄を埋め, 違う選び方にすると知らせる', async () => {
+test('問題から始めたデータは答えで欄を埋め, 違う選び方にすると知らせる', async () => {
   vi.spyOn(api, 'groupProblem').mockResolvedValue(GROUP_PROBLEM)
   vi.spyOn(api, 'checkGroupProblem').mockResolvedValue(CHECKED)
   const groups = vi.spyOn(api, 'groups').mockResolvedValue({
@@ -447,7 +447,7 @@ test('まとめるでなくなった問題と, 算出方法を答えていない
   expect(groups).toHaveBeenLastCalledWith('s1', expect.objectContaining({ stability: 'seed' }))
 })
 
-test('グループの数を答えていない問題は, 開いただけでは答えと違うと知らせない', async () => {
+test('グループの数を答えていない問題は開いただけでは答えと違うと知らせない', async () => {
   vi.spyOn(api, 'groupProblem').mockResolvedValue({
     ...GROUP_PROBLEM,
     group: { ...GROUP_PROBLEM.group!, columns: ['spend', 'region'], k: null },

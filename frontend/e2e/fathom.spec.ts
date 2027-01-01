@@ -154,7 +154,7 @@ test('フォルダをたどって表を登録し, 気付きと列を見る', asy
   await expect(page.getByText(/age は .* が欠損しています/).first()).toBeVisible()
   await expect(page.getByText('id_like')).toHaveCount(0)
 
-  // 注意のある気付きは, 要点のすぐ下 (タブより上) に出る
+  // 注意のある気付きは要点のすぐ下 (タブより上) に出る
   const summary = page.getByRole('region', { name: '要点' })
   const findings = page.getByRole('region', { name: '気付き' })
   await expect(findings).toBeVisible()
@@ -163,7 +163,7 @@ test('フォルダをたどって表を登録し, 気付きと列を見る', asy
   const tabsBox = await page.getByRole('tablist', { name: '分析' }).boundingBox()
   expect(findingsBox!.y).toBeGreaterThanOrEqual(summaryBox!.y + summaryBox!.height)
   expect(findingsBox!.y + findingsBox!.height).toBeLessThanOrEqual(tabsBox!.y)
-  await expect(page.getByText('気付きは、タブの上の「気付き」に出しています。')).toBeVisible()
+  await expect(page.getByText('気付きはタブの上の「気付き」に出しています。')).toBeVisible()
   // タブの中に一覧が無い間は, 概要のタブに件数を出さない
   await expect(await tab(page, '概要と気付き')).toHaveText('概要と気付き')
 
@@ -171,7 +171,7 @@ test('フォルダをたどって表を登録し, 気付きと列を見る', asy
   await page.getByRole('button', { name: 'age', exact: true }).first().click()
   await expect(await tab(page, /列/)).toHaveAttribute('aria-selected', 'true')
   await expect(page.getByText('中央値')).toBeVisible()
-  // 列の一覧, 選んだ列, 登録したデータの要点は, 幅 390 でも画面に収まる
+  // 列の一覧, 選んだ列, 登録したデータの要点は幅 390 でも画面に収まる
   await expectFitsNarrowHere(page)
   // データの一覧 (種類ごとの件数) も, 幅 390 で画面に収まる
   await page.goto('/')
@@ -280,7 +280,7 @@ test('注意の気付きが無いデータでは気付きを概要のタブに�
   const panel = page.getByRole('tabpanel')
   await expect(panel.getByRole('region', { name: '気付き' })).toBeVisible({ timeout: 20_000 })
   await expect(page.getByRole('region', { name: '気付き' })).toHaveCount(1)
-  await expect(page.getByText('気付きは、タブの上の「気付き」に出しています。')).toHaveCount(0)
+  await expect(page.getByText('気付きはタブの上の「気付き」に出しています。')).toHaveCount(0)
   await expect(await tab(page, /概要と気付き/)).not.toHaveText('概要と気付き')
 
   // 要点の数字の枠 (行, 列, 欠損したセル, 重複した行, 気付き) は 2 列の格子に並ぶ
@@ -621,9 +621,9 @@ test('分類の目的変数を選ぶと, 概要の気付きより先にクラス
   const top = async (locator: typeof card) => (await locator.boundingBox())?.y ?? 0
   await expect(panel.getByRole('region', { name: '気付き' })).toHaveCount(0)
   expect(await top(card)).toBeLessThan(
-    await top(panel.getByText('気付きは、タブの上の「気付き」に出しています。')),
+    await top(panel.getByText('気付きはタブの上の「気付き」に出しています。')),
   )
-  // クラスの割合の行は, 幅 390 でも画面に収まる
+  // クラスの割合の行は幅 390 でも画面に収まる
   await expectFitsNarrowHere(page)
 })
 
@@ -798,7 +798,7 @@ test('多視点の撮影を登録し, カメラの配置と各枚の深度を見
   )
 })
 
-test('フォルダに分けた画像の組は, 組として読み直すと, 相手を並べて見て, 一緒に書き出せる', async ({
+test('フォルダに分けた画像の組は組として読み直すと, 相手を並べて見て, 一緒に書き出せる', async ({
   page,
 }) => {
   await page.goto('/')
@@ -908,7 +908,7 @@ test('音声を登録し, 種類の名前と, 1 件ずつの再生と波形を�
   await list.getByRole('button', { name: /high\.wav/ }).click()
   await expect(page.getByRole('img', { name: /番目の音声の波形/ })).toBeVisible()
   await expect(page.getByText(/再生と波形は先頭の 30\.0 秒だけ/)).toBeVisible()
-  // 音声の一覧と波形は, 幅 390 でも画面に収まる
+  // 音声の一覧と波形は幅 390 でも画面に収まる
   await expectFitsNarrowHere(page)
   const player = page.locator('audio')
   const source = await player.getAttribute('src')
@@ -986,7 +986,7 @@ test('外を指すリンクの件は理由を出して読まず, 読み込みの
   await openFold(page, /^調整する/)
   await page.getByRole('button', { name: '読み込みの設定', exact: true }).click()
   await page.getByLabel('外を指すリンクの先も読む').selectOption('true')
-  // 読み込みの設定は, 幅 390 では見出しを欄の上に置き, 画面に収まる
+  // 読み込みの設定は幅 390 では見出しを欄の上に置き, 画面に収まる
   await expectFitsNarrowHere(page)
   await page.getByRole('button', { name: '読み込み直す' }).click()
   await (await tab(page, '中身を見る')).click()
@@ -1062,7 +1062,7 @@ test('正解の無い件は既定で除き, unlabeled の分割に書くこと�
   await expect(page.getByText(/unlabeled \(正解なし\) 1 件/)).toBeVisible({ timeout: 20_000 })
   // 学習のスクリプトでの使い方に, 正解の無い件の分割の読み方が足される
   await expect(page.getByText(/unlabeled = dataset\.split\("unlabeled"\)/)).toBeVisible()
-  // 書き出しの画面は, 幅 390 でも欄が画面に収まる
+  // 書き出しの画面は幅 390 でも欄が画面に収まる
   await expectFitsNarrow(page)
 })
 
@@ -1396,7 +1396,7 @@ test('記録した軌跡を登録し, 分布と行動の偏りと守りとエピ
   })
   await expect(page.getByRole('img', { name: '報酬の和のヒストグラム' })).toBeVisible()
   await expect(page.getByRole('img', { name: '終わり方ごとのエピソードの数' })).toBeVisible()
-  // ヒストグラムの統計と図は, 幅 390 でも画面に収まる
+  // ヒストグラムの統計と図は幅 390 でも画面に収まる
   await expectFitsNarrowHere(page)
   await expect(page.getByText('安全上の制約付きの評価')).toBeVisible()
   // 表の分析の目的の列と, 前処理を組む「調整する」の欄は出さない
@@ -1545,7 +1545,7 @@ test('ランキングの問題から始め, 反応の表の偏りを見て学習
   const popular = page.getByRole('table', { name: '反応の多いアイテム' })
   await expect(popular.getByRole('row')).toHaveCount(11)
   await expect(page.getByRole('img', { name: 'ユーザーごとの反応数の分布' })).toBeVisible()
-  // 反応の数の分布の統計と図は, 幅 390 でも画面に収まる
+  // 反応の数の分布の統計と図は幅 390 でも画面に収まる
   await expectFitsNarrowHere(page)
 
   // 骨組みの読む場所 (data/reactions.csv) へ, ① からファイル 1 つのまま写す
@@ -1699,7 +1699,7 @@ test('クラスタリングの問題から始め, ① だけで答えの列で�
   await fields.getByRole('checkbox', { name: /region/ }).uncheck()
   await expect(page.getByText(/問題の答えと違います/)).toHaveCount(0)
 
-  // 「調整する」の欄は, レシピの確認をせず, 保存と書き出しを置く
+  // 「調整する」の欄はレシピの確認をせず, 保存と書き出しを置く
   await openFold(page, /^調整する/)
   await expect(page.getByRole('region', { name: '保存と書き出し' })).toBeVisible({
     timeout: 20_000,
@@ -1790,7 +1790,7 @@ test('値段を変えた売れ行きの記録で値段と原価と商品を選�
   const card = page.locator('section', { has: page.getByText('sales_price', { exact: true }) })
   await expect(card.getByText(/1 \(販売数の予測/)).toBeVisible()
   await expect(card.getByText(/値段の列:/)).toContainText('standardize')
-  // データセットの一覧は, 幅 390 でもカードが画面に収まる
+  // データセットの一覧は幅 390 でもカードが画面に収まる
   await expectFitsNarrow(page)
 })
 
@@ -2008,7 +2008,7 @@ test('音声と一緒に置いた表の列を入力データに足して反映�
   await card.getByRole('checkbox', { name: /^感想/ }).check()
   await expectFitsNarrowHere(page)
 
-  // 使えない名前は, ML-EDA の理由が欄の下に出る. 直すと消える
+  // 使えない名前は ML-EDA の理由が欄の下に出る. 直すと消える
   const name = card.getByRole('textbox', { name: '数と種類の列をまとめた入力データの名前' })
   await name.fill('高さ')
   await expect(card.getByRole('status')).toContainText('高さ')

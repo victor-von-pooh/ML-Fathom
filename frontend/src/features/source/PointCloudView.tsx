@@ -103,7 +103,7 @@ function ShadeBar({ item, name }: { item: PointsItem; name: string }) {
     return <p className="mt-2 text-xs text-ink-3">{`${name} に、数の値がありません。`}</p>
   const stops = [0, 0.25, 0.5, 0.75, 1].map(toneAt).join(', ')
   const missing = item.values?.includes(null) ?? false
-  const told = missing && <p className="mt-1 text-ink-3">灰色の点は、値が数ではありません。</p>
+  const told = missing && <p className="mt-1 text-ink-3">灰色の点は値が数ではありません。</p>
   if (item.labels) {
     return (
       <div className="mt-2 text-xs text-ink-2">

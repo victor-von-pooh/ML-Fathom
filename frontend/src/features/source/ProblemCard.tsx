@@ -416,8 +416,8 @@ function TargetSegmentsSection({ card, recipe }: { card: TargetSegmentsCard; rec
         <p className="mt-1 text-xs text-ink-2">
           {seconds !== null && !center
             ? `書き出すと、音声を ${formatNumber(seconds)} 秒にそろえ、区間の列 ${card.column ?? '-'} を ${String(step)} 秒の刻みごとのクラスにします。1 件の正解は ${formatNumber(frameCount(seconds, step))} 個の刻みです。`
-            : `書き出すと、区間の列 ${card.column ?? '-'} を ${String(step)} 秒の刻みごとのクラスにします。刻みの数は、1 件ごとの前処理で音声をそろえる秒から決まります。`}
-          クラスは、学習用の分割に出た区間の種類を名前の順に並べたものです。
+            : `書き出すと、区間の列 ${card.column ?? '-'} を ${String(step)} 秒の刻みごとのクラスにします。刻みの数は 1 件ごとの前処理で音声をそろえる秒から決まります。`}
+          クラスは学習用の分割に出た区間の種類を名前の順に並べたものです。
         </p>
       ) : (
         <p className="mt-1 text-xs text-ink-3">
@@ -501,7 +501,7 @@ function TargetArraySection({ card }: { card: TargetArrayCard }) {
         配列の正解
       </h3>
       <p className="mt-1 text-xs text-ink-2">
-        {`正解の配列を指す列は ${card.column ?? '-'} です。入力と正解は、どちらも数値の配列として書き出します。`}
+        {`正解の配列を指す列は ${card.column ?? '-'} です。入力と正解はどちらも数値の配列として書き出します。`}
       </p>
       {exported ? (
         <>
@@ -586,7 +586,7 @@ function TargetTextSection({ card }: { card: TargetTextCard }) {
             planned.language || planned.task
               ? ` (先頭に${[planned.language && `言語 ${planned.language}`, planned.task && `課題 ${planned.task}`].filter(Boolean).join(' と')} の番号を付けます)`
               : ''
-          }。先頭と終わりに付く特別な番号は、書き出すときに学習済みのモデルから決まります (CTC で文を出すモデルでは付けません)。`}
+          }。先頭と終わりに付く特別な番号は書き出すときに学習済みのモデルから決まります (CTC で文を出すモデルでは付けません)。`}
         </p>
       ) : (
         <p className="mt-1 text-xs text-ink-3">

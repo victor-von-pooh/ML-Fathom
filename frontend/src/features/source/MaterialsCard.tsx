@@ -97,7 +97,7 @@ export function MaterialsCard({
     <Card name="書き出す入力データ" title={`書き出す入力データ (${count})`}>
       {choices.length > 0 && (
         <p className="mb-2 text-xs text-ink-3">
-          {`${kindName(kind)}の 1 件ごとに組にしたものです。選んだものは、${kindName(kind)}と一緒に書き出し、学習のコードにこの名前で届きます。学習の式では、入力としても正解としても使えます。`}
+          {`${kindName(kind)}の 1 件ごとに組にしたものです。選んだものは${kindName(kind)}と一緒に書き出し、学習のコードにこの名前で届きます。学習の式では、入力としても正解としても使えます。`}
         </p>
       )}
       <ul className="space-y-2 not-last:mb-4 empty:hidden">
@@ -120,7 +120,7 @@ export function MaterialsCard({
               </label>
               {!current && isOptional(profile, item) && (
                 <p className="mt-1 pl-6 text-xs text-ink-3">
-                  選ぶまで書き出しません。理由は、分析の気付きにあります。
+                  選ぶまで書き出しません。理由は分析の気付きにあります。
                 </p>
               )}
               {current && item.kind === kind && aligned && (

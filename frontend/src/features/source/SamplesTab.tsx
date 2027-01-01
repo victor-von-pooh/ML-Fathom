@@ -239,7 +239,7 @@ function Partner({ src, name, place }: { src: string; name: string; place: unkno
 /**
  * 一覧の 1 枚の画像の, 組の相手の音声 (相手の無い件では, 無いことを出す)
  *
- * ブラウザの再生の部品は, 一覧の幅では再生のボタンが消えるので, 押すと鳴るボタンだけを出す. 音は
+ * ブラウザの再生の部品は一覧の幅では再生のボタンが消えるので, 押すと鳴るボタンだけを出す. 音は
  * 押したときに初めて読む
  */
 function PartnerSound({
@@ -421,7 +421,7 @@ export function SamplesTab({ source, profile }: { source: Source; profile: Profi
   }
   // 選んだ件の行 (今のページに無ければ undefined)
   const chosen = selected === null ? undefined : data?.rows[data.index.indexOf(selected)]
-  // 数値の配列は, 初めから先頭の件を並べて見せる (選ぶ前から入力と正解の絵が分かるように)
+  // 数値の配列は初めから先頭の件を並べて見せる (選ぶ前から入力と正解の絵が分かるように)
   const shown = kind === 'array' ? (selected ?? data?.index[0] ?? null) : selected
   return (
     <div className="space-y-4">

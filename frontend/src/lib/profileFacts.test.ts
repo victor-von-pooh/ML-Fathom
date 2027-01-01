@@ -43,7 +43,7 @@ const profileOf = (graphs?: GraphsInfo, own: Record<string, ColumnInfo> = {}): P
 const factOf = (profile: Profile, label: string) =>
   profileFacts(profile).find((fact) => fact.label === label)
 
-test('グラフでないデータは, 行, 列, 欠損したセル, 重複した行を並べる', () => {
+test('グラフでないデータは行, 列, 欠損したセル, 重複した行を並べる', () => {
   expect(profileFacts(profileOf())).toEqual([
     { label: '行', value: '3' },
     { label: '列', value: '4' },
@@ -107,7 +107,7 @@ test('見本の行で求めた統計なら, 欠損した値の数が見本の数
   expect(factOf(profileOf(shared), '欠損した値')?.note).toBeUndefined()
 })
 
-test('グラフの値は, 数えて作った列と, 頂点か辺の値と同じ列を除く', () => {
+test('グラフの値は数えて作った列と, 頂点か辺の値と同じ列を除く', () => {
   const values = graphValues(profileOf(TOWNS, { 人口: column(3), 長さ: column(3) }), TOWNS)
   expect(values.map(({ part, columns }) => [part, Object.keys(columns)])).toEqual([
     ['頂点', ['駅', '道のり']],
@@ -118,7 +118,7 @@ test('グラフの値は, 数えて作った列と, 頂点か辺の値と同じ�
   expect(graphValues(profileOf(TOWNS), TOWNS).map((item) => item.part)).toEqual(['頂点', '辺'])
 })
 
-test('値の列の名前は, 多ければ先頭だけと列の数にし, 無ければ「なし」にする', () => {
+test('値の列の名前は多ければ先頭だけと列の数にし, 無ければ「なし」にする', () => {
   expect(valueNames(TOWNS.node_columns)).toBe('駅、道のり')
   expect(valueNames({})).toBe('なし')
   const words = Object.fromEntries(

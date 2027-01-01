@@ -34,11 +34,11 @@ export function ProblemReading({ source }: { source: Source }) {
   const reread = useMutation({
     mutationFn: () => api.rereadProblem(source.id),
     onSuccess: async ({ split }) => {
-      // 編集中のレシピでも, 使う人が選んでいない分割は, 保存したレシピと同じものに替える
+      // 編集中のレシピでも, 使う人が選んでいない分割は保存したレシピと同じものに替える
       const draft = readDraft(source.id)
       if (split && draft) writeDraft(source.id, withSplit(draft, split.before, split.after))
       // このデータの分析, 表, 前と後, 問題との比べ, 書き出し先の様子を全て読み直す
-      // (編集中の手順は残す). 開いた直後は, 読み直しと同時に最初の取得が走っている.
+      // (編集中の手順は残す). 開いた直後は読み直しと同時に最初の取得が走っている.
       // 最初の取得の最中は invalidateQueries が取り直さずにその結果を待つので, 読み直す
       // 前の答え (「書き出せません」など) が残る. 先に取り消してから読み直す
       const predicate = (query: { queryKey: readonly unknown[] }) =>
@@ -50,7 +50,7 @@ export function ProblemReading({ source }: { source: Source }) {
     },
   })
   const changed = reading.data?.changed === true
-  // 自動で読み直すのは, 開いている間にデータごとに 1 度だけ (失敗を繰り返さないため)
+  // 自動で読み直すのは開いている間にデータごとに 1 度だけ (失敗を繰り返さないため)
   const tried = useRef<string | null>(null)
   const { mutate } = reread
   useEffect(() => {

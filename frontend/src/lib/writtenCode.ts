@@ -40,7 +40,7 @@ export function codeAdvice(
 ): CodeAdvice | null {
   const wanted = (recipe.materials ?? []).length > 0
   if (!code || code.written === wanted) return null
-  const old = `前に書き出した学習のコードは、入力データを${wanted ? '足す' : '外す'}前のものです。`
+  const old = `前に書き出した学習のコードは入力データを${wanted ? '足す' : '外す'}前のものです。`
   if (code.reflected !== wanted) {
     return {
       text: `${old}今の入力データで学習するには、「問題の設定に反映する」を押してから、学習のコードを書き出し直してください。`,

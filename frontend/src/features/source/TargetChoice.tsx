@@ -10,7 +10,7 @@ import { ReadAsControl } from './ReadAsControl'
 /**
  * 要点の頭の, 目的変数と読み方. 目的変数を決めたデータは「目的変数 <列> ・ 読み方 <読み方> ・
  * 変える」の 1 行にし, 「変える」で選ぶ欄を開く (一度決めた欄が, 開くたびに気付きを読む
- * 邪魔をしないように). 目的変数を決めていないデータは, 初めから欄を開く.
+ * 邪魔をしないように). 目的変数を決めていないデータは初めから欄を開く.
  * データごとに作り直す (key に ID を渡す)
  */
 export function TargetChoice({
@@ -46,7 +46,7 @@ export function TargetChoice({
   const panelId = useId()
   const readAs = readAsLabel(source)
   const folded = !open && hasTarget && source.target != null
-  // 数値の配列は, 目的の列を選ばない (正解の配列が目的の列になる). 読み込んだ入力と正解の配列の
+  // 数値の配列は目的の列を選ばない (正解の配列が目的の列になる). 読み込んだ入力と正解の配列の
   // 名前を出し, 選び直すときは読み込みの設定へ導く
   if (source.kind === 'array') {
     // 分析がまだなら items が無い. 「正解の配列が無い」と言い切らないよう分ける
@@ -78,7 +78,7 @@ export function TargetChoice({
             </span>
           )
         ) : (
-          <span className="text-ink-3">正解の配列は、分析すると分かります。</span>
+          <span className="text-ink-3">正解の配列は分析すると分かります。</span>
         )}
       </p>
     )

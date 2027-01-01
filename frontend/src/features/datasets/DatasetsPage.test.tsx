@@ -329,7 +329,7 @@ test('クラスタリングの表は正解なしと列の項目を出し, 正解
   expect(card.getByText(/^- \(クラスタリングの表は学習に使わないので/)).toBeInTheDocument()
 })
 
-test('異常の検知のデータセットは, 正解の数と異常の割合と分割ごとの行の数を出す', async () => {
+test('異常の検知のデータセットは正解の数と異常の割合と分割ごとの行の数を出す', async () => {
   vi.spyOn(api, 'datasets').mockResolvedValue([
     {
       form: 'table',
@@ -373,7 +373,7 @@ test('異常の検知のデータセットは, 正解の数と異常の割合と
   expect(card.getByRole('table').textContent).toContain('14')
 })
 
-test('「効果を見積もる」のデータセットは, 分割ごとの処置群と対照群の数と結果の差を出す', async () => {
+test('「効果を見積もる」のデータセットは分割ごとの処置群と対照群の数と結果の差を出す', async () => {
   vi.spyOn(api, 'datasets').mockResolvedValue([
     {
       form: 'table',
@@ -418,7 +418,7 @@ test('「効果を見積もる」のデータセットは, 分割ごとの処置
   expect(card.getByText(/処置の列:/).textContent).toContain('coupon')
 })
 
-test('価格の最適化のデータセットは, 分割ごとの値段の範囲と販売数を出す', async () => {
+test('価格の最適化のデータセットは分割ごとの値段の範囲と販売数を出す', async () => {
   vi.spyOn(api, 'datasets').mockResolvedValue([
     {
       form: 'table',
@@ -473,7 +473,7 @@ test('価格の最適化のデータセットは, 分割ごとの値段の範囲
   expect(card.getByText(/値段の列:/).textContent).toContain('standardize')
 })
 
-test('需要の予測と発注のデータセットは, 分割ごとの発注を決める日の範囲と期間の合計を出す', async () => {
+test('需要の予測と発注のデータセットは分割ごとの発注を決める日の範囲と期間の合計を出す', async () => {
   vi.spyOn(api, 'datasets').mockResolvedValue([
     {
       form: 'table',
@@ -582,7 +582,7 @@ test.each([
     nodes: [30, 30] as [number, number],
     size: '頂点 30 個、辺 9 本',
   },
-])('グラフのデータセットは, 分割と大きさと値の名前を並べる ($unit)', async (given) => {
+])('グラフのデータセットは分割と大きさと値の名前を並べる ($unit)', async (given) => {
   vi.spyOn(api, 'datasets').mockResolvedValue([
     {
       form: 'graph',
@@ -595,7 +595,7 @@ test.each([
       nodes: given.nodes,
       edges: [9, 9],
       columns: { node: ['道のり'], edge: ['長さ', '幅'], graph: [] },
-      notes: ['同じ網の記録は、同じ分割にまとめました。'],
+      notes: ['同じ網の記録は同じ分割にまとめました。'],
     },
   ])
   renderPage()
@@ -606,5 +606,5 @@ test.each([
   expect(roads.getByText(given.size)).toBeInTheDocument()
   expect(roads.getByText('長さ、幅')).toBeInTheDocument()
   expect(roads.queryByText('グラフごとの値')).toBeNull()
-  expect(roads.getByText('同じ網の記録は、同じ分割にまとめました。')).toBeInTheDocument()
+  expect(roads.getByText('同じ網の記録は同じ分割にまとめました。')).toBeInTheDocument()
 })

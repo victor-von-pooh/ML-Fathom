@@ -37,7 +37,7 @@ test('組にしたものは画像と音声だけで選べ, 見本に出すのは
   expect(seenPartners('image', PROFILE)).toEqual([SHARP])
   // 件と種類の違う相手も出す
   expect(seenPartners('audio', PROFILE)).toEqual([SHARP])
-  // 数値の配列の下書きは, 入力データを持っていても選ばせない (レシピに初めから入るため)
+  // 数値の配列の下書きは入力データを持っていても選ばせない (レシピに初めから入るため)
   expect(partnerChoices('array', PROFILE)).toEqual([])
 })
 
@@ -135,7 +135,7 @@ test('写真と音の組は組として扱い, 目的変数があるときだけ
   expect(hasPartner(labelled, 'image', PROFILE)).toBe(true)
   expect(keepsValues(labelled, 'image', PROFILE)).toBe(false)
   expect(plainPair(labelled, 'image', PROFILE)).toBe(false)
-  // 画像どうしの組は, 目的変数があっても値をそのままにする
+  // 画像どうしの組は目的変数があっても値をそのままにする
   expect(keepsValues({ ...labelled, materials: [SOUND, SHARP] }, 'image', PROFILE)).toBe(true)
   // 数値の配列の相手だけなら, これまで通り写真の手順を勧める
   expect(hasPartner({ ...RECIPE, materials: [DEPTH] }, 'image', PROFILE)).toBe(false)
@@ -151,12 +151,12 @@ test('種類の違う相手がそろっていなくても, その入力データ
   expect(plainPair({ ...mixed, materials: [SOUND] }, 'image', uneven(['sound']))).toBe(false)
   expect(plainPair(mixed, 'image', uneven(['sharp']))).toBe(false)
   expect(plainPair(mixed, 'image', uneven([]))).toBe(false)
-  // 同じ種類の相手は, 件の手順でそろえる (色を直す手順が付いていても, 大きさはそろわない)
+  // 同じ種類の相手は件の手順でそろえる (色を直す手順が付いていても, 大きさはそろわない)
   const colored = { ...SHARP, item_steps: [{ op: 'rgb' }] }
   expect(plainPair({ ...RECIPE, materials: [colored] }, 'image', uneven(['sharp']))).toBe(false)
 })
 
-test('平均で縮める入力データの大きさは, 件の大きさを変えると一緒に変わり, 別の大きさのものは変えない', () => {
+test('平均で縮める入力データの大きさは件の大きさを変えると一緒に変わり, 別の大きさのものは変えない', () => {
   const raw = { op: 'raw_values', scale: 0.001 }
   const far = { ...SHARP, name: 'far', column: 'far', align: true, item_steps: [raw] }
   const size = { op: 'resize', width: 32, height: 24 }

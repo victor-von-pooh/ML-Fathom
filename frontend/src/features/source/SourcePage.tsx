@@ -143,7 +143,7 @@ export function SourcePage() {
     !sources.isError &&
     source !== undefined &&
     !belongsToProject(source, project, part)
-  // 段を選ぶ前に始めたデータは, 食い違いの代わりに段を決めるボタンを出す
+  // 段を選ぶ前に始めたデータは食い違いの代わりに段を決めるボタンを出す
   const unknownPart =
     project !== null &&
     part != null &&
@@ -221,7 +221,7 @@ export function SourcePage() {
   // URL の ?tab= が欄の中を指すときは, その欄を開いて始める. recipe (前処理の手順) は
   // ② を指し, 分析のタブは ③ を指す. export (クラスタリングの書き出し) は ① を指し, 開く欄は無し.
   // 開いた画面のまま recipe に替わったら ② を作り直して開く. export に替わったら ① の書き出しの
-  // 欄へ移る (替わった数を数え, 描画した後に動かす). ③ で選んでいた分析のタブは, 欄を指す行き先に
+  // 欄へ移る (替わった数を数え, 描画した後に動かす). ③ で選んでいた分析のタブは欄を指す行き先に
   // 替わっても残す (③ のタブが概要に戻らないように)
   // 別のデータに移ったときは, 開き直したのと同じく初めの形に戻す
   const initial = () => ({
@@ -332,7 +332,7 @@ export function SourcePage() {
         ? 'overview'
         : (kept as Exclude<TabId, 'recipe' | 'export'>)
       : tab
-  // 読み込みの設定は, 分析に失敗した (設定が合わない) ときは ① に出す (直さないと進めないため)
+  // 読み込みの設定は分析に失敗した (設定が合わない) ときは ① に出す (直さないと進めないため)
   const loaderBlock = (
     <div className="flex flex-col items-start gap-1.5">
       <h3 className="text-[15px] font-bold">読み込み</h3>

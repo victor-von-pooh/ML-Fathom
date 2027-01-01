@@ -35,7 +35,7 @@ test.each([
   expect(earlyRed).toBeGreaterThan(earlyBlue!)
 })
 
-test('位相の切り口は, 呼ぶ側の指定に関わらず位相の色と目盛りにする', () => {
+test('位相の切り口は呼ぶ側の指定に関わらず位相の色と目盛りにする', () => {
   const view = { part: 'phase' } as ArrayViewData
   expect(viewTone(view)).toBe('phase')
   expect(viewTone(view, 'diff')).toBe('phase')
@@ -44,7 +44,7 @@ test('位相の切り口は, 呼ぶ側の指定に関わらず位相の色と目
   expect(rangeLabels({ min: 0, max: 2 }, 'values')).toEqual({ min: '0', max: '2' })
 })
 
-test('位相の線は, -π と π の境目をまたぐ所だけで切り, 1 つだけの点も描く', () => {
+test('位相の線は -π と π の境目をまたぐ所だけで切り, 1 つだけの点も描く', () => {
   const view: ArrayViewData = {
     form: 'array',
     shape: [1, 7],

@@ -78,7 +78,7 @@ test('音声は選んだ 1 件の前と後を, 再生の部品と波形で並べ
   expect(screen.getByText(/44,100 Hz · 1 チャンネル/)).toBeInTheDocument()
 })
 
-test('学習済みのモデルの特徴の抽出の後は, 鳴らさずに特徴とモデルの名前とリビジョンを出す', async () => {
+test('学習済みのモデルの特徴の抽出の後は鳴らさずに特徴とモデルの名前とリビジョンを出す', async () => {
   const before = sound(8000, 1, 'data:audio/wav;base64,AAA')
   const preview: ItemPreview = {
     fit_rows: 6,
@@ -181,7 +181,7 @@ function field(low: number, high: number): ArrayViewData {
   }
 }
 
-test('複素数の配列は, 前処理の前と後の両方で大きさと位相を選べる', async () => {
+test('複素数の配列は前処理の前と後の両方で大きさと位相を選べる', async () => {
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
   const wave = (channel: number, high: number): ArrayViewData => ({
     ...(channel % 2 ? field(-Math.PI, Math.PI) : field(0, high)),
@@ -213,7 +213,7 @@ test('複素数の配列は, 前処理の前と後の両方で大きさと位相
   expect(await screen.findByText('値の範囲 0 から 30')).toBeInTheDocument()
   expect(screen.getByText('値の範囲 0 から 2')).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'x の位相' }))
-  // 位相の図は, 前も後も -π から π の一周の色で塗る
+  // 位相の図は前も後も -π から π の一周の色で塗る
   expect(
     await screen.findAllByText(
       '位相 (ラジアン)。-π と π は同じ向きです。大きさが 0 に近い所の位相には意味がありません。',
@@ -259,7 +259,7 @@ test('数値の配列は前と後を並べ, チャンネルを選び直すと同
   expect(call).toHaveBeenLastCalledWith('s1', recipe, 8, { channel: 1, slice: [] })
 })
 
-test('格子を粗くした立体は, 前の切り口と同じ場所が後の何番目かを伝える', async () => {
+test('格子を粗くした立体は前の切り口と同じ場所が後の何番目かを伝える', async () => {
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
   const volume = (size: number, place: number): ArrayViewData => ({
     ...field(0, 1),

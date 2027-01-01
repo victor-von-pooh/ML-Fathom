@@ -96,7 +96,7 @@ test('足すと 1 件ごとの前処理と同じモデルで始め, 勧める長
   expect(screen.getByText(/最も長い文は 21 トークンです/)).toBeTruthy()
   // CTC で文を出すモデルには先頭と終わりの番号が無いので, 含むとは言い切らない
   expect(screen.getByText(/特別な番号があれば、それも含みます/)).toBeTruthy()
-  // 言語と課題の欄は, CTC のモデルでは空のままにするよう書く
+  // 言語と課題の欄は CTC のモデルでは空のままにするよう書く
   expect(screen.getByText(/CTC で文を出すモデルなど\) では書き出しで止まる/)).toBeTruthy()
 })
 
@@ -349,7 +349,7 @@ test('正解の音声の列では正解の音声の手順を組み, そろえる
   expect(latest.recipe.target_steps).toBeUndefined()
 })
 
-test('正解の音声の手順は, 値を読む手順が無いか一緒に使えない手順があれば直し方を出す', () => {
+test('正解の音声の手順は値を読む手順が無いか一緒に使えない手順があれば直し方を出す', () => {
   // 長さの統一が無い
   renderAudioCard({
     ...AUDIO_RECIPE,
@@ -366,7 +366,7 @@ test('正解の音声の手順は, 値を読む手順が無いか一緒に使え
   ).toBeTruthy()
 })
 
-test('正解の音声の手順は, 学習済みのモデルの特徴の抽出とは一緒に使えないと伝える', () => {
+test('正解の音声の手順は学習済みのモデルの特徴の抽出とは一緒に使えないと伝える', () => {
   renderAudioCard({
     ...AUDIO_RECIPE,
     item_steps: [

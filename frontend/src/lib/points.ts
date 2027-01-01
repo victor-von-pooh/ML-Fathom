@@ -87,7 +87,7 @@ export function pointsOption(placed: PlacedPoints, xName: string, yName: string)
     }
   }
 
-  // クラスの色は, クラスごとの系列 (色と形) にして凡例を付ける
+  // クラスの色はクラスごとの系列 (色と形) にして凡例を付ける
   const colors = seriesColors()
   return {
     ...axes,

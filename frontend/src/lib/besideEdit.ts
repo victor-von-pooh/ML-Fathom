@@ -20,17 +20,17 @@ import { sameContent } from './same'
 /**
  * 列を足したときに, 手順を変えた所
  *
- * 手で書いた手順と, 列を足したときに入れた手順は, 同じ中身のことがあり, レシピだけでは見分けられない
+ * 手で書いた手順と, 列を足したときに入れた手順は同じ中身のことがあり, レシピだけでは見分けられない
  */
 export interface ColumnMark {
   /**
    * 入れた手順. 読み込みの設定を変えると, 編集中のレシピを捨てて保存したレシピに戻るので, 選び直す前
-   * の手順も残す. early は, 前からあるその列の手順より前に入れたか (元からその手順なしで動いていたので,
+   * の手順も残す. early は前からあるその列の手順より前に入れたか (元からその手順なしで動いていたので,
    * 後の手順が使っていても外せる)
    */
   put: { step: RecipeStep; early: boolean }[]
   /**
-   * 列を抜いた, 前からある手順. at は, 入れた手順を数えない並びの中の番号 (列を抜いて無くなった手順
+   * 列を抜いた, 前からある手順. at は入れた手順を数えない並びの中の番号 (列を抜いて無くなった手順
    * も数える. 足した順と違う順に外しても, 元の並びに戻すため)
    */
   taken: { at: number; step: RecipeStep }[]
@@ -288,7 +288,7 @@ function lackingSteps(steps: RecipeStep[], made: RecipeStep[], name: string): Re
   const has = (role: string) => steps.some((step) => roleOf(step, name) === role)
   const cast = steps.findLast((step) => step.op === 'cast' && columnsOf(step).includes(name))
   const split = steps.find((step) => step.op === 'datetime_parts' && columnsOf(step).includes(name))
-  // 型を書かない型の変換は, 小数にする
+  // 型を書かない型の変換は小数にする
   const kindOf = (step: RecipeStep) =>
     ['float', 'int', undefined].includes(step.to as string | undefined) ? 'number' : step.to
   // 値ごとに分けた後には, 元の列が無い
@@ -401,7 +401,7 @@ function columnMaterials(
       },
     )
   }
-  // 並びは, 前からある入力データはそのまま, 新しい入力データは後ろ
+  // 並びは前からある入力データはそのまま, 新しい入力データは後ろ
   const place = (item: Material) => {
     const at = (recipe.materials ?? []).findIndex(
       (one) => one.name === item.name && one.kind === item.kind,
@@ -414,7 +414,7 @@ function columnMaterials(
 /**
  * 足した記録の無い列 (別のブラウザで足したなど) の, 手順を変えたと見なす所
  *
- * 初めのレシピで削除している列は, 削除する手順から抜いたと見なす. 外すときに戻さないと, 問題の設定で使
+ * 初めのレシピで削除している列は削除する手順から抜いたと見なす. 外すときに戻さないと, 問題の設定で使
  * わないと決めた列を使うレシピと見なされて, 反映できない
  */
 function guessedMark(
@@ -505,7 +505,7 @@ export function withColumn(
     name,
     (step) => step.op === 'drop_columns' || (as !== 'category' && encodes(step)),
   )
-  // 使い方を変えても, 選んだ欠けた値の扱いは, 次の使い方でも選べれば引き継ぐ
+  // 使い方を変えても, 選んだ欠けた値の扱いは次の使い方でも選べれば引き継ぐ
   const missing = missingOf(recipe, name)
   const chosen = before !== null && missingChoices(column, as).includes(missing as MissingChoice)
   const wanted =
@@ -551,8 +551,8 @@ export function withColumnChoice(
   }).filter(handles)
 
   // 扱う手順が無ければ, 入れた手順の中の決まった所に入れる. ただし, 前からある手順がその列を使い終わ
-  // るまでは入れない. 欠けた値は, 元の列が無くなる手順 (日時を分けるなど) より前に扱う. 中央値と平均
-  // は, 文字で読んだ値を数に変えた後でないと求められない
+  // るまでは入れない. 欠けた値は元の列が無くなる手順 (日時を分けるなど) より前に扱う. 中央値と平均
+  // は文字で読んだ値を数に変えた後でないと求められない
   const roles = steps.map((step) => roleOf(step, name) ?? '')
   const gone = roles.findIndex((one) => role === 'missing' && ['parts', 'encode'].includes(one))
   const anchor = roles.includes(role) ? roles.indexOf(role) : gone

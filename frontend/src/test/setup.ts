@@ -10,6 +10,6 @@ import names from './names.json'
 // (何を探したか) で落ちるよう, テストの上限の 5 秒より短くする
 configure({ asyncUtilTimeout: 3000 })
 
-// 画面の名前の表は, 動かしたアプリではバックエンドの /api/names から読む. テストでは同じ中身の写し
+// 画面の名前の表は動かしたアプリではバックエンドの /api/names から読む. テストでは同じ中身の写し
 // (names.json. バックエンドのテストが /api/names と同じかを確かめる) を先に置く
 setNames(names)

@@ -215,7 +215,7 @@ test('書き出した後に次の段階へのボタンを出して進みを知�
   expect(onStageChange).toHaveBeenCalledWith('model')
 })
 
-test('書き出した後は, nextStage が null ならボタンを出さない', async () => {
+test('書き出した後は nextStage が null ならボタンを出さない', async () => {
   vi.spyOn(api, 'groupProblem').mockResolvedValue(GROUP_PROBLEM)
   vi.spyOn(window, 'confirm').mockReturnValue(true)
   vi.spyOn(api, 'exportGroupProject').mockResolvedValue({

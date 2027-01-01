@@ -452,7 +452,7 @@ export function AddSourceDialog({
               <Info className="mt-0.5 size-4 shrink-0" aria-hidden />
               このフォルダは書き出したデータセット (dataset.yaml のあるフォルダ)
               なので、ここでは登録できません。ML-Fathom
-              で書き出したものは、「データセット」の画面で開いてください。ほかで書き出したものは、書き出す前の元のフォルダを選んでください。
+              で書き出したものは、「データセット」の画面で開いてください。ほかで書き出したものは書き出す前の元のフォルダを選んでください。
             </p>
           )}
           {!fromProblem && best && !blocked && (

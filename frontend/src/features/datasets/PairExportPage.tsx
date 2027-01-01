@@ -426,7 +426,7 @@ function initialDrafts(
   saved?: Partial<PairDraft> | null,
 ): EntryDrafts {
   const drafts = itemStepsDrafts(draft?.options.item_steps, Object.keys(ENTRY_KINDS[form]))
-  // 残した手順は, 今の項目の分だけ戻す
+  // 残した手順は今の項目の分だけ戻す
   for (const entry of Object.keys(drafts)) {
     const steps = saved?.steps?.[entry]
     if (steps) drafts[entry] = steps

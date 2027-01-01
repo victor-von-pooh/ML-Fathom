@@ -94,7 +94,7 @@ function stubApi(startedAt?: string, progress?: StageProgress) {
     if (!url.startsWith('/api/data/')) return new Response(null, { status: 404 })
     const path = url.slice('/api/data'.length)
     if (path === '/names') return Response.json(names)
-    // 始めた後の一覧は, 始めたデータを頭に持つ (新しい順). 読み直しは少し遅らせて返す
+    // 始めた後の一覧は始めたデータを頭に持つ (新しい順). 読み直しは少し遅らせて返す
     // (読み直しを待たずに移ると, 移った先が古い一覧を見るように)
     if (path === '/sources' && method === 'GET') {
       if (started === null) return Response.json(SOURCES)

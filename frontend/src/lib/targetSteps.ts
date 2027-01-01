@@ -274,17 +274,17 @@ export function targetArrayRows(array: TargetArray): [string, string, string][] 
     ])
   }
   if (array.input_scale !== null && isComplex(array.input_dtype)) {
-    // 複素数の標準化は, 平均を引くと位相が変わるので, 大きさの二乗平均平方根で割るだけ
+    // 複素数の標準化は平均を引くと位相が変わるので, 大きさの二乗平均平方根で割るだけ
     rows.push([
       '入力の標準化',
       `大きさの二乗平均平方根 ${perChannel(array.input_scale.scale)}`,
-      'チャンネルごとの値。複素数の入力は、位相が変わらないように、平均を引かずに大きさの二乗平均平方根で割った値で書き出している。',
+      'チャンネルごとの値。複素数の入力は位相が変わらないように、平均を引かずに大きさの二乗平均平方根で割った値で書き出している。',
     ])
   } else if (array.input_scale !== null) {
     rows.push([
       '入力の標準化',
       `平均 ${perChannel(array.input_scale.center)}、標準偏差 ${perChannel(array.input_scale.scale)}`,
-      'チャンネルごとの値。入力は、平均を引いて標準偏差で割った値で書き出している。',
+      'チャンネルごとの値。入力は平均を引いて標準偏差で割った値で書き出している。',
     ])
   }
   return rows

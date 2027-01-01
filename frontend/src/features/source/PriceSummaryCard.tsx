@@ -213,7 +213,7 @@ export function PriceSummaryCard({ sourceId, recipe }: { sourceId: string; recip
             <div className="relative overflow-x-auto">
               <table className="text-xs">
                 <caption className="mb-1 text-left text-ink-3">
-                  {`値段と他の列の関わり。強さは、値段とその列の関わりの強さ (0 から 1) です。0 に近いほど、値段を無作為に近く変えた記録に見えます (目安: ${CONFOUNDED} 以上なら、その列に合わせて値段を決めた記録かもしれません)。強い順に ${TABLE_ROWS} 列まで`}
+                  {`値段と他の列の関わり。強さは値段とその列の関わりの強さ (0 から 1) です。0 に近いほど、値段を無作為に近く変えた記録に見えます (目安: ${CONFOUNDED} 以上なら、その列に合わせて値段を決めた記録かもしれません)。強い順に ${TABLE_ROWS} 列まで`}
                 </caption>
                 <Head names={['列', '型', '強さ']} right={['強さ']} />
                 <tbody>
