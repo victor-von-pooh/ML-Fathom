@@ -30,11 +30,11 @@ export const AUDIO_ALIGN_OPS = ['resample', 'mix_channels', 'fix_length']
 /** 正解の音声の手順と一緒に使えない 1 件ごとの前処理 (入力が波形でなくなるため) */
 export const AUDIO_ALIGN_CONFLICTS = ['pretrained_feature_extractor']
 
-/** 刻みの秒の既定 (ML-EDA の segment_frames の既定と同じ. 多くの既製の音声のモデルの出力の 1 刻み) */
+/** 刻みの秒の既定 (ML-EDA の segment_frames の既定と同じ. 多くの学習済みの音声のモデルの出力の 1 刻み) */
 export const DEFAULT_SEGMENT_STEP = 0.02
 
 /**
- * 1 件ごとの前処理のうち, 既製のモデルを読む手順 (正解の文の tokenizer の既定のモデルにする.
+ * 1 件ごとの前処理のうち, 学習済みのモデルを読む手順 (正解の文の tokenizer の既定のモデルにする.
  * 文の tokenizer, 音声の特徴の抽出, 画像の前処理)
  */
 const PRETRAINED_ITEM_STEPS = [
@@ -109,7 +109,7 @@ export function targetOpFor(
   return isAudioTarget(audioColumns, target) ? AUDIO_STEP : TARGET_STEP
 }
 
-/** 1 件ごとの前処理のうち, 最後の既製のモデルの手順 (無ければ null) */
+/** 1 件ごとの前処理のうち, 最後の学習済みのモデルの手順 (無ければ null) */
 export function pretrainedItem(recipe: Recipe): RecipeStep | null {
   const steps = (recipe.item_steps ?? []).filter((step) => PRETRAINED_ITEM_STEPS.includes(step.op))
   return steps.at(-1) ?? null
@@ -151,7 +151,7 @@ export function targetStepsFit(
 
 /**
  * 1 件ごとの前処理で音声の長さをそろえる秒数 (区間の正解の刻みの数を決める). ML-EDA と同じく,
- * 最後に長さをそろえる手順 (長さの統一か, 秒数を書いた既製のモデルの特徴の抽出) の秒数.
+ * 最後に長さをそろえる手順 (長さの統一か, 秒数を書いた学習済みのモデルの特徴の抽出) の秒数.
  * 長さの統一が真ん中を残すなら center. 決めるのは書き出すときの ML-EDA で, ここは欄の案内に使う
  */
 export function segmentSeconds(recipe: Recipe): { seconds: number | null; center: boolean } {

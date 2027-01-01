@@ -20,7 +20,7 @@ from ml_fathom.written_code import code_materials, code_refusal
 # テストで使うトークン
 TOKEN = "test-token"
 
-# 既製の重みを元に, 音声を種類に分ける見本
+# 学習済みの重みを元に, 音声を種類に分ける見本
 VOICE_SAMPLE = find_example("partial", "predict", None, {
     f"{PART}.target.kind": "column", "data.loader": "audio_folder",
 })
@@ -29,7 +29,7 @@ VOICE_SAMPLE = find_example("partial", "predict", None, {
 ITEM_STEPS = [{"op": "mix_channels", "channels": 1},
               {"op": "fix_length", "seconds": 0.1}]
 
-# 声の高さの列を足すと入る手順と材料
+# 声の高さの列を足すと入る手順と入力データ
 PITCH_STEPS = [
     {"op": "cast", "columns": ["声の高さ"], "to": "float"},
     {"op": "standardize", "columns": ["声の高さ"]},
@@ -138,7 +138,7 @@ def start(client: TestClient, path: Path) -> tuple[str, dict[str, Any]]:
 
 def with_pitch(recipe: dict[str, Any]) -> dict[str, Any]:
     """
-    声の高さの列を材料に足したレシピを返す関数
+    声の高さの列を入力データに足したレシピを返す関数
 
     Parameters
     ----------
@@ -185,7 +185,7 @@ def reflect(client: TestClient, url: str, recipe: dict[str, Any]) -> None:
 def test_code_follows_materials(client: TestClient, path: Path) -> None:
     """
     列を足して反映すると学習のコードが古いと分かり, 書き出し直すと新しくな
-    り, 材料を外して反映すると, また古いと分かることを確かめる関数
+    り, 入力データを外して反映すると, また古いと分かることを確かめる関数
 
     Parameters
     ----------
@@ -207,14 +207,14 @@ def test_code_follows_materials(client: TestClient, path: Path) -> None:
     code = client.get(f"{url}/project").json()["code"]
     assert code == {"written": False, "reflected": True}
 
-    # 書き出し直したコードは, 足した材料を読む
+    # 書き出し直したコードは, 足した入力データを読む
     old = (path.parent / "project" / "train.py").read_text(encoding="utf-8")
     new = write_code(path)
     assert "INPUT_PLACES" not in old and "INPUT_PLACES" in new
     code = client.get(f"{url}/project").json()["code"]
     assert code == {"written": True, "reflected": True}
 
-    # 材料を外したときも, 合わなくなる
+    # 入力データを外したときも, 合わなくなる
     reflect(client, url, recipe)
     code = client.get(f"{url}/project").json()["code"]
     assert code == {"written": True, "reflected": False}
@@ -222,10 +222,10 @@ def test_code_follows_materials(client: TestClient, path: Path) -> None:
 
 def test_code_same_for_other_columns(path: Path) -> None:
     """
-    材料があれば, 列や名前や種類が違っても同じ学習のコードになることを
+    入力データがあれば, 列や名前や種類が違っても同じ学習のコードになることを
     確かめる関数
 
-    画面は材料の有る無しだけで, 書き出し直すかを伝える. 中身で変わるなら,
+    画面は入力データの有る無しだけで, 書き出し直すかを伝える. 中身で変わるなら,
     伝え漏れになる
 
     Parameters
@@ -258,7 +258,7 @@ def test_code_same_for_other_columns(path: Path) -> None:
 
 def test_dataset_has_material(client: TestClient, path: Path) -> None:
     """
-    列を足して書き出したデータセットの説明に材料が入り, 足さなければ入らな
+    列を足して書き出したデータセットの説明に入力データが入り, 足さなければ入らな
     いことを確かめる関数
 
     Parameters
@@ -288,7 +288,7 @@ def test_dataset_has_material(client: TestClient, path: Path) -> None:
     voice, pitch = added["materials"]
     assert voice["kind"] == "audio" and pitch == PITCH
 
-    # 足した材料のほかは, 件の分け方も正解も同じ
+    # 足した入力データのほかは, 件の分け方も正解も同じ
     for key in ("target", "classes", "splits"):
         assert plain[key] == added[key]
 
@@ -401,7 +401,7 @@ def test_part_of_split_problem(client: TestClient, path: Path) -> None:
 
 def test_refused_code_is_warned(client: TestClient, path: Path) -> None:
     """
-    材料を足すと学習のコードを書き出せない問題で, 理由を注意として出し, 反映
+    入力データを足すと学習のコードを書き出せない問題で, 理由を注意として出し, 反映
     は止めず, 書き出し直すようには伝えないことを確かめる関数
 
     Parameters
@@ -415,7 +415,7 @@ def test_refused_code_is_warned(client: TestClient, path: Path) -> None:
     ----------
     None
     """
-    # 感想の文を書かせる問題 (材料を 2 つ以上使うコードの無い種類)
+    # 感想の文を書かせる問題 (入力データを 2 つ以上使うコードの無い種類)
     problem = ml_quest.load_problem(path)
     for key, value in ((f"{PART}.method", "scratch"),
                        (f"{PART}.target.kind", "text"),
@@ -448,7 +448,7 @@ def test_refused_code_is_warned(client: TestClient, path: Path) -> None:
 
 def test_refusal_needs_materials(path: Path) -> None:
     """
-    材料が無くても書き出せない問題では, 材料のせいにしないことを確かめる関数
+    入力データが無くても書き出せない問題では, 入力データのせいにしないことを確かめる関数
 
     Parameters
     ----------
@@ -469,7 +469,7 @@ def test_refusal_needs_materials(path: Path) -> None:
 
 def test_formula_not_compared(tmp_path: Path) -> None:
     """
-    式で組み立てる問題では, 使う材料を式で決めるので, 比べないことを確かめ
+    式で組み立てる問題では, 使う入力データを式で決めるので, 比べないことを確かめ
     る関数
 
     Parameters

@@ -16,18 +16,18 @@ const INFO: TargetStepInfo = {
   op: 'pretrained_tokenizer',
   kinds: ['image', 'text', 'pointcloud', 'audio'],
   params: {
-    model: '既製のモデルの名前 (Hugging Face の名前)',
+    model: '学習済みのモデルの名前 (Hugging Face の名前)',
     revision: 'リビジョン (ブランチ、タグ、コミットのハッシュ。既定は main)',
     length: 'トークン列の長さ (既定 128)',
     language: '先頭に付ける言語',
     task: '先頭に付ける課題',
   },
-  description: '既製のモデルの tokenizer で、正解の文を番号の並びにする',
+  description: '学習済みのモデルの tokenizer で、正解の文を番号の並びにする',
   required: ['model'],
   limits: { length: 65536 },
 }
 
-/** 既製の音声のモデルの特徴を取り出す, 正解の文の列のあるレシピ */
+/** 学習済みの音声のモデルの特徴を取り出す, 正解の文の列のあるレシピ */
 const RECIPE: Recipe = {
   format_version: 1,
   target: 'transcription',
@@ -215,7 +215,7 @@ test('区間の列では区間の正解の手順を組み, 刻みの秒と刻み
   const latest = renderSegmentCard()
   expect(screen.getByRole('heading', { name: '区間の正解の手順' })).toBeTruthy()
   // 正解の文の手順の欄 (tokenizer のモデル) は出さない
-  expect(screen.queryByLabelText('既製のモデルの名前')).toBeNull()
+  expect(screen.queryByLabelText('学習済みのモデルの名前')).toBeNull()
   fireEvent.click(screen.getByRole('button', { name: '区間の正解の手順を足す' }))
   expect(latest.recipe.target_steps).toEqual([{ op: 'segment_frames', step: 0.02 }])
   // 3 秒を 0.02 秒で刻むと 150 個 (3 ÷ 0.02 の丸めの誤差は割り切れたとみなす)
@@ -256,7 +256,7 @@ test('音声の長さをそろえる秒数が無いか, 真ん中を残すなら
   })
   expect(
     screen.getByText(
-      '音声の長さをそろえる秒数がありません。刻みの数はこの秒数から決まるので、1 件ごとの前処理に「長さの統一」を置くか、「既製のモデルの特徴の抽出」に長さの秒数を書いてください。',
+      '音声の長さをそろえる秒数がありません。刻みの数はこの秒数から決まるので、1 件ごとの前処理に「長さの統一」を置くか、「学習済みのモデルの特徴の抽出」に長さの秒数を書いてください。',
     ),
   ).toBeTruthy()
 })
@@ -270,7 +270,7 @@ test('真ん中を残す長さの統一には, 残す位置を start にする�
   expect(screen.getByText(/残す位置を start にしてください。/)).toBeTruthy()
 })
 
-test('既製のモデルの特徴の抽出の秒数でも刻みの数を出す', () => {
+test('学習済みのモデルの特徴の抽出の秒数でも刻みの数を出す', () => {
   renderSegmentCard({
     ...SEGMENT_RECIPE,
     item_steps: [
@@ -338,7 +338,7 @@ test('正解の音声の列では正解の音声の手順を組み, そろえる
   const latest = renderAudioCard()
   expect(screen.getByRole('heading', { name: '正解の音声の手順' })).toBeTruthy()
   // 正解の文の手順の欄 (tokenizer のモデル) と刻みの秒は出さない
-  expect(screen.queryByLabelText('既製のモデルの名前')).toBeNull()
+  expect(screen.queryByLabelText('学習済みのモデルの名前')).toBeNull()
   expect(screen.queryByLabelText('刻みの秒')).toBeNull()
   fireEvent.click(screen.getByRole('button', { name: '正解の音声の手順を足す' }))
   expect(latest.recipe.target_steps).toEqual([{ op: 'align_audio' }])
@@ -366,7 +366,7 @@ test('正解の音声の手順は, 値を読む手順が無いか一緒に使え
   ).toBeTruthy()
 })
 
-test('正解の音声の手順は, 既製のモデルの特徴の抽出とは一緒に使えないと伝える', () => {
+test('正解の音声の手順は, 学習済みのモデルの特徴の抽出とは一緒に使えないと伝える', () => {
   renderAudioCard({
     ...AUDIO_RECIPE,
     item_steps: [
@@ -375,5 +375,5 @@ test('正解の音声の手順は, 既製のモデルの特徴の抽出とは一
     ],
     target_steps: [{ op: 'align_audio' }],
   })
-  expect(screen.getByText(/「既製のモデルの特徴の抽出」とは一緒に使えません/)).toBeTruthy()
+  expect(screen.getByText(/「学習済みのモデルの特徴の抽出」とは一緒に使えません/)).toBeTruthy()
 })

@@ -1,5 +1,5 @@
 """
-画像や音声と一緒に置いた表 (metadata.csv) の列を, 学習の材料に足せるかを
+画像や音声と一緒に置いた表 (metadata.csv) の列を, 学習の入力データに足せるかを
 返すことのテスト
 """
 from pathlib import Path
@@ -163,7 +163,7 @@ def test_column_use(
     assert (column["cast"] or {}).get("to") == to
     if to is not None:
         assert column["cast"]["columns"] == [name]
-    # 1 件ごとの前処理は, 文の材料だけにかける
+    # 1 件ごとの前処理は, 文の入力データだけにかける
     assert bool(column["text_steps"]) is ("text" in uses)
 
 

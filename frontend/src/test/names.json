@@ -38,15 +38,15 @@
     "raw_values": "元の数のまま使う",
     "normalize": "画素の正規化",
     "vocabulary": "語彙の作成とトークン化",
-    "pretrained_tokenizer": "既製のモデルの tokenizer でトークン化",
+    "pretrained_tokenizer": "学習済みのモデルの tokenizer でトークン化",
     "resize_mask": "マスクのリサイズ",
     "sample_points": "点の数の統一",
     "normalize_cloud": "点群の正規化",
     "resample": "リサンプリング",
     "mix_channels": "チャンネル数の統一",
     "fix_length": "長さの統一",
-    "pretrained_feature_extractor": "既製のモデルの特徴の抽出",
-    "pretrained_image_processor": "既製のモデルの画像の前処理",
+    "pretrained_feature_extractor": "学習済みのモデルの特徴の抽出",
+    "pretrained_image_processor": "学習済みのモデルの画像の前処理",
     "standardize_array": "配列の標準化",
     "coarsen_array": "格子を粗くする",
     "segment_frames": "区間を刻みごとのクラスに変換",
@@ -104,7 +104,7 @@
     "length": "並びの長さ",
     "prefix": "文の前に付ける言葉",
     "unit": "区切りの単位",
-    "model": "既製のモデルの名前",
+    "model": "学習済みのモデルの名前",
     "revision": "モデルのリビジョン",
     "language": "言語",
     "task": "課題",
@@ -223,6 +223,9 @@
     "input_axis": "入力のチャンネルの軸",
     "target_axis": "正解のチャンネルの軸",
     "split_frames": "先頭の軸を時刻として分ける",
+    "item_length": "そろえる長さ",
+    "length_fill": "足りない所の埋め方",
+    "length_cut": "長い件の残す所",
     "chunk": "まとめて出す行動の歩数",
     "episode_end": "実演の終わりで足りない行動",
     "every": "何行おきに使うか",
@@ -231,10 +234,7 @@
     "from_column": "辺の始まりの列",
     "to_column": "辺の終わりの列",
     "node_column": "頂点の名前の列",
-    "graph_column": "グラフの番号の列",
-    "item_length": "そろえる長さ",
-    "length_fill": "足りない所の埋め方",
-    "length_cut": "長い件の残す所"
+    "graph_column": "グラフの番号の列"
   },
   "splits": {
     "random": "無作為",
@@ -291,7 +291,7 @@
     "effect": "効果を見積もる",
     "act": "観測から動作を決める",
     "compose": "式で組み立てる",
-    "own": "合う雛形は無い"
+    "own": "合うテンプレートは無い"
   },
   "metrics": {
     "accuracy": "accuracy",

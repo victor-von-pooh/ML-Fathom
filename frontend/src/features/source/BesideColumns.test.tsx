@@ -1,4 +1,4 @@
-// 表の列の欄: 列を足して外す操作, 選べない理由と知らせ, 欠けた値と値のそろえ方, 材料の名前
+// 表の列の欄: 列を足して外す操作, 選べない理由と知らせ, 欠けた値と値のそろえ方, 入力データの名前
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { useState } from 'react'
 import { expect, test } from 'vitest'
@@ -35,7 +35,7 @@ const PITCH = column('声の高さ')
 const ANSWER = column(
   '話し方',
   { type: 'categorical', unique: 2, min: undefined, max: undefined },
-  { uses: [], cast: null, reason: '正解の列なので、材料には足せません。' },
+  { uses: [], cast: null, reason: '正解の列なので、入力データには足せません。' },
 )
 const LEAK = column(
   '別名の答え',
@@ -112,7 +112,7 @@ const optionsOf = (select: HTMLElement) =>
     .getAllByRole('option')
     .map((item) => item.textContent)
 
-test('数の列に印を付けると, 標準化の手順と材料が入り, 外すと元のレシピに戻る', () => {
+test('数の列に印を付けると, 標準化の手順と入力データが入り, 外すと元のレシピに戻る', () => {
   const recipe = renderColumns()
   expect(screen.queryByRole('textbox')).toBeNull()
   fireEvent.click(box('声の高さ'))
@@ -135,7 +135,7 @@ test('数の列に印を付けると, 標準化の手順と材料が入り, 外�
 test('正解の列は選べず, 理由を読める. 漏れの疑いのある列は, 知らせを読んだうえで選べる', () => {
   const recipe = renderColumns()
   expect(box('話し方')).toBeDisabled()
-  expect(box('話し方')).toHaveAccessibleDescription('正解の列なので、材料には足せません。')
+  expect(box('話し方')).toHaveAccessibleDescription('正解の列なので、入力データには足せません。')
   expect(box('別名の答え')).toBeEnabled()
   expect(box('別名の答え')).toHaveAccessibleDescription('正解の 話し方 とほとんど同じ情報です。')
   fireEvent.click(box('別名の答え'))
@@ -187,7 +187,7 @@ test('数としても種類としても使える列は, 使い方を選び直せ
   expect(screen.queryByRole('combobox', { name: '別名の答え の値のそろえ方' })).toBeNull()
 })
 
-test('文の列は, 番号の並びにする手順と, 自分の名前を持つ材料になる', () => {
+test('文の列は, 番号の並びにする手順と, 自分の名前を持つ入力データになる', () => {
   const recipe = renderColumns()
   fireEvent.click(box('感想'))
   expect(recipe().steps).toEqual(RECIPE.steps)
@@ -205,7 +205,7 @@ test('文の列は, 番号の並びにする手順と, 自分の名前を持つ�
   fireEvent.change(missing, { target: { value: '' } })
   expect(recipe().steps).toEqual(RECIPE.steps)
 
-  fireEvent.change(screen.getByRole('textbox', { name: '感想 の材料の名前' }), {
+  fireEvent.change(screen.getByRole('textbox', { name: '感想 の入力データの名前' }), {
     target: { value: 'comment' },
   })
   expect(recipe().materials?.[0]).toMatchObject({ name: 'comment', column: '感想' })
@@ -220,13 +220,13 @@ test('日時の列に, 値のそろえ方は聞かない', () => {
   expect(screen.queryByRole('combobox', { name: '録音日 の値のそろえ方' })).toBeNull()
 })
 
-test('材料の名前を直せて, 使えない名前の理由が, その欄の説明として読める', () => {
-  const issue = '材料の名前「高さ」は使えません。'
+test('入力データの名前を直せて, 使えない名前の理由が, その欄の説明として読める', () => {
+  const issue = '入力データの名前「高さ」は使えません。'
   const recipe = renderColumns({ issue })
   // 足した列が無ければ, ほかの手順のエラーをここに出さない
   expect(screen.queryByText(issue)).toBeNull()
   fireEvent.click(box('声の高さ'))
-  const name = screen.getByRole('textbox', { name: '数と種類の列をまとめた材料の名前' })
+  const name = screen.getByRole('textbox', { name: '数と種類の列をまとめた入力データの名前' })
   fireEvent.change(name, { target: { value: '高さ' } })
   expect(recipe().materials?.[0]?.name).toBe('高さ')
   expect(name).toHaveAccessibleDescription(expect.stringContaining(issue))
@@ -256,7 +256,7 @@ test('式で組み立てる問題では, 名前と, 値の単位を変える手�
   renderColumns({ columns: [PITCH], start: draft, draft, plain: true })
   expect(box('声の高さ')).toBeChecked()
   expect(screen.queryByRole('combobox')).toBeNull()
-  const name = screen.getByRole('textbox', { name: '数と種類の列をまとめた材料の名前' })
+  const name = screen.getByRole('textbox', { name: '数と種類の列をまとめた入力データの名前' })
   expect(name).toHaveAttribute('readonly')
   expect(name).toHaveAccessibleDescription(/式で使う名前なので、変えられません/)
 })
@@ -275,7 +275,7 @@ test('分割で同じ値の件をまとめている列は, 学習に使うと外
   expect(box('声の高さ')).not.toHaveAccessibleDescription(/外れやすくなります/)
 })
 
-test('材料に足した後に表から無くなった列も, 理由を読んで外せる', () => {
+test('入力データに足した後に表から無くなった列も, 理由を読んで外せる', () => {
   const start: Recipe = {
     ...RECIPE,
     steps: [...RECIPE.steps, { op: 'standardize', columns: ['消えた列'] }],

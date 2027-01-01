@@ -99,7 +99,7 @@ def anomaly_recipe(
     recipe: dict[str, Any]
         行の id の列, 標準化と無作為の分割のレシピ
     """
-    # ML-Quest の recipe_from の雛形と同じ形
+    # ML-Quest の recipe_from のテンプレートと同じ形
     split: dict[str, Any] = {"method": "random", "valid": 0.2, "test": 0.1,
                              "seed": 0}
     if unlabeled:
@@ -317,7 +317,7 @@ def start_with(
     data: Path, recipe: dict[str, Any]
 ) -> Any:
     """
-    ML-Quest の受け渡しの異常の検知のレシピの雛形で, 問題の設定から始める
+    ML-Quest の受け渡しの異常の検知のレシピのテンプレートで, 問題の設定から始める
     関数
 
     ML-Quest が作らない形のレシピ (表に無い列, 表でないデータなど) でも
@@ -350,7 +350,7 @@ def start_with(
     path.write_text(yaml.safe_dump(problem, allow_unicode=True), "utf-8")
     monkeypatch.setattr(ml_quest, "recipe_from", lambda _: {
         "load": {"path": str(data), "loader": None, "options": {}},
-        "recipe": recipe, "notes": ["雛形は数の列だけを読みます"],
+        "recipe": recipe, "notes": ["テンプレートは数の列だけを読みます"],
     })
     response = client.post("/api/problems/start", json={"path": str(path)})
 

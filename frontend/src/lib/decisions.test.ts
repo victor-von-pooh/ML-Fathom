@@ -942,7 +942,7 @@ describe('決めてほしいこと', () => {
     const mixed = { code: 'mixed_points', columns: ['points'] } as unknown as Finding
     const uneven = profileOf(columns, [mixed], { items })
     expect(ids({ ...cloud, profile: uneven })).toEqual(['items'])
-    // 値を材料から外すと, 今までどおり目的変数を聞く
+    // 値を入力データから外すと, 今までどおり目的変数を聞く
     expect(ids({ ...cloud, recipe, profile: uneven })).toEqual(['target', 'items'])
   })
 

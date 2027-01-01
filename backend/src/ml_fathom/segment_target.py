@@ -7,7 +7,7 @@ is_segments_target)
 区間は, 音声のフォルダの区間の表 (segments.csv) を ML-EDA が読んだ列
 segments にあり, 正解の手順が決まった秒の刻みごとのクラスの並びにする.
 クラス, 刻みの秒, そろえた秒数, 1 件の刻みの数は, どれも ML-EDA の
-model_inputs が返す. 雛形と反映は ML-Quest の recipe_from と apply_recipe
+model_inputs が返す. テンプレートと反映は ML-Quest の recipe_from と apply_recipe
 が受け持つ
 """
 from pathlib import Path

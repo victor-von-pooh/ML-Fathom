@@ -3,14 +3,14 @@ import { RESIZE_STEP, paramAbout } from '../../lib/stepChoices'
 import { paramName, stepName } from '../../lib/stepNames'
 import { StepParamInput } from './StepParamInput'
 
-/** 材料だけにかける手順と, その引数の欄 (件とそろえる大きさは, 件の手順のほうで変える) */
+/** 入力データだけにかける手順と, その引数の欄 (件とそろえる大きさは, 件の手順のほうで変える) */
 export function MaterialSteps({
   item,
   shared,
   infos,
   onChange,
 }: {
-  /** 書き出す材料の 1 つ */
+  /** 書き出す入力データの 1 つ */
   item: Material
   /** 件と同じ大きさに縮める手順を持つか (上の欄で選ぶので, ここには出さない) */
   shared: boolean

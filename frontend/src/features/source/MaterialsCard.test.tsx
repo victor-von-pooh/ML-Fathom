@@ -1,4 +1,4 @@
-// 書き出す材料の欄: 材料だけにかける手順の引数を見て変えられることと, 手順の無い材料の見た目,
+// 書き出す入力データの欄: 入力データだけにかける手順の引数を見て変えられることと, 手順の無い入力データの見た目,
 // 測れなかった所のある深度の埋め方と縮め方
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { useState } from 'react'
@@ -84,7 +84,7 @@ function renderCard(
   return () => latest
 }
 
-test('材料だけにかける手順の引数を欄に出し, 変えるか空にすると, その材料の手順だけが変わる', () => {
+test('入力データだけにかける手順の引数を欄に出し, 変えるか空にすると, その入力データの手順だけが変わる', () => {
   const recipe = renderCard([DEPTH, SHARP, POSE])
   const list = screen.getByRole('list', { name: 'depth だけにかける 1 件ごとの前処理' })
   expect(within(list).getByText('元の数のまま使う')).toBeInTheDocument()
@@ -112,17 +112,17 @@ test('材料だけにかける手順の引数を欄に出し, 変えるか空に
   ])
 })
 
-test('手順の無い材料と, 書き出さない材料には, 手順の欄を出さない', () => {
+test('手順の無い入力データと, 書き出さない入力データには, 手順の欄を出さない', () => {
   renderCard([SHARP, POSE])
   expect(screen.queryByRole('textbox')).toBeNull()
   expect(screen.queryByRole('list', { name: /だけにかける/ })).toBeNull()
 
-  // 書き出す材料に足すと, 分析の下書きの値が入る
+  // 書き出す入力データに足すと, 分析の下書きの値が入る
   fireEvent.click(screen.getByRole('checkbox', { name: /^depth/ }))
   expect(screen.getByRole('textbox', { name: 'depth の測れなかった所の印' })).toHaveValue('65535')
 })
 
-test('一覧に無い手順の材料では, 手順の名前だけを出す', () => {
+test('一覧に無い手順の入力データでは, 手順の名前だけを出す', () => {
   renderCard([{ ...DEPTH, item_steps: [{ op: 'later_step', amount: 3 }] }])
   const list = screen.getByRole('list', { name: 'depth だけにかける 1 件ごとの前処理' })
   expect(within(list).getByText('later_step')).toBeInTheDocument()
@@ -209,7 +209,7 @@ test('写真と組にした音の長さをそろえる手順では, 切る件の
   expect(screen.queryByText('長い 4 件は…')).not.toBeInTheDocument()
 })
 
-test('初めの材料に入っていないものは, 選ぶまで書き出さないことと, 理由のある所を伝える', () => {
+test('初めの入力データに入っていないものは, 選ぶまで書き出さないことと, 理由のある所を伝える', () => {
   const heat: Material = { name: 'heat', kind: 'array', column: 'heat', align: true }
   const profile = {
     ...PROFILE,

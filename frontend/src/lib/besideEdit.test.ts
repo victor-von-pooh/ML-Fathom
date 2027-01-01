@@ -1,4 +1,4 @@
-// 画像や音声と一緒に置いた表の列を, レシピの材料に足して外す決まり
+// 画像や音声と一緒に置いた表の列を, レシピの入力データに足して外す決まり
 import { beforeEach, expect, test, vi } from 'vitest'
 
 import type { BesideColumn, Recipe, RecipeStep } from '../api/types'
@@ -88,7 +88,7 @@ function ordersOf<T>(items: T[]): T[][] {
   )
 }
 
-test('数の列を足すと, 型の変換と標準化の手順と, 英字の名前の材料が後ろに付く', () => {
+test('数の列を足すと, 型の変換と標準化の手順と, 英字の名前の入力データが後ろに付く', () => {
   const { recipe: added } = new Desk(RECIPE).put('声の高さ')
   expect(added.steps).toEqual([...RECIPE.steps, cast('声の高さ'), standardize('声の高さ')])
   expect(added.materials).toEqual([{ name: 'columns', kind: 'table', columns: ['声の高さ'] }])
@@ -525,7 +525,7 @@ test('表に無くなった列を外すと, 列が無いと動かない手順か
   expect(lost.materials).toHaveLength(1)
 })
 
-test('材料の列の並びは, 手で書いた並びを変えない', () => {
+test('入力データの列の並びは, 手で書いた並びを変えない', () => {
   const start: Recipe = {
     ...RECIPE,
     materials: [{ name: 'columns', kind: 'table', columns: ['録音日', '声の高さ'] }],
@@ -535,7 +535,7 @@ test('材料の列の並びは, 手で書いた並びを変えない', () => {
   expect(desk.off('部屋').recipe).toEqual(start)
 })
 
-test('材料の名前は, 前からある材料と重ならないように付け, 直した名前は列を足しても残る', () => {
+test('入力データの名前は, 前からある入力データと重ならないように付け, 直した名前は列を足しても残る', () => {
   const taken: Recipe = {
     ...RECIPE,
     materials: [
@@ -559,7 +559,7 @@ test('材料の名前は, 前からある材料と重ならないように付け
   expect(desk.off('揺れ').off('声の高さ').off('感想').recipe).toEqual(taken)
 })
 
-test('名前を打つ途中でほかの材料と同じ名前になっても, その材料の名前は変わらない', () => {
+test('名前を打つ途中でほかの入力データと同じ名前になっても, その入力データの名前は変わらない', () => {
   const both = new Desk(RECIPE).put('声の高さ').put('感想').recipe
   const same = withMaterialName(both, null, 'text')
   expect(same.materials?.map((item) => item.name)).toEqual(['text', 'text'])
@@ -569,7 +569,7 @@ test('名前を打つ途中でほかの材料と同じ名前になっても, そ
   ])
 })
 
-test('式で組み立てる問題では, 外した列を足し直すと, 初めのレシピの材料と手順に戻る', () => {
+test('式で組み立てる問題では, 外した列を足し直すと, 初めのレシピの入力データと手順に戻る', () => {
   const draft: Recipe = {
     ...withSteps(filter('揺れ', 'notna'), cast('揺れ', '声の高さ')),
     target: null,
@@ -585,7 +585,7 @@ test('式で組み立てる問題では, 外した列を足し直すと, 初め�
   expect(desk.recipe.materials).toEqual(draft.materials)
   expect(desk.off('揺れ').steps).toEqual([cast('声の高さ')])
 
-  // 初めから材料にある列は, 足した記録が無い
+  // 初めから入力データにある列は, 足した記録が無い
   clearMarks('s1')
   desk.recipe = draft
   desk.choose('揺れ', { missing: 'median' })

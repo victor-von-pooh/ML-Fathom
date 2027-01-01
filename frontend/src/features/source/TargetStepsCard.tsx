@@ -53,8 +53,8 @@ export function TargetStepsCard(props: TargetStepsProps) {
 /**
  * 正解の文の手順 (レシピの target_steps の pretrained_tokenizer) を組む欄
  *
- * 目的変数の文を, 既製のモデルの tokenizer で番号の並びにする. 文を出すモデル
- * (文字起こし, 翻訳, 画像の説明文など) の正解になる. 既製のモデルは, 1 件ごとの前処理の既製のモデルと
+ * 目的変数の文を, 学習済みのモデルの tokenizer で番号の並びにする. 文を出すモデル
+ * (文字起こし, 翻訳, 画像の説明文など) の正解になる. 学習済みのモデルは, 1 件ごとの前処理の学習済みのモデルと
  * 同じものを既定にする (1 つのモデルで入力を読み文を出すと, 別のモデルでは後の段階で
  * 止まるため)
  */
@@ -128,14 +128,14 @@ function TextStepCard({ sourceId, recipe, target, info, onChange }: TargetStepsP
   return (
     <Card name="正解の文の手順" title="正解の文の手順">
       <p className="mb-2 text-xs text-ink-3">
-        {`正解の文の列 ${target} を、既製のモデルの tokenizer で番号の並びにします。文を出すモデル (文字起こし、翻訳、画像の説明文など) の正解になります。推論ではかけません。`}
+        {`正解の文の列 ${target} を、学習済みのモデルの tokenizer で番号の並びにします。文を出すモデル (文字起こし、翻訳、画像の説明文など) の正解になります。推論ではかけません。`}
       </p>
       {!step ? (
         <div className="flex flex-wrap items-center gap-2">
           <Button
             icon={Plus}
             onClick={() => {
-              // 1 件ごとの前処理の既製のモデルと同じモデルとリビジョンで始める
+              // 1 件ごとの前処理の学習済みのモデルと同じモデルとリビジョンで始める
               const made: RecipeStep = { op: TARGET_STEP }
               if (itemModel) made.model = itemModel
               if (typeof item?.revision === 'string') made.revision = item.revision
@@ -148,7 +148,7 @@ function TextStepCard({ sourceId, recipe, target, info, onChange }: TargetStepsP
           <span className="text-xs text-ink-3">
             {itemModel
               ? `1 件ごとの前処理と同じモデル ${itemModel} で始めます。`
-              : '既製のモデルの名前を入れて使います。'}
+              : '学習済みのモデルの名前を入れて使います。'}
           </span>
         </div>
       ) : (
@@ -177,9 +177,9 @@ function TextStepCard({ sourceId, recipe, target, info, onChange }: TargetStepsP
                 }
               >
                 {!step.model
-                  ? '既製のモデルの名前 (Hugging Face の名前か、手元のディレクトリ) を入れてください。'
+                  ? '学習済みのモデルの名前 (Hugging Face の名前か、手元のディレクトリ) を入れてください。'
                   : differs
-                    ? `1 件ごとの前処理のモデル ${itemModel} と違います。1 つの既製のモデルで入力を読み文を出すなら (Whisper、wav2vec 2.0 などの CTC のモデル、Marian、画像の説明文の VisionEncoderDecoder など)、文を出すモデルと同じ既製のモデルの tokenizer にしてください。`
+                    ? `1 件ごとの前処理のモデル ${itemModel} と違います。1 つの学習済みのモデルで入力を読み文を出すなら (Whisper、wav2vec 2.0 などの CTC のモデル、Marian、画像の説明文の VisionEncoderDecoder など)、文を出すモデルと同じ学習済みのモデルの tokenizer にしてください。`
                     : itemModel
                       ? '1 件ごとの前処理と同じモデルです。'
                       : info.params.model}
@@ -263,7 +263,7 @@ function TextStepCard({ sourceId, recipe, target, info, onChange }: TargetStepsP
               </select>
               <p id={ids.prefixNote} className="mt-0.5 text-[11px] text-ink-3">
                 言語と課題は、Whisper のように文の先頭に言語と課題の番号を付ける tokenizer
-                で使います。付けられない tokenizer (翻訳や画像の説明文の既製のモデル、wav2vec 2.0
+                で使います。付けられない tokenizer (翻訳や画像の説明文の学習済みのモデル、wav2vec 2.0
                 などの CTC で文を出すモデルなど)
                 では書き出しで止まるので、空のままにしてください。Whisper のように 1
                 語ずつ文を出す文字起こしのモデルを微調整するなら、学習したときと同じ形の先頭にするため、言語と課題を選んでください。
@@ -500,7 +500,7 @@ function LengthAdvice({
       </p>
       {found.over > 0 && (
         <p className="text-critical-text">
-          {`既製のモデルの上限 ${formatNumber(found.limit ?? 0)} を超える文が ${formatNumber(found.over)} 件あります。正解の文は切らずに書き出すので、その件を正解の表から除いてください。`}
+          {`学習済みのモデルの上限 ${formatNumber(found.limit ?? 0)} を超える文が ${formatNumber(found.over)} 件あります。正解の文は切らずに書き出すので、その件を正解の表から除いてください。`}
         </p>
       )}
       {found.over === 0 && current !== found.length && (

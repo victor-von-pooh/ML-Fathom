@@ -11,7 +11,7 @@ import {
   targetTextRows,
 } from '../../lib/targetSteps'
 
-/** 既製のモデルの使い方ごとの説明 (「既製のモデル」の行) */
+/** 学習済みのモデルの使い方ごとの説明 (「学習済みのモデル」の行) */
 const PRETRAINED_ROLES: Record<PretrainedUse['role'], string> = {
   tokenizer: '文をトークンの番号にしたモデル。',
   feature_extractor: '音声から特徴を取り出したモデル。',
@@ -22,11 +22,11 @@ const PRETRAINED_ROLES: Record<PretrainedUse['role'], string> = {
 function inputNote(input: ModelHintInput) {
   const parts: string[] = []
   if (input.tokenizer) {
-    parts.push(`既製のモデル ${input.tokenizer.model} の tokenizer で付けたトークンの番号`)
+    parts.push(`学習済みのモデル ${input.tokenizer.model} の tokenizer で付けたトークンの番号`)
   } else if (input.feature_extractor) {
-    parts.push(`既製のモデル ${input.feature_extractor.model} で取り出した特徴`)
+    parts.push(`学習済みのモデル ${input.feature_extractor.model} で取り出した特徴`)
   } else if (input.image_processor) {
-    parts.push(`既製のモデル ${input.image_processor.model} で前処理した画像`)
+    parts.push(`学習済みのモデル ${input.image_processor.model} で前処理した画像`)
   } else if (input.name === 'attention_mask') {
     parts.push('パディングの位置は 0、それ以外は 1')
   }
@@ -61,7 +61,7 @@ export function ModelHintsView({
   demand?: boolean
 }) {
   const id = useId()
-  // 入力が 2 つ以上 (既製のモデルの tokenizer の文の input_ids と
+  // 入力が 2 つ以上 (学習済みのモデルの tokenizer の文の input_ids と
   // attention_mask, マスクを書いた音声の input_values と attention_mask)
   // なら入力ごとに 1 行
   const inputs = hints.inputs ?? []
@@ -79,22 +79,22 @@ export function ModelHintsView({
             hints.input_dtype === 'int64' ? 'int64 (語の番号)' : dtypeText(hints.input_dtype),
           ],
         ]
-  // 既製のモデルの手順で書き出したなら, 使ったモデルの名前とリビジョン
-  // (入力が 1 つでも出す. モデルの作成・選定の段階が既製の重みを読む部品に
+  // 学習済みのモデルの手順で書き出したなら, 使ったモデルの名前とリビジョン
+  // (入力が 1 つでも出す. モデルの作成・選定の段階が学習済みの重みを読む部品に
   // 自動で埋めるものを, ここで確かめられるように)
   const pretrained = pretrainedUse(inputs)
   if (pretrained) {
     const { model, revision } = pretrained.source
     const { local } = pretrained
     rows.push([
-      '既製のモデル',
+      '学習済みのモデル',
       model,
       [
         `${revisionLabel(revision, local)}。`,
         PRETRAINED_ROLES[pretrained.role],
         local
-          ? `${STAGE_NAMES.model}の段階で、既製の重みを読む部品の model_name にこのディレクトリが自動で入り、保存の前に食い違いを確かめる。`
-          : `${STAGE_NAMES.model}の段階で、既製の重みを読む部品の model_name と revision にこの名前とリビジョンが自動で入り、保存の前に食い違いを確かめる。`,
+          ? `${STAGE_NAMES.model}の段階で、学習済みの重みを読む部品の model_name にこのディレクトリが自動で入り、保存の前に食い違いを確かめる。`
+          : `${STAGE_NAMES.model}の段階で、学習済みの重みを読む部品の model_name と revision にこの名前とリビジョンが自動で入り、保存の前に食い違いを確かめる。`,
         local || isPinned(revision)
           ? ''
           : 'リビジョンがコミットのハッシュではないので、配布元が更新すると学習と推論で前処理が変わることがある。',
@@ -119,7 +119,7 @@ export function ModelHintsView({
       hints.target_text
         ? '文を出す層の out_features (正解の tokenizer の語彙の数)'
         : hints.target_segments
-          ? '刻みごとにクラスの値を出す層の out_features (区間のクラスの数。既製の音声のモデルでは num_labels)'
+          ? '刻みごとにクラスの値を出す層の out_features (区間のクラスの数。学習済みの音声のモデルでは num_labels)'
           : hints.target_audio
             ? '波形を出す層の出力のチャンネル数 (入力と同じチャンネル数)'
             : hints.target_array

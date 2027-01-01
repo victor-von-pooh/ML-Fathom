@@ -121,7 +121,7 @@ function GroupProblemCard({
 }
 
 /**
- * 表を前処理せず, ファイル 1 つのまま, 問題の設定に記録した学習のプロジェクトの雛形が読む場所へ
+ * 表を前処理せず, ファイル 1 つのまま, 問題の設定に記録した学習のプロジェクトのテンプレートが読む場所へ
  * コピーする. 前に置いたファイルは確認してから置き換え, ファイルでないものは置き換えない
  */
 export function GroupProjectExport({
@@ -172,12 +172,12 @@ export function GroupProjectExport({
         <p className="text-sm text-ink-2">
           {'表をそのままコピーします。'}
           {
-            '前処理はせず、ファイル 1 つのまま、学習のプロジェクトの雛形が読む場所 (config の data.dataset) に置きます。'
+            '前処理はせず、ファイル 1 つのまま、学習のプロジェクトのテンプレートが読む場所 (config の data.dataset) に置きます。'
           }
         </p>
         <p className="mt-1 text-sm text-ink-2">
           {
-            '雛形は問題の読み方で表を読み、答えたグループを作る列と行を見分ける列だけを使って、学習用と検証用に分けます。'
+            'テンプレートは問題の読み方で表を読み、答えたグループを作る列と行を見分ける列だけを使って、学習用と検証用に分けます。'
           }
         </p>
         {place.dataset && (
@@ -221,7 +221,7 @@ export function GroupProjectExport({
                 ? '学習のプロジェクトへ書き出しました: '
                 : '書き出し先は登録した表そのものなので、コピーせずにそのまま使います: '}
               {projectRelative(done.path, place.project)}
-              {` (${formatNumber(done.rows)} 行。雛形がグループを作る列 ${done.columns.join('、')}${
+              {` (${formatNumber(done.rows)} 行。テンプレートがグループを作る列 ${done.columns.join('、')}${
                 done.id ? `、行を見分ける列 ${done.id}` : ''
               })`}
             </>

@@ -311,7 +311,7 @@ def test_packed_arrays_are_exported_together(
     assert np.allclose(np.reshape(answer, (len(numbers), -1))[:, 0],
                        numbers + 3)
 
-    # 残りの配列を読まない読み方に戻しても, 前の材料の入ったレシピは残らない
+    # 残りの配列を読まない読み方に戻しても, 前の入力データの入ったレシピは残らない
     change(client, sid, input="push", target="bend")
     assert not saved(client, sid)
     assert "materials" not in client.get(f"{base}/recipe").json()

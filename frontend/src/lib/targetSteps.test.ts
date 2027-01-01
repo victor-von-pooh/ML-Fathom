@@ -31,10 +31,10 @@ const RECIPE: Recipe = {
   split: { method: 'random' },
 }
 
-test('1 件ごとの前処理の既製のモデルの手順を探す', () => {
+test('1 件ごとの前処理の学習済みのモデルの手順を探す', () => {
   expect(pretrainedItem(RECIPE)?.model).toBe('openai/whisper-tiny')
   expect(pretrainedItem({ ...RECIPE, item_steps: [] })).toBeNull()
-  // 文の tokenizer と画像の前処理も既製のモデルの手順 (翻訳と画像の説明文)
+  // 文の tokenizer と画像の前処理も学習済みのモデルの手順 (翻訳と画像の説明文)
   for (const op of ['pretrained_tokenizer', 'pretrained_image_processor']) {
     expect(pretrainedItem({ ...RECIPE, item_steps: [{ op, model: 'org/m' }] })?.model).toBe('org/m')
   }
@@ -118,7 +118,7 @@ test('音声をそろえる秒数は, 最後に長さをそろえる手順の秒
     seconds: 3,
     center: true,
   })
-  // 秒数を書いていない既製のモデルの特徴の抽出は, 長さをそろえない
+  // 秒数を書いていない学習済みのモデルの特徴の抽出は, 長さをそろえない
   expect(
     seconds([
       { op: 'fix_length', seconds: 3 },

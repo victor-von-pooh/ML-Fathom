@@ -122,7 +122,7 @@ def without_drop(recipe: dict[str, Any]) -> dict[str, Any]:
 
 def trainable(recipe: dict[str, Any]) -> dict[str, Any]:
     """
-    雛形のレシピに, 過去の値が足りない始めの行を削除する手順を足す関数
+    テンプレートのレシピに, 過去の値が足りない始めの行を削除する手順を足す関数
 
     Parameters
     ----------

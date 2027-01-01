@@ -100,7 +100,7 @@ def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> TestClient:
 
 def test_pretrained_tokenizer(client: TestClient) -> None:
     """
-    既製のモデルの tokenizer の文で, 前と後の様子と, モデルを組むときの
+    学習済みのモデルの tokenizer の文で, 前と後の様子と, モデルを組むときの
     入力ごとの数が出ることを確かめる関数
 
     Parameters

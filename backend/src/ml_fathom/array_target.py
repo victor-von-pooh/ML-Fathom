@@ -8,7 +8,7 @@ is_array_target)
 正解の配列は, 読み込みが入力と同じ件数で組にした配列で, 目的の列 (データの
 frame の target) の値 (y[3] などの件の名前) が指す. 正解の手順は, 正解の配列
 を入力と同じ並び (チャンネル, 空間の軸...) にそろえる. 配列の名前と形は
-ML-EDA の読み込みの記録 (source の arrays) と model_inputs が返す. 雛形と反映は
+ML-EDA の読み込みの記録 (source の arrays) と model_inputs が返す. テンプレートと反映は
 ML-Quest の recipe_from と apply_recipe が受け持つ
 """
 from pathlib import Path

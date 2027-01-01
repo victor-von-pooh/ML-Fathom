@@ -21,7 +21,7 @@ from ml_fathom.items import (
 # テストで使うトークン
 TOKEN = "test-token"
 
-# 既製のモデルの標本化の周波数
+# 学習済みのモデルの標本化の周波数
 RATE = 16000
 
 
@@ -159,12 +159,12 @@ def write_sounds(root: Path) -> None:
 
 def recipe_of(step: dict[str, Any]) -> dict[str, Any]:
     """
-    周波数をそろえてから既製のモデルの特徴の抽出をかけるレシピを返す関数
+    周波数をそろえてから学習済みのモデルの特徴の抽出をかけるレシピを返す関数
 
     Parameters
     ----------
     step: dict[str, Any]
-        既製のモデルの特徴の抽出の手順
+        学習済みのモデルの特徴の抽出の手順
 
     Returns
     ----------
@@ -187,7 +187,7 @@ def test_extractor_preview_and_hints(
     hub: dict[str, Any], tmp_path: Path
 ) -> None:
     """
-    既製のモデルの特徴の抽出の後が音声ではなく特徴として出ることと, 書き
+    学習済みのモデルの特徴の抽出の後が音声ではなく特徴として出ることと, 書き
     出した後のモデルを組むときの数に使ったモデルの名前と版が渡ることを
     確かめる関数
 
@@ -272,7 +272,7 @@ def test_extractor_preview_and_hints(
 
 def test_wave_needs_seconds(hub: dict[str, Any], tmp_path: Path) -> None:
     """
-    波形をそのまま受ける既製のモデル (wav2vec 2.0 など) で秒数を書かない
+    波形をそのまま受ける学習済みのモデル (wav2vec 2.0 など) で秒数を書かない
     と, 1 件ごとの前処理を試したときに, 「そろえる長さ (秒)」を決める
     よう ML-EDA の文で 422 を返すことを確かめる関数
 
@@ -378,7 +378,7 @@ def test_local_model(tmp_path: Path) -> None:
         {"name": "attention_mask"},
     ])
     assert inputs[0]["local"] is True and "local" not in inputs[1]
-    # 既製のモデルの画像の前処理 (画像の説明文) も同じ
+    # 学習済みのモデルの画像の前処理 (画像の説明文) も同じ
     images = mark_local([
         {"name": "pixel_values",
          "image_processor": {"model": "./vit", "revision": None}},
@@ -390,7 +390,7 @@ def test_hints_image_processor(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """
-    既製のモデルの画像の前処理で書き出したデータセットの, モデルを組む
+    学習済みのモデルの画像の前処理で書き出したデータセットの, モデルを組む
     ときの数が image_processor の名前と版を入力に渡すことを確かめる関数
 
     Parameters

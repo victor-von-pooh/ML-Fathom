@@ -2247,9 +2247,9 @@ def get_profile(
 @router.get("/sources/{source_id}/beside")
 def get_beside(request: Request, source_id: str) -> dict[str, Any]:
     """
-    画像や音声と一緒に置いた表の, 材料に足せる列を返す関数
+    画像や音声と一緒に置いた表の, 入力データに足せる列を返す関数
 
-    分析の結果 (get_profile) と分けるのは, 文の区切り方を比べるのに時間がかかり, 材料を
+    分析の結果 (get_profile) と分けるのは, 文の区切り方を比べるのに時間がかかり, 入力データを
     選ぶ欄を開くまで要らないため
 
     Parameters
@@ -3660,7 +3660,7 @@ def item_preview(
             ),
             None,
         )
-        # 既製のモデルの特徴の抽出をかけた後は音声でないので, 特徴として
+        # 学習済みのモデルの特徴の抽出をかけた後は音声でないので, 特徴として
         # 見せる (最後に置く手順なので, 最後の手順だけを見る)
         last = result["steps"][-1] if result["steps"] else {}
         extractor = (
@@ -3706,7 +3706,7 @@ def target_length(
     request: Request, source_id: str, body: TargetLengthRequest
 ) -> dict[str, Any]:
     """
-    正解の文を既製のモデルの tokenizer で番号にした長さから, 正解の文の
+    正解の文を学習済みのモデルの tokenizer で番号にした長さから, 正解の文の
     手順の並びの長さを勧める関数
 
     分析した全ての行の目的変数の文で数える (表の手順で除く行も数えるので,
@@ -3867,7 +3867,7 @@ def model_hints(
         目的が無ければ None), inputs (入力ごとの name, shape (1 件の形),
         dtype と, あれば vocabulary, row (中身の配列の行), tokenizer,
         feature_extractor, image_processor, local (手元のディレクトリの
-        モデルか). 既製の tokenizer で番号にした文と, 注意のマスクも
+        モデルか). 学習済みの tokenizer で番号にした文と, 注意のマスクも
         書いた音声は, 中身の配列の行で 2 つの入力に分ける. input_shape,
         input_dtype, vocabulary は先頭の入力のもの), target_text (正解の
         文の手順で書き出したものだけ. text_target.target_text),
@@ -3888,7 +3888,7 @@ def model_hints(
     # の vocabulary. 文でなければ無い)
     if single.get("vocabulary") is not None:
         hints["vocabulary"] = single["vocabulary"]
-    # 入力ごとの形 (既製のモデルの tokenizer の文は 2 つの入力を中身の配列
+    # 入力ごとの形 (学習済みのモデルの tokenizer の文は 2 つの入力を中身の配列
     # の行で分ける)
     inputs: list[dict[str, Any]] = []
     for entry in mark_local(model["inputs"]):

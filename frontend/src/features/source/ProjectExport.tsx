@@ -92,7 +92,7 @@ export function ProjectExport({
   writtenColumns?: string[]
   /** 式で組み立てる問題か (式の値が変わらないよう, 学習できる形にする手順はユーザーが選ぶ) */
   formula?: boolean
-  /** 画像や音声と一緒に置いた表の列を材料に足したか (直す所が「書き出す材料」の欄になる) */
+  /** 画像や音声と一緒に置いた表の列を入力データに足したか (直す所が「書き出す入力データ」の欄になる) */
   columnsAdded?: boolean
   /** 学習に使う列のうち, 目的変数を決める列 (あれば押せず, 決めてほしいことへ導く) */
   decisiveColumns?: string[]
@@ -125,7 +125,7 @@ export function ProjectExport({
     // 学習のコードは別の画面で書き出し直すので, 戻ったときに読み直す
     refetchOnWindowFocus: 'always',
   })
-  // 前に書き出した学習のコードが, 今の材料に合わないときの案内
+  // 前に書き出した学習のコードが, 今の入力データに合わないときの案内
   const advice = useCodeAdvice(sourceId, place.data?.code, recipe, checked, paused)
   const exporter = useMutation({
     mutationFn: (body: { recipe: Recipe; overwrite: boolean }) =>
@@ -283,7 +283,7 @@ export function ProjectExport({
             {formula ? (
               `式で使う列 (${shownText}) は数値でないので書き出せません。カテゴリの列なら、下の「調整する」の手順に「ラベルエンコード」を足してください。文や日時の列は、そのままでは式で使えません。`
             ) : columnsAdded ? (
-              `材料に足した表の列 (${shownText}) を数にする手順が無いので、書き出せません。下の「調整する」の「書き出す材料」で、その列の印をいったん外して、付け直してください。`
+              `入力データに足した表の列 (${shownText}) を数にする手順が無いので、書き出せません。下の「調整する」の「書き出す入力データ」で、その列の印をいったん外して、付け直してください。`
             ) : (
               <>
                 学習に使う列に数値でない列 ({shownText}) が残っているので書き出せません (
@@ -310,7 +310,7 @@ export function ProjectExport({
             {formula ? (
               `式で使う列 (${shownMissing}) に欠けた値が残っているので書き出せません。${missingAdvice(missingColumns, writtenColumns)}`
             ) : columnsAdded ? (
-              `材料に足した表の列 (${shownMissing}) に欠けた値が残っているので、書き出せません。下の「調整する」の「書き出す材料」で、その列の「欠けた値」の扱いを選んでください。`
+              `入力データに足した表の列 (${shownMissing}) に欠けた値が残っているので、書き出せません。下の「調整する」の「書き出す入力データ」で、その列の「欠けた値」の扱いを選んでください。`
             ) : (
               <>
                 学習に使う列 ({shownMissing}) に欠損が残っているので書き出せません (

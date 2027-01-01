@@ -270,7 +270,7 @@ test('正解が文の問題で書き出す前は, 編集中の手順で書き出
   const section = await screen.findByRole('region', { name: '正解の文' })
   expect(
     within(section).getByText(
-      '書き出すと、正解の文の列 transcription を、既製のモデル org/asr (リビジョンの指定なし) の tokenizer で長さ 128 の番号の並びにします。先頭と終わりに付く特別な番号は、書き出すときに既製のモデルから決まります (CTC で文を出すモデルでは付けません)。',
+      '書き出すと、正解の文の列 transcription を、学習済みのモデル org/asr (リビジョンの指定なし) の tokenizer で長さ 128 の番号の並びにします。先頭と終わりに付く特別な番号は、書き出すときに学習済みのモデルから決まります (CTC で文を出すモデルでは付けません)。',
     ),
   ).toBeTruthy()
 })
@@ -295,7 +295,7 @@ test('書き出す前の文は, 先頭の言語の値と「と」の間を空け
   const section = await screen.findByRole('region', { name: '正解の文' })
   expect(
     within(section).getByText(
-      '書き出すと、正解の文の列 transcription を、既製のモデル ./asr (手元のディレクトリのモデル) の tokenizer で長さ 64 の番号の並びにします (先頭に言語 japanese と課題 transcribe の番号を付けます)。先頭と終わりに付く特別な番号は、書き出すときに既製のモデルから決まります (CTC で文を出すモデルでは付けません)。',
+      '書き出すと、正解の文の列 transcription を、学習済みのモデル ./asr (手元のディレクトリのモデル) の tokenizer で長さ 64 の番号の並びにします (先頭に言語 japanese と課題 transcribe の番号を付けます)。先頭と終わりに付く特別な番号は、書き出すときに学習済みのモデルから決まります (CTC で文を出すモデルでは付けません)。',
     ),
   ).toBeTruthy()
 })
@@ -544,7 +544,7 @@ test('正解が数値の配列の問題で書き出した後は, 1 件の正解�
   expect(within(section).getByText('平均 300, 0.01、標準偏差 11.5, 0.003')).toBeTruthy()
 })
 
-/** 表の列を材料に足した, 音声のレシピ */
+/** 表の列を入力データに足した, 音声のレシピ */
 const COLUMN_RECIPE: Recipe = {
   format_version: 1,
   target: '話し方',
@@ -591,7 +591,7 @@ async function settle(place: { mock: { results: { value: unknown }[] } }) {
   })
 }
 
-test('材料を足すと, 反映してから学習のコードを書き出し直すことを伝え, 反映すると, その場所へ移れる', async () => {
+test('入力データを足すと, 反映してから学習のコードを書き出し直すことを伝え, 反映すると, その場所へ移れる', async () => {
   vi.spyOn(api, 'checkProblem').mockResolvedValue({ ...CHECKED, differs: true })
   const place = vi.spyOn(api, 'project').mockResolvedValue(PLACE)
   const write = vi.spyOn(api, 'writeProblem').mockResolvedValue({
@@ -607,7 +607,7 @@ test('材料を足すと, 反映してから学習のコードを書き出し直
 
   place.mockResolvedValue({ ...PLACE, code: { written: false, reflected: true } })
   fireEvent.click(screen.getByRole('button', { name: '問題の設定に反映する' }))
-  const text = await screen.findByText(/足した材料は使われません/)
+  const text = await screen.findByText(/足した入力データは使われません/)
   expect(write).toHaveBeenCalledTimes(1)
   expect(text.closest('[role="status"]')).not.toBeNull()
   fireEvent.click(screen.getByRole('button', { name: '問題の設定の段階へ' }))
@@ -625,7 +625,7 @@ test('ML-Fathom だけで開いたときは, 書き出し直すアプリの名�
   expect(screen.queryByRole('button', { name: /の段階へ/ })).toBeNull()
 })
 
-test('材料を足していないか, コードが合っているときは, 学習のコードの案内を出さない', async () => {
+test('入力データを足していないか, コードが合っているときは, 学習のコードの案内を出さない', async () => {
   vi.spyOn(api, 'checkProblem').mockResolvedValue({ ...CHECKED, differs: false })
   const place = vi.spyOn(api, 'project').mockResolvedValue(PLACE)
   renderStage(RECIPE)

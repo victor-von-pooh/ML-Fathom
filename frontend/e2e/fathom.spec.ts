@@ -838,7 +838,7 @@ test('フォルダに分けた画像の組は, 組として読み直すと, 相�
   await expect(page.getByText('[バッチ, 3, 24, 24]')).toHaveCount(2)
 })
 
-test('深度の画像の組では, 測れなかった所の印と単位, 埋め方と縮め方を, 書き出す材料の欄で変えられる', async ({
+test('深度の画像の組では, 測れなかった所の印と単位, 埋め方と縮め方を, 書き出す入力データの欄で変えられる', async ({
   page,
 }) => {
   await page.goto('/')
@@ -1617,7 +1617,7 @@ test('正解の無い表で群を作る列と群の数を選び, 群の要約を
 test('クラスタリングの問題から始め, ① だけで答えの列でグループを作って学習のプロジェクトへコピーする', async ({
   page,
 }) => {
-  // 雛形が入れたデータをコピーしているので, 置き換えの確認を受け入れる
+  // テンプレートが入れたデータをコピーしているので, 置き換えの確認を受け入れる
   page.on('dialog', (dialog) => void dialog.accept())
 
   // 一覧から始めると, ② と ③ を開かずに ① の「問題」のカードと書き出しを出す
@@ -1660,13 +1660,13 @@ test('クラスタリングの問題から始め, ① だけで答えの列で�
     .nth(1)
   await expect(ari).toHaveText('1')
 
-  // 雛形の読む場所 (data/segments.csv) へ, ファイル 1 つのままコピーする
+  // テンプレートの読む場所 (data/segments.csv) へ, ファイル 1 つのままコピーする
   const exportCard = page.getByRole('region', { name: '学習のプロジェクトへ書き出す' })
   await expect(exportCard.getByText('書き出し先: data/segments.csv', { exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: '学習のプロジェクトへ書き出す' })).toHaveCount(1)
   await exportCard.getByRole('button', { name: '学習のプロジェクトへ書き出す' }).click()
   await expect(page.getByText(/学習のプロジェクトへ書き出しました/)).toContainText(
-    '120 行。雛形がグループを作る列 spend、visits、行を見分ける列 member',
+    '120 行。テンプレートがグループを作る列 spend、visits、行を見分ける列 member',
     { timeout: 20_000 },
   )
 
@@ -1686,7 +1686,7 @@ test('クラスタリングの問題から始め, ① だけで答えの列で�
   await expect(fields.getByRole('checkbox', { name: /visits/ })).toBeChecked()
   await expect(fields.getByRole('checkbox', { name: /region/ })).not.toBeChecked()
   await expect(panel.getByLabel('グループの数', { exact: true })).toHaveValue('3')
-  await expect(panel.getByText(/ここの調整ランド指数も雛形と同じく/)).toBeVisible()
+  await expect(panel.getByText(/ここの調整ランド指数もテンプレートと同じく/)).toBeVisible()
   // タブには書き出しのボタンを置かず, ① の欄を案内する
   await expect(panel.getByText(/上の「学習のプロジェクトへ書き出す」の欄で/)).toBeVisible()
   await panel.getByRole('button', { name: 'グループを作る' }).click()
@@ -1902,9 +1902,9 @@ test('時間の区間の問題から始めると, 問題の設定から来たレ
   // そろえる秒を音声の長さに合わせて変えるよう, 始めたときの通知に出る. 手順と引数は画面の名前で呼ぶ
   const notes = page.getByRole('region', { name: '始めたときの通知' })
   await expect(
-    notes.getByText(/手順「既製のモデルの特徴の抽出」の「長さの秒数」を変えてください/),
+    notes.getByText(/手順「学習済みのモデルの特徴の抽出」の「長さの秒数」を変えてください/),
   ).toBeVisible({ timeout: 20_000 })
-  // 1 件ごとの前処理は下書きのまま (最後が 10 秒にそろえる既製のモデルの特徴の抽出)
+  // 1 件ごとの前処理は下書きのまま (最後が 10 秒にそろえる学習済みのモデルの特徴の抽出)
   const steps = page.getByRole('region', { name: '1 件ごとの前処理', exact: true })
   await expect(steps.getByRole('heading', { level: 2 })).toHaveText('1 件ごとの前処理 (3)')
   await expect(steps.locator('ol > li button > span[title]').last()).toHaveAttribute(
@@ -1981,7 +1981,7 @@ test('雑音を除く問題から始めると, 正解の音声の手順と音声
   await expect(page.getByText('[1, 64000]').first()).toBeVisible()
 })
 
-test('音声と一緒に置いた表の列を材料に足して反映すると, 書き出す入力が増え, 学習のコードを書き出し直すよう伝える', async ({
+test('音声と一緒に置いた表の列を入力データに足して反映すると, 書き出す入力が増え, 学習のコードを書き出し直すよう伝える', async ({
   page,
 }) => {
   page.on('dialog', (dialog) => void dialog.accept())
@@ -1996,7 +1996,7 @@ test('音声と一緒に置いた表の列を材料に足して反映すると, 
   await page.getByRole('button', { name: '学習用の配列にする手順を作る' }).first().click()
 
   // 正解の列は選べず, 数の列は標準化を選んだ状態で足す
-  const card = page.getByRole('region', { name: '書き出す材料' })
+  const card = page.getByRole('region', { name: '書き出す入力データ' })
   await expect(card.getByRole('checkbox', { name: /^話し方/ })).toBeDisabled({ timeout: 20_000 })
   await expect(
     card.getByText(/^別名の答え は、正解の 話し方 とほとんど同じ情報です。/),
@@ -2011,7 +2011,7 @@ test('音声と一緒に置いた表の列を材料に足して反映すると, 
   await expectFitsNarrowHere(page)
 
   // 使えない名前は, ML-EDA の理由が欄の下に出る. 直すと消える
-  const name = card.getByRole('textbox', { name: '数と種類の列をまとめた材料の名前' })
+  const name = card.getByRole('textbox', { name: '数と種類の列をまとめた入力データの名前' })
   await name.fill('高さ')
   await expect(card.getByRole('status')).toContainText('高さ')
   await name.fill('pitch')
@@ -2021,9 +2021,9 @@ test('音声と一緒に置いた表の列を材料に足して反映すると, 
   const problem = page.getByRole('region', { name: '問題', exact: true })
   await expect(problem.getByText(/「問題の設定に反映する」を押してから/)).toBeVisible()
   await problem.getByRole('button', { name: '問題の設定に反映する' }).click()
-  await expect(problem.getByText(/足した材料は使われません。.*ML-Pathfinder/)).toBeVisible()
+  await expect(problem.getByText(/足した入力データは使われません。.*ML-Pathfinder/)).toBeVisible()
 
-  // 書き出したデータの入力に, 足した材料が 1 つずつ増える (数の材料は, 2 つの列と, 欠けていた印の列)
+  // 書き出したデータの入力に, 足した入力データが 1 つずつ増える (数の入力データは, 2 つの列と, 欠けていた印の列)
   await exportToProject(page)
   await expect(page.getByText(/学習のプロジェクトへ書き出しました/)).toBeVisible({
     timeout: 30_000,
@@ -2031,10 +2031,10 @@ test('音声と一緒に置いた表の列を材料に足して反映すると, 
   const written = page.getByRole('region', { name: '学習のプロジェクトへ書き出す' })
   await expect(written.getByRole('row', { name: /^入力 pitch の形 \[バッチ, 3\]/ })).toBeVisible()
   await expect(written.getByRole('row', { name: /^入力 text の形/ })).toBeVisible()
-  await expect(written.getByText(/足した材料は使われません/)).toBeVisible()
+  await expect(written.getByText(/足した入力データは使われません/)).toBeVisible()
 })
 
-test('手で作った絞り込みの列を材料に足しても件の数は変わらず, 開き直してから外すと元の手順に戻る', async ({
+test('手で作った絞り込みの列を入力データに足しても件の数は変わらず, 開き直してから外すと元の手順に戻る', async ({
   page,
 }) => {
   await page.goto('/')
@@ -2062,7 +2062,7 @@ test('手で作った絞り込みの列を材料に足しても件の数は変�
   expect(Number(left)).toBeLessThan(40)
   const same = new RegExp(`→ ${left}$`)
 
-  const card = page.getByRole('region', { name: '書き出す材料' })
+  const card = page.getByRole('region', { name: '書き出す入力データ' })
   const all = page.getByRole('region', { name: '前処理の前と後' })
   const steps = recipe.steps.length
   await card.getByRole('checkbox', { name: /^段階/ }).check({ timeout: 20_000 })

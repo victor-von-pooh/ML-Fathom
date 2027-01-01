@@ -37,7 +37,7 @@ test('組にしたものは画像と音声だけで選べ, 見本に出すのは
   expect(seenPartners('image', PROFILE)).toEqual([SHARP])
   // 件と種類の違う相手も出す
   expect(seenPartners('audio', PROFILE)).toEqual([SHARP])
-  // 数値の配列の下書きは, 材料を持っていても選ばせない (レシピに初めから入るため)
+  // 数値の配列の下書きは, 入力データを持っていても選ばせない (レシピに初めから入るため)
   expect(partnerChoices('array', PROFILE)).toEqual([])
 })
 
@@ -54,7 +54,7 @@ test('写真と組にした点群も, 見本に並べ, 正解にできる相手�
   expect(pointValues('image', profile)).toEqual([])
 })
 
-test('点群の点ごとの値は材料に選べ, 正解にもできる. 点の数が違えば, そろえる手順を求める', () => {
+test('点群の点ごとの値は入力データに選べ, 正解にもできる. 点の数が違えば, そろえる手順を求める', () => {
   const pressure = { name: 'pressure', kind: 'array', column: 'pressure', align: true }
   const camera = { name: 'camera', kind: 'array', column: 'camera' }
   const cloudOf = (codes: string[]) =>
@@ -77,7 +77,7 @@ test('点群の点ごとの値は材料に選べ, 正解にもできる. 点の�
   expect(plainPair(other, 'pointcloud', even)).toBe(false)
 })
 
-test('初めの材料に入っていない値も選べ, 選ぶと, 値の無い件を除く手順も足す', () => {
+test('初めの入力データに入っていない値も選べ, 選ぶと, 値の無い件を除く手順も足す', () => {
   const pressure = { name: 'pressure', kind: 'array', column: 'pressure', align: true }
   const heat = { ...pressure, name: 'heat', column: 'heat' }
   const filter = { op: 'filter_rows', column: 'heat', compare: 'notna' }
@@ -98,7 +98,7 @@ test('初めの材料に入っていない値も選べ, 選ぶと, 値の無い�
   expect(withMaterial(added, profile, heat, false)).toEqual(RECIPE)
 })
 
-test('材料に足すと, 相手の無い件を除く手順も足し, 外すと元のレシピに戻る', () => {
+test('入力データに足すと, 相手の無い件を除く手順も足し, 外すと元のレシピに戻る', () => {
   const added = withMaterial(RECIPE, PROFILE, SHARP, true)
   expect(added.materials).toEqual([SHARP])
   expect(added.steps).toEqual([FILTER, { op: 'drop_duplicates' }])
@@ -120,7 +120,7 @@ test('ロボットの実演の 2 台目からのカメラは, 画像でも組の
   expect(hasPartner(recipe, 'image', robot)).toBe(false)
   expect(plainPair(recipe, 'image', robot)).toBe(false)
   expect(partnerChoices('image', robot)).toEqual([])
-  // 同じ材料でも, 実演でなければ組の相手
+  // 同じ入力データでも, 実演でなければ組の相手
   expect(hasPartner(recipe, 'image', PROFILE)).toBe(true)
   expect(plainPair(recipe, 'image', PROFILE)).toBe(true)
 })
@@ -141,7 +141,7 @@ test('写真と音の組は組として扱い, 目的変数があるときだけ
   expect(hasPartner({ ...RECIPE, materials: [DEPTH] }, 'image', PROFILE)).toBe(false)
 })
 
-test('種類の違う相手がそろっていなくても, その材料の手順でそろえてあれば, 件の手順を求めない', () => {
+test('種類の違う相手がそろっていなくても, その入力データの手順でそろえてあれば, 件の手順を求めない', () => {
   const uneven = (columns: string[]) =>
     ({ ...PROFILE, findings: [{ code: 'paired_shapes', columns }] }) as unknown as Profile
   const fixed = { ...SOUND, item_steps: [{ op: 'fix_length', seconds: 1 }] }
@@ -156,7 +156,7 @@ test('種類の違う相手がそろっていなくても, その材料の手順
   expect(plainPair({ ...RECIPE, materials: [colored] }, 'image', uneven(['sharp']))).toBe(false)
 })
 
-test('平均で縮める材料の大きさは, 件の大きさを変えると一緒に変わり, 別の大きさのものは変えない', () => {
+test('平均で縮める入力データの大きさは, 件の大きさを変えると一緒に変わり, 別の大きさのものは変えない', () => {
   const raw = { op: 'raw_values', scale: 0.001 }
   const far = { ...SHARP, name: 'far', column: 'far', align: true, item_steps: [raw] }
   const size = { op: 'resize', width: 32, height: 24 }
@@ -171,9 +171,9 @@ test('平均で縮める材料の大きさは, 件の大きさを変えると一
     near,
     SHARP,
   ])
-  // 大きさをそろえる手順を消すと, 材料も縮めない. 書き直せば, 写真と同じ値で縮める
+  // 大きさをそろえる手順を消すと, 入力データも縮めない. 書き直せば, 写真と同じ値で縮める
   expect(followSize(changed, { ...changed, item_steps: [] }).materials).toEqual([far, near, SHARP])
-  // 平均で縮める材料が無ければ, 渡したレシピのまま
+  // 平均で縮める入力データが無ければ, 渡したレシピのまま
   const plain = { ...base, item_steps: [wide] }
   expect(followSize(base, plain)).toBe(plain)
 })

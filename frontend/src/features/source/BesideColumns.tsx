@@ -102,7 +102,7 @@ function NameField({
   onChange: (name: string) => void
 }) {
   return (
-    <Field id={id} label="材料の名前">
+    <Field id={id} label="入力データの名前">
       <input
         id={id}
         value={name}
@@ -235,7 +235,7 @@ function ColumnFields({
 }
 
 /**
- * 画像や音声と一緒に置いた表 (metadata.csv) の列を, 書き出す材料に足したり外したりする欄
+ * 画像や音声と一緒に置いた表 (metadata.csv) の列を, 書き出す入力データに足したり外したりする欄
  *
  * 足した状態はレシピだけに持つ (前処理の手順の一覧で直しても, ここの表示がずれないように). 記録
  * (marks) は, 手で書いた手順を残して外すためだけに使う
@@ -257,7 +257,7 @@ export function BesideColumns({
   recipe: Recipe
   /** 表の列の分析 */
   columns: BesideColumn[]
-  /** 材料に足した後に, 表から無くなった列 */
+  /** 入力データに足した後に, 表から無くなった列 */
   lost: string[]
   /** 列を足したときに, 手順を変えた所 */
   marks: ColumnMarks
@@ -296,7 +296,7 @@ export function BesideColumns({
           const use = columnUse(recipe, name)
           const reason =
             column.reason ??
-            (answers.includes(name) ? '正解の列なので、材料には足せません。' : null)
+            (answers.includes(name) ? '正解の列なので、入力データには足せません。' : null)
           const text = textMaterial(recipe, name)
           // 列の名前には空白が入ることがあり, id に使えない
           const id = `beside-${index}`
@@ -355,7 +355,7 @@ export function BesideColumns({
                   {text && (
                     <NameField
                       id={`${id}-name`}
-                      label={`${name} の材料の名前`}
+                      label={`${name} の入力データの名前`}
                       name={text.name}
                       issue={issueId}
                       locked={plain}
@@ -396,9 +396,9 @@ export function BesideColumns({
         <div className="mt-3 grid grid-cols-[minmax(0,1fr)] gap-x-2 gap-y-1 sm:grid-cols-[7rem_minmax(0,1fr)]">
           <NameField
             id="beside-table-name"
-            label="数と種類の列をまとめた材料の名前"
+            label="数と種類の列をまとめた入力データの名前"
             name={table.name}
-            about={`${tableColumns(recipe).join('、')} は、まとめて 1 つの材料になります。`}
+            about={`${tableColumns(recipe).join('、')} は、まとめて 1 つの入力データになります。`}
             issue={issueId}
             locked={plain}
             onChange={(next) => onChange(withMaterialName(recipe, null, next))}

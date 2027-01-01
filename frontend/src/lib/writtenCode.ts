@@ -24,12 +24,12 @@ function rewriteText(stage: Pick<StageValue, 'onStageChange' | 'part'>): string 
 }
 
 /**
- * 前に書き出した学習のコードが, 今のレシピの材料に合わないときの案内 (合っていれば null)
+ * 前に書き出した学習のコードが, 今のレシピの入力データに合わないときの案内 (合っていれば null)
  *
- * 材料を足してもコードは自動では変わらない. エラーも出ずに, 足した材料を使わないまま学習が終わるので,
- * 材料を足した所から, 反映して書き出し直すまでを案内する
+ * 入力データを足してもコードは自動では変わらない. エラーも出ずに, 足した入力データを使わないまま学習が終わるので,
+ * 入力データを足した所から, 反映して書き出し直すまでを案内する
  *
- * @param code - 書き出したコードと, 反映したレシピが材料を使うか
+ * @param code - 書き出したコードと, 反映したレシピが入力データを使うか
  * @param recipe - 今のレシピ
  * @param stage - ML-Studio とのやり取り
  */
@@ -40,15 +40,15 @@ export function codeAdvice(
 ): CodeAdvice | null {
   const wanted = (recipe.materials ?? []).length > 0
   if (!code || code.written === wanted) return null
-  const old = `前に書き出した学習のコードは、材料を${wanted ? '足す' : '外す'}前のものです。`
+  const old = `前に書き出した学習のコードは、入力データを${wanted ? '足す' : '外す'}前のものです。`
   if (code.reflected !== wanted) {
     return {
-      text: `${old}今の材料で学習するには、「問題の設定に反映する」を押してから、学習のコードを書き出し直してください。`,
+      text: `${old}今の入力データで学習するには、「問題の設定に反映する」を押してから、学習のコードを書き出し直してください。`,
       reflect: true,
     }
   }
   const result = wanted
-    ? 'このまま学習すると、足した材料は使われません。'
+    ? 'このまま学習すると、足した入力データは使われません。'
     : 'このままでは、今のレシピで書き出すデータセットと合いません。'
   return { text: `${old}${result}${rewriteText(stage)}`, reflect: false }
 }

@@ -149,7 +149,7 @@ export function createApi(base: string, part: string | null = null) {
       call<Source>(`${base}/sources/${id}/part`, json('POST', { part })),
     profile: (id: string, task?: 'anomaly') =>
       call<Profile>(`${base}/sources/${id}/profile${task ? `?task=${task}` : ''}`),
-    /** 画像や音声と一緒に置いた表の, 材料に足せる列 */
+    /** 画像や音声と一緒に置いた表の, 入力データに足せる列 */
     beside: (id: string) => call<{ columns: BesideColumn[] }>(`${base}/sources/${id}/beside`),
     /** 2 つの列の散布図. 列を省くと, 分析の結果から最初の組を選ぶ (color は空で色分けしない) */
     scatter: (id: string, pair?: { x: string; y: string; color: string }) =>

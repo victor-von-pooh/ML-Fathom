@@ -140,7 +140,7 @@ test('正解の手順を組めるのに無ければ, 1 件ごとの前処理の�
   expect(
     unsettledParts({ recipe, ...args, media: true, autoItems: 2, targetMissing: 'text' }).items,
   ).toBe(
-    '正解の文を番号の並びにする手順がありません。「正解の文の手順」で、既製のモデルの tokenizer を選んでください。',
+    '正解の文を番号の並びにする手順がありません。「正解の文の手順」で、学習済みのモデルの tokenizer を選んでください。',
   )
   expect(
     unsettledParts({ recipe, ...args, media: true, autoItems: 2, targetMissing: 'segments' }).items,

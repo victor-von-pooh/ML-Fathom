@@ -260,7 +260,7 @@ def test_skip(client: TestClient, tmp_path: Path) -> None:
     assert body["next"] is None
     assert "必要ありません" in body["summary"]
 
-    # 合う雛形の無い問題は, 学習のコードを自分で用意するという理由を出す
+    # 合うテンプレートの無い問題は, 学習のコードを自分で用意するという理由を出す
     problem = ml_quest.answer(
         example_problem(FORECAST_SAMPLE), "ml.parts.0.role", "own"
     )

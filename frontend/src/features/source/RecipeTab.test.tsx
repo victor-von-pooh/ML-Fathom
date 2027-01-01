@@ -687,7 +687,7 @@ test('平均の縮め方は, 元の数にする手順を前に置くと選べ, �
 const TARGET_INFO = {
   op: 'pretrained_tokenizer',
   kinds: ['image', 'text', 'pointcloud', 'audio'],
-  params: { model: '既製のモデルの名前' },
+  params: { model: '学習済みのモデルの名前' },
   description: '正解の文を番号の並びにする',
   required: ['model'],
   limits: { length: 65536 },
@@ -1067,7 +1067,7 @@ test('組の画像は手順も目的変数も無しで書き出せ, 相手を外
   // 使い方の例は, 入力の組をほどいて読む
   expect(await screen.findByText(/TensorDataset\(\*inputs, \*answers\)/)).toBeInTheDocument()
 
-  const card = screen.getByRole('region', { name: '書き出す材料' })
+  const card = screen.getByRole('region', { name: '書き出す入力データ' })
   fireEvent.click(within(card).getByRole('checkbox', { name: /^sharp/ }))
   await waitFor(() => expect(button).toBeDisabled())
 })
@@ -1454,12 +1454,12 @@ test('決めてほしいことが残る間は自動で作らず, 全て決める
   expect(saved).toHaveBeenCalledTimes(1)
 })
 
-test('雛形の列の削除は残して自動で作り, 次にすることが別のときは自動で作らない', async () => {
+test('テンプレートの列の削除は残して自動で作り, 次にすることが別のときは自動で作らない', async () => {
   vi.spyOn(api, 'groupProblem').mockResolvedValue(linked(null))
   decideTarget()
   trainableProgress()
   const saved = vi.spyOn(api, 'saveRecipe').mockResolvedValue(RECIPE)
-  // 列の型から作った手順は visits を削除しないが, 雛形の削除を先に残すので失わない
+  // 列の型から作った手順は visits を削除しないが, テンプレートの削除を先に残すので失わない
   const steps = [{ op: 'drop_columns', columns: ['visits'] }]
   renderTab(
     { project: 'p1' },

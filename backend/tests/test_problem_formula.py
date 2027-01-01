@@ -50,7 +50,7 @@ DISTRICTS = {
 # 問いと答えの表で, 言語モデルを調整する問題
 TALKS = {
     "names": "qa: 文 question に続けて answer\n"
-             "policy: 既製のモデル Qwen/Qwen2.5-0.5B-Instruct, LoRA 8",
+             "policy: 学習済みのモデル Qwen/Qwen2.5-0.5B-Instruct, LoRA 8",
     "terms": "正解の答え: ce(policy(qa, qa_mask), qa_labels)",
     "measures": "perplexity: exp(ce(policy(qa, qa_mask), qa_labels))",
 }

@@ -31,8 +31,8 @@ PART = ml_quest.PART
 # 入力の文の列の問い
 TEXT_COLUMN = "information.text_column"
 
-# 音声の問題の見本 (既製の重みを元に学ぶ)
-AUDIO_SAMPLE = "話した数字の聞き分け (既製の重みを元に学ぶ)"
+# 音声の問題の見本 (学習済みの重みを元に学ぶ)
+AUDIO_SAMPLE = "話した数字の聞き分け (学習済みの重みを元に学ぶ)"
 
 
 class FakeTokenizer:
@@ -310,13 +310,13 @@ def test_start_text_problem(
     recipe = client.get(f"/api/sources/{source['id']}/recipe").json()
     assert recipe["task"] == "none" and recipe["target"] == "transcription"
     if role == "predict":
-        # 音声から文を出す組は, ML-Quest が勧める例と同じ既製のモデルで
+        # 音声から文を出す組は, ML-Quest が勧める例と同じ学習済みのモデルで
         # 正解の文の手順を下書きに入れる
         assert recipe["target_steps"][0]["model"] == "openai/whisper-tiny"
     else:
         # 生成では手順を足すよう伝え, 正解の文の列はデータから決めて通知
         assert not recipe.get("target_steps")
-        # 雛形の「決まっていません」の通知は残さない
+        # テンプレートの「決まっていません」の通知は残さない
         assert any("正解の文の手順" in note for note in started["notes"])
         assert any("transcription" in note for note in started["notes"])
         assert not any("決まっていません" in note
@@ -693,7 +693,7 @@ def test_text_and_image_to_text(
 ) -> None:
     """
     文のフォルダの翻訳と画像のフォルダの説明文の問題で, 正解の文の列を
-    問い, 始めると ML-Quest が勧める例の既製のモデルで正解の文の手順と
+    問い, 始めると ML-Quest が勧める例の学習済みのモデルで正解の文の手順と
     1 件ごとの前処理が入ることを確かめる関数
 
     Parameters
@@ -709,7 +709,7 @@ def test_text_and_image_to_text(
     item_op: str
         勧める例の 1 件ごとの前処理の手順
     model: str
-        勧める例の既製のモデル
+        勧める例の学習済みのモデル
 
     Returns
     ----------
@@ -952,7 +952,7 @@ def test_export_ctc_target(
     client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """
-    設定の architectures が ForCTC で終わる既製のモデルで正解の文を
+    設定の architectures が ForCTC で終わる学習済みのモデルで正解の文を
     書き出すと, レシピに戻し方 ctc と空白の番号が残り, 先頭の番号が空に
     なることを確かめる関数
 
@@ -999,7 +999,7 @@ def test_export_ctc_target(
 
 def test_export_unknown_tokens(client: TestClient, tmp_path: Path) -> None:
     """
-    正解の文の多くが既製のモデルの語彙に無い文字になると, ML-EDA の直し方
+    正解の文の多くが学習済みのモデルの語彙に無い文字になると, ML-EDA の直し方
     の文をそのまま 422 で返すことを確かめる関数
 
     Parameters
@@ -1032,7 +1032,7 @@ def test_export_unknown_tokens(client: TestClient, tmp_path: Path) -> None:
     )
     assert response.status_code == 422, response.text
     detail = response.json()["detail"]
-    assert "既製のモデル org/fake の語彙に無い文字" in detail
+    assert "学習済みのモデル org/fake の語彙に無い文字" in detail
     assert "正解の表の文を大文字にそろえてください" in detail
 
 

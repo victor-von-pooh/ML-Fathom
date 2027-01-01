@@ -161,19 +161,19 @@ function CloudPair({ items }: { items: ItemPreviewItem[] }) {
   )
 }
 
-/** 既製のモデルの特徴の抽出の後か (音声ではなく特徴を返す) */
+/** 学習済みのモデルの特徴の抽出の後か (音声ではなく特徴を返す) */
 function isFeatures(after: ItemPreviewItem['after']): after is FeaturePreviewItem {
   return typeof after === 'object' && 'features' in after
 }
 
-/** 既製のモデルの特徴の抽出をかけた後の 1 件 (音ではないので鳴らさない) */
+/** 学習済みのモデルの特徴の抽出をかけた後の 1 件 (音ではないので鳴らさない) */
 function FeaturesView({ view, name }: { view: FeaturePreviewItem; name: string }) {
   const { model, revision, sampling_rate: rate, local } = view.features
   const wave = view.waveform
   return (
     <div className="space-y-2">
       <p className="text-xs text-ink-3 [overflow-wrap:anywhere]">
-        既製のモデル <span className="font-mono">{model}</span>
+        学習済みのモデル <span className="font-mono">{model}</span>
         {` で取り出した特徴です (${revisionLabel(revision, local)}、標本化の周波数 ${formatNumber(rate)} Hz)。音ではないので再生しません。`}
       </p>
       {view.image && (
@@ -218,7 +218,7 @@ function FeaturesView({ view, name }: { view: FeaturePreviewItem; name: string }
   )
 }
 
-/** 音声の前と後 (選んだ 1 件の再生と波形. 既製のモデルの特徴の抽出の後は特徴) */
+/** 音声の前と後 (選んだ 1 件の再生と波形. 学習済みのモデルの特徴の抽出の後は特徴) */
 function AudioPair({ items }: { items: ItemPreviewItem[] }) {
   const [at, setAt] = useState(0)
   const item = items[Math.min(at, items.length - 1)]

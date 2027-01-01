@@ -492,7 +492,7 @@ export function graphSnippet(path: string, unit: unknown): string {
 }
 
 /**
- * 材料が 2 つ以上あるデータセットを, 学習スクリプトで読む例. 入力がテンソルの組で返るので,
+ * 入力データが 2 つ以上あるデータセットを, 学習スクリプトで読む例. 入力がテンソルの組で返るので,
  * ほどいてから 1 つのデータセットにする (目的の値があれば最後に届く)
  */
 export function materialsSnippet(

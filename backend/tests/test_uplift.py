@@ -88,9 +88,9 @@ def uplift_recipe() -> dict[str, Any]:
     ----------
     recipe: dict[str, Any]
         結果の列, 処置の列, 結果の種類, 行の id の列, 処置の後に決まる列を
-        落とす手順, 標準化と層化の分割のレシピ (ML-Quest の雛形と同じ形)
+        落とす手順, 標準化と層化の分割のレシピ (ML-Quest のテンプレートと同じ形)
     """
-    # ML-Quest の recipe_from の雛形と同じ形
+    # ML-Quest の recipe_from のテンプレートと同じ形
     recipe: dict[str, Any] = {
         "format_version": 1, "task": "uplift", "target": "purchased",
         "treatment": "coupon", "outcome": "binary", "id": "customer_id",
@@ -329,7 +329,7 @@ def start_with(
     data: Path, recipe: dict[str, Any]
 ) -> Any:
     """
-    ML-Quest の受け渡しの効果の見積もりのレシピの雛形で, 問題の設定から
+    ML-Quest の受け渡しの効果の見積もりのレシピのテンプレートで, 問題の設定から
     始める関数
 
     ML-Quest が作らない形のレシピ (表に無い列, 表でないデータなど) でも
@@ -362,7 +362,7 @@ def start_with(
     path.write_text(yaml.safe_dump(problem, allow_unicode=True), "utf-8")
     monkeypatch.setattr(ml_quest, "recipe_from", lambda _: {
         "load": {"path": str(data), "loader": None, "options": {}},
-        "recipe": recipe, "notes": ["雛形は数の列だけを読みます"],
+        "recipe": recipe, "notes": ["テンプレートは数の列だけを読みます"],
     })
     response = client.post("/api/problems/start", json={"path": str(path)})
 
