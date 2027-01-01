@@ -127,7 +127,7 @@ def check_audio_start(
         raise HTTPException(
             422, f"{data_path.name} は"
             f"{ml_eda.KIND_NAMES.get(data.kind, data.kind)}のデータです。"
-            f"正解が音声の問題で使えるのは、{names}のデータです。"
+            f"正解が音声の問題で使えるのは{names}のデータです。"
             "問題の設定の段階の「手元のデータは」で、正解の表 metadata.csv "
             "を置いた音声のフォルダを入れてください。"
         )

@@ -259,7 +259,7 @@ def test_audio_refused(client: TestClient, tmp_path: Path) -> None:
     table.write_text("a,clean\n1,x\n2,y\n", "utf-8")
     with pytest.raises(HTTPException) as caught:
         check_audio_start(ml_eda.load_data(table), table, "clean")
-    assert "正解が音声の問題で使えるのは、音声のデータ" in str(
+    assert "正解が音声の問題で使えるのは音声のデータ" in str(
         caught.value.detail
     )
 

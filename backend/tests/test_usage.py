@@ -535,7 +535,7 @@ def test_decisive_groups_and_dates() -> None:
     assert [item["column"] for item in found] == ["customer_id"]
     item = found[0]
     assert item["rule"] == (
-        "customer_id が同じ行は、churned も同じです。1,000 行の全てで"
+        "customer_id が同じ行は churned も同じです。1,000 行の全てで"
         "一致します。"
     )
     assert item["guess"] == "" and item["kind"] == "group"

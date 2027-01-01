@@ -96,7 +96,7 @@ def describe(
     ----------
     summary: dict[str, Any]
         ML-EDA の describe_price の結果 (価格の最適化の問題から始めた
-        データは, 予測に使う列に選ばなかった列を関わりの列から除き,
+        データは予測に使う列に選ばなかった列を関わりの列から除き,
         excluded に挙げる)
 
     Raises

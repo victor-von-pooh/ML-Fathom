@@ -582,7 +582,7 @@ def test_talks_are_exported_as_written(
 @pytest.mark.parametrize("formulas, weight, missing, others", [
     (TALKS, None, ["answer"], ""),
     (WEIGHTED, "", ["answer", "weight"],
-     "weight は、「欠損のある行の削除」か「欠損の補完」の手順を足してください。"),
+     "weight は「欠損のある行の削除」か「欠損の補完」の手順を足してください。"),
 ])
 def test_missing_answer_stops_export(
     client: TestClient, tmp_path: Path, formulas: dict[str, str],
@@ -607,7 +607,7 @@ def test_missing_answer_stops_export(
     assert refused.status_code == 422
     assert refused.json()["detail"] == (
         f"式で使う列 ({'、'.join(missing)}) に欠けた値が残っているので書き出し"
-        "ません。answer は、欠けている行を「欠損のある行の削除」の手順で除いて"
+        "ません。answer は欠けている行を「欠損のある行の削除」の手順で除いて"
         "ください。補完すると、間違った文を学習に使うことになります。" + others
     )
 

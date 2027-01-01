@@ -97,7 +97,7 @@ def get_scatter(
     # 同じデータ, 目的変数, 組の結果があれば使い回す
     source = table_source(request, source_id)
     if (x is None) != (y is None):
-        raise HTTPException(422, "横軸と縦軸の列は、両方を選んでください。")
+        raise HTTPException(422, "横軸と縦軸の列は両方を選んでください。")
     key = json.dumps(
         [source_key(source), source.get("target"), x, y, color or None]
     )

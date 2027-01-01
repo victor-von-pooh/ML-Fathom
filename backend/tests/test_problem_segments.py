@@ -250,7 +250,7 @@ def test_segments_refused(client: TestClient, tmp_path: Path) -> None:
     with pytest.raises(HTTPException) as caught:
         check_segments_start(ml_eda.load_data(table), table, "segments")
     assert caught.value.status_code == 422
-    assert "正解が時間の区間の問題で使えるのは、音声のデータ" in str(
+    assert "正解が時間の区間の問題で使えるのは音声のデータ" in str(
         caught.value.detail
     )
 

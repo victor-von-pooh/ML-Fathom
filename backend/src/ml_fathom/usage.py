@@ -33,13 +33,13 @@ DECISIVE_VALUES = 0.2
 # 決まりの文で, 値とクラスの組を並べて書く値の種類の上限
 DECISIVE_LISTED = 4
 
-# 値の種類がこれより多い列は, 同じ値の行ごとに決まると書く (顧客の ID の
-# ような列は, 答えから作った列でなく, 同じ値の行が同じ答えを持つため)
+# 値の種類がこれより多い列は同じ値の行ごとに決まると書く (顧客の ID の
+# ような列は答えから作った列でなく, 同じ値の行が同じ答えを持つため)
 DECISIVE_GROUPED = 20
 
 # 値ごとに行を数えた中央値の上限. これ以下の列だけ, 同じ値の行ごとに決まる
 # と書く (答えから作った理由コードのように, 種類が多くても 1 つの値に行の
-# 多い列は, 答えから作った列とみなす)
+# 多い列は答えから作った列とみなす)
 DECISIVE_GROUP_ROWS = 20
 
 # 欠損を 1 つの値として数えるときの値 (画面の文では「欠損」と書く)
@@ -81,7 +81,7 @@ def date_strings(values: pd.Series) -> bool:
     """
     日時として読める文字列の列かを返す関数
 
-    日付を文字列のまま持つ列は, 日ごとに決まる目的変数で当たって見えるので,
+    日付を文字列のまま持つ列は日ごとに決まる目的変数で当たって見えるので,
     日時の列と同じく調べない. 設定 (time_column, kind) を渡さずに読み込むと
     日時の型になる列を, 読み込みと同じ決まり (ml_eda.readable_as_datetime)
     で見分ける. 時刻だけの列 (12:30 など) も, 読み込みと同じく日時とみなす.
@@ -402,7 +402,7 @@ def is_sequence(values: pd.Series) -> bool:
     表の並べ方で結果は変わらない. 値の種類が多い整数の列でも,
     差がそろわなければ連番としない. 同じ値の行が多い列 (年など) も
     連番としない. そのため, 欠けが 5% を超える ID, 間隔のそろわない
-    整数 (時刻など), 年は, 目的変数の順に並んだ表では目的変数を決める
+    整数 (時刻など), 年は目的変数の順に並んだ表では目的変数を決める
     列に出ることがある. 見逃すよりは出す方を選ぶ. 出た列を除くかどうかは,
     ユーザーが画面で判断できるため
 
@@ -483,7 +483,7 @@ def value_text(column: str, target: str, rule: dict[str, Any]) -> str:
     pairs = [(value, group["label"]) for group in rule["groups"]
              for value in group["values"]]
     if rule.get("grouped"):
-        return f"{column} が同じ行は、{target} も同じです。"
+        return f"{column} が同じ行は {target} も同じです。"
     if len(pairs) <= DECISIVE_LISTED:
         said = [
             ("欠損" if value == MISSING else f" {value} ", label)
@@ -669,7 +669,7 @@ def made_from(
             or column not in frame.columns
         ):
             continue
-        rule = f"{target} は、レシピの手順で {column} から作っています。"
+        rule = f"{target} はレシピの手順で {column} から作っています。"
         message = (
             f"{rule}予測するときに {column} の値がまだ分からないなら、学習に"
             "使うと検証では良く当たって見えても、実際の予測には使えません。"
@@ -854,7 +854,7 @@ def decisive_columns(
     # 目的変数を書き換える条件の手順があれば, 書き換えた後の目的変数で
     labels = rewritten_target(frame, target, steps)
 
-    # 連番の列は, 選ぶ前の全ての行で除く. 大きな表は無作為に選んだ行で
+    # 連番の列は選ぶ前の全ての行で除く. 大きな表は無作為に選んだ行で
     names = [name for name in frame.columns
              if str(name) != target and not is_sequence(frame[name])]
     if len(frame) > DECISIVE_SAMPLE:
@@ -912,7 +912,7 @@ def mentioned(recipe: dict[str, Any], column: str) -> bool:
     """
     列を削除する手順の他の手順か分割が, 列を使うかを返す関数
 
-    過去の値や日時の分解のように, 使った後に削除する列は, 学習に使わない
+    過去の値や日時の分解のように, 使った後に削除する列は学習に使わない
     列とは数えないため
 
     Parameters
@@ -965,7 +965,7 @@ def known_dropped(
     ----------
     choices: list[dict[str, Any]]
         column, options (use か unknown), message の並び. 目的変数を決める
-        列は, 学習に使えないので unknown だけ
+        列は学習に使えないので unknown だけ
     """
     # 目的変数, 相手をまとめる列, 時刻の列と, 他の手順で使う列は除く
     target = recipe.get("target")
@@ -1014,7 +1014,7 @@ def chain_gap(
     注意を返す関数
 
     推論で段をつなぐと, 後ろの段には前の段の予測 (つなぎの列) と, 推論する
-    ファイルの列がそのまま入る. つなぎでない列は, 予測する時点の値に
+    ファイルの列がそのまま入る. つなぎでない列は予測する時点の値に
     ならない
 
     Parameters
@@ -1065,7 +1065,7 @@ def chain_gap(
     found = {
         "level": "warning", "id": "information.known",
         "message": f"{names} は「{before}」が予測しない列です。推論で段を"
-                   f"つなぐと、「{part}」の段に入る {names} は、推論する"
+                   f"つなぐと、「{part}」の段に入る {names} は推論する"
                    "ファイルの値そのままになります。学習で使った "
                    f"{names} とは意味が違うので、段をつないで使うなら、"
                    f"レシピで {names} を削除してください。",
