@@ -10,17 +10,15 @@ from ml_fathom.jsonable import to_json
 # 頭なしの router (頭は mount する側が決める)
 router = APIRouter()
 
-# 介入の記録の要約を求め, 効果の見積もりの問題の設定から始められるデータ
-# の種類 (ML-EDA の describe_uplift と効果を見積もるが読むもの. 日時の列を
-# 見つけた表も中身は表なので timeseries も)
+# 介入の記録の要約を求められるデータの種類 (日時の列のある表も入れる)
 UPLIFT_KINDS = ("table", "timeseries")
 
-# エラーとして理由を返す ML-EDA の例外 (列のエラー, 値のエラーなど)
+# エラーとして理由を返す ML-EDA の例外
 INPUT_ERRORS = (ValueError, TypeError, KeyError)
 
 
 class UpliftRequest(BaseModel):
-    # 知らない欄の拒否 (取り違えた欄を黙って捨てないため)
+    # 知らない欄は断る (黙って捨てないため)
     model_config = ConfigDict(extra="forbid")
     treatment: str = Field(min_length=1, description="処置の列")
     outcome: str = Field(min_length=1, description="結果の列")
@@ -35,8 +33,7 @@ def describe(
     request: Request, source_id: str, body: UpliftRequest
 ) -> dict[str, Any]:
     """
-    介入の記録の表の, 処置の群と対照の群の数, 結果の差, 釣り合いと気付きを
-    返す関数
+    介入の記録の表の要約 (群の数, 結果の差, 釣り合い, 気付き) を返す関数
 
     Parameters
     ----------
@@ -55,9 +52,9 @@ def describe(
     Raises
     ----------
     HTTPException
-        データが無ければ 404, 表でないか, 列と値のエラーは 422
+        データが無ければ 404, 表でないか列と値のエラーは 422
     """
-    # 読み込み済みの表を渡し, 読み直さない. 釣り合いの列は ML-EDA の既定
+    # 読み込み済みの表を渡し, 読み直さない
     data = load_source(find_source(request, source_id))
     if data.kind not in UPLIFT_KINDS:
         raise HTTPException(

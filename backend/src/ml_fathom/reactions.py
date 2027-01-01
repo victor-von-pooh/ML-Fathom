@@ -13,12 +13,10 @@ from ml_fathom.jsonable import to_json
 from ml_fathom.places import Parent
 from ml_fathom.unexpected import message_of
 
-# ランキングの問題の設定から始めた反応の表の種類 (表として読み, 画面は反応の表
-# の分析を出す)
+# ランキングの問題の設定から始めた, 反応の表の種類
 REACTIONS_KIND = "reactions"
 
-# 反応の表の列の役割 (ML-Quest の ml.parts.<n>.rank の問い. 見せただけの
-# フラグと提示は任意)
+# 反応の表の列の役割 (ML-Quest の ml.parts.<n>.rank の問い)
 ROLES = ("user", "item", "time", "reaction", "shown", "presentation")
 
 
@@ -34,11 +32,10 @@ def is_rank(problem: dict[str, Any]) -> bool:
     Returns
     ----------
     rank: bool
-        ランキングの骨組みを書き出す役割か (ML-Quest の骨組みと同じ決まり)
+        ランキングの骨組みを書き出す役割か
     """
     # 役割の答え (要らない問いの古い答えは除外. 作り方は見ない. 選べなく
-    # なった作り方の答えが残った古い問題は, ML-Quest の確認が選び直すよう
-    # 伝える)
+    # なった答えが残った古い問題は, ML-Quest の確認が選び直すよう伝える)
     rank = bool(
         ml_quest.active_value(problem, f"{ml_quest.PART}.role") == "rank"
     )
@@ -58,10 +55,10 @@ def rank_answers(problem: dict[str, Any]) -> dict[str, Any]:
     Returns
     ----------
     answers: dict[str, Any]
-        user, item, time, reaction, shown, presentation (列の名前. 答えて
-        いなければ None) と k (並べる件数)
+        user, item, time, reaction, shown, presentation (列の名前) と
+        k (並べる件数)
     """
-    # ml.parts.<n>.rank の答え (文字でない列の名前は答えていないもの)
+    # ml.parts.<n>.rank の答え
     base = f"{ml_quest.PART}.rank"
     answers: dict[str, Any] = {}
     for role in ROLES:
@@ -74,11 +71,9 @@ def rank_answers(problem: dict[str, Any]) -> dict[str, Any]:
 
 def data_place(problem: dict[str, Any]) -> Optional[dict[str, Any]]:
     """
-    問題の設定から, 入れた表 (反応の表, 群分けの表) の場所と読み方を返す
-    関数
+    問題の設定から, 入れた表の場所と読み方を返す関数
 
-    コピーが消えていれば元の場所 (data.origin) を使う (ML-Quest が骨組みに
-    写すデータと同じ選び方)
+    コピーが消えていれば元の場所 (data.origin) を使う
 
     Parameters
     ----------
@@ -88,8 +83,8 @@ def data_place(problem: dict[str, Any]) -> Optional[dict[str, Any]]:
     Returns
     ----------
     place: Optional[dict[str, Any]]
-        path, loader (None なら候補の先頭), options (データを入れて
-        いなければ None)
+        path, loader (None なら候補の先頭), options. データを入れて
+        いなければ None
     """
     # コピーか, 在る元の場所
     location = ml_quest.active_value(problem, "data.source")
@@ -132,11 +127,9 @@ def read_reactions(
     Raises
     ----------
     HTTPException
-        列の答えのエラー, 列が無い, 時刻を読めない, 表示だけのフラグを読めない
-        か選んだ反応が残らない場合は 422
+        列の答えのエラーと, 選んだ反応が残らない場合は 422
     """
-    # 骨組みの学習のスクリプトと同じ決まりで, 除く行を数える (提示の列は
-    # 表示だけのフラグの列と一緒のときだけ. ML-Quest の問いと同じ)
+    # 骨組みの学習のスクリプトと同じ決まりで, 除く行を数える
     shown = answers["shown"]
     try:
         reactions = ml_eda.load_reactions(
@@ -174,7 +167,7 @@ def describe(reactions: ml_eda.Reactions) -> dict[str, Any]:
 
 def file_state(path: Path) -> str:
     """
-    ファイル 1 つの書き出し先 (反応の表, 群分けの表) の今の様子を返す関数
+    ファイル 1 つの書き出し先の今の様子を返す関数
 
     Parameters
     ----------
@@ -184,10 +177,9 @@ def file_state(path: Path) -> str:
     Returns
     ----------
     state: str
-        missing (無い), file (前に置いたファイル), occupied (ディレクトリ
-        かシンボリックリンクなど, ファイルでないもの)
+        missing, file (前に置いたファイル), occupied (ファイルでないもの)
     """
-    # 置き換えてよいのは普通のファイルだけ (リンクの先は書き換えない)
+    # 置き換えてよいのは普通のファイルだけ (リンクの先は書き換えないため)
     if path.is_symlink():
         state = "occupied"
     elif not path.exists():
@@ -204,29 +196,27 @@ def copy_file(source: Path, parent: Parent) -> bool:
     """
     反応の表か群分けの表のファイルを, そのまま書き出し先に写す関数
 
-    途中で止まっても前のファイルが壊れないように, 同じディレクトリの一時
-    ファイルに写してから置き換える. 書き込みは一段ずつ確かめた親の記述子に
-    対して行う (途中の場所がリンクに替わっても, プロジェクトの外に書かない
-    ため)
+    同じディレクトリの一時ファイルに写してから置き換える (途中で止まっても
+    前のファイルが壊れないため)
 
     Parameters
     ----------
     source: Path
         登録した表
     parent: Parent
-        書き出し先 (骨組みの config の data.dataset) の親 (pinned_parent)
+        書き出し先の親 (pinned_parent)
 
     Returns
     ----------
     copied: bool
-        写したか (書き出し先が登録した表そのものなら写さず False)
+        写したか (同じファイルなら False)
 
     Raises
     ----------
     OSError
         読めないか書けない場合
     """
-    # 同じファイルはコピーしない (書き出し先のリンクはたどらずに比べる)
+    # 同じファイルはコピーしない
     name = parent.place.name
     origin = os.stat(source)
     try:
@@ -238,7 +228,7 @@ def copy_file(source: Path, parent: Parent) -> bool:
     ):
         return False
 
-    # 一時ファイルは元の権限にそろえ, コピー終えてから置き換える
+    # 一時ファイルを元の権限にそろえ, 写し終えてから置き換える
     temporary = f".{name}.{secrets.token_hex(8)}"
     flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW
     handle = os.open(temporary, flags, 0o600, dir_fd=parent.fd)

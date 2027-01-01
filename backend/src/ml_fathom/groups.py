@@ -16,25 +16,23 @@ from ml_fathom.jsonable import to_json
 # 頭なしの router (頭は mount する側が決める)
 router = APIRouter()
 
-# 画面から作れる群の数の上限 (k-means を置き方を変えて繰り返し, 作り直して
-# 安定性も数えるので, 大きな数で手元の計算機を長く使わないように. 画面の
-# frontend/src/lib/groups.ts の MAX_GROUPS と同じ値にする. 変えるときは両方)
+# 画面から作れる群の数の上限 (大きな数で PC を長く使わないため. 画面の
+# MAX_GROUPS と同じ値にする)
 MAX_GROUPS = 50
 
-# 群を作る列の数の上限 (画面で選べる数. 符号化した行の幅の上限は ML-EDA
-# が持つ)
+# 群を作る列の数の上限 (画面で選べる数)
 MAX_COLUMNS = 200
 
-# ML-Quest の GROUP_TAKEN のうち, 1 件の行の決まった列 (断る文で群の要約の
-# 列と分けて見せるためだけに使う. 確認は GROUP_TAKEN で行う)
+# GROUP_TAKEN のうち, 1 件の行の決まった列 (断る文で, 群の要約の列と
+# 分けて見せるため)
 ROW_KEYS = ("id", "split")
 
-# エラーとして理由を返す ML-EDA の例外 (列のエラー, 群の数のエラーなど)
+# エラーとして理由を返す ML-EDA の例外
 INPUT_ERRORS = (ValueError, TypeError, KeyError)
 
 
 class GroupRequest(BaseModel):
-    # 知らない欄は断る (取り違えた欄を黙って捨てないため)
+    # 知らない欄は断る (黙って捨てないため)
     model_config = ConfigDict(extra="forbid")
     columns: list[str] = Field(
         min_length=1, max_length=MAX_COLUMNS, description="グループを作る列"
@@ -43,8 +41,7 @@ class GroupRequest(BaseModel):
     seed: Annotated[
         int, Field(ge=0, description="k-means の乱数の種")
     ] = 0
-    # 問題の設定の答え group.stability の数え方 (画面が答えから送る. 引く
-    # 割合は答えが無いので ML-EDA の既定で, 骨組みの config の既定と同じ)
+    # group.stability の数え方 (引く割合は ML-EDA の既定)
     stability: Literal["seed", "sample"] = Field(
         "seed", description="グループの安定性の算出方法"
     )
@@ -81,11 +78,10 @@ def is_group(problem: dict[str, Any]) -> bool:
     Returns
     ----------
     group: bool
-        クラスタリングの骨組みを書き出す役割か (ML-Quest の骨組みと同じ決まり)
+        クラスタリングの骨組みを書き出す役割か
     """
     # 役割の答え (要らない問いの古い答えは除外. 作り方は見ない. 選べなく
-    # なった作り方の答えが残った古い問題は, ML-Quest の確認が選び直すよう
-    # 伝える)
+    # なった答えが残った古い問題は, ML-Quest の確認が選び直すよう伝える)
     group = bool(
         ml_quest.active_value(problem, f"{ml_quest.PART}.role") == "group"
     )
@@ -95,8 +91,7 @@ def is_group(problem: dict[str, Any]) -> bool:
 
 def group_answers(problem: dict[str, Any]) -> dict[str, Any]:
     """
-    問題の設定から, 群を作る列, 行を見分ける列, 群の数, 安定性の数え方の
-    答えを返す関数
+    問題の設定から, 群分けの答えを返す関数
 
     Parameters
     ----------
@@ -106,16 +101,19 @@ def group_answers(problem: dict[str, Any]) -> dict[str, Any]:
     Returns
     ----------
     answers: dict[str, Any]
-        columns (列の名前の並び. 答えていなければ空), id (列の名前か
-        None), k (群の数の整数か None), stability (seed か sample か
-        None)
+        次の 4 つ (答えていなければ空か None)
+
+        - columns: 群を作る列の名前
+        - id: 行を見分ける列
+        - k: 群の数
+        - stability: 安定性の数え方 (seed か sample)
     """
-    # ml.parts.<n>.group の答え (文字でない列の名前は答えていないもの)
+    # ml.parts.<n>.group の答え
     base = f"{ml_quest.PART}.group"
     columns = ml_quest.active_value(problem, f"{base}.columns")
     key = ml_quest.active_value(problem, f"{base}.id")
     stability = ml_quest.active_value(problem, f"{base}.stability")
-    # 群の数は整数の値だけ (真偽値, 端数のある数, 文字は答えていないもの)
+    # 群の数は整数の値だけ
     k = ml_quest.active_value(problem, f"{base}.k")
     if isinstance(k, bool) or not isinstance(k, (int, float)) or not (
         float(k).is_integer()
@@ -138,9 +136,7 @@ def check_group_columns(
     """
     問題の設定の答えの列を, 骨組みが読めるかを確かめる関数
 
-    骨組みの学習のスクリプトが止めるエラー (答えの無い群を作る列, 表に無い
-    列, 骨組みが使えない名前の列) を先に出す. 使えない名前は ML-Quest の
-    公開の名前 (GROUP_TAKEN と GROUP_ASSIGNED) で確かめる
+    骨組みの学習のスクリプトが止めるエラーを先に出すため
 
     Parameters
     ----------
@@ -173,7 +169,7 @@ def check_group_columns(
             422, f"表に {'、'.join(missing)} の列がありません。問題の設定の段階"
             "でグループを作る列か行を見分ける列を答え直してください。"
         )
-    # 骨組みが使えない名前 (群の要約と 1 件の鍵, 群の割り当ての表の列)
+    # 骨組みが使えない名前
     taken = [name for name in names if name in ml_quest.GROUP_TAKEN]
     if taken:
         summary = [name for name in ml_quest.GROUP_TAKEN
@@ -219,7 +215,7 @@ def describe(
     Raises
     ----------
     HTTPException
-        データが無ければ 404, 表でないか, 列と群の数のエラーは 422
+        データが無ければ 404, 表でないか列と群の数のエラーは 422
     """
     # 読み込み済みの表を渡し, 読み直さない
     data = load_source(find_source(request, source_id))
@@ -241,9 +237,7 @@ def export_groups(
     request: Request, source_id: str, body: GroupExport
 ) -> dict[str, Any]:
     """
-    群を作る列 (と行を見分ける列) を, 群分けの表としてバージョン 2 の
-    データセットに書き出す関数 (分析用の書き出し. 学習のプロジェクトへは表の
-    ファイルを写す)
+    群を作る列を, 群分けの表としてバージョン 2 のデータセットに書き出す関数
 
     Parameters
     ----------
@@ -262,8 +256,7 @@ def export_groups(
     Raises
     ----------
     HTTPException
-        データが無ければ 404, 名前と列と分割のエラーは 422, 既にある場合は
-        409
+        データが無ければ 404, 入力のエラーは 422, 既にあれば 409
     """
     # 保存場所の datasets の下に書き出す
     store = get_store(request)

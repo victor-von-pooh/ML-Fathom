@@ -1,15 +1,11 @@
 """
-数値の配列のデータ (1 件が決まった形の配列で, 入力と正解の組) の入力と正解の
-配列を読み, 正解の配列の手順 (レシピの target_steps の align_array) で書き出す
-データセットの正解の配列の様子を返す. 正解が数値の配列の問題を問題から
-始めるときの確認も受け持つ (正解が数値の配列の問題かの見分けは ML-Quest の
-is_array_target)
+数値の配列のデータ (1 件が決まった形の配列で, 入力と正解の組) の読み書きと,
+問題から始めるときの確認
 
-正解の配列は読み込みが入力と同じ件数で組にした配列で, 目的の列 (データの
-frame の target) の値 (y[3] などの件の名前) が指す. 正解の手順は正解の配列
-を入力と同じ並び (チャンネル, 空間の軸...) にそろえる. 配列の名前と形は
-ML-EDA の読み込みの記録 (source の arrays) と model_inputs が返す. テンプレートと反映は
-ML-Quest の recipe_from と apply_recipe が受け持つ
+正解の配列は, 読み込みが入力と同じ件数で組にした配列で, 目的の列の値が指す.
+正解の手順は, 正解の配列を入力と同じ並び (チャンネル, 空間の軸...) にそろえる.
+データの種類の名前と配列の形は ML-EDA, テンプレートと反映は ML-Quest が
+受け持つ
 """
 from pathlib import Path
 from typing import Any, Literal, Optional
@@ -20,10 +16,10 @@ from fastapi import HTTPException
 
 from ml_fathom.array_view import array_view
 
-# 正解の配列の手順の名前 (ML-EDA の target_steps の 1 つ)
+# 正解の配列の手順の名前
 ARRAY_STEP = "align_array"
 
-# 格子を粗くする手順の名前 (ML-EDA の item_steps の 1 つ)
+# 格子を粗くする手順の名前
 COARSE_STEP = "coarsen_array"
 
 # 配列のどちらの側か
@@ -63,11 +59,10 @@ def array_record(data: ml_eda.Data) -> dict[str, Any]:
     Returns
     ----------
     record: dict[str, Any]
-        ML-EDA が source の arrays に残した記録 (input と target. 名前, 形,
-        チャンネルの軸, チャンネルの名前. 正解の配列が無ければ target は
-        None). 数値の配列でないデータは空の辞書
+        ML-EDA が source の arrays に残した input と target の記録 (名前,
+        形, チャンネルの軸と名前). 数値の配列でないデータは空の辞書
     """
-    # 画面は配列の名前を文字で書かずに, ここで受け取った名前で見分ける
+    # 画面は, ここで受け取った名前で配列を見分ける
     source = data.source if isinstance(data.source, dict) else {}
     found = source.get("arrays")
     record: dict[str, Any] = (
@@ -90,8 +85,8 @@ def target_array_column(data: ml_eda.Data) -> Optional[str]:
     Returns
     ----------
     column: Optional[str]
-        ML-EDA が正解の配列を指す列と決めた列 (roles の target). 数値の
-        配列でないデータと, 正解の配列の無いデータは None
+        ML-EDA が正解の配列を指す列と決めた列 (roles の target). 無ければ
+        None
     """
     # 正解の配列を選んでいないデータには, 列が無い
     record = array_record(data)
@@ -146,10 +141,9 @@ def array_item(data: ml_eda.Data, index: int, side: Side) -> np.ndarray:
     Raises
     ----------
     HTTPException
-        数値の配列のデータでない場合と, 正解の配列を選んでいない場合 (422),
-        読めない場合 (422)
+        数値の配列でないか, 正解の配列を選んでいないか, 読めなければ 422
     """
-    # 数値の配列のデータだけ. 正解は目的の列の値 (y[3] など) で読む
+    # 正解は目的の列の値 (y[3] など) で読む
     if data.kind != "array":
         raise HTTPException(422, "数値の配列のデータではありません。")
     column = target_array_column(data)
@@ -191,18 +185,18 @@ def array_pairs(
     data: ml_eda.Data
         読み込んだ数値の配列のデータ
     items: list[dict[str, Any]]
-        ML-EDA の preview_items の items (index, label, before, after)
+        ML-EDA の preview_items の items
     channel: int
         見せるチャンネルの番号
     picked: Optional[list[int]]
-        空間が 3 次元以上のときの, 前の配列の切り口 (省略は全て 0)
+        前の配列の切り口 (省略は全て 0)
     steps: list[dict[str, Any]]
-        ML-EDA の preview_items の steps (当てはめた手順)
+        ML-EDA の preview_items の steps
 
     Returns
     ----------
     pairs: list[dict[str, Any]]
-        index, label, shape (後の形), before と after (array_view の辞書)
+        index, label, shape, before と after (array_view の辞書)
 
     Raises
     ----------
@@ -240,22 +234,21 @@ def same_place(
     picked: Optional[list[int]]
         前の配列の切り口 (空間が 2 次元までなら None)
     shape: tuple[int, ...]
-        後の配列の形 (チャンネル, 空間の軸...)
+        後の配列の形
     steps: list[dict[str, Any]]
         当てはめた手順
 
     Returns
     ----------
     place: Optional[list[int]]
-        選んだ点を含む, 粗くした格子の点の位置 (格子を粗くする手順が無ければ,
-        前の配列と同じ切り口)
+        選んだ点を含む, 粗くした格子の点の位置
     """
     cells = next((step["state"]["cells"] for step in steps
                   if step.get("op") == COARSE_STEP), None)
     if picked is None or cells is None:
         return picked
 
-    # 割り切れない軸の終わりの点は使わないので, 最後の点を見せる
+    # 割り切れない軸の終わりは使わないので, 最後の点を見せる
     place = [min(at // cell, size - 1)
              for at, cell, size in zip(picked, cells, shape[1:], strict=False)]
 
@@ -266,8 +259,8 @@ def check_array_start(
     data: ml_eda.Data, data_path: Path, target: Any
 ) -> None:
     """
-    正解が数値の配列の問題で, 問題の設定に入れたデータが入力と正解の配列を
-    書き出せるものかを確認する関数
+    正解が数値の配列の問題で, 入れたデータが入力と正解の配列を書き出せる
+    ものかを確認する関数
 
     Parameters
     ----------
@@ -276,7 +269,7 @@ def check_array_start(
     data_path: Path
         データの場所
     target: Any
-        ML-Quest のレシピの目的の列 (決まっていなければ None)
+        ML-Quest のレシピの目的の列
 
     Returns
     ----------
@@ -285,10 +278,10 @@ def check_array_start(
     Raises
     ----------
     HTTPException
-        正解の配列の手順を書けない種類か, 正解の配列を選んでいないか, 目的の
-        列が正解の配列を指す列でなければ 422
+        正解の配列の手順を書けない種類か, 正解の配列を選んでいないか,
+        目的の列が正解の配列を指さなければ 422
     """
-    # 名前はデータの種類の名前 (ML-EDA の KIND_NAMES) から引く
+    # 名前は ML-EDA の KIND_NAMES から引く
     if data.kind not in array_kinds():
         names = "、".join(
             str(ml_eda.KIND_NAMES.get(kind, kind)) for kind in array_kinds()
@@ -329,13 +322,14 @@ def target_array(model: dict[str, Any]) -> Optional[dict[str, Any]]:
     Returns
     ----------
     array: Optional[dict[str, Any]]
-        column (正解の配列を指す列), shape (1 件の正解の形. チャンネル,
-        空間の軸...), channels (チャンネル数), input_scale (入力の標準化の
-        チャンネルごとの center と scale. 標準化していなければ None),
-        dtype と input_dtype (正解と入力の値の型. 複素数の配列は complex64,
-        他は float32. 複素数の入力の標準化は平均を引かないので, 画面の説明を
-        変えるために入力の型も返す). 読めない値は None. 正解の配列の手順で
-        書き出していなければ None
+        次のキーの辞書 (正解の配列の手順で書き出していなければ None)
+
+        - column: 正解の配列を指す列
+        - shape: 1 件の正解の形
+        - channels: チャンネル数
+        - input_scale: 入力の標準化の center と scale
+        - dtype, input_dtype: 正解と入力の値の型 (複素数の入力は平均を
+          引かないので, 画面の説明に要る)
     """
     # 正解の配列の手順で書き出したものだけ
     if model.get("target_kind") != "array":

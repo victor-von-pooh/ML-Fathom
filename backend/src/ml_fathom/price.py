@@ -12,12 +12,12 @@ from ml_fathom.problems import PRICE_KINDS, is_price, linked_problem
 # 頭なしの router (頭は mount する側が決める)
 router = APIRouter()
 
-# エラーとして理由を返す ML-EDA の例外 (列のエラー, 値のエラーなど)
+# エラーとして理由を返す ML-EDA の例外
 INPUT_ERRORS = (ValueError, TypeError, KeyError)
 
 
 class PriceRequest(BaseModel):
-    # 知らない欄の拒否 (取り違えた欄を黙って捨てないため)
+    # 知らない欄は断る (黙って捨てないため)
     model_config = ConfigDict(extra="forbid")
     price: str = Field(min_length=1, description="値段の列")
     units: str = Field(min_length=1, description="販売数の列")
@@ -30,12 +30,10 @@ def excluded(
     request: Request, source_id: str, data: Any
 ) -> Optional[list[str]]:
     """
-    価格の最適化の問題の設定から始めたデータで, ユーザーが予測に使う列に
-    選ばなかった列 (売れた後に決まる列など) を返す関数
+    価格の最適化の問題から始めたデータで, ユーザーが予測に使う列に選ばな
+    かった列を返す関数
 
-    ML-Quest の受け渡しのデータの分析の drop と同じ決まり (使えるデータの
-    列のうち, 予測に使う列と, 値段, 売れた数, 原価, 商品の id, 行の id の
-    列でない列)
+    ML-Quest の受け渡しのデータの分析の drop と同じ決まり
 
     Parameters
     ----------
@@ -49,17 +47,15 @@ def excluded(
     Returns
     ----------
     names: Optional[list[str]]
-        表にある除く列 (問題から始めていないか, 価格の最適化でないか,
-        除く列が無ければ None)
+        表にある除く列 (無ければ None)
     """
-    # 問題から始めたデータだけ (始めた問題の読み方のエラーは他の画面と同じ)
+    # 問題から始めたデータだけ
     if not isinstance(find_source(request, source_id).get("problem"), str):
         return None
     _, _, problem = linked_problem(request, source_id)
     if not is_price(problem):
         return None
-    # 答えた列だけで決める (他の問いに答えていない問題でも, 受け渡しの
-    # 確認を通さずに除く列が分かるように)
+    # 除く列は答えた列だけで決める (他の問いに答える前でも分かるため)
     kept = list(
         ml_quest.active_value(problem, f"{ml_quest.PART}.price.columns") or []
     )
@@ -80,8 +76,7 @@ def describe(
     request: Request, source_id: str, body: PriceRequest
 ) -> dict[str, Any]:
     """
-    値段を変えた記録の表の, 値段の幅と数, 値段と売れた数の関わり, 商品ごと
-    の試した値段, 値段と他の列の関わりと気付きを返す関数
+    値段を変えた記録の表の要約を返す関数
 
     Parameters
     ----------
@@ -95,17 +90,15 @@ def describe(
     Returns
     ----------
     summary: dict[str, Any]
-        ML-EDA の describe_price の結果 (価格の最適化の問題から始めた
-        データは予測に使う列に選ばなかった列を関わりの列から除き,
-        excluded に挙げる)
+        ML-EDA の describe_price の結果 (予測に使わない列は関わりの列から
+        除き, excluded に挙げる)
 
     Raises
     ----------
     HTTPException
-        データが無ければ 404, 表でないか, 列のエラーは 422
+        データが無ければ 404, 表でないか列のエラーは 422
     """
-    # 読み込み済みの表を渡し, 読み直さない. 関わりの列は ML-EDA の既定から,
-    # 価格の最適化の問題で予測に使わないと決めた列を除く
+    # 読み込み済みの表を渡し, 関わりの列から使わない列を除く
     data = load_source(find_source(request, source_id))
     if data.kind not in PRICE_KINDS:
         raise HTTPException(

@@ -15,8 +15,7 @@ from ml_fathom.items import mark_local
 from ml_fathom.jsonable import to_json
 from ml_fathom.unexpected import message_of
 
-# 一覧に出す項目の欄 (steps はバージョン 3 でかけた中身の手順. バージョン 2 は
-# 無し)
+# 一覧に出す項目の欄
 ENTRY_FIELDS = (
     "kind", "role", "units", "convention", "shape", "formats", "steps"
 )
@@ -59,8 +58,7 @@ def points_outside(base: Path, path: Path) -> bool:
     Returns
     ----------
     outside: bool
-        たどった後の path が, たどった後の base の下に無いか (リンクが
-        輪になってたどれない場合も True)
+        たどった後の path が base の下に無いか (たどれない場合も True)
     """
     # 両方のリンクをたどってから比べる
     try:
@@ -73,8 +71,7 @@ def points_outside(base: Path, path: Path) -> bool:
 
 def table_summary(path: Path) -> dict[str, Any]:
     """
-    バージョン 1 と 4 (1 件 = 1 行の表. 4 は 1 件に複数の入力がある) の
-    データセットを一覧の 1 件にする関数
+    バージョン 1 と 4 (1 件 = 1 行の表) のデータセットを一覧の 1 件にする関数
 
     Parameters
     ----------
@@ -84,13 +81,11 @@ def table_summary(path: Path) -> dict[str, Any]:
     Returns
     ----------
     summary: dict[str, Any]
-        種類, タスク, 目的の列 (target. 正解の列が複数なら最初の列), 正解の列の
-        数 (target_count), 分割ごとの行数, 学習に使う列の数, モデルに
-        要るもの (model_inputs の結果), 異常の検知の説明 (anomaly),
-        効果の見積もりの説明 (uplift), 価格の最適化の説明 (price), 需要の
-        予測の説明 (demand)
+        種類, タスク, target, target_count, 分割ごとの行数, 学習に使う列の
+        数, モデルに要るものと, タスクごとの説明 (anomaly, uplift, price,
+        demand)
     """
-    # load_dataset で読めることを確かめる
+    # load_dataset で読めることを確認する
     info = ml_eda.load_dataset(path).info
     target = info.get("target")
     targets = info.get("targets") or ([target] if target else [])
@@ -104,18 +99,13 @@ def table_summary(path: Path) -> dict[str, Any]:
         },
         "features": len(info.get("features", [])),
         "model": with_local(ml_eda.model_inputs(path)),
-        # 異常の検知 (task: anomaly) の行の id の列, 正解の有る無しと分割
-        # ごとの行の数 (他のタスクは None)
+        # 異常の検知 (task: anomaly) の id の列, 正解の有る無しと行の数
         "anomaly": info.get("anomaly"),
-        # 効果を見積もる (task: uplift) の処置の列, 結果の種類と分割ごとの
-        # 群の行の数と結果の平均 (他のタスクは None)
+        # 効果を見積もる (task: uplift) の処置の列, 結果の種類と群の数
         "uplift": info.get("uplift"),
-        # 価格の最適化 (task: price) の値段, 原価, 商品の id の列と分割
-        # ごとの値段の範囲と売れた数の平均 (他のタスクは None)
+        # 価格の最適化 (task: price) の値段, 原価, 商品の id の列と範囲
         "price": info.get("price"),
-        # 需要の予測 (task: demand) の商品の id, 日付, 在庫の数の列, 期間と
-        # 分割ごとの発注を決める日の範囲と期間の合計の平均 (他のタスクは
-        # None)
+        # 需要の予測 (task: demand) の商品の id, 日付, 在庫の列と期間
         "demand": info.get("demand"),
     }
 
@@ -128,8 +118,7 @@ def items_model(
     """
     バージョン 2 とバージョン 3 のデータセットのモデルに要るものを求める関数
 
-    群分けの表は学習に使わず ML-EDA が受け付けないので, 呼ばずに理由を
-    返す. ML-EDA が求められない組も, エラーにせず理由を返す
+    群分けの表は ML-EDA が受け付けないので, 呼ばずに理由を返す
 
     Parameters
     ----------
@@ -138,16 +127,16 @@ def items_model(
     role: Any
         説明の役割 (role)
     parent: Optional[int] = None
-        開いた書き出し先の親の記述子 (渡すと ML-EDA が親に対してリンクを
-        たどらずに読み, path の途中は使わない)
+        開いた書き出し先の親の記述子 (渡すと ML-EDA がリンクをたどらずに
+        読む)
 
     Returns
     ----------
     model: dict[str, Any]
-        model (ML-EDA の model_inputs の結果. 求められなければ None) と
-        model_error (求められない理由. 求められれば None)
+        model (model_inputs の結果) と model_error (求められない理由).
+        求められれば model_error が, 求められなければ model が None
     """
-    # 群分けの表は分析用の書き出しで, モデルの入力を持たない
+    # 群分けの表はモデルの入力を持たない
     if role == "group":
         model: dict[str, Any] = {
             "model": None,
@@ -157,7 +146,7 @@ def items_model(
         }
         return model
 
-    # 知らない入力と正解の種類の組などは, 一覧を止めずに理由を返す
+    # 知らない種類の組は, 一覧を止めずに理由を返す
     try:
         model = {
             "model": with_local(ml_eda.model_inputs(path, parent=parent)),
@@ -187,11 +176,10 @@ def items_summary(path: Path) -> dict[str, Any]:
     Returns
     ----------
     summary: dict[str, Any]
-        役割, 正解 (種類, 項目, 出どころ), 項目ごとの種類と単位と
-        座標の決まりと中身の手順, 分割ごとの件数, 全ての件数, 正規化, 注意,
-        モデルに要るもの (model) と求められない理由 (model_error)
+        役割, 正解, 項目ごとの種類と単位と座標の決まりと中身の手順, 分割
+        ごとの件数, 全ての件数, 正規化, 注意, model と model_error
     """
-    # load_items で読めることを確かめる (表と項目の列も)
+    # load_items で読めることを確認する
     dataset = ml_eda.load_items(path)
     info = dataset.info
     target = info.get("target") or {}
@@ -228,7 +216,8 @@ def items_summary(path: Path) -> dict[str, Any]:
 
 def graph_summary(path: Path) -> dict[str, Any]:
     """
-    バージョン 5 (頂点と辺でできたグラフ) のデータセットを一覧の 1 件にする関数
+    バージョン 5 (頂点と辺でできたグラフ) のデータセットを一覧の 1 件にする
+    関数
 
     Parameters
     ----------
@@ -238,11 +227,10 @@ def graph_summary(path: Path) -> dict[str, Any]:
     Returns
     ----------
     summary: dict[str, Any]
-        1 件が何か (unit. グラフ 1 枚なら graph, 分けない 1 枚なら whole), 分割
-        ごとのグラフの枚数 (分けないなら空), 1 枚の頂点と辺の数の最小と最大,
-        書き出した列の名前 (頂点, 辺, グラフごと), 注意
+        unit (1 件が何か), 分割ごとのグラフの枚数, 1 枚の頂点と辺の数の最小
+        と最大, 書き出した列の名前 (頂点, 辺, グラフごと), 注意
     """
-    # load_dataset で読めることを確かめる
+    # load_dataset で読めることを確認する
     info = ml_eda.load_dataset(path).info
     splits = info.get("splits") or {}
     sizes = {}
@@ -271,9 +259,8 @@ def dataset_summary(path: Path) -> Optional[dict[str, Any]]:
     """
     書き出したデータセットを, バージョンで読み分けて一覧の 1 件にする関数
 
-    ML-EDA の load_dataset はファイルの組のバージョンで, load_items は
-    表のバージョンで止まるので, format_version を見てから読む方を選ぶ.
-    読めないものも理由を付けて返す
+    ML-EDA の load_dataset と load_items は受けるバージョンが違うので,
+    format_version を見てから読む方を選ぶ
 
     Parameters
     ----------
@@ -284,16 +271,15 @@ def dataset_summary(path: Path) -> Optional[dict[str, Any]]:
     ----------
     summary: Optional[dict[str, Any]]
         名前, 場所, バージョン, 作った時刻と, form (table, items, graph,
-        unreadable) ごとの中身. dataset.yaml の無いディレクトリは None
+        unreadable) ごとの中身. dataset.yaml が無ければ None
     """
-    # dataset.yaml の無いもの (書き出し途中の一時ディレクトリなど) は除く
+    # dataset.yaml の無いものは除く
     summary: Optional[dict[str, Any]] = None
     file = path / "dataset.yaml"
     if path.name.startswith(".") or not file.is_file():
         return summary
 
-    # バージョンを読んでから読み分ける (外を指すリンクの dataset.yaml は,
-    # ML-EDA の load_items と同じく読まない)
+    # バージョンを読んでから読み分ける
     summary = {
         "name": path.name, "path": str(path), "format_version": None,
         "created_at": None,
@@ -330,7 +316,7 @@ def dataset_summary(path: Path) -> Optional[dict[str, Any]]:
         created_at=None if created is None else str(created)
     )
 
-    # バージョンは整数だけ (1.0 や true は ML-EDA も読まない)
+    # バージョンは整数だけ
     known = (
         DATASET_FORMAT_VERSION, *ITEMS_FORMAT_VERSIONS,
         MATERIALS_FORMAT_VERSION, GRAPHS_FORMAT_VERSION

@@ -7,19 +7,17 @@ from fastapi import HTTPException
 
 from ml_fathom.jsonable import to_json
 
-# 記録した軌跡の読み込みの名前と種類 (ML-EDA の読み込みの登録簿には無く,
-# load_trajectory で読む)
+# 記録した軌跡の読み込みの名前と種類
 TRAJECTORY_LOADER = "trajectory"
 TRAJECTORY_KIND = "trajectory"
 
 # 軌跡として読むファイルの拡張子 (表と説明)
 TRAJECTORY_SUFFIXES = (".csv", ".parquet", ".json")
 
-# 読み込みの候補の確率 (読めた軌跡は, 表として読む候補より先に)
+# 読み込みの候補の確率 (読めた軌跡を表より先に出すため)
 TRAJECTORY_SCORE = 0.95
 
-# CSV と JSON の先頭を確かめる大きさ (大きなファイルを候補を出すために
-# 全て読まない)
+# CSV と JSON の先頭を確かめる大きさ (全て読まないため)
 HEADER_BYTES = 64 << 10
 
 
@@ -27,8 +25,7 @@ def csv_header_fits(path: Path) -> bool:
     """
     CSV の見出しに, エピソードと歩の列があるかを返す関数
 
-    軌跡でない大きな表を, 候補を調べるために全て読まないように, 読む前に
-    見出しだけを見る
+    全て読まないよう, 見出しだけを見る
 
     Parameters
     ----------
@@ -38,7 +35,7 @@ def csv_header_fits(path: Path) -> bool:
     Returns
     ----------
     fits: bool
-        見出しに episode と step の列があるか (読めなければ False)
+        見出しに episode と step の列があるか
     """
     # 先頭の BOM を除いた 1 行目
     try:
@@ -57,7 +54,7 @@ def parquet_header_fits(path: Path) -> bool:
     """
     Parquet のスキーマに, エピソードと歩の列があるかを返す関数
 
-    行を読まずに, ファイルの終わりのスキーマの列の名前だけを見る
+    行を読まずに, スキーマだけを見る
 
     Parameters
     ----------
@@ -67,7 +64,7 @@ def parquet_header_fits(path: Path) -> bool:
     Returns
     ----------
     fits: bool
-        スキーマに episode と step の列があるか (読めなければ False)
+        スキーマに episode と step の列があるか
     """
     # pyarrow は ML-EDA の任意の依存 [parquet] (このアプリは all で入れる)
     try:
@@ -83,11 +80,9 @@ def parquet_header_fits(path: Path) -> bool:
 
 def json_header_fits(path: Path) -> bool:
     """
-    JSON の先頭が, 軌跡の説明 (バージョンと表の名前を持つ辞書) に見えるかを返す
-    関数
+    JSON の先頭が, 軌跡の説明に見えるかを返す関数
 
-    読み込みの表の JSON (行の並び) を, 候補を出すために全て読まないよう
-    に, 先頭の小さな範囲だけを見る
+    全て読まないよう, 先頭の小さな範囲だけを見る
 
     Parameters
     ----------
@@ -97,8 +92,7 @@ def json_header_fits(path: Path) -> bool:
     Returns
     ----------
     fits: bool
-        辞書で始まり, format_version と file の鍵を含むか (読めなければ
-        False)
+        辞書で始まり, format_version と file の鍵を含むか
     """
     try:
         with path.open("rb") as handle:
@@ -144,8 +138,7 @@ def may_be_trajectory(path: Path) -> bool:
 
 def trajectory_files(path: Path) -> list[Path]:
     """
-    軌跡を読むときに見るファイル (渡した場所と, 同じ名前の表と説明) を
-    返す関数
+    軌跡を読むときに見るファイルを返す関数
 
     Parameters
     ----------

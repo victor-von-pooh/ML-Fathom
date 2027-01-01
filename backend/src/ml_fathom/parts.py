@@ -1,11 +1,9 @@
 """
 段に分けた問題 (ML-Quest) の段の選び
 
-ML-Studio が選んだ段の名前を, 画面は全ての呼び出しのヘッダー (x-ml-part.
-URL エンコードした名前) で送る. このモジュールの middleware がそれを
-リクエストの間の値にし, 問題の設定を読む所は選んだ段だけを持つ問題の設定
-(ML-Quest の part_problem) にして, 段が 1 つの問題と同じに扱う. 問題に
-書き戻すときは merge_part で元の問題の設定に戻す
+画面は選んだ段の名前を, ヘッダー x-ml-part に URL エンコードして送る.
+middleware がそれを CURRENT_PART に入れ, scoped が, 選んだ段だけの設定に
+する. 保存は merged で元の設定に戻す
 """
 import functools
 from collections.abc import Callable
@@ -99,7 +97,7 @@ def part_names(problem: dict[str, Any]) -> list[Optional[str]]:
     Returns
     ----------
     names: list[Optional[str]]
-        段の順の名前 (文字でない名前は None. 段が 1 つなら空)
+        段の順の名前 (段が 1 つなら空)
     """
     # 段が 2 つ以上のときだけ
     if not ml_quest.is_chained(problem):
@@ -119,8 +117,7 @@ def part_index(
     """
     始めた問題の設定での, 段の順を返す関数
 
-    データの一覧に「2 段目「傘」」のように段の順を添えるため (記録に残す
-    のは段の名前だけ)
+    データの一覧に段の順を添えるため
 
     Parameters
     ----------
@@ -132,8 +129,7 @@ def part_index(
     Returns
     ----------
     index: Optional[int]
-        段の順 (0 から). 段の記録が無いか, 問題が読めないか, 段が無く
-        なっていれば None
+        段の順 (0 から). 分からなければ None
     """
     if not problem_path or not part:
         return None
@@ -160,12 +156,12 @@ def cached_part_names(path: str, stamp: int) -> tuple[Optional[str], ...]:
     path: str
         problem.yaml の場所
     stamp: int
-        ファイルの更新の時刻 (ナノ秒. 変わったら読み直す)
+        更新の時刻 (変わったら読み直す)
 
     Returns
     ----------
     names: tuple[Optional[str], ...]
-        段の順の名前 (読めないか段が 1 つなら空)
+        段の順の名前 (段が 1 つなら空)
     """
     try:
         problem = ml_quest.load_problem(Path(path))
@@ -180,8 +176,6 @@ def scoped(problem: dict[str, Any], part: Optional[str]) -> dict[str, Any]:
     """
     段に分けた問題から, 選んだ段だけを持つ問題の設定を返す関数
 
-    段が 1 つの問題はそのまま返す (段の名前は見ない)
-
     Parameters
     ----------
     problem: dict[str, Any]
@@ -192,12 +186,12 @@ def scoped(problem: dict[str, Any], part: Optional[str]) -> dict[str, Any]:
     Returns
     ----------
     projected: dict[str, Any]
-        段が 1 つの問題の設定
+        段が 1 つの問題の設定 (元から 1 つならそのまま)
 
     Raises
     ----------
     HTTPException
-        段に分けた問題で段を選んでいないか, 無い段の場合は 422
+        段を選んでいないか, 無い段なら 422
     """
     # 段が 1 つなら今までと同じ
     names = part_names(problem)
@@ -220,25 +214,21 @@ def started_as(
     test: Callable[[dict[str, Any]], bool]
 ) -> bool:
     """
-    登録したデータの始めた問題 (段に分けた問題なら, その段) が, ある種類の
-    問題かを返す関数
-
-    一覧の行ごとに問題を読み直さないよう, ファイルの更新の時刻ごとに覚える
+    登録したデータの始めた問題が, ある種類の問題かを返す関数
 
     Parameters
     ----------
     problem_path: Optional[str]
-        始めた問題の problem.yaml の場所 (問題から始めていなければ None)
+        始めた問題の problem.yaml の場所
     part: Optional[str]
         記録した段の名前
     test: Callable[[dict[str, Any]], bool]
-        問題の設定から種類を見分ける関数 (ML-Quest の is_text_target など.
-        覚えるときの鍵にもなるので, 毎回同じ関数を渡す)
+        種類を見分ける関数 (キャッシュの鍵にもなるので毎回同じものを渡す)
 
     Returns
     ----------
     matched: bool
-        その種類の問題か (問題が無いか読めなければ偽)
+        その種類の問題か
     """
     if not problem_path:
         return False
@@ -266,14 +256,14 @@ def cached_started_as(
     part: Optional[str]
         段の名前
     stamp: int
-        ファイルの更新の時刻 (ナノ秒. 変わったら読み直す)
+        更新の時刻 (変わったら読み直す)
     test: Callable[[dict[str, Any]], bool]
-        問題の設定から種類を見分ける関数
+        種類を見分ける関数
 
     Returns
     ----------
     matched: bool
-        その種類の問題か (読めないか段が無ければ偽)
+        その種類の問題か
     """
     try:
         matched = bool(test(scoped(ml_quest.load_problem(Path(path)), part)))
@@ -288,7 +278,7 @@ def merged(
     path: Path, part: Optional[str], updated: dict[str, Any]
 ) -> dict[str, Any]:
     """
-    段だけの問題の設定で変えた答えを, 今のファイルの問題の設定に戻す関数
+    段だけの問題の設定で変えた答えを, 今のファイルの設定に戻す関数
 
     Parameters
     ----------
@@ -297,12 +287,12 @@ def merged(
     part: Optional[str]
         段の名前
     updated: dict[str, Any]
-        scoped で取り出して変えた, 段が 1 つの問題の設定
+        scoped で取り出して変えた設定
 
     Returns
     ----------
     whole: dict[str, Any]
-        保存する問題の設定 (段が 1 つの問題は updated のまま)
+        保存する問題の設定
     """
     # 今のファイルが段に分けた問題のときだけ戻す
     current = ml_quest.load_problem(path)
@@ -317,12 +307,12 @@ def save_scoped(
     updated: dict[str, Any], path: Path, part: Optional[str]
 ) -> None:
     """
-    段だけの問題の設定を, 元の問題の設定に戻して保存する関数
+    段だけの問題の設定を, 元の設定に戻して保存する関数
 
     Parameters
     ----------
     updated: dict[str, Any]
-        scoped で取り出して変えた問題の設定
+        scoped で取り出して変えた設定
     path: Path
         problem.yaml
     part: Optional[str]
@@ -338,7 +328,7 @@ def save_scoped(
 
 def project_records(problem: dict[str, Any]) -> list[Any]:
     """
-    問題 (段に分けた問題では全ての段) の学習のプロジェクトの記録を返す関数
+    問題の学習のプロジェクトの記録を返す関数
 
     Parameters
     ----------
@@ -348,7 +338,7 @@ def project_records(problem: dict[str, Any]) -> list[Any]:
     Returns
     ----------
     records: list[Any]
-        project の値の並び (段が 1 つなら上の 1 つ)
+        段の順の project の値 (段が 1 つなら 1 つ)
     """
     # 段に分けた問題は段の中に
     if not part_names(problem):

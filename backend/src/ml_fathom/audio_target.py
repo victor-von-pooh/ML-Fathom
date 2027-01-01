@@ -1,14 +1,10 @@
 """
-正解の音声の手順 (レシピの target_steps の align_audio) で書き出す
-データセットの, 正解の音声の様子を返す. 正解が音声の問題 (雑音の除去など) を
-問題から始めるときの確かめも受け持つ (正解が音声の問題かの見分けは ML-Quest
-の is_audio_target)
+正解の音声の手順 (レシピの target_steps の align_audio) で書き出した
+データセットの, 正解の音声の様子を返す. 正解が音声の問題を問題から始める
+ときの確認も受け持つ
 
-正解の音声は, 音声のフォルダの正解の表 (metadata.csv) の列が指す音声で,
-ML-EDA が入力の件から外し, 列の値を音声の場所にそろえる. 正解の手順は,
-正解の音声を 1 件ごとの前処理と同じ値で処理し, 入力と同じ形にそろえる.
-チャンネル数とそろえた長さは ML-EDA の model_inputs と書き出しの結果が
-返す. テンプレートと反映は ML-Quest の recipe_from と apply_recipe が受け持つ
+正解の音声は, 正解の表 (metadata.csv) の列が指す音声で, ML-EDA が入力の件
+から外す
 """
 from pathlib import Path
 from typing import Any, Optional
@@ -53,12 +49,10 @@ def audio_record(data: ml_eda.Data) -> dict[str, Any]:
     Returns
     ----------
     record: dict[str, Any]
-        ML-EDA が source の metadata の target_audio に残した記録
-        (columns, files, missing, missing_examples). 正解の音声の列が
-        無ければ空の辞書
+        source の metadata の target_audio の記録 (columns, files,
+        missing, missing_examples)
     """
-    # 正解の音声の列は, 音声のフォルダの正解の表を読んだときだけ ML-EDA が
-    # 見分ける
+    # 正解の音声の列は, 正解の表を読んだときだけ ML-EDA が見分ける
     source = data.source if isinstance(data.source, dict) else {}
     found = (source.get("metadata") or {}).get("target_audio")
     record: dict[str, Any] = (
@@ -81,11 +75,9 @@ def target_audio_columns(data: ml_eda.Data) -> list[str]:
     Returns
     ----------
     columns: list[str]
-        ML-EDA が正解の音声の列と見分けた列のうち, データにあるもの.
-        音声でないデータと, 正解の音声の列の無い音声は空
+        ML-EDA が正解の音声の列と見分けた列のうち, データにあるもの
     """
-    # 画面は列の名前を文字で書かずに, ここで受け取った名前で正解の音声の
-    # 列を見分ける
+    # 画面は列の名前を書かずに, ここで受け取った名前で見分ける
     names = {str(name) for name in data.frame.columns}
     columns = [str(name) for name in audio_record(data).get("columns") or []
                if str(name) in names]
@@ -97,8 +89,8 @@ def check_audio_start(
     data: ml_eda.Data, data_path: Path, target: Any
 ) -> None:
     """
-    正解が音声の問題で, 問題の設定に入れたデータが正解の音声を書ける
-    ものかを確かめる関数
+    正解が音声の問題で, 入れたデータが正解の音声を書けるものかを確かめる
+    関数
 
     Parameters
     ----------
@@ -107,7 +99,7 @@ def check_audio_start(
     data_path: Path
         データの場所
     target: Any
-        ML-Quest のレシピの目的の列 (決まっていなければ None)
+        ML-Quest のレシピの目的の列
 
     Returns
     ----------
@@ -117,7 +109,7 @@ def check_audio_start(
     ----------
     HTTPException
         正解の音声の手順を書けない種類か, 正解の音声の列が無いか, 目的の
-        列が正解の音声の列でなければ 422
+        列が合わなければ 422
     """
     # 名前はデータの種類の名前 (ML-EDA の KIND_NAMES) から引く
     if data.kind not in audio_kinds():
@@ -158,8 +150,7 @@ def audio_counts(data: ml_eda.Data) -> dict[str, Optional[int]]:
     Returns
     ----------
     counts: dict[str, Optional[int]]
-        files (入力の件から外した正解の音声の数), missing (見つからない
-        音声を指す行の数). 正解の音声の列が無ければどちらも None
+        files (正解の音声の数), missing (見つからない音声を指す行の数)
     """
     record = audio_record(data)
     counts: dict[str, Optional[int]] = {"files": None, "missing": None}
@@ -185,11 +176,9 @@ def target_audio(model: dict[str, Any]) -> Optional[dict[str, Any]]:
     ----------
     audio: Optional[dict[str, Any]]
         column (正解の音声の列), channels (チャンネル数), samples (1 件の
-        標本の数). 読めない値は None. 正解の音声の手順で書き出していな
-        ければ None
+        標本の数). 正解の音声の手順で書き出していなければ None
     """
-    # 正解の音声の手順で書き出したものだけ. 正解は入力と同じ形なので,
-    # 標本の数は入力の最後の軸の長さ
+    # 正解の音声の手順で書き出したものだけ (正解は入力と同じ形)
     if model.get("target_kind") != "audio":
         return None
     outputs = model.get("outputs")

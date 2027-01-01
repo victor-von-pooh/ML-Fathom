@@ -11,9 +11,7 @@ def write_samples(root: Path, seed: int = 0) -> dict[str, Path]:
     """
     操作を試すための見本のデータを, 無いものだけ種類ごとに書く関数
 
-    どれも学習の前に直すことを含める (欠損, ID, リーク, 時刻の抜け,
-    大きさの違う画像, 読めないファイル, 点の数の違う点群など). 既にある
-    見本は書き直さない (ユーザーが変えた中身を残す)
+    どれも学習の前に直すことを含める (欠損, ID, リーク, 時刻の抜けなど)
 
     Parameters
     ----------
@@ -27,8 +25,8 @@ def write_samples(root: Path, seed: int = 0) -> dict[str, Path]:
     paths: dict[str, Path]
         見本の名前から, ファイルかディレクトリ
     """
-    # 見本ごとに別の乱数にし, 一部だけ書き直しても中身が変わらないように.
-    # 書きかけを読まないように, 別の名前に書いてから置き換える
+    # 見本ごとに別の乱数にする (一部だけ書き直しても他の中身が変わらない
+    # ため). 別の名前に書いてから置き換える (書きかけを読まないため)
     root.mkdir(parents=True, exist_ok=True)
     paths = {}
     for number, (name, (place, _, writer)) in enumerate(SAMPLES.items()):
@@ -56,7 +54,7 @@ def sample_target(name: str) -> Optional[str]:
     Returns
     ----------
     target: Optional[str]
-        目的の列 (画像などはフォルダの名前のラベルなので None)
+        目的の列 (フォルダの名前がラベルの見本は None)
     """
     target = SAMPLES[name][1]
 
@@ -89,14 +87,14 @@ def write_customers(path: Path, rng: np.random.Generator) -> None:
     calls = rng.poisson(1.5, rows)
     data_gb = np.exp(rng.normal(2.5, 1.0, rows)).round(1)
 
-    # 解約の確率 (短い契約, 多い問い合わせ, 短い利用期間で上がる)
+    # 解約の確率 (短い契約, 多い問い合わせで上がる)
     logit = (
         -1.0 + 1.2 * (contract == "monthly") - 0.8 * (contract == "two_year")
         + 0.35 * calls - 0.03 * tenure
     )
     churn = rng.random(rows) < 1 / (1 + np.exp(-logit))
 
-    # 欠損, カンマ付きの数 (読み込みで数になる), 答えから作った列 (リーク)
+    # 欠損, カンマ付きの数, 答えから作った列 (リーク)
     frame = pd.DataFrame({
         "customer_id": [f"C{100000 + i}" for i in range(rows)],
         "tenure_months": tenure,
@@ -172,7 +170,7 @@ def write_shapes(root: Path, rng: np.random.Generator) -> None:
     """
     from PIL import Image, ImageDraw
 
-    # クラスごとに, 位置と大きさと色をばらつかせて描く
+    # クラスごとに位置, 大きさ, 色をばらつかせて描く
     sizes = ((48, 48), (64, 64), (64, 48))
     for shape in ("circle", "square", "triangle"):
         folder = root / shape
@@ -206,8 +204,7 @@ def write_shapes(root: Path, rng: np.random.Generator) -> None:
 
 def write_reviews(root: Path, rng: np.random.Generator) -> None:
     """
-    良い評価と悪い評価の短い文を, クラスのフォルダに 1 件 1 ファイルで
-    書く関数
+    良い評価と悪い評価の短い文を, クラスのフォルダに書く関数
 
     Parameters
     ----------
@@ -220,7 +217,7 @@ def write_reviews(root: Path, rng: np.random.Generator) -> None:
     ----------
     None
     """
-    # 評価の語と, どちらにも出る語を組み合わせる
+    # 評価の語と, どちらにも出る語を混ぜる
     words = {
         "positive": ["great", "excellent", "love", "fast", "comfortable",
                      "recommend", "perfect", "happy"],
@@ -242,7 +239,8 @@ def write_reviews(root: Path, rng: np.random.Generator) -> None:
 def write_objects(root: Path, rng: np.random.Generator) -> None:
     """
     球, 立方体, 円柱の点群を, クラスのフォルダに PLY で書く関数
-    (点の数を件ごとに変える)
+
+    点の数を件ごとに変える
 
     Parameters
     ----------
@@ -294,7 +292,7 @@ def surface(shape: str, count: int, rng: np.random.Generator) -> np.ndarray:
     points: np.ndarray
         (count, 3) の座標
     """
-    # 球は正規分布を半径 1 に, 立方体は 1 つの軸を ±1 に, 円柱は側面
+    # 球は半径 1 の面, 立方体は 1 つの軸を ±1 にした面, 円柱は側面に置く
     if shape == "sphere":
         points = rng.normal(0, 1, (count, 3))
         points /= np.linalg.norm(points, axis=1, keepdims=True)
@@ -312,7 +310,7 @@ def surface(shape: str, count: int, rng: np.random.Generator) -> np.ndarray:
     return points
 
 
-# 見本の名前から, 保存場所の中の場所, 目的の列, 書く関数
+# 見本の名前から, 場所と目的の列と書く関数
 SAMPLES: dict[str, tuple[str, Optional[str], Callable[[Path, Any], None]]] = {
     "顧客の解約 (表)": ("customers.csv", "churn", write_customers),
     "電力の使用量 (時系列)": ("power.csv", "usage_kwh", write_power),

@@ -16,18 +16,16 @@ from ml_fathom.jsonable import to_json
 # 頭なしの router (頭は mount する側が決める)
 router = APIRouter()
 
-# 散布図と 2 次元の図を描くデータの種類 (ML-EDA の describe_scatter と
-# describe_projection が読むもの)
+# 散布図と 2 次元の図を描くデータの種類
 POINT_KINDS = ("table", "timeseries")
 
-# 入力のエラーとして理由を返す ML-EDA の例外 (列のエラー, 列の数のエラー
-# など. 他の例外は ML-EDA の不具合なので, 入力のエラーに見せない)
+# 入力のエラーとして理由を返す ML-EDA の例外
 INPUT_ERRORS = (ValueError,)
 
-# 2 次元の図 (主成分分析をするので, 同じデータと目的変数では使い回す)
+# 2 次元の図 (主成分分析をするので使い回す)
 PROJECTION_CACHE = Cache(16)
 
-# 散布図 (列を選び替えて戻ったときに求め直さないよう, 組ごとに使い回す)
+# 散布図 (戻ったときに求め直さないよう, 組ごとに使い回す)
 SCATTER_CACHE = Cache(64)
 
 
@@ -76,23 +74,22 @@ def get_scatter(
     source_id: str
         データの ID
     x: Optional[str] = None
-        横軸の列, x と y の両方を省くと組を選ぶ
+        横軸の列 (y と両方を省くと組を選ぶ)
     y: Optional[str] = None
         縦軸の列
     color: Optional[str] = None
-        色分けの列, None か空の場合は色分けしない
+        色分けの列 (空なら色分けしない)
 
     Returns
     ----------
     result: dict[str, Any]
-        suggestion (選んだ組. 列を渡した場合は None) と scatter (ML-EDA の
-        describe_scatter の結果. 組を選べなければ None)
+        suggestion (選んだ組) と scatter (ML-EDA の describe_scatter の
+        結果. 組を選べなければ None)
 
     Raises
     ----------
     HTTPException
-        無い場合は 404, 片方の列だけを渡した場合, 列のエラー, 表と時系列で
-        ないデータは 422
+        無い場合は 404, 片方の列だけを渡した場合と列のエラーは 422
     """
     # 同じデータ, 目的変数, 組の結果があれば使い回す
     source = table_source(request, source_id)
@@ -105,7 +102,7 @@ def get_scatter(
     if cached is not None:
         return cached
 
-    # 列を省いたら, 分析の結果 (キャッシュ) から最初の組を選ぶ
+    # 列を省いたら, 分析の結果から最初の組を選ぶ
     suggestion = None
     if x is None or y is None:
         suggestion = ml_eda.suggest_pair(get_profile(request, source_id))
@@ -151,9 +148,9 @@ def get_projection(request: Request, source_id: str) -> dict[str, Any]:
     Raises
     ----------
     HTTPException
-        無い場合は 404, 数の列が足りない場合と, 表と時系列でないデータは 422
+        無い場合は 404, 数の列が足りない場合は 422
     """
-    # 目的変数ごとにキャッシュ (表に無い目的変数は色分けしない)
+    # 目的変数ごとにキャッシュ
     source = table_source(request, source_id)
     key = json.dumps([source_key(source), source.get("target")])
     cached: Optional[dict[str, Any]] = PROJECTION_CACHE.get(key)

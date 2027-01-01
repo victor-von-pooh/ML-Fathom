@@ -52,15 +52,15 @@ def main() -> None:
         args.openapi.write_text(text + "\n", encoding="utf-8")
         return
 
-    # 外から接続できるホストでは, 他の端末から使える可能性を警告
+    # 外から接続できるホストでは, 他の端末から使えることを警告
     if args.host not in ("127.0.0.1", "localhost"):
         print(
             f"警告: {args.host} で待ち受けます。トークンを知る人は"
             "手元のファイルを読めます。"
         )
 
-    # 起動ごとのトークン付きの URL の表示
-    # 全てのアドレスで待ち受ける場合も, 手元のブラウザで開ける URL を表示
+    # 起動ごとのトークン付きの URL を表示する (全てのアドレスで待ち受ける
+    # ときも, 手元で開ける URL にする)
     app = create_app(token=get_token(None))
     shown = "127.0.0.1" if args.host in ("0.0.0.0", "::") else args.host
     print(

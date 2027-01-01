@@ -22,12 +22,9 @@ class Parent:
     Attributes
     ----------
     fd: int
-        親のディレクトリの記述子 (反応の表と群分けの表のコピー (copy_file)
-        と, ML-EDA のバージョン 1 とファイルの組の書き出し (引数 parent)
-        はこれに対して書くので, 途中が替わっても同じディレクトリに書く)
+        親のディレクトリの記述子 (途中が替わっても同じ所に書くため)
     place: Path
-        書き出し先 (親の実体のパスの下の名前. 様子の確認と理由の文に
-        使い, ML-EDA は最後の部分だけを親の中の名前に使う)
+        書き出し先 (親の実体のパスの下の名前)
     """
 
     fd: int
@@ -38,9 +35,8 @@ def same_parent(parent: Parent) -> bool:
     """
     書き出し先のパスが, 今も開いた親を通るかを返す関数
 
-    ML-EDA は開いた親に対して書くので, 書いている最中に途中の場所が
-    替わっても外には書かない. ただ書いた後にパスで読む (モデルの入力の
-    数など) と替わった先を読むので, 読む前にこれで確かめる
+    ML-EDA は開いた親に対して書くので, 書いている最中に途中の場所が替わって
+    も外には書かない. ただ書いた後にパスで読むと, 替わった先を読む
 
     Parameters
     ----------
@@ -50,9 +46,9 @@ def same_parent(parent: Parent) -> bool:
     Returns
     ----------
     same: bool
-        パスの親 (リンクをたどった後) と開いた親が同じディレクトリか
+        パスの親 (リンクをたどった後) と開いた親が同じか
     """
-    # 装置と i-node の番号の比べ (パスで開けなければ違うとみなす)
+    # 装置と i-node の番号を比べる (開けなければ違うとみなす)
     try:
         now = os.stat(parent.place.parent)
     except OSError:
@@ -73,13 +69,12 @@ def opened_state(parent: Parent, single: bool = False) -> str:
     parent: Parent
         開いた書き出し先の親
     single: bool = False
-        書き出し先がファイル 1 つ (反応の表と群分けの表のコピー) か
+        書き出し先がファイル 1 つか
 
     Returns
     ----------
     state: str
-        missing (無い), dataset (前に書き出したデータセット. single では
-        file (普通のファイル)), occupied (他のもの, シンボリックリンク)
+        missing, dataset (前に書き出したもの. single では file), occupied
     """
     # 親の中の名前の, リンクをたどらない様子
     name = parent.place.name
@@ -95,7 +90,7 @@ def opened_state(parent: Parent, single: bool = False) -> str:
         state = "occupied"
         return state
 
-    # 中の説明も, 開いたディレクトリに対してリンクをたどらない確認
+    # 中の説明も, リンクをたどらずに見る
     try:
         fd = os.open(name, DIRECTORY_FLAGS, dir_fd=parent.fd)
     except OSError:
@@ -126,8 +121,7 @@ def opened_path(fd: int) -> Optional[Path]:
     Returns
     ----------
     path: Optional[Path]
-        今の場所 (macOS は F_GETPATH, Linux は /proc の記述子のリンク.
-        求められなければ None)
+        今の場所 (求められなければ None)
     """
     # 記述子からの今の場所 (名前を変えた後も)
     path: Optional[Path] = None
@@ -152,9 +146,9 @@ def changed_reason(part: Path, fd: int, name: str) -> str:
     part: Path
         開けなかった途中の場所
     fd: int
-        その場所の親のディレクトリの記述子
+        その親のディレクトリの記述子
     name: str
-        その場所の名前
+        その名前
 
     Returns
     ----------
@@ -203,11 +197,8 @@ def pinned_parent(root: Path, target: Path) -> Iterator[Parent]:
     """
     書き出し先の親を, プロジェクトから一段ずつ作って開き, 確かめる関数
 
-    export_place で確かめた後に別のプロセスが途中の場所をシンボリック
-    リンクに替えても, プロジェクトの外に書かないように, 書く直前に親の
-    実体のパスを比べ直し, 途中を 1 つずつリンクをたどらずに開く (無ければ
-    作る). 中でエラーが起きたら, ここで作ったディレクトリを (空のものだけ)
-    消す
+    書く直前に親の実体のパスを比べ直す (確かめた後に途中の場所がリンクに
+    替わっても, プロジェクトの外に書かないため)
 
     Parameters
     ----------
@@ -219,17 +210,16 @@ def pinned_parent(root: Path, target: Path) -> Iterator[Parent]:
     Yields
     ----------
     parent: Parent
-        親の記述子と, 書き出し先 (親の実体のパスの下)
+        親の記述子と, 書き出し先
 
     Raises
     ----------
     HTTPException
-        親の実体がプロジェクトの外か, 途中にリンクかディレクトリでない
-        ものがある場合は 422
+        親の実体がプロジェクトの外か, 途中にリンクがあれば 422
     OSError
         途中のディレクトリを作れないか開けない場合
     """
-    # 書く直前の親の実体も, プロジェクトの中であること
+    # 書く直前の親の実体も, プロジェクトの中か
     base = root.resolve()
     real = target.parent.resolve()
     if not real.is_relative_to(base):
@@ -239,7 +229,7 @@ def pinned_parent(root: Path, target: Path) -> Iterator[Parent]:
             "書き出してください。"
         )
 
-    # プロジェクトから一段ずつ, リンクをたどらずに開く (作ったものを記録する)
+    # 一段ずつリンクをたどらずに開く (作ったものを記録する)
     fds = [os.open(base, DIRECTORY_FLAGS)]
     made: list[tuple[int, str]] = []
     part = base
@@ -259,7 +249,7 @@ def pinned_parent(root: Path, target: Path) -> Iterator[Parent]:
                 ) from error
         yield Parent(fd=fds[-1], place=real / target.name)
     except BaseException:
-        # 作ったディレクトリは, 空なら奥から消す (書きかけを残さない)
+        # 作ったディレクトリは空なら奥から消す (書きかけを残さないため)
         for fd, name in reversed(made):
             try:
                 os.rmdir(name, dir_fd=fd)

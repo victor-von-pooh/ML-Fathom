@@ -107,10 +107,9 @@ FINDER_LOCK = threading.Lock()
 FINDER_UNAVAILABLE = ("Finder のダイアログはこの環境では使えません。"
                       "一覧かパスで選んでください。")
 
-# ファイルの組の書き出しの項目ごとに, 画面で選べる中身の手順 (登録簿の
-# 種類と手順の名前). かけた後もその項目のファイルの形に収まるもので,
-# ML-EDA の書き出しが受け付けるもの. 領域は画像の resize から ML-EDA が
-# 決めるので無し
+# ファイルの組の書き出しの項目ごとに, 画面で選べる中身の手順 (かけた後も
+# その項目の形に収まり, ML-EDA の書き出しが受け付けるもの). 領域は画像の
+# resize から ML-EDA が決めるので無し
 PAIR_STEPS: dict[str, dict[str, tuple[str, tuple[str, ...]]]] = {
     "image_masks": {"image": ("image", ("resize", "grayscale", "rgb"))},
     "capture_clouds": {
@@ -123,11 +122,8 @@ PAIR_STEPS: dict[str, dict[str, tuple[str, tuple[str, ...]]]] = {
 # ァイルに残す項目に書くと ML-EDA がエラーにする
 PAIR_UNUSED: dict[str, tuple[str, ...]] = {"resize": ("method",)}
 
-# 中身の手順の引数の上限 (手順を中身にかける前に確かめる. 大きすぎる値で
-# 手元の計算機の記憶を使い切らないように. 同じ名前の引数はどの手順でも
-# 同じ上限. 画像の辺は 4096 画素, 点の数は 100 万点, 音声の標本化の周波数
-# は 192000 Hz, 長さは 600 秒, チャンネルは 32, 語彙の大きさと文の長さは
-# 65536 まで)
+# 中身の手順の引数の上限 (大きすぎる値で PC のメモリを使い切らないように,
+# 手順をかける前に確かめる. 同じ名前の引数はどの手順でも同じ上限)
 STEP_LIMITS: dict[str, int | float] = {
     "width": 4096, "height": 4096, "points": 1_000_000,
     "rate": 192_000, "seconds": 600, "channels": 32,
@@ -212,12 +208,11 @@ CAPTURE_CACHE = Cache(CACHE_SIZE * 4)
 TRAJECTORY_CACHE = Cache(CACHE_SIZE * 4)
 
 # レシピで前処理した後に学習に使う列に残る, 数値でない列 (names) と欠損の
-# 残る列 (missing). 前と後の様子の注意, 書き出しの断り, 進みの次にすること
-# で同じ結果を使う. 前処理の失敗も両方を None にしてキャッシュする
+# 残る列 (missing). 注意, 書き出しの断り, 進みの次にすることで使い回す
 TEXT_CACHE = Cache(CACHE_SIZE * 4)
 
-# 元の表で目的変数を決める列をキャッシュする (読み込んだ結果の鍵, 目的変数, タスク,
-# 調べ方に関わる手順ごと. 問題のカードの確認と, 学習に使う列の確認で使い回す)
+# 元の表で目的変数を決める列をキャッシュする (問題のカードの確認と, 学習に
+# 使う列の確認で使い回すため)
 DECISIVE_CACHE = Cache(CACHE_SIZE * 4)
 
 # 学習に使う列を持つデータの種類 (他は中身の配列を使い, 列が必ず空)
@@ -404,9 +399,8 @@ def source_key(source: dict[str, Any]) -> str:
     key: str
         場所, 更新時刻, 読み込み, 設定から作った鍵
     """
-    # 更新時刻 (ナノ秒), 大きさ, inode が変われば読み直す. ディレクトリは
-    # 中のファイル (2 階層まで) の最新の更新時刻と数も見る. 中身を並べる
-    # 画面は 1 件ごとに呼ぶので, 数秒の間は前に調べた結果を使う
+    # 更新時刻, 大きさ, inode が変われば読み直す. 中身を並べる画面は 1 件
+    # ごとに呼ぶので, 数秒の間は前に調べた結果を使う
     path = Path(source["path"])
     now = time.monotonic()
     remembered = STAMPS.get(source["path"])
@@ -690,17 +684,16 @@ def check_step_limits(
     """
     中身の手順の引数が上限 (STEP_LIMITS) を超えていないことを確かめる関数
 
-    形のエラー (辞書でない, 整数でないなど) は ML-EDA が書き出すときに
-    確かめるので, ここでは数の引数の大きさだけを見る
+    形のエラーは ML-EDA が書き出すときに確かめるので, ここでは数の引数の
+    大きさだけを見る
 
     Parameters
     ----------
     item_steps: Any
-        項目の名前から中身の手順の並び (ファイルの組の書き出し), 手順の
-        並び (バージョン 1 のレシピ), 無ければ None
+        項目の名前から中身の手順の並び (ファイルの組の書き出し) か,
+        手順の並び (バージョン 1 のレシピ). 無ければ None
     label: str = "1 件ごとの前処理の"
-        手順の並びを渡したときの, エラーの文の頭 (正解の文の手順は
-        「正解の文の」)
+        手順の並びを渡したときの, エラーの文の頭
 
     Returns
     ----------
@@ -793,8 +786,8 @@ def get_info() -> dict[str, Any]:
         "pair_steps": pair_steps(),
         "kinds": list(ml_eda.KINDS),
         "version": ml_eda.__version__,
-        # このアプリを動かしているユーザーのホームの実パス (画面が場所を ~ から書くため. 記録や表示の
-        # 場所は expanduser().resolve() なので, リンクを通るホームでも合うように解決する)
+        # このアプリを動かしているユーザーのホームの実パス (画面が場所を ~
+        # から書くため. リンクを通るホームでも合うように解決する)
         "home": str(Path.home().resolve()),
     }
 
@@ -806,12 +799,8 @@ def get_names() -> dict[str, dict[str, Any]]:
     """
     画面に出す日本語の名前の表を返す関数
 
-    名前は値を決めているライブラリが持つ (タスク, 役割, 指標, 効果の見積もり
-    の結果の種類, 評価の列, 良し悪しのバッジの語は ML-Quest, 前処理の手順と
-    引数, 列の型, データの種類, 項目の種類, データセットの形, 読み込みと読み
-    込みの設定, 分割のしかた, 正解の欠けた行の扱い, 異常の検知の行の分け方,
-    正解の出どころ, エピソードの終わり方, 安全上の制約の結果は ML-EDA). 画面
-    は名前の表を持たず, ここから読む
+    名前は値を決めているライブラリ (ML-Quest と ML-EDA) が持つ. 画面は名前の
+    表を持たず, ここから読む
 
     Parameters
     ----------
@@ -820,17 +809,21 @@ def get_names() -> dict[str, dict[str, Any]]:
     Returns
     ----------
     names: dict[str, dict[str, Any]]
-        tasks (タスク), steps (前処理の手順), params (手順の引数),
-        step_params (手順ごとに意味の違う引数. 手順ごとの辞書), types (列の
-        型), kinds (データの種類), entries (項目の種類), dataset_forms
-        (データセットの形), loaders (読み込み),
-        options (読み込みの設定), splits (分割のしかた), unlabeled (正解の
-        欠けた行の扱い), anomaly_rows (異常の検知の行の分け方), guards (安全
-        上の制約の結果), ends (エピソードの終わり方), origins (正解の出どこ
-        ろ), roles (役割), metrics (指標), outcomes (効果の見積もりの結果の
-        種類), evaluation_columns (評価の種類ごとの列. 群分けの group_summary
-        と group_stability など), level_badges (良し悪しのバッジの語. キーは
-        good, unclear, bad, unknown) ごとの, キーから名前への辞書
+        次のキーごとの, キーから名前への辞書
+
+        - tasks, roles, metrics, outcomes: タスク, 役割, 指標, 効果の
+          見積もりの結果の種類
+        - steps, params, step_params: 前処理の手順と引数 (step_params は
+          手順ごとに意味の違う引数)
+        - types, kinds, entries, dataset_forms: 列の型, データの種類,
+          項目の種類, データセットの形
+        - loaders, options: 読み込みと読み込みの設定
+        - splits, unlabeled, anomaly_rows: 分割のしかた, 正解の欠けた行の
+          扱い, 異常の検知の行の分け方
+        - guards, ends, origins: 安全上の制約の結果, エピソードの終わり方,
+          正解の出どころ
+        - evaluation_columns, level_badges: 評価の種類ごとの列, 良し悪しの
+          バッジの語
     """
     names: dict[str, dict[str, Any]] = {
         "tasks": dict(ml_quest.TASK_NAMES),
@@ -1076,10 +1069,8 @@ def finder_stop(request: Request) -> dict[str, Any]:
     return result
 
 
-# データを登録するのにかかる時間の目安. 手元の Mac で 1 回ずつ測った値
-# (読み込みと概要の合計. 表は 17 MB で約 3.5 秒, 176 MB で約 18 秒. 画像は
-# 2000 枚で約 10 秒) に幅を持たせたもの. 表は 1 秒に読める大きさ (速い時と
-# 遅い時), ファイルの集まりは 1 件の秒数
+# データを登録するのにかかる時間の目安 (実測に幅を持たせたもの). 表は
+# 1 秒に読める大きさ, ファイルの集まりは 1 件の秒数
 TABLE_RATES = (20_000_000, 5_000_000)
 ITEM_SECONDS = (0.003, 0.008)
 
@@ -1226,7 +1217,7 @@ def memory_reason(
     Returns
     ----------
     reason: Optional[str]
-        理由と直し方 (メモリに載るか, メモリの量が分からなければ None)
+        理由と直し方 (メモリに載るなら None)
     """
     # 少ない側の目安で比べる (目安は幅を持つため)
     total = total_memory()
@@ -1421,10 +1412,9 @@ def image_size(path: Path) -> Union[tuple[int, int], float, None]:
     """
     画像の幅と高さを, 画素を読まずにヘッダーから求める関数
 
-    Pillow は画素の数が多すぎる画像 (約 1.78 億画素を超える) を開かずに
-    DecompressionBombError を出すので, その画像は辺の上限を超えたとみなし,
-    画素の数 (エラーの文から読めなければ無限大) を返す. Pillow の画素の数の
-    上限 (MAX_IMAGE_PIXELS) は他の読み込みにも効くので書き換えない
+    Pillow は画素の数が多すぎる画像を開かずに DecompressionBombError を出す
+    ので, その画像は辺の上限を超えたとみなす. Pillow の上限
+    (MAX_IMAGE_PIXELS) は他の読み込みにも効くので書き換えない
 
     Parameters
     ----------
@@ -1510,8 +1500,7 @@ def audio_seconds(path: Path) -> Optional[float]:
 
 
 # 中身の種類ごとの, 上限 (STEP_LIMITS の引数), 上限の単位, 件の数え方,
-# 何が超えたか, 直し方.
-# 直し方は手元で動く道具の例を, コードを書かずに使える道具から添える
+# 何が超えたか, 直し方 (コードを書かずに使える道具の例を添える)
 LIMIT_TEXTS: dict[str, dict[str, str]] = {
     "image": {
         "limit": "width", "measure": "画素", "unit": "枚", "name": "画像",
@@ -1606,9 +1595,7 @@ def place_limits(path: Path, loader: str) -> list[str]:
     読む前に, 登録の前の確認 (/api/check) と同じ上限を調べる関数
 
     「問題から始める」は登録の前の確認を通らないので, 問題の設定に入れた
-    データを読む前に使う. 表はメモリの目安がこの PC のメモリを超えれば
-    読まずに止める. ファイルの集まりは 1 件ごとの前処理の上限を超える件の
-    文を返す. 文は登録の前の確認と同じ
+    データを読む前に使う
 
     Parameters
     ----------
@@ -1648,9 +1635,7 @@ def check(body: DetectRequest) -> dict[str, Any]:
     登録する前に, 読めるか, 読めない理由と直し方, 使わないもの, 大きさ,
     時間とメモリの目安を返す関数
 
-    読み込みはしないので, 大きなデータでもすぐに返す. 表を読むメモリの
-    目安がこの PC のメモリを超えれば読めないとし, 理由と直し方を返す.
-    1 件ごとの前処理の上限を超える件があれば, 通知 (notes) に足す
+    読み込みはしないので, 大きなデータでもすぐに返す
 
     Parameters
     ----------
@@ -1662,8 +1647,8 @@ def check(body: DetectRequest) -> dict[str, Any]:
     result: dict[str, Any]
         ML-EDA の check_place の値 (readable, reason, notes, bytes, files,
         truncated, loader) と, seconds (登録にかかる秒の目安の [短い,
-        長い]. 読めなければ None), memory (表を読むのに使うメモリの
-        バイトの目安の [少ない, 多い]. 表でなければ None)
+        長い]), memory (表を読むのに使うメモリのバイトの目安の [少ない,
+        多い])
 
     Raises
     ----------
@@ -2002,9 +1987,9 @@ def update_source(
     if updated is None:
         raise HTTPException(404, f"データ {source_id} が見つかりません。")
 
-    # ロボットの実演で正解か入力の列が変わるか, フォルダの分け方が変わるか, 組と
-    # して読んだ配列の入力か正解を選び直すと, 保存したレシピの列が合わなくなる.
-    # 保存したものを消し, 分析の下書きから始め直す
+    # 実演の列, フォルダの分け方, 組として読んだ配列の入力か正解が変わると,
+    # 保存したレシピの列が合わなくなる. 保存したものを消し, 分析の下書き
+    # から始め直す
     if demonstration_columns(source) != demonstration_columns(merged) or (
         folder_way(source) != folder_way(merged)
     ) or (
@@ -2513,8 +2498,8 @@ def get_item_array(
     channel: int = 0
         見せるチャンネルの番号
     slice_: Optional[str] = None
-        空間が 3 次元以上のとき, 見せる 2 軸より前の軸の位置をカンマで区切った
-        文字 (3,0 など). 省略は全て 0
+        空間が 3 次元以上のときに見せる, 2 軸より前の軸の位置 (3,0 など.
+        省略は全て 0)
 
     Returns
     ----------
@@ -2524,8 +2509,8 @@ def get_item_array(
     Raises
     ----------
     HTTPException
-        数値の配列のデータでない場合と, 正解の配列が無い場合, チャンネルか
-        切り口が範囲の外の場合は 422, 無い行は 404
+        数値の配列のデータでない, 正解の配列が無い, チャンネルか切り口が
+        範囲の外の場合は 422. 無い行は 404
     """
     data = load_source(find_source(request, source_id))
     if data.kind != "array":
@@ -2693,8 +2678,7 @@ def get_recipe(request: Request, source_id: str) -> dict[str, Any]:
     """
     # 保存したものが無ければ, 目的の列だけを入れた空のレシピ. 数値の配列,
     # ロボットの実演, 画像か音声の組は分析が勧めるレシピを入れる (他の手順を
-    # 足さずに書き出せるため). 学習用とテスト用に分けて置いた件はそのとおりに
-    # 分ける
+    # 足さずに書き出せるため)
     source = find_source(request, source_id)
     saved = get_store(request).read_recipe(source_id)
     if saved is not None:
@@ -2715,6 +2699,9 @@ def recommended_recipe(
     """
     分析が勧めるレシピを返す関数
 
+    種類ごとに, 分析の recommended から他の手順を足さずに書き出せる所までを
+    入れる
+
     Parameters
     ----------
     request: Request
@@ -2725,13 +2712,9 @@ def recommended_recipe(
     Returns
     ----------
     recommended: dict[str, Any]
-        数値の配列は分析の items の recommended (task, target, item_steps,
-        target_steps). ロボットの実演は demonstrations の recommended (task,
-        まとめた行動の列を並べた targets, steps, 実演ごとの split, 1 件ごとの
-        前処理 item_steps, 他の入力 materials). 画像か音声の組は相手を並べた
-        materials と, 相手の無い件を除く steps. 区間に分けた録音は, 録音ごとの
-        split も. 点群と点ごとの値の組は値を並べた materials と steps. 他の種類,
-        正解の配列の無い数値の配列と, 分析できないときは空
+        レシピ (task, target, targets, steps, item_steps, target_steps,
+        materials, split のうち, 種類ごとに入れるもの). 勧めるものが
+        無いか, 分析できないときは空
     """
     if source.get("loader") == DEMONSTRATION_LOADER:
         part = "demonstrations"
@@ -2741,8 +2724,8 @@ def recommended_recipe(
         return {}
 
     # 分析の結果は目的の列と読み込みごとにキャッシュしているので, 画面が先に
-    # 分析していれば読み直さない. 組の無い画像と音声と点群では, 分析を待たせない.
-    # 実演もカメラの画像を持つが, 相手ではなく入力なので, 組として扱わない
+    # 分析していれば読み直さない. 組の無い画像と音声と点群では分析を待たせ
+    # ない. 実演のカメラの画像は入力なので, 組として扱わない
     paired = part == "items" and source.get("kind") != "array"
     split = False
     try:
@@ -2771,7 +2754,8 @@ def recommended_recipe(
 
 def placed_split(source: dict[str, Any]) -> dict[str, Any]:
     """
-    学習用とテスト用に分けて置いた件を, 置いたとおりに分けるレシピの分割を返す関数
+    学習用とテスト用に分けて置いた件を, 置いたとおりに分けるレシピの分割を
+    返す関数
 
     保存したレシピの分割は使う人が決めたものなので, 替えるときには使わない
 
@@ -2783,9 +2767,9 @@ def placed_split(source: dict[str, Any]) -> dict[str, Any]:
     Returns
     ----------
     recipe: dict[str, Any]
-        split (フォルダの名前か, カメラの位置のファイルの名前から読んだ分け方の列で
-        分ける. 検証用が無ければ, 学習用から取る取り方も). 画像, 音声, 点群でないか,
-        分けて置いていないか, 読めなければ空
+        split (フォルダかカメラの位置のファイルから読んだ分け方の列で分ける.
+        検証用が無ければ, 学習用から取る取り方も). 分けて置いていないか,
+        読めなければ空
     """
     # 前のバージョンの ML-EDA は, 検証用の無い分け方で学習用から取れないので, 使わない.
     # 実演もカメラの画像を持つが, 分割は実演ごとに決める
@@ -2809,13 +2793,12 @@ def placed_split(source: dict[str, Any]) -> dict[str, Any]:
 
 def partner_recipe(recommended: dict[str, Any]) -> dict[str, Any]:
     """
-    分析の下書きから, 組の相手の画像と音声と点群と, 点群の 1 点ずつの値だけを
-    初めから入れるレシピを返す関数
+    分析の下書きから, 組の相手の画像と音声と点群と, 点群の 1 点ずつの値だけ
+    を初めから入れるレシピを返す関数
 
-    ほかの 1 件ごとの数値の配列は, フォルダに置いてあるだけで組になるので, 使うか
-    を画面で選んでもらう. 画像と音声と点群の相手は組として読むことを選んだか, 正
-    解の表に書いたものなので, 初めから入れる. 点ごとの値は点と同じ数だけ並べて置
-    いたものなので, 初めから入れる
+    画像と音声と点群の相手は組として読むことを選んだか, 正解の表に書いた
+    ものなので, 初めから入れる. ほかの 1 件ごとの数値の配列は, フォルダに
+    置いてあるだけで組になるので, 使うかを画面で選んでもらう
 
     Parameters
     ----------
@@ -2917,9 +2900,8 @@ def put_undecided(
     """
     データの画面の「決めてほしいこと」に残っている件を記録する関数
 
-    決めてほしいことは画面が分析とレシピから挙げ, 決めた目印はブラウザに
-    記録する. 進捗 (GET /progress) が, 残っている間は書き出しを勧めず, 済みに
-    しないように, 画面が残っている件を送る
+    決めてほしいことは画面が分析とレシピから挙げる. 進捗が, 残っている間は
+    書き出しを勧めず済みにしないように, 画面が残っている件を送る
 
     Parameters
     ----------
@@ -2942,10 +2924,8 @@ def put_undecided(
     """
     source = find_source(request, source_id)
     decisions = [item.model_dump() for item in body.decisions]
-    # 変わったときだけ書く. 変わったかを返し, 画面は変わったときだけ進捗を
-    # 再取得する (開くたびに再取得しないため). 書き出したときの残り
-    # (exported_undecided) はここでは消さない. 決めた後も, 書き出し直すまで
-    # 書き出したデータセットは決める前のままだから
+    # 変わったときだけ書いて, 変わったかを返す (画面が開くたびに進捗を
+    # 再取得しないため). 書き出したときの残りはここでは消さない
     changed = undecided_of(source) != decisions
     if changed:
         get_store(request).update(source_id, {"undecided": decisions})
@@ -2962,23 +2942,22 @@ def text_key(
     """
     数値でない列をキャッシュする鍵を作る関数
 
+    問題の設定の答えで結果が変わるものを, すべて鍵に入れる
+
     Parameters
     ----------
     data_key: str
-        読み込んだ結果の鍵 (source_key. 読み込みに使った鍵をそのまま渡す)
+        読み込んだ結果の鍵 (source_key)
     recipe: dict[str, Any]
         レシピ (形を整えてから鍵にする)
     task: Optional[str] = None
-        問題の設定のタスク (レシピのタスクが空のとき, 目的変数を決める列が
-        これで変わるため)
+        問題の設定のタスク (レシピのタスクが空のときに使う)
     series: Optional[list[str]] = None
-        問題で答えた系列を分ける列 (系列を分けるかの問いがこれで変わるため)
+        問題で答えた系列を分ける列
     unused: Optional[list[str]] = None
-        式で組み立てる問題の, 式で使わない列 (欠損を見る列がこれで変わる
-        ため)
+        式で組み立てる問題の, 式で使わない列
     texts: Optional[list[str]] = None
-        式で組み立てる問題の, 文として学ぶ列 (数値でなくてよい列がこれで変わ
-        るため)
+        式で組み立てる問題の, 文として学ぶ列
 
     Returns
     ----------
@@ -3059,14 +3038,15 @@ def settled_columns(
     features: list[str]
 ) -> list[str]:
     """
-    問題から始めた表で, 数値でなくても欠けた値が残っても学習できる列を返す関数
+    問題から始めた表で, 数値でなくても欠けた値が残っても学習できる列を返す
+    関数
 
     checked_features が見ない列と同じ. この列に手順を勧める注意は出さない
 
     Parameters
     ----------
     problem: Optional[dict[str, Any]]
-        問題の設定 (問題から始めていないか, 読めなければ None)
+        問題の設定 (問題から始めていなければ None)
     kind: str
         データの種類
     task: Optional[str]
@@ -3077,8 +3057,7 @@ def settled_columns(
     Returns
     ----------
     names: list[str]
-        列の名前 (式で組み立てる問題では式で使わない列, 目的変数の無い他の
-        問題では学習に使う列の全て. 問題から始めていなければ空)
+        列の名前 (問題から始めていなければ空)
     """
     if problem is None or kind not in FEATURE_KINDS:
         return []
@@ -3128,9 +3107,8 @@ def prepared_missing(
     """
     前処理した後に学習に使う列に残る, 欠損のある数値か文の列を返す関数
 
-    ml_eda.prepare の注意 (「… に欠損が残っています」) と同じく, 正解の
-    付いた分割 (train, valid, test) で見る. 文として学ぶ列のほかの数値でない列
-    は prepared_text で知らせるので含めない
+    ml_eda.prepare の注意と同じく, 正解の付いた分割 (train, valid, test) で
+    見る. 文として学ぶ列のほかの数値でない列は prepared_text が知らせる
 
     Parameters
     ----------
@@ -3321,8 +3299,7 @@ def decisive_used(
     前処理した後に学習に使う列のうち, 目的変数を決める列を返す関数
 
     決まりは元の表の値で調べる (画面の文の境目の値を, 標準化する前の値に
-    するため). one_hot で作った列は元の列に戻して突き合わせる (label_encode
-    は名前を変えない). 表と時系列の他は調べない
+    するため). one_hot で作った列は元の列に戻して突き合わせる
 
     Parameters
     ----------
@@ -3335,13 +3312,12 @@ def decisive_used(
     prepared: ml_eda.Prepared
         前処理の結果
     task: Optional[str]
-        レシピのタスクが空のときに使うタスク (問題の設定のタスク)
+        レシピのタスクが空のときに使うタスク
 
     Returns
     ----------
     found: list[dict[str, str]]
-        column, rule, message の並び (all_decisive の結果のうち, 学習に
-        使う列)
+        column, rule, message の並び (学習に使う列だけ)
     """
     # 学習に使う列 (one_hot で作った列は元の列) と同じ名前の元の列
     features = source_columns(prepared)
@@ -3407,8 +3383,8 @@ def feature_issues(
     レシピで前処理した後に学習に使う列に残る, 数値でない列と欠損のある列を
     返す関数
 
-    キャッシュした結果か, 読み込み済みのデータだけを使う (渡されなければ読み込み
-    と分析はしない. 進みの GET を重くしないため). 前処理の失敗もキャッシュする
+    キャッシュした結果か, 読み込み済みのデータだけを使う (進みの GET を
+    重くしないため)
 
     Parameters
     ----------
@@ -3423,8 +3399,8 @@ def feature_issues(
     ----------
     issues: Optional[dict[str, list[str]]]
         数値でない列 (names), 欠損のある列 (missing), 目的変数を決める列
-        (decisive) の名前と, 系列を分けていないので書き出せない理由
-        (series. 無ければ空). 読み込んでいないか, 前処理できなければ None
+        (decisive), 系列を分けていないので書き出せない理由 (series).
+        読み込んでいないか, 前処理できなければ None
     """
     # 表と時系列のほかは学習に使う列が無い (中身の配列を使う)
     if source.get("kind") not in FEATURE_KINDS:
@@ -3520,17 +3496,16 @@ def preview(
     Returns
     ----------
     result: dict[str, Any]
-        前と後の行数, 列, 先頭の行, 足した列と消えた列,
-        upto が全ての手順なら学習に使う列, 数値でない列, 欠損の残る列,
-        式で組み立てる問題の文として学ぶ列 (written_columns),
-        目的変数を決める列 (decisive_columns), 問題から始めたデータなら
-        問題の相手をまとめる列 (problem_group. 決めていなければ None),
-        系列を分ける列の問い (series. 聞くことが無ければ None), 式で使う値の
-        単位を変える手順 (unit_changes),
-        注意, 分割の後の気付き,
-        異常の検知の行の数 (anomaly), 効果の見積もりの群の数 (uplift),
-        価格の最適化の値段の範囲 (price), 需要の予測の発注を決める日の
-        範囲と期間の合計 (demand)
+        前と後の行数, 列, 先頭の行, 足した列と消えた列. upto が全ての手順
+        なら, 次のものも足す
+
+        - 学習に使う列, 数値でない列, 欠損の残る列
+        - written_columns (式で組み立てる問題の文として学ぶ列)
+        - decisive_columns (目的変数を決める列)
+        - problem_group (問題の相手をまとめる列)
+        - series (系列を分ける列の問い), unit_changes (単位を変える手順)
+        - 注意, 分割の後の気付き
+        - anomaly, uplift, price, demand (役割ごとの数)
     """
     source = find_source(request, source_id)
     data, data_key = load_keyed(source)
@@ -3539,8 +3514,7 @@ def preview(
         if body.upto >= len(body.recipe.get("steps", [])):
             # 画像などは中身を読まずに, 手順の確認と注意だけをする
             prepared = ml_eda.prepare(data, body.recipe, read_items=False)
-            # 学習に使う列に残る数値でない列 (書き出しを押せなくする. 進み
-            # でも使うので, 読み込みに使った鍵でキャッシュする)
+            # 学習に使う列に残る数値でない列 (書き出しを押せなくする).
             # 画像などの表の列は式で使えないので見ない
             problem = source_problem(source)
             unused, texts = unused_columns(problem), text_columns(problem)
@@ -3561,15 +3535,13 @@ def preview(
             result["decisive_columns"] = decisive_used(
                 data, data_key, body.recipe, prepared, task
             )
-            # 問題から始めたデータの相手をまとめる列 (目的変数を決める列を
-            # グループの列にする選択肢を, 問題で決めた列と食い違わせない
-            # ため. 問題から始めていなければ書かない)
+            # 問題から始めたデータの相手をまとめる列 (問題で決めた列と
+            # 食い違わせないため)
             linked, group = source_group(source)
             if linked:
                 result["problem_group"] = group
-            # 店ごとの表のように複数の系列が並ぶのに, 過去の値と正解の手順で
-            # 分けていないときの問い (画面が「決めてほしいこと」で聞き, 決める
-            # まで書き出しを押せなくする)
+            # 複数の系列が並ぶのに, 過去の値と正解の手順で分けていないとき
+            # の問い (決めるまで書き出しを押せなくする)
             answered = source_series(source)
             question = series_question(data, body.recipe, answered)
             result["series"] = question
@@ -3709,9 +3681,8 @@ def target_length(
     正解の文を学習済みのモデルの tokenizer で番号にした長さから, 正解の文の
     手順の並びの長さを勧める関数
 
-    分析した全ての行の目的変数の文で数える (表の手順で除く行も数えるので,
-    勧める長さは書き出しに要る長さ以上になる). 長さを超える文は書き出しで
-    止まるので, 書き出す前に収まる長さを示すため
+    分析した全ての行の目的変数の文で数える (長さを超える文は書き出しで止まる
+    ので, 書き出す前に収まる長さを示すため)
 
     Parameters
     ----------
@@ -3731,8 +3702,7 @@ def target_length(
     Raises
     ----------
     HTTPException
-        目的変数が無いか, tokenizer を読めない (transformers が無いなど)
-        場合は 422
+        目的変数が無いか, tokenizer を読めない場合は 422
     """
     # 登録したデータの目的変数の列の文
     source = find_source(request, source_id)
@@ -3787,15 +3757,14 @@ def export(
     Returns
     ----------
     result: dict[str, Any]
-        書き出した場所と dataset.yaml の中身と, 書き出しの注意 (notes. 前処理
-        の試しと同じ文) と, モデルを組むときの数 (文として学ぶ列があるか, グ
-        ラフのデータなら None. 入力の形は学習のコードが決めるため)
+        書き出した場所, dataset.yaml の中身, 書き出しの注意 (notes),
+        モデルを組むときの数 (文として学ぶ列があるか, グラフなら None)
 
     Raises
     ----------
     HTTPException
         名前のエラー, 前処理の失敗, 上限を超えた手順の引数, 複数の系列を
-        分けていないレシピは 422, 既にある場合は 409
+        分けていないレシピは 422. 既にある場合は 409
     """
     # 手順の引数の上限を確かめ, 保存場所の datasets の下に書き出し, レシピも
     # 保存
@@ -3855,26 +3824,21 @@ def model_hints(
         dataset.yaml の中身
     parent: Optional[int] = None
         開いた書き出し先の親の記述子 (渡すと ML-EDA が親に対してリンクを
-        たどらずに読み, path の途中は使わない)
+        たどらずに読む)
 
     Returns
     ----------
     hints: dict[str, Any]
-        input_shape (1 件の入力の形), input_dtype, vocabulary (文の語彙の
-        大きさ. 文だけ), outputs (出力の幅. ML-EDA の model_inputs に従い,
-        分類はクラスの数, 回帰と時系列の予測は予測する列の数, 異常の検知は
-        学習に使う列の数, 効果を見積もる, 価格の最適化, 需要の予測は 1.
-        目的が無ければ None), inputs (入力ごとの name, shape (1 件の形),
-        dtype と, あれば vocabulary, row (中身の配列の行), tokenizer,
-        feature_extractor, image_processor, local (手元のディレクトリの
-        モデルか). 学習済みの tokenizer で番号にした文と, 注意のマスクも
-        書いた音声は中身の配列の行で 2 つの入力に分ける. input_shape,
-        input_dtype, vocabulary は先頭の入力のもの), target_text (正解の
-        文の手順で書き出したものだけ. text_target.target_text),
-        target_segments (区間の正解の手順で書き出したものだけ.
-        segment_target.target_segments), target_audio (正解の音声の手順で
-        書き出したものだけ. audio_target.target_audio), target_array (正解の
-        配列の手順で書き出したものだけ. array_target.target_array)
+        次のキーを持つ辞書
+
+        - input_shape, input_dtype, vocabulary: 先頭の入力の形, 型, 文の
+          語彙の大きさ
+        - outputs: 出力の幅 (ML-EDA の model_inputs に従う. 目的が無ければ
+          None)
+        - inputs: 入力ごとの name, shape, dtype と, あれば vocabulary,
+          row, tokenizer, feature_extractor, image_processor, local
+        - target_text, target_segments, target_audio, target_array: 正解の
+          手順で書き出したときだけ, その手順が書いた値
     """
     # 入力の形と型と出力の幅は ML-EDA の model_inputs (バッチの次元を除く)
     model = ml_eda.model_inputs(path, parent=parent)
@@ -3920,8 +3884,7 @@ def model_hints(
     audio = target_audio(model)
     if audio is not None:
         hints["target_audio"] = audio
-    # 正解の配列の手順で書き出したものは, 正解の形と入力の標準化の値 (正解と
-    # 同じ形の配列を出すモデルの出力と, 出力を元の単位に戻すときに使う)
+    # 正解の配列の手順で書き出したものは, 正解の形と入力の標準化の値
     array = target_array(model)
     if array is not None:
         hints["target_array"] = array

@@ -10,16 +10,15 @@ from ml_fathom.jsonable import to_json
 # 頭なしの router (頭は mount する側が決める)
 router = APIRouter()
 
-# 需要の記録の要約を求められるデータの種類 (ML-EDA の describe_demand と需要
-# の予測が読むもの. 日時の列を見つけた表も中身は表なので timeseries も)
+# 需要の記録の要約を求められるデータの種類 (日時の列のある表も入れる)
 DEMAND_KINDS = ("table", "timeseries")
 
-# エラーとして理由を返す ML-EDA の例外 (列のエラー, 値のエラーなど)
+# エラーとして理由を返す ML-EDA の例外
 INPUT_ERRORS = (ValueError, TypeError, KeyError)
 
 
 class DemandRequest(BaseModel):
-    # 知らない欄の拒否 (取り違えた欄を黙って捨てないため)
+    # 知らない欄は断る (黙って捨てないため)
     model_config = ConfigDict(extra="forbid")
     product: str = Field(min_length=1, description="商品の id の列")
     date: str = Field(min_length=1, description="日付の列")
@@ -33,8 +32,7 @@ def describe(
     request: Request, source_id: str, body: DemandRequest
 ) -> dict[str, Any]:
     """
-    需要の記録の表の, 日付の範囲, 売れた数, 曜日ごとの売れた数, 商品ごとの
-    記録の日数と抜けの日, 在庫が 0 の日と気付きを返す関数
+    需要の記録の表の要約を返す関数
 
     Parameters
     ----------
@@ -54,7 +52,7 @@ def describe(
     Raises
     ----------
     HTTPException
-        データが無ければ 404, 表でないか, 列のエラーは 422
+        データが無ければ 404, 表でないか列のエラーは 422
     """
     # 読み込み済みの表を渡し, 読み直さない
     data = load_source(find_source(request, source_id))
