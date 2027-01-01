@@ -183,7 +183,8 @@ function BiasPanel({ summary }: { summary: ReactionsSummary }) {
         </div>
         <p className="mt-2 text-xs text-ink-3">
           ジニ係数は 0 でどのアイテムも同じ数、1 に近いほど少ないアイテムに反応が集まります。
-          テンプレートは人気順 (学習用の反応の多い順) と比べるので、偏りが大きいほど人気順は強い相手です。
+          テンプレートは人気順 (学習用の反応の多い順)
+          と比べるので、偏りが大きいほど人気順は強い相手です。
         </p>
         {popularity.popular.length > 0 && (
           <table className="mt-3 w-full text-sm">
@@ -267,9 +268,9 @@ function ExportPanel({ sourceId }: { sourceId: string }) {
   return (
     <Card title="学習のプロジェクトへ書き出す">
       <p className="text-sm text-ink-2">
-        反応の表を前処理せず、ファイル 1 つのまま、問題に記録した学習のプロジェクトのテンプレートが読む場所
-        (config の data.dataset) にコピーします。ランキングの問題はレシピが無く、
-        分割はテンプレートが時刻で行います。
+        反応の表を前処理せず、ファイル 1
+        つのまま、問題に記録した学習のプロジェクトのテンプレートが読む場所 (config の data.dataset)
+        にコピーします。ランキングの問題はレシピが無く、 分割はテンプレートが時刻で行います。
       </p>
       {data.dataset && (
         <>

@@ -256,7 +256,9 @@ test('足せる列が 1 つも無ければ, 空の入力データの欄を残さ
   renderTab()
   await screen.findByRole('button', { name: '学習のプロジェクトへ書き出す' })
   await waitFor(() => expect(beside).toHaveBeenCalled())
-  await waitFor(() => expect(screen.queryByRole('region', { name: '書き出す入力データ' })).toBeNull())
+  await waitFor(() =>
+    expect(screen.queryByRole('region', { name: '書き出す入力データ' })).toBeNull(),
+  )
 })
 
 test('正解の列だけの表では列を調べず, 足した後で正解に選んだ列は外せる', async () => {
@@ -271,7 +273,9 @@ test('正解の列だけの表では列を調べず, 足した後で正解に選
   const materialsOf = [{ name: 'columns', kind: 'table', columns: ['話し方'] }]
   renderTab({ profile, recipe: { ...RECIPE, materials: materialsOf } })
   fireEvent.click(await within(await materials()).findByRole('checkbox', { name: /^話し方/ }))
-  await waitFor(() => expect(screen.queryByRole('region', { name: '書き出す入力データ' })).toBeNull())
+  await waitFor(() =>
+    expect(screen.queryByRole('region', { name: '書き出す入力データ' })).toBeNull(),
+  )
 })
 
 test('表の列を調べられなければ, 理由を出し, ほかの操作は止めない', async () => {

@@ -310,7 +310,9 @@ test('問題から始めたデータは, 答えで欄を埋め, 違う選び方�
   expect(fields.getByRole('checkbox', { name: /region/ })).toBeChecked()
   expect(screen.getByLabelText('グループの数')).toHaveValue(4)
   expect(screen.getByText('標本を変えて作り直す')).toBeInTheDocument()
-  expect(screen.getByText(/ここの調整ランド指数もテンプレートと同じく標本を変えて/)).toBeInTheDocument()
+  expect(
+    screen.getByText(/ここの調整ランド指数もテンプレートと同じく標本を変えて/),
+  ).toBeInTheDocument()
   expect(screen.getByText(/ここは全ての行から引きます/)).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'グループを作る' }))
   // 安定性は答えの数え方 (標本を変える) で数える

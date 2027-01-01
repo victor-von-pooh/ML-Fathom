@@ -263,8 +263,8 @@ function TextStepCard({ sourceId, recipe, target, info, onChange }: TargetStepsP
               </select>
               <p id={ids.prefixNote} className="mt-0.5 text-[11px] text-ink-3">
                 言語と課題は、Whisper のように文の先頭に言語と課題の番号を付ける tokenizer
-                で使います。付けられない tokenizer (翻訳や画像の説明文の学習済みのモデル、wav2vec 2.0
-                などの CTC で文を出すモデルなど)
+                で使います。付けられない tokenizer (翻訳や画像の説明文の学習済みのモデル、wav2vec
+                2.0 などの CTC で文を出すモデルなど)
                 では書き出しで止まるので、空のままにしてください。Whisper のように 1
                 語ずつ文を出す文字起こしのモデルを微調整するなら、学習したときと同じ形の先頭にするため、言語と課題を選んでください。
               </p>
