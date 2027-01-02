@@ -680,6 +680,7 @@ all = [
 
 [package.metadata]
 requires-dist = [
+    { name = "av", marker = "extra == 'audio'", specifier = ">=14" },
     { name = "av", marker = "extra == 'video'", specifier = ">=14" },
     { name = "h5py", marker = "extra == 'hdf5'", specifier = ">=3.8" },
     { name = "ml-eda", extras = ["parquet", "excel", "image", "text", "audio", "video", "hdf5"], marker = "extra == 'all'" },
